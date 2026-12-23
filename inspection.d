@@ -10,9 +10,10 @@ import qsym.number : Rational;
 struct Marker(Value) {
     Value value;
     bool fault;
+    size_t parameter=size_t.max;
 
     bool opEquals(Marker b) {
-        return fault ? b.fault : !b.fault && value==b.value;
+        return fault ? b.fault : !b.fault && parameter==b.parameter && value==b.value;
     }
 }
 
@@ -82,6 +83,40 @@ RowStep rowStep(T)(InspectionRow!T from, InspectionRow!T to) {
     return to.below(from) ? RowStep.equal : RowStep.grow;
 }
 
+// A decision on one normalized reading is piecewise constant. Include
+// singletons as well as the open intervals. Revisit the partition if
+// evaluation exposes a previously hidden comparison.
+struct ReadingPartition {
+    private Rational[] cuts;
+
+    void include(Rational cut) {
+        if(cut<=Rational(0) || cut>=Rational(1)) return;
+        foreach(x;cuts) if(x==cut) return;
+        cuts~=cut;
+    }
+
+    Rational[] probes() {
+        import std.algorithm : sort;
+        cuts.sort;
+        Rational[] samples=[Rational(0)];
+        foreach(x;cuts ~ Rational(1)) {
+            samples~=(x+samples[$-1])/Rational(2);
+            samples~=x;
+        }
+        return samples;
+    }
+}
+
+// Only actual fixed rows belong here. A least element must be below
+// *every* solution, independent of the order in which they were found.
+size_t leastRow(T)(InspectionRow!T[] rows) {
+    outer: foreach(i,x;rows) {
+        foreach(y;rows) if(!x.below(y)) continue outer;
+        return i;
+    }
+    return size_t.max;
+}
+
 enum InspectionKind { unknown, impossible, incomparable, initial, second }
 
 // A lower test reports no error and an upper test reports a positive
@@ -120,4 +155,17 @@ unittest {
     auto other=Row.choose(third,fail,Row.point(Row.Atom(8)));
     assert(inspectRows(hi,other)==InspectionKind.unknown);
     assert(Row.choose(third,yes,yes).entries.length==1);
+}
+
+unittest {
+    ReadingPartition cuts;
+    cuts.include(Rational(1)/Rational(4));
+    cuts.include(Rational(1)/Rational(4));
+    cuts.include(Rational(2));
+    auto p=cuts.probes();
+    assert(p.length==5 && p[1]==Rational(1)/Rational(8) && p[3]==Rational(5)/Rational(8));
+    alias Row=InspectionRow!int;
+    auto x=Row.point(Row.Atom(0,false,1)), y=Row.point(Row.Atom(0,false,2));
+    assert(leastRow([x,y])==size_t.max);
+    assert(leastRow([x,x,Row.init,y])==2);
 }

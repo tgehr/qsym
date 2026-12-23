@@ -9339,7 +9339,106 @@ final class Bindings{
 		if(v!=BoundTerm.init) return v;
 		v=semicircleMass(t,solution,proof,cert);
 		if(v!=BoundTerm.init) return v;
-		return cappedMass(t,solution,proof,cert);
+		v=cappedMass(t,solution,proof,cert);
+		if(v!=BoundTerm.init) return v;
+		return momentMass(t,solution,proof,cert);
+	}
+	// Integrate c·x^q·exp(b·x^p) on a ray and c·x^q·(1-x)^r on
+	// the open unit interval. The same recognition is used for
+	// normalizing constants and moments, independently of the sampler.
+	private BoundTerm momentMass(BoundTerm t,out IntegralSolution solution,out string proof,SourceCertificates cert=null){
+		import qsym.gammasource : MomentSource;
+		import qsym.orbit : Reader;
+		auto n=node(t);
+		if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
+		IntervalData d; AxisBounds bounds;
+		if(!intervalMask(solution.from[0],d,bounds)||d.below||bounds.around!=uint.max||d.unit!=uint.max||
+			(!d.half&&(!d.strictLower||!d.strictUpper))) return BoundTerm.init;
+		Rational l,u;
+		if(!literalFactor(bounds.lower,l)||!l.zero||(!d.half&&(!literalFactor(bounds.upper,u)||!u.one))) return BoundTerm.init;
+		auto m=MomentSource(Reader(arena,this),d.strictLower,!d.half);
+		if(!m.read(d.value)) return BoundTerm.init;
+		alias Kind=MomentSource.Kind;
+		foreach(f;m.factors) if(f.kind==Kind.right){
+			Rational[] poly;
+			if(!axisPolynomial(f.base,poly,0,true)||poly.length!=2||!poly[0].one||poly[1]!=Rational(-1)) return BoundTerm.init;
+		}
+		enum ns="Distribution.StepSource.Moments.";
+		auto ctx=context(t),z=arena.real_(0),one=Rational(1),half=one/Rational(2);
+		BoundTerm val(Rational v){return scalar(ctx,arena.real_(v));}
+		BoundTerm mul(BoundTerm x,BoundTerm y){return primitive(arena.mul(z,z,true),[x,y]);}
+		string flag(bool b){return b?"true ":"false ";}
+		string q(Rational v){return cert.q(v)~" ";}
+		string literal(BoundTerm x,Rational v){return cert.closedProof(x,v)~" ";}
+		string closed(uint id,Rational v){return literal(dropIndex(at(id)),v);}
+		auto unit=val(one);
+		BoundTerm[] scales;
+		string[] parts;
+		foreach(f;m.factors){
+			BoundTerm c=unit; string part;
+			if(f.kind==Kind.product){
+				c=mul(scales[f.left],scales[f.right]);
+				if(cert !is null) part="product "~parts[f.left]~parts[f.right];
+			}else if(f.kind==Kind.constant){
+				c=dropIndex(at(f.id));
+				if(cert !is null) part="constant "~flag(d.strictLower)~flag(!d.half)~q(m.p)~cert.outside(f.id);
+			}else if(cert !is null){
+				string power;
+				auto s=flag(d.strictLower);
+				final switch(f.power){
+					case MomentSource.Factor.Power.axis: power="axis "~s; break;
+					case MomentSource.Factor.Power.natural: power="natural "~s~f.exponent.toString; break;
+					case MomentSource.Factor.Power.root: power="root "~s; break;
+					case MomentSource.Factor.Power.real_: power="real "~s~q(f.exponent)~"rfl "~closed(f.literal,f.exponent); break;
+				}
+				power="("~ns~power~") ";
+				if(f.inverse) power="("~ns~"inverse "~power~") ";
+				if(f.kind==Kind.decay) part="decay "~power~q(f.coefficient)~flag(f.swap)~closed(f.id,f.coefficient);
+				else if(f.kind==Kind.left) part="left "~flag(!d.half)~q(m.p)~power;
+				else part="right "~s~q(m.p)~power~cert.piece(f.base,cert.everywhere,"",Rational(0)).proof~" rfl ";
+				part~=literal(unit,one);
+			}
+			scales~=c;
+			if(cert !is null) parts~="("~ns~part~") ";
+		}
+		BoundTerm gamma(Rational a,out string h){
+			BoundTerm result;
+			if(a.one){
+				result=unit;
+				if(cert !is null) h="one "~literal(result,one);
+			}else if(a==half){
+				result=primitive(arena.call(Builtin.sqrtR,[z]),[scalar(ctx,arena.call(Builtin.pi,[]))]);
+				if(cert !is null) h="half";
+			}else if(a>one&&a<=Rational(32)){
+				auto prev=val(a-one); string inner;
+				result=mul(prev,gamma(a-one,inner));
+				if(cert !is null) h="shift "~inner~literal(prev,a-one)~"rfl";
+			}else{
+				auto arg=val(a);
+				result=primitive(arena.call(Builtin.gammaR,[z]),[arg]);
+				if(cert !is null) h="explicit "~q(a)~"rfl "~literal(arg,a);
+			}
+			if(cert !is null) h="("~ns~h~") ";
+			return result;
+		}
+		BoundTerm value;
+		if(d.half){
+			auto a=(m.q+one)/m.p,rate=val(-m.rate),exponent=val(-a),factor=val(one/m.p);
+			auto power=primitive(arena.call(Builtin.powerR,[z,z]),[rate,exponent]);
+			string h;
+			value=mul(mul(power,factor),gamma(a,h));
+			if(cert !is null) proof=ns~"ray "~flag(d.strictLower)~q(m.p)~q(m.q)~q(m.rate)~parts[$-1]~"rfl "~h~
+				closed(bounds.lower,l)~literal(rate,-m.rate)~literal(exponent,-a)~literal(factor,one/m.p)~"rfl";
+		}else{
+			string x,y,w;
+			auto a=m.q+one,b=m.r+one;
+			value=mul(mul(gamma(a,x),gamma(b,y)),primitive(arena.inv(z),[gamma(a+b,w)]));
+			if(cert !is null) proof=ns~"unit "~flag(d.swap)~flag(d.nested)~q(m.q)~q(m.r)~parts[$-1]~"rfl "~x~y~w~
+				closed(bounds.lower,l)~closed(bounds.upper,u)~"rfl";
+		}
+		auto answer=mul(scales[$-1],value);
+		solution.kernel=t.id; solution.output=answer.id; solution.piecewise=true;
+		return answer;
 	}
 	// Integral of a capped square root. A cut at a² chooses between
 	// c·sqrt(R-x²) and the constant c·a. R may itself be partial and

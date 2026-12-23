@@ -12,6 +12,7 @@ import QSym.DistributionSumFibre
 import QSym.DistributionCounting
 import QSym.DistributionPolynomialGrid
 import QSym.DistributionInterval
+import QSym.GammaIntegral
 import QSym.DistributionGaussian
 import QSym.DistributionCauchy
 import QSym.QuadraticKernel
