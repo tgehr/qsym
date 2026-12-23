@@ -4953,23 +4953,40 @@ final class Bindings{
 		bool exact=sort!=Sort.real_;
 		enum realTest="GeometricMoments.NatTest.",exactTest="GeometricMoments.ExactTest.";
 		string scalarKind=sort==Sort.natural?".natural":sort==Sort.integer?".integer":".rational";
-		if(n.op==BoundOp.scalar){
-			auto t=arena.at(n.data);
+		// Match the affine reader's projections. tensorEval requires the entire
+		// literal to be defined, including the entries that are discarded.
+		uint scalar=id;
+		if(n.op==BoundOp.first||n.op==BoundOp.get){
+			bool product;
+			auto entry=tensorEval(at(id),product);
+			if(entry==BoundTerm.init||nodes[entry.id].op!=BoundOp.scalar) return false;
+			scalar=entry.id;
+		}
+		if(nodes[scalar].op==BoundOp.scalar){
+			auto t=arena.at(nodes[scalar].data);
 			Rational slope,c;
 			if(exact){
-				if(!arena.isNumber(t)) return false;
-				c=arena.number(t).re;
+				Number x;
+				if(!literalNumber(t,x)) return false;
+				c=x.re;
 			}else if(!integralAffine(arena,t,Term.init,slope,c)) return false;
 			if(c.words>128) return false;
 			result.coefficients=[c];
 			if(exporting){
 				auto q=SourceCertificates.q(c),name="n"~to!string(t.id);
+				auto value=!exact||sort==Sort.rational?q:
+					"("~to!string(c.numerator)~(sort==Sort.natural?" : ℕ)":" : ℤ)");
+				auto law=!exact?realTest~"constant":exactTest~
+					(sort==Sort.natural?"constantN":sort==Sort.integer?"constantZ":"constantQ");
+				auto proof=exact&&arena.isNumber(t)?"rfl":
+					"(Numeric.calculate_sound ξ "~name~" "~value~" rfl)";
+				auto term="("~name~".eval ξ)";
+				if(scalar!=id){
+					term="_";
+					proof="(Eq.trans "~tensorEvaluationProof(id,scalar,true)~" "~proof~")";
+				}
 				result.polynomial="(.constant "~q~")";
-				if(exact){
-					auto law=sort==Sort.natural?"constantN":sort==Sort.integer?"constantZ":"constantQ";
-					auto literal=sort==Sort.rational?q:"("~to!string(c.numerator)~(sort==Sort.natural?" : ℕ)":" : ℤ)");
-					result.proof="("~exactTest~law~" ("~name~".eval ξ) "~literal~" rfl)";
-				}else result.proof="("~realTest~"constant ("~name~".eval ξ) "~q~" (Numeric.calculate_sound ξ "~name~" "~q~" rfl))";
+				result.proof="("~law~" "~term~" "~value~" "~proof~")";
 			}
 			return true;
 		}
@@ -40271,7 +40288,7 @@ final class Bindings{
 			" "~ops~" "~tensorLiteral(element,0)~" "~zero~" "~m~" "~k~" "~n~" "~a.value~" "~b.value~" "~c.value~
 			ev(product.a)~ev(product.b)~ev(target)~" "~a.checked~" "~b.checked~" "~c.checked~" (of_decide_eq_true rfl))";
 	}
-	private string tensorEvaluationProof(uint from,uint target){
+	private string tensorEvaluationProof(uint from,uint target,bool closed=false){
 		uint[] leaves; Table!(uint,bool) seen;
 		void collect(uint id){
 			if(seen.get(id,false)) return; seen.set(id,true); auto n=nodes[id];
@@ -40292,10 +40309,21 @@ final class Bindings{
 			auto v="("~f~".value "~child.value~")";
 			return Total(v,"(show "~source~" = some "~v~" from Eq.trans (congrArg "~f~".apply "~child.proof~") (Tensor.apply_some "~f~" "~child.value~" True.intro))");
 		}
-		string[] values; foreach(id;leaves) values~="("~name(id)~".eval ξ ρ)";
+		// A closed projection under a summation binder cannot use the
+		// caller's ρ. Render its leaves directly in the scalar environment.
+		string leaf(uint id){
+			if(!closed) return "("~name(id)~".eval ξ ρ)";
+			auto n=nodes[id];
+			if(n.op==BoundOp.unit) return "(some ())";
+			if(n.op==BoundOp.vectorNil) return "(Tensor.nilValue : Option ("~leanType(type(at(id)))~" : Binding.Ty).denote)";
+			enforce(n.op==BoundOp.scalar);
+			return "(n"~to!string(n.data)~".eval ξ)";
+		}
+		string[] values; foreach(id;leaves) values~=leaf(id);
 		string value(uint id){
-			foreach(i,leaf;leaves) if(id==leaf) return values[i]; auto n=nodes[id];
-			if(n.a==uint.max) return "("~name(id)~".eval ξ ρ)";
+			foreach(i,k;leaves) if(id==k) return values[i]; auto n=nodes[id];
+			if(n.a==uint.max) return leaf(id);
+			if(n.op==BoundOp.first) return "(Option.map Prod.fst "~value(n.a)~")";
 			return "("~valueOperation(n)~" "~value(n.a)~(n.b==uint.max?"":" "~value(n.b))~(n.c==uint.max?"":" "~value(n.c))~")";
 		}
 		string prove(size_t i){
@@ -40303,6 +40331,10 @@ final class Bindings{
 			auto id=leaves[i],v=total(arena.at(nodes[id].data)); values[i]="w"~to!string(i);
 			auto predicate="(fun "~values[i]~" : Option ("~leanType(type(at(id)))~" : Binding.Ty).denote => "~value(from)~" = "~value(target)~")";
 			values[i]="(some "~v.value~")"; return "(Eq.mpr (congrArg "~predicate~" "~v.proof~") "~prove(i+1)~")";
+		}
+		if(closed){
+			auto statement=value(from)~" = "~value(target);
+			return "(show "~statement~" from "~prove(0)~")";
 		}
 		return ".ofEq (fun ξ ρ => "~prove(0)~")";
 	}
