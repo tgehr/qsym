@@ -51,10 +51,18 @@ package struct PrefixLoop {
         auto r = node(i).a, q = node(r).a;
         return builtin(r,Builtin.castQR) && builtin(q,Builtin.castZQ) && first(node(q).a,depth);
     }
-    bool atIndex(uint i, uint depth) {
-        auto nz = node(i).a, diff = node(nz).a;
+    // Test the same address difference on both sides of an overwrite.
+    // A miss is nonzero, also when the negations of the equality have
+    // cancelled. Track polarity independently of the mask payload.
+    bool atIndex(uint i, uint depth, bool hit = true) {
+        while (primitive(i,Op.not_)) {
+            hit = !hit;
+            i = node(i).a;
+        }
+        if (hit || !builtin(i,Builtin.nonzeroZ)) return false;
+        auto diff = node(i).a;
         auto d = node(diff), neg = node(d.b);
-        return primitive(i,Op.not_) && builtin(nz,Builtin.nonzeroZ) && builtin(diff,Builtin.addZ) &&
+        return builtin(diff,Builtin.addZ) &&
             builtin(d.a,Builtin.castNZ) && variable(node(d.a).a,0) && builtin(d.b,Builtin.mulZ) &&
             literal(neg.a,-1) && builtin(neg.b,Builtin.castNZ) && position(node(neg.b).a,depth);
     }
@@ -95,18 +103,18 @@ package struct PrefixLoop {
                 builtin(id,Builtin.addZ) || builtin(id,Builtin.addQ)) {
                 hit = select.a;
                 keep = select.b;
-                if (primitive(node(hit).a,Op.not_) && atIndex(node(node(hit).a).a,depth)) {
+                if ((primitive(hit,Op.mask) || primitive(hit,Op.and_)) && atIndex(node(hit).a,depth,false)) {
                     hit = select.b;
                     keep = select.a;
                 }
             }
-            auto other = node(keep), eq = node(other.a).a;
+            auto other = node(keep);
             if (!(primitive(keep,Op.mask) || primitive(keep,Op.and_)) ||
-                !primitive(other.a,Op.not_) || !atIndex(eq,depth)) return false;
-            if (hit == eq) stored.unit = true;
+                !atIndex(other.a,depth,false)) return false;
+            if (atIndex(hit,depth)) stored.unit = true;
             else if (hit != absent) {
                 auto update = node(hit);
-                if (!(primitive(hit,Op.mask) || primitive(hit,Op.and_)) || update.a != eq)
+                if (!(primitive(hit,Op.mask) || primitive(hit,Op.and_)) || !atIndex(update.a,depth))
                     return false;
                 stored.value = update.b;
             }

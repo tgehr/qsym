@@ -137,7 +137,7 @@ macro_rules
       · intro ys hy
         simp [row, Tensor.getValue, consSome, Tensor.pairValue, Tensor.nilValue, massValue,
           integrate, Binding.conditionalValue, Value.nonzero, Value.not, BinaryWalk.point_bind,
-          Functions.addN, Functions.subN, Functions.ltN, Function1.apply, Function2.apply,
+          Functions.addN, Functions.subN, Functions.ltN, Functions.leN, Function1.apply, Function2.apply,
           Binding.guardValue, Binding.definedValue]
         funext j
         fin_cases j
@@ -145,7 +145,7 @@ macro_rules
         funext i
         change ℕ at i
         by_cases h : i < xs.length
-        · simp [h, show i < xs.length + ys.length by omega, List.getElem?_append_left h,
+        · simp [h, not_le.mpr h, show i < xs.length + ys.length by omega, List.getElem?_append_left h,
             Value.and, or_false]
         · have hi : xs.length ≤ i := by omega
           by_cases e : i < xs.length + ys.length

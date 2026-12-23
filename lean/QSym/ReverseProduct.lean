@@ -112,9 +112,9 @@ macro "qsym_countdown_source_steps" : tactic =>
         rw [bindValue_assoc, bindValue_assoc], ?_⟩
       intro xs h
       simp [row, BinaryWalk.point_bind, Value.nonzero, massValue, integrate, Binding.conditionalValue,
-        Value.not, Functions.addN, Functions.subN, Functions.ltN, Functions.nonzeroN,
+        Value.not, Functions.addN, Functions.subN, Functions.ltN, Functions.leN, Functions.nonzeroN,
         Function1.apply, Function2.apply, Tensor.getValue, Tensor.pairValue, Tensor.consValue,
-        Tensor.nilValue, appendLookup, bind_addValue, bind_scaleValue]
+        Tensor.nilValue, appendLookup, appendReduced, bind_addValue, bind_scaleValue]
       try rfl
   ))
 

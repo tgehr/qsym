@@ -677,6 +677,12 @@ package final class Engine{
 		Proof principal(Term x,bool scaled=false){
 			auto n=a.view(x);
 			auto q=d.refl(x,ctx);
+			// A lone reciprocal root has no other radical to collect.
+			// Keep the divisor visible to the field and integral rules.
+			if(terms==1&&n.op==Op.inv){
+				auto u=a.view(a.at(n.a));
+				if(u.op==Op.builtin&&u.value==Builtin.sqrtR) return q;
+			}
 			if(n.op==Op.mul||n.op==Op.inv){
 				Proof p;
 				if(!instanceProof(instantiate(a,Law.real_principal_root,[x]),ctx,p)) return q;

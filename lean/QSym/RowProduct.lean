@@ -57,6 +57,26 @@ theorem appendLookup (xs : List Bool) (v : Bool) (x : ℕ) :
   · have ge : (xs ++ [v]).length ≤ x := by simp; omega
     simp [show ¬x < xs.length+1 by omega, List.getElem?_eq_none ge]
 
+/-- The order-normalized variant when the conjunction has discharged
+the domain guard on the old lookup. -/
+theorem appendReduced (xs : List Bool) (v : Bool) (x : ℕ) :
+    (if x < xs.length + 1 then
+      Value.or (Value.and (some (decide (x < xs.length))) xs[x]?)
+        (Value.and (some (decide (xs.length ≤ x)))
+          (if
+              ((if xs.length ≤ x then some (x - xs.length) else none).bind fun a =>
+                  some (decide (a = 0))) =
+                some true then
+            (if xs.length ≤ x then some (x - xs.length) else none).bind fun a =>
+              if h : a = 0 then some (Fin.cases (motive := fun _ : Fin 1 => Bool) v Fin.elim0 ⟨a, by omega⟩) else none
+          else none))
+    else none) = (xs ++ [v])[x]? := by
+  rw [← appendLookup]
+  by_cases h : x < xs.length
+  · simp [h, not_le.mpr h]
+  · simp [h, not_lt.mp h, Value.and]
+
+#qsym_check_axioms appendReduced
 #qsym_check_axioms appendLookup
 #qsym_check_axioms fieldAt
 
@@ -82,7 +102,7 @@ macro "qsym_loop_transition" : tactic => `(tactic| (
   norm_num [state, row, Tensor.getValue, consSome, Tensor.pairValue, Tensor.nilValue,
     Functions.addN, Functions.addZ, Functions.castNZ, Functions.mulZ, Functions.ltZ,
     Functions.nonzeroZ, Function1.apply, Function2.apply, Value.not, Binding.conditionalValue,
-    h, Value.add, Value.mul, Functions.subN, Functions.ltN, Functions.nonzeroN, appendLookup] <;>
+    h, Value.add, Value.mul, Functions.subN, Functions.ltN, Functions.leN, Functions.nonzeroN, appendLookup, appendReduced] <;>
     first
     | rfl
     | intro hn

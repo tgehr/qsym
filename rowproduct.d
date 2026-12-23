@@ -49,6 +49,12 @@ private struct Product {
         auto n = node(i);
         return builtin(i,Builtin.addN) && rowAt(inside(n.a,BoundOp.first),depth) && literal(n.b,a.natural_(1));
     }
+    // A short-circuit conjunction already establishes its first test on
+    // the second operand. Its explicit guard may have been discharged.
+    uint selected(uint arm) {
+        auto branch = node(arm), body = node(branch.b);
+        return body.op == BoundOp.guard && body.a == branch.a ? body.b : branch.b;
+    }
     bool append(uint i, bool bit) {
         uint size, lookup;
         if (!pair(i,size,lookup) || !nextLength(size,0)) return false;
@@ -60,8 +66,8 @@ private struct Product {
         if (!primitive(sum.a,Op.and_) || !primitive(sum.b,Op.and_) || !builtin(left.a,Builtin.ltN) ||
             test.a != bound.a || !rowAt(xs,1) || !negation(right.a,left.a))
             return false;
-        auto old = node(left.b), read = node(old.b);
-        if (old.op != BoundOp.guard || old.a != left.a || read.op != BoundOp.apply ||
+        auto read = node(selected(sum.a));
+        if (read.op != BoundOp.apply ||
             !getSecond(read.a,xs) || read.b != test.a) return false;
         auto fresh = node(right.b), nz = node(fresh.a).a, sub = node(nz).a;
         if (fresh.op != BoundOp.guard || !primitive(fresh.a,Op.not_) || !builtin(nz,Builtin.nonzeroN) ||
@@ -272,18 +278,22 @@ private struct Product {
         auto xs = inside(total.a,BoundOp.first), ys = inside(total.b,BoundOp.first);
         if (!variable(xs,3) || !variable(ys,1) || !primitive(check.b,Op.or_)) return false;
         auto split = node(check.b), first = node(split.a), second = node(split.b);
-        auto test = node(first.a), old = node(first.b), next = node(second.b);
+        auto test = node(first.a), next = node(second.b);
         if (!primitive(split.a,Op.and_) || !primitive(split.b,Op.and_) ||
             !builtin(first.a,Builtin.ltN) || test.a != bound.a || test.b != total.a ||
-            !negation(second.a,first.a) ||
-            old.op != BoundOp.guard || old.a != first.a || next.op != BoundOp.guard ||
-            !primitive(next.a,Op.and_)) return false;
-        auto l = node(old.b), r = node(next.b), guard = node(next.a);
+            !negation(second.a,first.a) || next.op != BoundOp.guard) return false;
+        auto l = node(selected(split.a)), r = node(next.b);
         if (l.op != BoundOp.apply || !getSecond(l.a,xs) || l.b != bound.a ||
             r.op != BoundOp.apply || !getSecond(r.a,ys) || !builtin(r.b,Builtin.subN) ||
             node(r.b).a != bound.a || node(r.b).b != total.a) return false;
-        return inside(guard.a,BoundOp.defined) == r.b && builtin(guard.b,Builtin.ltN) &&
-            node(guard.b).a == r.b && node(guard.b).b == total.b;
+        // On the complement of i < xs.length, i sub xs.length is defined.
+        // Its own domain guard may have disappeared, but the upper bound
+        // for the right lookup must still hold at that very offset.
+        uint checkRight = next.a;
+        if (primitive(checkRight,Op.and_) && inside(node(checkRight).a,BoundOp.defined) == r.b)
+            checkRight = node(checkRight).b;
+        return builtin(checkRight,Builtin.ltN) && node(checkRight).a == r.b &&
+            node(checkRight).b == total.b;
     }
 
     bool source(uint call, uint depth = 0) {

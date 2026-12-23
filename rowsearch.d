@@ -60,13 +60,22 @@ package struct RowSearch {
             auto membership = node(guard).op == BoundOp.holds ? node(guard).a : guard;
             if (node(membership).op != BoundOp.member) return false;
             auto access = inside(node(membership).a,BoundOp.domain);
-            auto offset = node(membership).b, pos = floor(node(offset).a);
+            auto offset = node(membership).b;
             if (node(access).op != BoundOp.get || inside(node(access).a,BoundOp.rest) != row ||
                 !literal(node(access).b,a.natural_(0))) return false;
             if (single) {
                 if (!literal(offset,a.natural_(j))) return false;
-            } else if (!builtin(offset,Builtin.addN) || !builtin(pos,Builtin.castNZ) || node(pos).a != base ||
-                !literal(node(offset).b,a.natural_(j))) return false;
+            } else {
+                // A zero displacement may disappear during normalization.
+                // Keep checking the common base and every nonzero offset.
+                auto start = offset;
+                if (builtin(offset,Builtin.addN)) {
+                    if (!literal(node(offset).b,a.natural_(j))) return false;
+                    start = node(offset).a;
+                } else if (j != 0) return false;
+                auto pos = floor(start);
+                if (!builtin(pos,Builtin.castNZ) || node(pos).a != base) return false;
+            }
             domains ~= membership;
         }
         if (condition != absent) return false;

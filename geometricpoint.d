@@ -246,6 +246,10 @@ private struct Series {
                 return true;
             }
             if (test.id == r.a || test == (negative ? a.lt(one,p) : a.le(p,one))) return true;
+            // In the retained parameter interval the geometric rate is
+            // strictly positive. A guard can retain just the pole test
+            // when the surrounding comparisons have been simplified.
+            if (test == (negative ? a.not_(a.nonzero(p)) : a.nonzero(p))) return true;
             auto t = a.view(test);
             if (t.op == r.op)
                 return implied(a.at(t.a),negative,depth+1) && implied(a.at(t.b),negative,depth+1);

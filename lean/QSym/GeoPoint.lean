@@ -229,6 +229,7 @@ macro "qsym_geo_point " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| 
       have hnp := not_le.mpr hp
       have hnu := not_lt.mpr hu
       have hn := hp.ne'
+      have hnz : Value.nonzero (some $p) = some true := by simp [Value.nonzero, hn]
       simp (config := {maxSteps := 100000}) [*, Value.mask, Value.inv,
         Value.mul, Value.add, diracValue, Binding.guardValue, ← sub_eq_add_neg]
       first
