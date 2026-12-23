@@ -17,7 +17,7 @@ private enum ns = "Distribution.Gaussian.Radius.";
 // Coefficients in the independent, centered input coordinates. An image
 // applies to the entire expression, so square, multiply and add can be
 // distributed between the draws and the final projection in any order.
-private struct Form {
+package struct Form {
     Q constant;
     Q[3] linear;
     Q[3][3] matrix; // symmetric, so each mixed coefficient is split in half
@@ -71,7 +71,7 @@ private struct Form {
     }
 }
 
-private bool polynomial(ref Reader r, uint id, Form[] inputs, out Form p, out string term, uint depth = 0) {
+package bool polynomial(ref Reader r, uint id, Form[] inputs, out Form p, out string term, uint depth = 0) {
     if (!r.budget || depth > 24) return false;
     --r.budget;
     auto n = r.node(id);

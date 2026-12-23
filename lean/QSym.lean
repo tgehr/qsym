@@ -100,6 +100,12 @@ import QSym.GeometricLaw
 import QSym.GaussianConvolution
 import QSym.MixedConvolution
 import QSym.MixedSection
+import QSym.PairTransport
+import QSym.NormalProduct
+import QSym.UniformScale
+import QSym.LogConvolution
+import QSym.SlidingLog
+import QSym.ConditionalVariance
 import QSym.SmoothConvolution
 import QSym.BoundedImage
 import QSym.GaussianAffine

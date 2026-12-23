@@ -242,12 +242,14 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         if (unnormalized && !checked) output = "Distribution.scaleValue (some (" ~ law.mass ~ ")) " ~ output;
         code ~= "\nnoncomputable def displayed" ~ args ~ " :=\n  " ~ output ~ "\n";
     }
+    bool jointMarked = report.relation == "JointFactors.Marked" ||
+        report.relation == "ConditionalVariance.Marked";
     auto rawPoint = report.support !is null && report.support.evidence !is null;
     if (rawPoint)
         code ~= endpointFor("RetainedMass",report.support.evidence.output) ~
             "\nnoncomputable def displayed" ~ args ~ " : Option (Distribution.D ℝ) :=\n  " ~
             "Distribution.scaleValue ((RetainedMass.answer γ).evalDirect ξ ρ) (" ~ law.literal ~ ")\n";
-    else if (report.relation == "JointDensity" || report.relation == "JointFactors.Marked" ||
+    else if (report.relation == "JointDensity" || jointMarked ||
              report.relation == "JointRegionConditional" ||
              report.relation == "JointRegionDensity 1")
         code ~= "\nnoncomputable def displayed : (" ~ law.leanType ~ ") → ℝ :=\n  " ~ law.literal ~ "\n";
@@ -543,6 +545,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     }
     if (report.relation == "JointRegionConditional" || report.relation == "Projected.Conditional")
         linear ~= "  refine ⟨(" ~ r.evidence.toString ~ " : ℝ), by norm_num, ?_, ?_⟩\n  · qsym_stat " ~ evidence ~ "\n";
+    if (report.relation == "ConditionalVariance.Marked")
+        linear ~= "  refine ⟨?_, ?_, ?_⟩\n  · qsym_stat " ~ evidence ~
+            "\n  · rw [show 1 - (" ~ law.error ~ " : ℝ) = (" ~ r.surviving.toString ~ ") by norm_num]\n" ~
+            "    qsym_stat " ~ surviving ~ "\n";
     string constantProof;
     if (constant !is null) {
         auto massProof = replay("SourceMass",constant.evidence);
@@ -789,7 +795,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                   linear ~ "  " ~ report.tactic ~ "\n";
         } else {
             auto shown=rawPoint?"(displayed γ ξ ρ)":report.symbolicLaw?"(displayed ξ)":"displayed";
-            auto outLaw=report.relation == "JointFactors.Marked" ? shown ~ " errorProbability" :
+            auto outLaw=jointMarked ? shown ~ " errorProbability" :
                 checked && !report.leanError.length ?"(Distribution.withFailure " ~ shown ~ " errorProbability)":shown;
             code~="Distribution." ~ report.relation ~ " " ~ input.run ~ " " ~ outLaw ~ " := by\n" ~
                   start ~ " displayed" ~ (checked?" errorProbability":"") ~

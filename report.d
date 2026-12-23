@@ -392,6 +392,12 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.mixedsection : mixedSection;
         auto sections = mixedSection(a,result,normalize);
         if (sections.available) return sections;
+        import qsym.logconvolution : logConvolution;
+        auto logged = logConvolution(a,result,normalize);
+        if (logged.available) return logged;
+        import qsym.quadraticproduct : quadraticProduct;
+        auto productLaw = quadraticProduct(a,result,normalize);
+        if (productLaw.available) return productLaw;
         import qsym.gaussianchain : gaussianChain;
         if (normalize) {
             auto chain = gaussianChain(a,result,axis);
@@ -554,6 +560,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         }
     }
     auto r = statistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw,mean && !errorOnly);
+    if (r !is null && markers && !mean && !errorOnly && !report.available) {
+        import qsym.conditionalvariance : conditionalVariance;
+        auto joint = conditionalVariance(a,result,axis,r);
+        if (joint.available) return joint;
+    }
     if (r is null && booleanLaw && normalize)
         r = statistics(a,result,markers,false,normalize);
     if (r is null && !errorOnly && markers && syntax !is null && (mean || booleanLaw)) {
@@ -1581,6 +1592,9 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
     }
     auto image = imageDensity(a,result,true);
     if (image.available) return image;
+    import qsym.slidinglog : slidingLog;
+    auto slid = slidingLog(a,result);
+    if (slid.available) return slid;
     import qsym.reciprocalquadratic : reciprocalQuadratic;
     auto reciprocal = reciprocalQuadratic(a,result);
     if (reciprocal.available) return reciprocal;
@@ -2285,6 +2299,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.imagedensity : imageDensity;
             auto image = imageDensity(a,result,true);
             if (image.available) return image;
+            import qsym.slidinglog : slidingLog;
+            auto slid = slidingLog(a,result);
+            if (slid.available) return slid;
             import qsym.reciprocalquadratic : reciprocalQuadratic;
             auto reciprocal = reciprocalQuadratic(a,result);
             if (reciprocal.available) return reciprocal;
