@@ -77,8 +77,31 @@ def scaled (w : ℝ → Arg ℝ) (a : Rows α p)
 
 def scale (w : ℝ → Arg ℝ) (a : Rows α p) := scaled (q := false) w a nofun
 
-def zeroScale {w : Option ℝ} (h : w = some 0) (a : Rows α p) :=
-  scaled (q := true) (fun _ => known h) a (fun _ _ => h)
+/-- A vanishing factor may depend on the draw. Multiplication still
+requires the other operand to be defined at that very point. -/
+structure Vanishing where
+  eval : Option ℝ
+  proof : eval = some 0
+
+def identically {w : Option ℝ} (h : w = some 0) : Vanishing := ⟨w,h⟩
+
+def mulLeft (a : Vanishing) (b : Arg ℝ) : Vanishing where
+  eval := Value.mul a.eval b.eval
+  proof := by
+    obtain ⟨_,hb⟩ := b.total
+    exact (Known.mul a.proof hb).trans (congrArg some (zero_mul _))
+
+def mulRight (a : Arg ℝ) (b : Vanishing) : Vanishing where
+  eval := Value.mul a.eval b.eval
+  proof := by
+    obtain ⟨_,ha⟩ := a.total
+    exact (Known.mul ha b.proof).trans (congrArg some (mul_zero _))
+
+def addZero (a b : Vanishing) : Vanishing :=
+  ⟨_, (Known.add a.proof b.proof).trans (congrArg some (add_zero _))⟩
+
+def zeroScale (f : ℝ → Vanishing) (a : Rows α p) :=
+  scaled (q := true) (fun x => known (f x).proof) a (fun _ x => (f x).proof)
 
 def select (e : ℝ → Option ℝ) (c : ℝ) (h : ∀ x, e x = some (x + c))
     (a : Rows α p) : Rows α true where
@@ -169,11 +192,9 @@ def weight (f : ℝ → Arg ℝ) (a : Density p) : Density p where
     obtain ⟨u,g⟩ := (f x).total
     exact (Known.mul (a.vanish h x) g).trans (congrArg some (zero_mul _))
 
-def zeroWeight {w : Option ℝ} (h : w = some 0) (a : Density p) : Density true where
-  w x := product (a.w x) (known h)
-  vanish _ x := by
-    obtain ⟨u,g⟩ := (a.w x).total
-    exact (Known.mul g h).trans (congrArg some (mul_zero _))
+def zeroWeight (f : ℝ → Vanishing) (a : Density p) : Density true where
+  w x := product (a.w x) (known (f x).proof)
+  vanish _ x := (mulRight (a.w x) (f x)).proof
 
 def draw (a : Density p) (k : Rows α q) (h : (q || p) = true) : Null α where
   value := bindValue a.value (some k.value)

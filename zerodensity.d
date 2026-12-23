@@ -277,12 +277,29 @@ package string nullPruning(Arena a, FunctionResult result) {
         }
     }
     string known(uint id) { return "(" ~ ns ~ "known " ~ value(id) ~ ")"; }
-    string factor(string op, uint id, string rest) {
+    // Mirror the vanishing part of weight(). A product needs one zero
+    // witness and a defined operand, a sum needs two zero witnesses.
+    string vanishing(uint id) {
+        visit();
         auto n = b.node(b.at(id));
         Number q;
         if (n.op == BoundOp.scalar && b.literalNumber(a.at(n.data),q) && q.zero)
-            return "(" ~ ns ~ (op == "weight" ? "zeroWeight " : "zeroScale ") ~ value(id) ~ " " ~ rest ~ ")";
-        return "(" ~ ns ~ op ~ " (fun " ~ variable(0) ~ " => " ~ known(id) ~ ") " ~ rest ~ ")";
+            return "(" ~ ns ~ "identically " ~ value(id) ~ ")";
+        if (n.op != BoundOp.primitive) return null;
+        auto op = a.view(a.at(n.data)).op;
+        if (op != Op.mul && op != Op.add) return null;
+        auto l = vanishing(n.a);
+        if (op == Op.mul && l.length) return "(" ~ ns ~ "mulLeft " ~ l ~ " " ~ known(n.b) ~ ")";
+        auto r = vanishing(n.b);
+        if (!r.length) return null;
+        if (op == Op.mul) return "(" ~ ns ~ "mulRight " ~ known(n.a) ~ " " ~ r ~ ")";
+        return l.length ? "(" ~ ns ~ "addZero " ~ l ~ " " ~ r ~ ")" : null;
+    }
+    string factor(string op, uint id, string rest) {
+        auto proof = vanishing(id);
+        if (proof.length) op = op == "weight" ? "zeroWeight" : "zeroScale";
+        else proof = known(id);
+        return "(" ~ ns ~ op ~ " (fun " ~ variable(0) ~ " => " ~ proof ~ ") " ~ rest ~ ")";
     }
     string density(uint id) {
         visit();
