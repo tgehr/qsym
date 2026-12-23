@@ -32581,7 +32581,7 @@ final class Bindings{
 		// draw and given second moments, where the kernel of each composition
 		// that draws from a call has masses that do not depend on its point,
 		// moments affine in it and second moments quadratic in it.
-		Result fixedMomentAt(BoundTerm t,uint depth,bool second=false){
+		Result fixedMomentAt(BoundTerm t,uint depth,bool second=false,bool expandedRows=false) @safe{
 			auto miss=Result(uint.max,uint.max);
 			try{
 				auto n=node(t); if(n.op!=BoundOp.distributionMass) return miss;
@@ -32825,10 +32825,31 @@ final class Bindings{
 				BoundTerm written; uint e,g; uint[] tests; uint forms=second?6:multiplied?2:4;
 				// A trial that misses, and the forward search before the trials.
 				bool missedTrial; auto beforeTrials=forwardSearch;
+				// A finite draw may leave a difference of naturals as a guard on
+				// a weight, or fold a reciprocal into its rational argument before
+				// the polynomial in the moments is collected. Retry the rows with
+				// the bounds visible and the embeddings expanded together. Keep
+				// this reading separate from trials made under the ordinary rules.
+				Result expandedReading() @safe{
+					if(!picks||second||expandedRows||expandedEmbeddings) return miss;
+					import std.algorithm.mutation:swap;
+					Table!(uint,uint) trials;
+					Table!(uint,Result) cache;
+					Table!(uint,bool) openings;
+					swap(forwardTrials,trials); swap(memo,cache); swap(opened,openings);
+					auto remaining=forwardSearch; forwardSearch=beforeTrials;
+					++presentDifferences; ++expandedEmbeddings;
+					scope(exit){
+						--expandedEmbeddings; --presentDifferences;
+						swap(opened,openings); swap(memo,cache); swap(forwardTrials,trials);
+						if(forwardSearch>remaining) forwardSearch=remaining;
+					}
+					return fixedMomentAt(t,depth,false,true);
+				}
 				{
 					++massRows; scope(exit) --massRows;
 					e=tryForward(start);
-					if(e==uint.max||nodes[e].op!=BoundOp.lambda||nodes[nodes[e].a].op!=BoundOp.lambda||!distributionFree(e)) return miss;
+					if(e==uint.max||nodes[e].op!=BoundOp.lambda||nodes[nodes[e].a].op!=BoundOp.lambda||!distributionFree(e)) return expandedReading();
 					beforeTrials=forwardSearch;
 					trials: foreach(k;kernels) foreach(form;0..forms){
 						auto trial=kernelTrial(k,form);
@@ -32996,7 +33017,7 @@ final class Bindings{
 					// Also with a natural less a literal read as its base less the
 					// literal, where the plain reading leaves products of moments that
 					// the cost cancels, as n-1 written as (n sub 1) beside n does.
-					foreach(derive;[false,true]){
+					foreach(derive;expandedRows?[true,false]:[false,true]){
 					if(found) break;
 					// The tests of the guards are those of the reading taken.
 					guardTests=null; guardHolds=null;
@@ -33062,7 +33083,7 @@ final class Bindings{
 					}
 					}
 				}
-				if(!found) return miss;
+				if(!found) return expandedReading();
 				if(solved==uint.max||containsFixed(solved)) return miss;
 				uint[] reading;
 				{
