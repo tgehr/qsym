@@ -537,6 +537,23 @@ package final class Engine{
 		if(!match(a,law,-1,t,bindings)){ failedMatches.set(pattern,true); return false; }
 		return complete(law,bindings,ctx,result);
 	}
+	// `p∨x≠0`: where the second fails `x` is zero, and that may decide the
+	// first, `-1≤a∧a≤1∨a≠1`. Such is the condition for a cover by two
+	// conjunctions, `-1≤a∧a≤1∨a≠-1∧a≠1`, one conjunct after the other. The
+	// other side is simplified there, as the equation is only used so.
+	private bool provedAtZero(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(n.op!=Op.or_) return false;
+		bool atZero(Term whole,out Proof p){
+			auto v=a.view(whole),first=a.at(v.a); if(a.view(first).op!=Op.nonzero) return false;
+			auto q=go(a.at(v.b),enter(ctx,first,false)),truth=a.boolean(true); Proof done;
+			if(q.after!=truth||!instanceProof(instantiate(a,Law.bool_or_right_true,[first]),ctx,done)) return false;
+			p=d.trans(d.scoped(whole,q,ctx),done,ctx); return true;
+		}
+		if(atZero(t,result)) return true;
+		auto left=a.at(n.a),right=a.at(n.b); Proof swap,p;
+		if(a.view(right).op!=Op.nonzero||!instanceProof(instantiate(a,Law.bool_or_swap,[left,right]),ctx,swap)||!atZero(swap.after,p)) return false;
+		result=d.trans(swap,p,ctx); return true;
+	}
 	private bool prove(Term t,uint ctx,out Proof result){
 		budget.spend();
 		auto k=key(t,ctx);
@@ -565,7 +582,7 @@ package final class Engine{
 		foreach(law;inferences(a.view(t))) if(attempt(law,t,ctx,result)){
 			remember(truths,k,result); return true;
 		}
-		if(naturalGrowth(t,ctx,result)||productBound(t,ctx,result)){ remember(truths,k,result); return true; }
+		if(naturalGrowth(t,ctx,result)||productBound(t,ctx,result)||provedAtZero(t,ctx,result)){ remember(truths,k,result); return true; }
 		if(powerBetween(t,ctx,result)&&result.after==a.boolean(true)){ remember(truths,k,result); return true; }
 		if(naturalOrder(t,ctx,result)||(knownDiscrete(t,ctx,result)||literalBound(t,ctx,result))&&result.after==a.boolean(true)){ remember(truths,k,result); return true; }
 		auto p=go(t,ctx,true);

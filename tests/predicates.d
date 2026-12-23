@@ -50,7 +50,12 @@ Example[] examples(){
 		Example("IrrationalRoots","x^2=2","x=-sqrt(2)∨x=sqrt(2)"),
 		Example("Multivariate","x*y=1","x*y=1"),
 		Example("PartialDisjunction","[x=0∨log(-1)=0]*[x≠0]","[x=0∨log(-1)=0]*[x≠0]"),
-		Example("GuardedInverse","[x^2=1]*[x<1]/(x+1)","[x=-1]/0")
+		Example("GuardedInverse","[x^2=1]*[x<1]/(x+1)","[x=-1]/0"),
+		Example("CoverOfPoints","-1≤x∧x≤1∨x≠-1∧x≠1","true"),
+		Example("CoverOfPointsWithin","-1≤x∧x≤1∨(-sqrt(2)≤x∧x≤sqrt(2)∨x≠-1∧x≠1)","true"),
+		Example("CoverOfPoint","x≤y∨(y≤2∧x≠y)","x≤y∨y≤2"),
+		Example("CoverOfOnePoint","-1≤x∧x≤1∨x≠-1∧x≠2","x≠2"),
+		Example("CoverOfNoPoint","-1<x∧x<1∨x≠-1∧x≠1","x≠-1∧x≠1")
 	];
 }
 private Syntax syntax(){ Syntax s; s.declare("x:ℝ,y:ℝ,z:ℂ,p:𝔹"); return s; }
