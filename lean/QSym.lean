@@ -474,3 +474,4 @@ import QSym.NestedLaw
 import QSym.ReportedStatistics
 import QSym.ReportedProbes
 import QSym.ReportedMixtures
+import QSym.NullRows

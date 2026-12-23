@@ -124,8 +124,9 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
         proof = proof.replace("@probe@",probe);
         auto ofRun = name != "reported" && proof.canFind(ObservedTerms.reported);
         auto known = "Known.transport (P := fun (d : Option (Distribution.D " ~ carrier ~ ")) => " ~ claim("d") ~ ")\n      ";
-        auto term = ofRun ? proof : input.probes ? embedding ~ " (" ~ (evaluated ? known ~ "(evaluated γ ξ ρ) " : "") ~ proof ~ ")" :
-            known ~ (evaluated ? "((sourceSound γ ξ ρ).trans (evaluated γ ξ ρ))" : "(sourceSound γ ξ ρ)") ~ "\n      " ~ proof;
+        bool exactValue = evaluated && !finite.tested;
+        auto term = ofRun ? proof : input.probes ? embedding ~ " (" ~ (exactValue ? known ~ "(evaluated γ ξ ρ) " : "") ~ proof ~ ")" :
+            known ~ (exactValue ? "((sourceSound γ ξ ρ).trans (evaluated γ ξ ρ))" : "(sourceSound γ ξ ρ)") ~ "\n      " ~ proof;
         return "\ntheorem " ~ name ~ args ~ " :\n    " ~ claim(input.run) ~
             (rest.length ? rest ~ " :=\n  ⟨" ~ term ~ ", rfl, rfl⟩" : " :=\n  " ~ term) ~
             "\n#qsym_check_axioms " ~ name ~ "\n";

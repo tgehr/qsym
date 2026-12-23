@@ -13,7 +13,7 @@ import qsym.types : TypeId;
 /// Collect a finite remainder when continuous summands integrate to zero
 /// against every total score. The input presentation must remain intact.
 /// A partial score could still fail at a point of zero density.
-package Collected zeroDensityCollected(Arena a, FunctionResult result, bool checked, bool normalize) {
+package Collected zeroDensityCollected(Arena a, FunctionResult result, bool checked, bool normalize, out BoundTerm kept) {
     auto b = result.bindings;
     if (outcomeType(result,checked) == TypeId.init || !b.integrateContinuous())
         return Collected.init;
@@ -217,7 +217,142 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
 
     auto tree = remainder(result.reduction.output.id);
     if (!changed || tree == BoundTerm.init) return Collected.init;
+    kept = tree;
     result.reduction.output = tree;
     auto law = checked ? checkedCollected(a,result,normalize) : collected(a,result,normalize);
     return law.literal.length ? law : productCollected(a,result,checked,normalize);
+}
+
+/// Construct a term witnessing agreement on all total tests with the finite
+/// remainder. Every scalar subexpression has a domain witness. Binders may
+/// introduce new variables, but a singleton's offset is independent of the
+/// continuous coordinate it restricts.
+package string nullPruning(Arena a, FunctionResult result) {
+    import qsym.evaluation : Evaluation;
+    import qsym.ir : builtinInfo;
+    import qsym.realterm : RealTerms;
+    import std.conv : text;
+    import std.exception : enforce;
+
+    enum ns = "Distribution.NullRows.";
+    auto b = result.bindings;
+    auto ev = Evaluation(a,b,new RealTerms);
+    uint budget = 2048;
+    string[] variables;
+    string push() {
+        auto name = text("u",variables.length);
+        variables ~= name;
+        return name;
+    }
+    void pop() { variables.length--; }
+    string variable(uint i) {
+        enforce(i < variables.length && variables[$-1-i].length,"unexpected dependency in null support");
+        return variables[$-1-i];
+    }
+    void visit() { enforce(budget,"large support proof"); --budget; }
+    string value(uint id) {
+        visit();
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+            case BoundOp.variable:
+                auto x = variable(cast(uint)n.data);
+                return "(rfl : some " ~ x ~ " = some " ~ x ~ ")";
+            case BoundOp.unit, BoundOp.vectorNil, BoundOp.scalar:
+                auto e = ev.term(id);
+                enforce(e.known,"unsupported literal");
+                return e.proof;
+            case BoundOp.distributionDirac: return "(Known.dirac " ~ value(n.a) ~ ")";
+            case BoundOp.pair, BoundOp.vectorCons:
+                return "(Known." ~ (n.op == BoundOp.pair ? "pair " : "cons ") ~ value(n.a) ~ " " ~ value(n.b) ~ ")";
+            case BoundOp.primitive:
+                auto op = a.view(a.at(n.data)); auto x = value(n.a);
+                if (op.op == Op.pow) return text("(Known.pow ",x," ",op.value,")");
+                if (op.op == Op.add || op.op == Op.mul)
+                    return "(Known." ~ (op.op == Op.add ? "add " : "mul ") ~ x ~ " " ~ value(n.b) ~ ")";
+                enforce(op.op == Op.builtin,"unsupported weight");
+                auto f = "Functions." ~ builtinInfo(cast(Builtin)op.value).code;
+                return n.b == uint.max ? "(Known.apply " ~ f ~ " " ~ x ~ " True.intro)" :
+                    "(Known.apply₂ " ~ f ~ " " ~ x ~ " " ~ value(n.b) ~ " True.intro)";
+            default: throw new Exception("unknown support argument");
+        }
+    }
+    string known(uint id) { return "(" ~ ns ~ "known " ~ value(id) ~ ")"; }
+    string factor(string op, uint id, string rest) {
+        auto n = b.node(b.at(id));
+        Number q;
+        if (n.op == BoundOp.scalar && b.literalNumber(a.at(n.data),q) && q.zero)
+            return "(" ~ ns ~ (op == "weight" ? "zeroWeight " : "zeroScale ") ~ value(id) ~ " " ~ rest ~ ")";
+        return "(" ~ ns ~ op ~ " (fun " ~ variable(0) ~ " => " ~ known(id) ~ ") " ~ rest ~ ")";
+    }
+    string density(uint id) {
+        visit();
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.distributionLebesgue) return ns ~ "volume";
+        enforce(n.op == BoundOp.distributionWeight,"expected a density");
+        auto source = density(n.b);
+        push();
+        scope(exit) pop();
+        return factor("weight",b.node(b.at(n.a)).a,source);
+    }
+    // Sum indices are bound outside the row proof. Do not let the integral's
+    // variable leak into the length of a range or its exceptional offset.
+    string delegate(uint) @safe remove;
+    string rows(uint id, string x) {
+        visit();
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+            case BoundOp.distributionZero: return ns ~ "empty";
+            case BoundOp.distributionDirac:
+                return "(" ~ ns ~ "point (fun " ~ x ~ " => " ~ known(n.a) ~ "))";
+            case BoundOp.distributionAdd:
+                return "(" ~ ns ~ "plus " ~ rows(n.a,x) ~ " " ~ rows(n.b,x) ~ ")";
+            case BoundOp.distributionScale: {
+                auto body = rows(n.b,x);
+                auto v = variables.length-1;
+                if (variables[v] == x) return factor("scale",n.a,body);
+                return "(" ~ ns ~ "scale (fun " ~ x ~ " => " ~ known(n.a) ~ ") " ~ body ~ ")";
+            }
+            case BoundOp.conditional: {
+                auto test = b.node(b.at(b.node(b.at(n.a)).a));
+                auto lhs = b.node(b.at(test.a));
+                auto body = rows(n.b,x);
+                if (lhs.op == BoundOp.variable) return "(" ~ ns ~ "origin " ~ body ~ ")";
+                enforce(lhs.op == BoundOp.primitive,"expected an affine singleton");
+                return "(" ~ ns ~ "shifted " ~ value(lhs.b) ~ " " ~ body ~ ")";
+            }
+            case BoundOp.distributionRange:
+                auto length = value(n.a);
+                auto i = push();
+                scope(exit) pop();
+                return "(" ~ ns ~ "range " ~ length ~ " (fun " ~ i ~ " => " ~ rows(b.node(b.at(n.b)).a,x) ~ "))";
+            default: return "(" ~ ns ~ "nested (fun " ~ x ~ " => " ~ remove(id) ~ "))";
+        }
+    }
+    remove = (uint id) {
+        visit();
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.distributionWeight) return "(" ~ ns ~ "vanish " ~ density(id) ~ ")";
+        auto draw = n.op == BoundOp.distributionBind;
+        enforce(draw || n.op == BoundOp.distributionIntegral,"unsupported integral");
+        auto realOutput = b.typePool.view(b.type(b.at(id))).fields[0] == b.scalarType(Sort.real_);
+        auto chart = draw ? density(n.a) : "";
+        auto x = push();
+        scope(exit) pop();
+        auto k = rows(b.node(b.at(draw ? n.b : n.a)).a,x);
+        return "(" ~ ns ~ (draw ? (realOutput ? "realDraw " : "draw ") ~ chart ~ " " ~ k ~ " rfl" :
+            (realOutput ? "realIntegral " : "integral ") ~ k) ~ ")";
+    };
+    string tree(uint id) {
+        visit();
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+            case BoundOp.distributionDirac: return "(" ~ ns ~ "keep " ~ known(id) ~ ")";
+            case BoundOp.distributionZero: return "(" ~ ns ~ "drop ⟨Distribution.zeroValue, fun _ => rfl⟩)";
+            case BoundOp.distributionScale: return "(" ~ ns ~ "times " ~ known(n.a) ~ " " ~ tree(n.b) ~ ")";
+            case BoundOp.distributionAdd: return "(" ~ ns ~ "sum " ~ tree(n.a) ~ " " ~ tree(n.b) ~ ")";
+            default: return "(" ~ ns ~ "drop " ~ remove(id) ~ ")";
+        }
+    }
+    try return tree(result.reduction.output.id);
+    catch (Exception) return null;
 }

@@ -198,6 +198,7 @@ with tempfile.TemporaryDirectory() as directory:
 
     # The density is identically zero. Test direct observation, a real
     # pushforward, a product-valued continuation and an integral of rows.
+    before_null = len(tactics)
     null_real = f"bindD({zero_density},λ(x:ℝ).δ(x))"
     nested = f"bindD({zero_density},λ(x:ℝ).bindD({zero_density},λ(y:ℝ).δ(x*y+y^2)))"
     assert observe("--lean", proof, "--expectation", f"{nested}+3·δ((5:ℝ))") == "5"
@@ -237,6 +238,12 @@ with tempfile.TemporaryDirectory() as directory:
             error="terminal observation")
     observe("bindD(lebesgueD(),λ(x:ℝ).rangeD(41,λ(i:ℕ)."
             "scaleD(1/x,if x=0 then δ(i) else zeroD(ℕ))))", error="terminal observation")
+
+    # Transfer an unnormalized moment through both addition and scaling.
+    projected = "bindD(lebesgueD(),λ(x:ℝ).if 3=x then δ(x) else zeroD(ℝ))"
+    scaled = f"2·({projected}+3·δ((5:ℝ)))"
+    assert observe("--nonormalize", "--expectation", "--lean", proof, scaled) == "30"
+    assert len(tactics) == before_null, tactics[before_null:]
 
     assert observe("--lean", proof, toggle) == observe(toggle)
     assert "Probe.BindingCertificate.reduction" in proof.read_text(encoding="utf-8")
@@ -531,5 +538,5 @@ with tempfile.TemporaryDirectory() as directory:
 
 # Every certificate shall be a term. Those of the continuous and the counting
 # families are not yet.
-assert len(tactics) <= 34, tactics
+assert len(tactics) <= 24, tactics
 print("Terminal observation checks passed.")

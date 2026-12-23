@@ -2328,14 +2328,27 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
 }
 
 private Report zeroDensityReport(Arena a, FunctionResult result, bool markers, bool normalize) {
-    import qsym.zerodensity : zeroDensityCollected;
-    auto law = zeroDensityCollected(a,result,markers,normalize);
+    import qsym.zerodensity : zeroDensityCollected, nullPruning;
+    BoundTerm kept;
+    auto law = zeroDensityCollected(a,result,markers,normalize,kept);
     if (!law.literal.length) return Report.init;
-    if (!normalize || law.mass == "0")
-        return Report(law,"TotalEq","intro f\n  qsym_zero_pairing",
-            law.mean.length ? "unfold Distribution.RawIntegral\n  qsym_zero_pairing" : null);
-    return Report(law,"Normalized","qsym_zero_normalize (" ~ law.mass ~ ")",
-        law.mean.length ? "qsym_zero_mean (" ~ law.successMass ~ ")" : null);
+    bool unit = normalize && law.mass != "0";
+    auto report = Report(law,unit ? "Normalized" : "TotalEq",
+        unit ? "qsym_zero_normalize (" ~ law.mass ~ ")" : "intro f\n  qsym_zero_pairing",
+        !law.mean.length ? null : unit ? "qsym_zero_mean (" ~ law.successMass ~ ")" :
+            "unfold Distribution.RawIntegral\n  qsym_zero_pairing");
+    // Total tests of a checked law are not, in general, tests of its
+    // successful projection. Keep that obligation separate.
+    if (!markers) {
+        auto pruning = nullPruning(a,result);
+        if (pruning.length) {
+            import qsym.finiteproof : finiteEvidence;
+            auto finite = result;
+            finite.reduction.output = kept;
+            report.finite = finiteEvidence(a,finite,law,false,normalize,pruning);
+        }
+    }
+    return report;
 }
 
 /// A successful projection can itself be an unnormalized density.

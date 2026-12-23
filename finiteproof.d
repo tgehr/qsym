@@ -23,6 +23,7 @@ import std.string : startsWith;
 /// theorem that the answer evaluates to it, and one computation compares it
 /// with the law that is shown.
 struct FiniteEvidence {
+    bool tested; // a finite remainder agrees on total tests only
     string declarations; // the data and the theorem `evaluated`
     string law;          // the reported relation of the evaluated law
     string mean;         // that of its mean, for every coordinate
@@ -31,7 +32,7 @@ struct FiniteEvidence {
 
 /// The propositions are those of `observationCertificate`. Nothing is
 /// returned for a law whose weights or points are not read here.
-FiniteEvidence* finiteEvidence(Arena a, FunctionResult result, Collected law, bool checked, bool normalize) {
+FiniteEvidence* finiteEvidence(Arena a, FunctionResult result, Collected law, bool checked, bool normalize, string pruning = null) {
     enum prefix = "some ", ns = "Distribution.FiniteLaw.";
     if (!law.literal.startsWith(prefix)) return null;
     auto writer = Writer(a,result.bindings,checked,law.leanType);
@@ -59,9 +60,16 @@ FiniteEvidence* finiteEvidence(Arena a, FunctionResult result, Collected law, bo
             "noncomputable def lawPoints" ~ environment ~ " : List " ~ law.leanType ~ " := " ~ outcomes ~ "\n" ~
             "def lawData : Distribution.FiniteLaw :=\n  " ~ ns ~ "known " ~ data ~ "\n    " ~ tree ~ "\n\n" ~
             "theorem evaluated (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env []) :\n" ~
-            "    (answer γ).evalDirect ξ ρ = some (lawData.denote " ~ atoms ~ " " ~ rows ~ ") :=\n" ~
-            "  " ~ ns ~ "evaluate_known " ~ atoms ~ " " ~ data ~ " " ~ rows ~ "\n    " ~
-            chain(writer.weightProofs) ~ "\n    " ~ chain(writer.pointProofs) ~ "\n    " ~ tree ~ " rfl\n";
+            (pruning.length ? "    Distribution.TotalEq ((answer γ).evalDirect ξ ρ) (some (lawData.denote " ~ atoms ~ " " ~ rows ~ ")) :=\n" ~
+                "  Distribution.NullRows.evaluate " ~ pruning ~ "\n    (" :
+                "    (answer γ).evalDirect ξ ρ = some (lawData.denote " ~ atoms ~ " " ~ rows ~ ") :=\n  ") ~
+            ns ~ "evaluate_known " ~ atoms ~ " " ~ data ~ " " ~ rows ~ "\n    " ~
+            chain(writer.weightProofs) ~ "\n    " ~ chain(writer.pointProofs) ~ "\n    " ~ tree ~ " rfl" ~
+            (pruning.length ? ") rfl\n" : "\n");
+        evidence.tested = pruning.length != 0;
+        string lift(string name, string term) {
+            return !pruning.length ? term : "(Distribution.NullRows." ~ name ~ " (evaluated γ ξ ρ) " ~ term ~ ")";
+        }
         // Without evidence, the conditioned law is zero by convention.
         auto shown = empty && normalize ? ".zero" : checked ? writer.markedLaw(share) : writer.shown;
         auto common = atoms ~ " " ~ rows ~ " " ~ rows ~ " rfl lawData " ~ shown;
@@ -70,9 +78,11 @@ FiniteEvidence* finiteEvidence(Arena a, FunctionResult result, Collected law, bo
         auto whole = " " ~ atoms ~ " " ~ rows ~ " lawData ";
         evidence.failure = "(" ~ ns ~ (!normalize ? "failureMass" ~ whole ~ mass.term ~ " " ~ (empty ? "le_rfl" : r.positive(mass) ~ ".le") :
             empty ? "failureShare_empty" ~ whole : "failureShare" ~ whole ~ mass.term ~ " " ~ r.positive(mass)) ~ " rfl)";
+        evidence.law = lift(empty || !normalize ? "raw" : "normalized",evidence.law);
+        evidence.failure = lift(normalize ? "failureShare" : "failureMass",evidence.failure);
         if (law.mean.length) evidence.mean = writer.means(law,outcomeType(result,checked),(score,values,v) =>
-            "(" ~ ns ~ (normalize ? "conditionalMean" : "rawIntegral") ~ (checked ? "_live" : "") ~ " " ~ atoms ~ " " ~ values_ ~ " " ~ score ~ " " ~
-            values ~ " rfl lawData " ~ (normalize ? success.term ~ " " : "") ~ v ~ " " ~ (normalize ? r.positive(success) ~ " " : "") ~ "rfl)");
+            lift(normalize ? "mean" : "moment","(" ~ ns ~ (normalize ? "conditionalMean" : "rawIntegral") ~ (checked ? "_live" : "") ~ " " ~ atoms ~ " " ~ values_ ~ " " ~ score ~ " " ~
+            values ~ " rfl lawData " ~ (normalize ? success.term ~ " " : "") ~ v ~ " " ~ (normalize ? r.positive(success) ~ " " : "") ~ "rfl)"));
         return evidence;
     } catch (Exception) return null;
 }
