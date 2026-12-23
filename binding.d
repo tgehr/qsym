@@ -53,7 +53,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,distributionMassPointPartial,distributionMassGuardPart,guardRepeated,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,functionAtTerm,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,distributionMassSloped,distributionMassGiven,pointwiseRaised,boolSelf,boolEquality,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,definedCallByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,maskFactorWithin,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,functionAtTerm,distributionMassCombine,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,distributionMassSloped,distributionMassGiven,distributionMassFactor,pointwiseRaised,boolSelf,boolEquality,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,definedCallByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,maskFactorWithin,guardReciprocalConjunct,rangeGuardInside,rangeMerge,distributionTransportSwap,distributionKernelRows,
 	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice,
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
@@ -9931,6 +9931,49 @@ final class Bindings{
 	// equation is built with it. With `every` the same for a sum that has
 	// no masked summand.
 	private struct Spread{ uint id=uint.max; string proof; }
+	// The factors of the first summand of a weight that do not mention the
+	// axis, but for numbers.
+	private uint[] outerFactors(uint id){
+		uint[] found;
+		void visit(uint i,uint depth){
+			auto q=nodes[i]; if(depth>64||q.op!=BoundOp.primitive) return;
+			auto op=arena.view(arena.at(q.data)).op;
+			if(op==Op.mask) visit(q.b,depth+1);
+			else if(op==Op.add) visit(q.a,depth+1);
+			else if(op==Op.mul) foreach(x;[q.a,q.b]){
+				if(depends(at(x),0)){ visit(x,depth+1); continue; }
+				if(nodes[x].op==BoundOp.scalar&&arena.isNumber(arena.at(nodes[x].data))) continue;
+				bool known; foreach(other;found) known|=other==x;
+				if(!known) found~=x;
+			}
+		}
+		visit(id,0); return found;
+	}
+	// The weight `id` without the factor `c`, which does not mention the axis
+	// and stands in every summand, below the masks around them. With `row`,
+	// the function of the axis that a subterm is, also the evidence that the
+	// weight is `c` times the result at every point.
+	private Spread withoutFactor(uint id,uint c,scope string delegate(uint) @safe row,uint depth=0){
+		enum src="(Distribution.StepSource.Factored.";
+		auto q=nodes[id]; if(depth>64||q.op!=BoundOp.primitive||type(at(id))!=scalarType(Sort.real_)) return Spread.init;
+		auto op=arena.view(arena.at(q.data)).op;
+		if(op==Op.mask){
+			auto x=withoutFactor(q.b,c,row,depth+1); if(x.id==uint.max) return x;
+			return Spread(primitive(arena.at(q.data),[at(q.a),at(x.id)]).id,row?src~"mask hc "~row(q.a)~" "~x.proof~")":"");
+		}
+		if(op==Op.add){
+			auto x=withoutFactor(q.a,c,row,depth+1); if(x.id==uint.max) return x;
+			auto y=withoutFactor(q.b,c,row,depth+1); if(y.id==uint.max) return y;
+			return Spread(primitive(arena.at(q.data),[at(x.id),at(y.id)]).id,row?src~"add "~x.proof~" "~y.proof~")":"");
+		}
+		if(op!=Op.mul) return Spread.init;
+		if(q.a==c) return Spread(q.b,row?src~"front _ "~row(q.b)~")":"");
+		if(q.b==c) return Spread(q.a,row?src~"behind _ "~row(q.a)~")":"");
+		auto x=withoutFactor(q.a,c,row,depth+1);
+		if(x.id!=uint.max) return Spread(primitive(arena.at(q.data),[at(x.id),at(q.b)]).id,row?src~"right "~row(q.b)~" "~x.proof~")":"");
+		x=withoutFactor(q.b,c,row,depth+1); if(x.id==uint.max) return x;
+		return Spread(primitive(arena.at(q.data),[at(q.a),at(x.id)]).id,row?src~"left "~row(q.a)~" "~x.proof~")":"");
+	}
 	private Spread spreadProducts(uint id,size_t limit,scope string delegate(uint) @safe under,bool every=false){
 		auto real_=scalarType(Sort.real_);
 		bool isOp(uint i,Op op){ auto q=nodes[i]; return q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==op&&type(at(i))==real_; }
@@ -27747,6 +27790,63 @@ final class Bindings{
 			if(!observable(distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[settled,at(nodes[n.a].b)])]),depth+1)) return BoundTerm.init;
 			steps=found; return mass(at(body));
 		}
+		// An observation of a weight with a factor that does not mention the
+		// axis, `c·(exp(-x^2/v)+exp(-x^2/w))`, as that factor times the
+		// observation of the rest, under the test that the factor is not
+		// zero: where it is, the weight is zero everywhere, and the rest need
+		// not be integrable. That the product exists at every point is one
+		// certificate, `check`. A factor that is never zero needs no test,
+		// and the certificate is that. Under a guard by `condition` either
+		// is asked where that holds. Taken where the rest can be observed,
+		// without all such factors.
+		BoundTerm factoredMass(BoundTerm t,out ScalarDomain check,uint condition=uint.max) @safe {
+			auto n=node(t); uint[] bodies;
+			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
+			auto ctx=context(t),whole=bodies[0]; auto opts=Options(DensityMode.preserve,true);
+			BoundTerm mass(BoundTerm body){ return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[inheritHint(at(nodes[n.a].a),lambda(body)),distribution(ctx,BoundOp.distributionLebesgue)])]); }
+			foreach(c;outerFactors(whole)){
+				auto rest=withoutFactor(whole,c,null).id; if(rest==uint.max) continue;
+				auto bare=rest;
+				for(bool changed=true;changed;){ changed=false; foreach(other;outerFactors(bare)){ auto less=withoutFactor(bare,other,null).id; if(less!=uint.max){ bare=less; changed=true; break; } } }
+				if(!depends(at(bare),0)) return BoundTerm.init;
+				auto index=freshScalarIndex(condition==uint.max?t.id:guard(at(condition),t).id); auto argument=arena.variable(Sort.real_,index);
+				auto factor=scalarBody(at(c),argument),value=scalarBody(at(rest),argument),given=condition==uint.max?Term.init:scalarBody(at(condition),Term.init);
+				if(factor==Term.init||value==Term.init||condition!=uint.max&&given==Term.init) return BoundTerm.init;
+				ScalarResult domain,holds; auto truth=arena.boolean(true);
+				auto input=arena.nonzero(factor); if(condition!=uint.max) input=arena.or_(arena.not_(given),input);
+				try{ holds=simplify(arena,input,opts); domain=simplifyDomain(arena,input,[],opts); }catch(Exception){ return BoundTerm.init; }
+				bool present=!holds.exhausted&&!domain.exhausted&&holds.traced&&holds.output==truth&&domain.output==truth;
+				if(present) check=ScalarDomain(input,domain,holds,index,Sort.real_,[],BoundOp.scalar);
+				else{
+					input=arena.mul(factor,value,true); if(condition!=uint.max) input=arena.mask(given,input);
+					try domain=simplifyDomain(arena,input,[],opts); catch(Exception){ return BoundTerm.init; }
+					if(domain.exhausted||domain.output!=truth) return BoundTerm.init;
+					check=ScalarDomain(input,domain,ScalarResult.init,index,Sort.real_,[],BoundOp.scalar);
+				}
+				// What the simplifier makes of the rest is what the steps will see.
+				auto settled=inheritHint(at(nodes[n.a].a),lambda(at(bare)));
+				foreach(round;0..4){ auto again=rewritten(settled,false); if(again==BoundTerm.init) break; settled=again; }
+				if(!observable(distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[settled,distribution(ctx,BoundOp.distributionLebesgue)])]),0)) return BoundTerm.init;
+				auto outer=dropIndex(at(c)),zero=arena.real_(0),one=arena.real_(1),product=primitive(arena.mul(one,one,true),[outer,mass(at(rest))]);
+				return present?product:primitive(arena.mask(truth,one),[primitive(arena.nonzero(zero),[outer]),product]);
+			}
+			return BoundTerm.init;
+		}
+		// The observation `t` with the domain of its weight as a guard around
+		// that, where the domain does not mention the axis and the simplifier
+		// has not written it: it leaves a weight as it is that it has in its
+		// normal form.
+		BoundTerm guardedByDomain(BoundTerm t,out ScalarDomain[] checks) @safe {
+			auto n=node(t); uint[] bodies;
+			if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1||nodes[bodies[0]].op==BoundOp.guard) return BoundTerm.init;
+			auto whole=at(bodies[0]); auto argument=arena.variable(Sort.real_,freshScalarIndex(whole.id)),source=scalarBody(whole,argument); if(source==Term.init) return BoundTerm.init;
+			ScalarResult domain; try domain=simplifyDomain(arena,source,[],Options(DensityMode.preserve,false)); catch(Exception){ return BoundTerm.init; }
+			if(domain.exhausted||arena.view(domain.output).op==Op.boolLit) return BoundTerm.init;
+			auto condition=restoreBody(domain.output,context(whole),argument); if(depends(condition,0)) return BoundTerm.init;
+			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(guard(condition,whole)));
+			auto around=distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[weight,distribution(ctx,BoundOp.distributionLebesgue)])]);
+			return unguardDomain(around,checks)==t?around:BoundTerm.init;
+		}
 		// An observation with terms that do not mention the axis, as that with
 		// parameters in their places, where that can be observed. Such a term
 		// may be what no step reads: the sign of a slope `a^2-1` is a
@@ -39045,6 +39145,27 @@ final class Bindings{
 					next=evaluated; rule=BindingRule.distributionInterval; extra=cast(uint)integrals.length; integrals~=solution;
 				}
 			}
+			// Or with a factor that does not mention the axis in front.
+			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
+				auto whole=at(result.output); ScalarDomain check; next=factoredMass(whole,check);
+				if(next==BoundTerm.init){
+					// Or behind the domain of the weight, which leaves first.
+					ScalarDomain[] checks; auto around=guardedByDomain(whole,checks);
+					if(around!=BoundTerm.init){
+						auto condition=dropIndex(at(nodes[nodes[nodes[node(around).a].a].a].a)); auto factored=factoredMass(whole,check,condition.id);
+						if(factored!=BoundTerm.init){
+							auto certificate=cast(uint)scalarDomains.length; scalarDomains~=checks;
+							auto back=emit(BindingRule.distributionMassDomain,around.id,whole.id,checks.length==2?certificate+1:uint.max,uint.max,certificate);
+							auto same=emit(BindingRule.commonReduction,whole.id,around.id,emit(BindingRule.refl,whole.id,whole.id),back);
+							auto guarded=guard(condition,whole);
+							same=emit(BindingRule.trans,whole.id,guarded.id,same,emit(BindingRule.distributionMassStrictGuard,around.id,guarded.id));
+							++steps; result=Result(guarded.id,emit(BindingRule.trans,t.id,guarded.id,result.proof,same)); current=node(guarded);
+							next=guard(condition,factored);
+						}
+					}
+				}
+				if(next!=BoundTerm.init){ rule=BindingRule.distributionMassFactor; extra=cast(uint)scalarDomains.length; scalarDomains~=check; }
+			}
 			// After all of these, an observation as a function of a term that
 			// does not mention the axis, at that term.
 			if(next==BoundTerm.init&&current.op==BoundOp.distributionMass&&steps<budget){
@@ -39152,9 +39273,13 @@ final class Bindings{
 							existing(pieces);
 							next=guard(at(current.a),closed); rule=BindingRule.distributionMassGiven; extra=cast(uint)integrals.length; integrals~=pieces;
 						}else{
-							// Or it is a function of a term that exists where
-							// the guard holds.
-							next=atTerm(at(current.b),current.a,rule,predicateDomain,excludedZero,depth);
+							// Or it has a factor that does not mention the axis,
+							// and the rest of the weight exists where the guard
+							// holds; or it is a function of a term that does.
+							ScalarDomain check; auto factored=factoredMass(at(current.b),check,current.a);
+							if(factored!=BoundTerm.init){
+								next=guard(at(current.a),factored); rule=BindingRule.distributionMassFactor; extra=cast(uint)scalarDomains.length; scalarDomains~=check;
+							}else next=atTerm(at(current.b),current.a,rule,predicateDomain,excludedZero,depth);
 						}
 					}
 				}
@@ -53140,6 +53265,30 @@ final class Bindings{
 					foreach_reverse(k;0..g.terms.length-1) chain="("~src~"cons "~flag(g.strict[k])~" "~outside(g.terms[k])~" "~chain~")";
 					proof=".ofEq (fun ξ ρ => let h := Distribution.DensityProgram.mass_guard_recedes (lower := "~flag(g.lower)~") (d := "~outside(g.condition)~") "~chain~
 						" (w := "~fn(body)~") (m := "~fn(g.rest.id)~") (fun _ => rfl); h)"; break;
+				}
+				case BindingRule.distributionMassFactor:{
+					// The weight is the factor times the rest at every point,
+					// as the factor exists, `hc`. And the product exists
+					// everywhere, or the factor is never zero; or that wherever
+					// the guard around holds, `hg`.
+					bool guarded=n.op==BoundOp.guard; auto before=guarded?nodes[n.b]:n; auto after=guarded?nodes[p.to].b:p.to; bool masked=primitiveOp(after,Op.mask);
+					auto body=nodes[nodes[before.a].a].a,product=nodes[masked?nodes[after].b:after],rest=nodes[nodes[nodes[product.b].a].a].a;
+					uint factor=uint.max; Spread evidence;
+					foreach(c;outerFactors(body)) if(dropIndex(at(c)).id==product.a){ factor=c; evidence=withoutFactor(body,c,&realRow); }
+					enforce(factor!=uint.max&&evidence.id==rest,"missing factor of a weight");
+					auto d=result.domains[p.extra],env="({ ξ with real := fun i => if i = "~to!string(d.variable)~" then x else ξ.real i })";
+					auto certificate="QSym.BindingScalar"~to!string(p.extra),given=" (c := "~name(product.a)~".eval ξ ρ) (w := "~realRow(body)~") (f := "~realRow(rest)~") ",fact=" (fun hc => "~evidence.proof~")";
+					string step;
+					if(masked){
+						auto exists="(("~certificate~".DomainCertificate.domain_correct "~env~").iff.mpr rfl)";
+						if(guarded) exists="(Distribution.StepSource.defined_given hg "~exists~")";
+						step="let h := Distribution.DensityProgram.mass_factor_masked"~given~"(fun x => "~exists~")"~fact~"; h";
+					}else{
+						auto holds="(LinearRecurrence.known ("~certificate~".DomainCertificate.domain_correct ξ) ("~certificate~".ValueCertificate.refinement ξ))";
+						if(guarded) holds="(Distribution.StepSource.holds_given hg "~holds~")";
+						step="let h := Distribution.DensityProgram.mass_factor_nonzero"~given~holds~fact~"; h";
+					}
+					proof=".ofEq (fun ξ ρ => "~(guarded?"Distribution.StepSource.guard_given ("~name(n.a)~".eval ξ ρ) (fun hg => "~step~")":step)~")"; break;
 				}
 				case BindingRule.functionAtTerm:{
 					// Two functions that are the same, at a term that exists, or

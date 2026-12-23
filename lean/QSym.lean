@@ -61,6 +61,7 @@ import QSym.DistributionLogPower
 import QSym.DistributionMovedAxis
 import QSym.DistributionSlopedAxis
 import QSym.DistributionPieces
+import QSym.DistributionFactor
 import QSym.DistributionDominated
 import QSym.DistributionRoot
 import QSym.DistributionBounds

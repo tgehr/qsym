@@ -3928,6 +3928,21 @@ private Case[] cases(){
 	Case("SolvedSlopeBothTerms","∫dx [0≤x]*[x≤1]*[b*x≤a*x+1]*λ[x]","ℝ","[0<b-a]·([1<b-a]·(b-a)⁻¹+[b-a≤1])+[b=a]+[b-a<0]"),
 	Case("SolvedSlopeBothStrict","∫dx [0≤x]*[x≤1]*[x<a*x+1]*λ[x]","ℝ","[a<1]·([a≤0]·(-a+1)⁻¹+[0<a])+[a=1]+[1<a]"),
 	Case("SolvedSlopeBothRight","∫dx [0≤x]*[x≤1]*[a*x+1≤x]*λ[x]","ℝ","[a≤0]·(1+(a-1)⁻¹)"),
+	Case("FactorCurvatures","∫dx c*(exp(-x^2/(2*v))+exp(-x^2/(2*w)))*λ[x]","ℝ","guard(v≠0∧(w≠0∧c=0)∨0<v∧0<w,[c≠0]·(c·(sqrt(2·v·π)+sqrt(2·w·π))))"),
+	Case("FactorCurvaturesSpread","∫dx (c*exp(-x^2/(2*v))+c*exp(-x^2/(2*w)))*λ[x]","ℝ","guard(v≠0∧(w≠0∧c=0)∨0<v∧0<w,[c≠0]·(c·(sqrt(2·v·π)+sqrt(2·w·π))))"),
+	Case("FactorLaplace","∫dx exp(-abs(x-m)/b)/(2*b)*λ[x]","ℝ","guard(b≠0,(guard(0<b,b))·b⁻¹)"),
+	Case("FactorLaplaceTerm","∫dx c*exp(-abs(x-m)/b)*λ[x]","ℝ","guard(b≠0,[c≠0]·(c·(guard(0<b,2·b))))"),
+	Case("FactorLaplaceOrigin","∫dx c*exp(-abs(x)/b)*λ[x]","ℝ","guard(b≠0,[c≠0]·(c·(guard(0<b,2·b))))"),
+	Case("FactorRates","∫dx c*(exp(-a*x)+exp(-b*x))*[0≤x]*λ[x]","ℝ","[c≠0]·(c·(guard(0<a∧0<b,b⁻¹+a⁻¹)))"),
+	Case("FactorOwnRate","∫dx a*exp(-a*abs(x))/2*λ[x]","ℝ","[a≠0]·(a·(guard(0<a,a⁻¹)))"),
+	Case("FactorMoment","∫dx c*exp(-x^2/(2*v))*abs(x)*λ[x]","ℝ","guard(v≠0,[c≠0]·(c·(guard(0<v,2·v))))"),
+	Case("FactorSecond","∫dx c*exp(-b*abs(x))*x^2*λ[x]","ℝ","[c≠0]·(c·(guard(0<b,4·(b^3)⁻¹)))"),
+	Case("FactorTwo","∫dx a*c*exp(-b*abs(x-m))*λ[x]","ℝ","[a≠0∧c≠0]·(a·c·(guard(0<b,2·b⁻¹)))"),
+	Case("FactorSum","∫dx (a+c)*exp(-b*abs(x-m))*λ[x]","ℝ","[a+c≠0]·((guard(0<b,2·b⁻¹))·(a+c))"),
+	Case("FactorLogarithm","∫dx log(c)*exp(-b*abs(x-m))*λ[x]","ℝ","guard(0<c,[log(c)≠0]·((guard(0<b,2·b⁻¹))·log(c)))"),
+	Case("FactorInverse","∫dx c⁻¹*exp(-b*abs(x-m))*λ[x]","ℝ","guard(c≠0,(guard(0<b,2·b⁻¹))·c⁻¹)"),
+	Case("FactorSides","∫dx c*(exp(-v*x^2)*[0≤x]+exp(-w*x^2)*[x≤0])*λ[x]","ℝ","[c≠0]·(c·(guard(0<v∧0<w,1/2·sqrt(v⁻¹·π)+1/2·sqrt(w⁻¹·π))))"),
+	Case("FactorFunction","λ(t:ℝ).∫dx t*exp(-t*abs(x))*λ[x]","ℝ→ℝ","λ(t:ℝ). [t≠0]·(t·(guard(0<t,2·t⁻¹)))"),
 	Case("NamedSlope","∫dx [0≤x]*[x≤1]*[(a^2-1)*x≤1]*λ[x]","ℝ","[a<-1∨1<a]·([a<-sqrt(2)∨sqrt(2)<a]·(a^2-1)⁻¹+[-sqrt(2)≤a∧a≤sqrt(2)])+[-1<a∧a<1]+[a=-1∨a=1]"),
 	Case("NamedSlopeTerm","∫dx [0≤x]*[x≤1]*[(a^2-1)*x≤b]*λ[x]","ℝ","[-1<a∧a<1]·([b<0∧a^2-1≤b]·(-b·(a^2-1)⁻¹+1)+[0≤b])+[a<-1∨1<a]·([b<a^2-1∧0≤b]·(b·(a^2-1)⁻¹)+[a^2-1≤b])+[a=-1∧0≤b∨a=1∧0≤b]"),
 	Case("NamedSlopeStrict","∫dx [0≤x]*[x≤1]*[(a^2-1)*x<1]*λ[x]","ℝ","[a<-1∨1<a]·([a≤-sqrt(2)∨sqrt(2)≤a]·(a^2-1)⁻¹+[-sqrt(2)<a∧a<sqrt(2)])+[-1<a∧a<1]+[a=-1∨a=1]"),
@@ -12005,6 +12020,19 @@ private void run(string directory){
 				among("SolvedSquare","SolvedSquareStrict","SolvedSquareOffset","SolvedSquareLinear","SolvedSquareScaled","SolvedSquareRight","SolvedSquareBound",
 					"SolvedSquareTwo","SolvedSquareDomainBounds","SolvedSquareDomainRight")||
 				among("SolvedSlopeRight","SolvedSlopePositive","SolvedSlopeBothRight")),c.name~" competing bounds");
+		}
+		// A factor that does not mention the axis, in front of a weight that
+		// is observed without it: it leaves the observation under the test
+		// that it is not zero, as the weight exists at every point, always
+		// or where the guard around holds. A factor that is never zero there
+		// needs no test.
+		if(c.name.indexOf("Factor")==0){
+			bool present=c.name=="FactorLaplace"||c.name=="FactorInverse",given=present||
+				c.name.indexOf("FactorCurvatures")==0||c.name=="FactorLaplaceTerm"||c.name=="FactorLaplaceOrigin"||c.name=="FactorMoment"||c.name=="FactorLogarithm";
+			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
+			enforce(text.indexOf("∫")<0,c.name~": "~text);
+			enforce(has("Distribution.DensityProgram.mass_factor_nonzero ")==present&&has("Distribution.DensityProgram.mass_factor_masked ")==!present,c.name~" factor of the weight");
+			enforce(has("Distribution.StepSource.guard_given ")==given,c.name~" condition of the guard");
 		}
 		// A term that does not mention the axis and that no step reads, such
 		// as a slope whose sign the simplifier writes as another condition,
