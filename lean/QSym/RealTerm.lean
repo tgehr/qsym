@@ -1,0 +1,364 @@
+import QSym.AlgebraCertificate
+import QSym.AxiomCheck
+
+/-! Real expressions as data. A numeral, a sum, a product, a quotient by a
+number or a power is read as it is written; anything else is an atom, one of
+a list of reals. Two expressions with the same polynomial in the atoms are
+equal, and one computation on the coefficients decides that. -/
+noncomputable section
+namespace QSym.RealTerm
+open AlgebraCertificate (Monomial multiplyPowers compareMonomial)
+
+inductive Term where
+  | zero
+  | one
+  | nat (n : ℕ)
+  | int (z : ℤ)
+  | rat (q : ℚ)
+  | atom (i : ℕ)
+  | neg (a : Term)
+  | inv (a : Term)
+  | add (a b : Term)
+  | sub (a b : Term)
+  | mul (a b : Term)
+  | div (a b : Term)
+  | pow (a : Term) (n : ℕ)
+
+/-- The atom at an index. -/
+def atomAt : List ℝ → ℕ → ℝ
+  | [], _ => 0
+  | x :: _, 0 => x
+  | _ :: xs, i+1 => atomAt xs i
+
+def Term.denote (xs : List ℝ) : Term → ℝ
+  | zero => 0
+  | one => 1
+  | nat n => (n : ℝ)
+  | int z => (z : ℝ)
+  | rat q => (q : ℝ)
+  | atom i => atomAt xs i
+  | neg a => -a.denote xs
+  | inv a => (a.denote xs)⁻¹
+  | add a b => a.denote xs + b.denote xs
+  | sub a b => a.denote xs - b.denote xs
+  | mul a b => a.denote xs * b.denote xs
+  | div a b => a.denote xs / b.denote xs
+  | pow a n => a.denote xs ^ n
+
+/-! Polynomials with rational coefficients, in the order of their monomials. -/
+
+abbrev Poly := List (Monomial × ℚ)
+
+def insert (m : Monomial) (c : ℚ) : Poly → Poly
+  | [] => if c = 0 then [] else [(m, c)]
+  | (n, d) :: p =>
+    if c = 0 then (n, d) :: p
+    else if m = n then (if c + d = 0 then p else (m, c + d) :: p)
+    else if compareMonomial m n = .lt then (m, c) :: (n, d) :: p
+    else (n, d) :: insert m c p
+
+def add : Poly → Poly → Poly
+  | [], q => q
+  | (m, c) :: p, q => insert m c (add p q)
+
+def scaled (m : Monomial) (c : ℚ) : Poly → Poly
+  | [] => []
+  | (n, d) :: p => insert (multiplyPowers m n) (c * d) (scaled m c p)
+
+def mul : Poly → Poly → Poly
+  | [], _ => []
+  | (m, c) :: p, q => add (scaled m c q) (mul p q)
+
+def constant (c : ℚ) : Poly := if c = 0 then [] else [([], c)]
+
+def power (p : Poly) : ℕ → Poly
+  | 0 => constant 1
+  | n+1 => mul p (power p n)
+
+/-- The number that a polynomial without atoms is. -/
+def number : Poly → Option ℚ
+  | [] => some 0
+  | [([], c)] => some c
+  | _ => none
+
+/-- The inverse of a number that is not zero. -/
+def reciprocal (p : Poly) : Option Poly :=
+  match number p with
+  | none => none
+  | some c => if c = 0 then none else some (constant c⁻¹)
+
+def Term.poly : Term → Option Poly
+  | zero => some []
+  | one => some (constant 1)
+  | nat n => some (constant n)
+  | int z => some (constant z)
+  | rat q => some (constant q)
+  | atom i => some [([(i, 1)], 1)]
+  | neg a => a.poly.map (scaled [] (-1))
+  | inv a => a.poly.bind reciprocal
+  | add a b => a.poly.bind fun p => b.poly.map (RealTerm.add p)
+  | sub a b => a.poly.bind fun p => b.poly.map fun q => RealTerm.add p (scaled [] (-1) q)
+  | mul a b => a.poly.bind fun p => b.poly.map (RealTerm.mul p)
+  | div a b => a.poly.bind fun p => (b.poly.bind reciprocal).map (RealTerm.mul p)
+  | pow a n => a.poly.map (power · n)
+
+def monomialValue (v : ℕ → ℝ) : Monomial → ℝ
+  | [] => 1
+  | (x, k) :: m => v x ^ k * monomialValue v m
+
+def value (v : ℕ → ℝ) : Poly → ℝ
+  | [] => 0
+  | (m, c) :: p => (c : ℝ) * monomialValue v m + value v p
+
+theorem insertPower_value (v : ℕ → ℝ) (x : ℕ × ℕ) (m : Monomial) :
+    monomialValue v (AlgebraCertificate.insertPower x m) = v x.1 ^ x.2 * monomialValue v m := by
+  induction m with
+  | nil => rfl
+  | cons y ys ih =>
+    simp only [AlgebraCertificate.insertPower]
+    split_ifs with h h
+    · simp [monomialValue, h, pow_add, mul_assoc]
+    · rfl
+    · simp only [monomialValue, ih]; ring
+
+theorem multiplyPowers_value (v : ℕ → ℝ) (m n : Monomial) :
+    monomialValue v (multiplyPowers m n) = monomialValue v m * monomialValue v n := by
+  induction m with
+  | nil => simp [multiplyPowers, monomialValue]
+  | cons x xs ih => simp [multiplyPowers, insertPower_value, ih, monomialValue, mul_assoc]
+
+theorem insert_value (v : ℕ → ℝ) (m : Monomial) (c : ℚ) (p : Poly) :
+    value v (insert m c p) = c * monomialValue v m + value v p := by
+  induction p with
+  | nil => simp only [insert]; split_ifs with h <;> simp [h, value]
+  | cons t p ih =>
+    rcases t with ⟨n, d⟩
+    simp only [insert]
+    split_ifs with hc hm he hl
+    · simp [hc, value]
+    · subst n
+      have hz : (c : ℝ) + d = 0 := by exact_mod_cast he
+      simp only [value]; linear_combination -monomialValue v m * hz
+    · subst n; simp only [value, Rat.cast_add]; ring
+    · rfl
+    · simp only [value, ih]; ring
+
+theorem add_value (v : ℕ → ℝ) (p q : Poly) : value v (add p q) = value v p + value v q := by
+  induction p with
+  | nil => simp [add, value]
+  | cons t p ih => simp [add, insert_value, ih, value, add_assoc]
+
+theorem scaled_value (v : ℕ → ℝ) (m : Monomial) (c : ℚ) (p : Poly) :
+    value v (scaled m c p) = c * monomialValue v m * value v p := by
+  induction p with
+  | nil => simp [scaled, value]
+  | cons t p ih => simp only [scaled, insert_value, multiplyPowers_value, ih, value, Rat.cast_mul]; ring
+
+theorem mul_value (v : ℕ → ℝ) (p q : Poly) : value v (mul p q) = value v p * value v q := by
+  induction p with
+  | nil => simp [mul, value]
+  | cons t p ih => simp only [mul, add_value, scaled_value, ih, value]; ring
+
+theorem constant_value (v : ℕ → ℝ) (c : ℚ) : value v (constant c) = c := by
+  unfold constant; split_ifs with h <;> simp [h, value, monomialValue]
+
+theorem power_value (v : ℕ → ℝ) (p : Poly) (n : ℕ) : value v (power p n) = value v p ^ n := by
+  induction n with
+  | zero => simp [power, constant_value]
+  | succ n ih => rw [power, mul_value, ih, pow_succ']
+
+theorem number_value (v : ℕ → ℝ) {p : Poly} {c : ℚ} (h : number p = some c) : value v p = c := by
+  match p, h with
+  | [], h => cases h; simp [value]
+  | [([], d)], h => cases h; simp [value, monomialValue]
+
+theorem reciprocal_value (v : ℕ → ℝ) {p q : Poly} (h : reciprocal p = some q) : value v q = (value v p)⁻¹ := by
+  unfold reciprocal at h
+  cases hp : number p with
+  | none => simp [hp] at h
+  | some c =>
+    simp only [hp] at h
+    split_ifs at h with hc
+    cases h
+    rw [constant_value, number_value v hp, Rat.cast_inv]
+
+theorem poly_value (xs : List ℝ) (t : Term) {p : Poly} (h : t.poly = some p) :
+    t.denote xs = value (atomAt xs) p := by
+  induction t generalizing p with
+  | zero => cases h; rfl
+  | one => cases h; rw [constant_value]; simp [Term.denote]
+  | nat n => cases h; rw [constant_value]; simp [Term.denote]
+  | int z => cases h; rw [constant_value]; simp [Term.denote]
+  | rat q => cases h; rw [constant_value]; simp [Term.denote]
+  | atom i => cases h; simp [Term.denote, value, monomialValue]
+  | neg a iha =>
+    obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.1 h
+    rw [Term.denote, iha hp, scaled_value]; simp [monomialValue]
+  | inv a iha =>
+    obtain ⟨p, hp, hq⟩ := Option.bind_eq_some_iff.1 h
+    rw [Term.denote, iha hp, reciprocal_value _ hq]
+  | add a b iha ihb =>
+    obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.1 h
+    rw [Term.denote, iha hp, ihb hq, add_value]
+  | sub a b iha ihb =>
+    obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.1 h
+    rw [Term.denote, iha hp, ihb hq, add_value, scaled_value]; simp [monomialValue]; ring
+  | mul a b iha ihb =>
+    obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.1 h
+    rw [Term.denote, iha hp, ihb hq, mul_value]
+  | div a b iha ihb =>
+    obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.1 h
+    obtain ⟨q, hq, hr⟩ := Option.bind_eq_some_iff.1 hr
+    rw [Term.denote, iha hp, ihb hq, mul_value, reciprocal_value _ hr, div_eq_mul_inv]
+  | pow a n iha =>
+    obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.1 h
+    rw [Term.denote, iha hp, power_value]
+
+/-- Both have a polynomial, and it is the same. -/
+def Term.same (s t : Term) : Bool :=
+  match s.poly, t.poly with
+  | some p, some q => decide (p = q)
+  | _, _ => false
+
+theorem equal (xs : List ℝ) (s t : Term) (h : s.same t = true) : s.denote xs = t.denote xs := by
+  unfold Term.same at h
+  cases hs : s.poly with
+  | none => simp [hs] at h
+  | some p =>
+    cases ht : t.poly with
+    | none => simp [hs, ht] at h
+    | some q =>
+      simp only [hs, ht, decide_eq_true_eq] at h
+      rw [poly_value xs s hs, poly_value xs t ht, h]
+
+/-- The value of an expression without atoms. -/
+def Term.number (t : Term) : Option ℚ := t.poly.bind RealTerm.number
+
+theorem number_eq (xs : List ℝ) {t : Term} {q : ℚ} (h : t.number = some q) : t.denote xs = q := by
+  obtain ⟨p, hp, hq⟩ := Option.bind_eq_some_iff.1 h
+  rw [poly_value xs t hp, number_value _ hq]
+
+/-- Comparisons of expressions without atoms. -/
+def Term.test (r : ℚ → ℚ → Bool) (s t : Term) : Bool :=
+  match s.number, t.number with
+  | some p, some q => r p q
+  | _, _ => false
+
+private theorem test_true {r : ℚ → ℚ → Bool} {s t : Term} (h : s.test r t = true) :
+    ∃ p q, s.number = some p ∧ t.number = some q ∧ r p q = true := by
+  unfold Term.test at h
+  cases hs : s.number with
+  | none => simp [hs] at h
+  | some p =>
+    cases ht : t.number with
+    | none => simp [hs, ht] at h
+    | some q => simp only [hs, ht] at h; exact ⟨p, q, rfl, rfl, h⟩
+
+theorem less (xs : List ℝ) (s t : Term) (h : s.test (fun p q => decide (p < q)) t = true) :
+    s.denote xs < t.denote xs := by
+  obtain ⟨p, q, hp, hq, hr⟩ := test_true h
+  rw [number_eq xs hp, number_eq xs hq]
+  exact_mod_cast of_decide_eq_true hr
+
+theorem atMost (xs : List ℝ) (s t : Term) (h : s.test (fun p q => decide (p ≤ q)) t = true) :
+    s.denote xs ≤ t.denote xs := by
+  obtain ⟨p, q, hp, hq, hr⟩ := test_true h
+  rw [number_eq xs hp, number_eq xs hq]
+  exact_mod_cast of_decide_eq_true hr
+
+theorem differ (xs : List ℝ) (s t : Term) (h : s.test (fun p q => decide (p ≠ q)) t = true) :
+    s.denote xs ≠ t.denote xs := by
+  obtain ⟨p, q, hp, hq, hr⟩ := test_true h
+  rw [number_eq xs hp, number_eq xs hq]
+  exact_mod_cast of_decide_eq_true hr
+
+/-- The atoms that are marked are positive. -/
+def Signed : List Bool → List ℝ → Prop
+  | true :: signs, x :: xs => 0 < x ∧ Signed signs xs
+  | false :: signs, _ :: xs => Signed signs xs
+  | _, _ => True
+
+/-- The atom at an index is marked, and in a list of length `n`. -/
+def markedAt : List Bool → ℕ → ℕ → Bool
+  | true :: _, _+1, 0 => true
+  | _ :: signs, n+1, i+1 => markedAt signs n i
+  | _, _, _ => false
+
+private theorem signed_at : ∀ (signs : List Bool) (xs : List ℝ) (i : ℕ), Signed signs xs →
+    markedAt signs xs.length i = true → 0 < atomAt xs i
+  | true :: _, _ :: _, 0, h, _ => h.1
+  | false :: _, _ :: _, 0, _, h => by simp [markedAt] at h
+  | true :: signs, _ :: xs, i+1, h, hi => signed_at signs xs i h.2 hi
+  | false :: signs, _ :: xs, i+1, h, hi => signed_at signs xs i h hi
+  | [], _, _, _, h => by simp [markedAt] at h
+  | true :: _, [], _, _, h => by simp [markedAt] at h
+  | false :: _, [], _, _, h => by simp [markedAt] at h
+
+/-- An expression that is positive by its form where the marked atoms are. -/
+def Term.positive (signs : List Bool) (n : ℕ) : Term → Bool
+  | one => true
+  | nat n => decide (0 < n)
+  | int z => decide (0 < z)
+  | rat q => decide (0 < q)
+  | atom i => markedAt signs n i
+  | inv a => a.positive signs n
+  | add a b => a.positive signs n && b.positive signs n
+  | mul a b => a.positive signs n && b.positive signs n
+  | div a b => a.positive signs n && b.positive signs n
+  | pow a _ => a.positive signs n
+  | _ => false
+
+/-- The atoms that an expression reads are among the first `n`. -/
+def Term.within (n : ℕ) : Term → Bool
+  | atom i => decide (i < n)
+  | neg a => a.within n
+  | inv a => a.within n
+  | add a b => a.within n && b.within n
+  | sub a b => a.within n && b.within n
+  | mul a b => a.within n && b.within n
+  | div a b => a.within n && b.within n
+  | pow a _ => a.within n
+  | _ => true
+
+theorem positive (xs : List ℝ) (signs : List Bool) (hx : Signed signs xs) (t : Term)
+    (h : t.positive signs xs.length = true) : 0 < t.denote xs := by
+  induction t with
+  | zero => simp [Term.positive] at h
+  | one => exact one_pos
+  | nat n =>
+    simp only [Term.positive, decide_eq_true_eq] at h
+    show (0 : ℝ) < (n : ℝ)
+    exact_mod_cast h
+  | int z =>
+    simp only [Term.positive, decide_eq_true_eq] at h
+    show (0 : ℝ) < (z : ℝ)
+    exact_mod_cast h
+  | rat q =>
+    simp only [Term.positive, decide_eq_true_eq] at h
+    show (0 : ℝ) < (q : ℝ)
+    exact_mod_cast h
+  | atom i => exact signed_at signs xs i hx h
+  | neg a _ => simp [Term.positive] at h
+  | sub a b _ _ => simp [Term.positive] at h
+  | inv a iha => exact inv_pos.2 (iha h)
+  | add a b iha ihb =>
+    simp only [Term.positive, Bool.and_eq_true] at h
+    exact add_pos (iha h.1) (ihb h.2)
+  | mul a b iha ihb =>
+    simp only [Term.positive, Bool.and_eq_true] at h
+    exact mul_pos (iha h.1) (ihb h.2)
+  | div a b iha ihb =>
+    simp only [Term.positive, Bool.and_eq_true] at h
+    exact div_pos (iha h.1) (ihb h.2)
+  | pow a n iha => exact pow_pos (iha h) n
+
+#qsym_check_axioms equal
+#qsym_check_axioms less
+#qsym_check_axioms atMost
+#qsym_check_axioms differ
+#qsym_check_axioms positive
+end QSym.RealTerm

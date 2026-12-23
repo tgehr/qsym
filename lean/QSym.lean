@@ -467,3 +467,10 @@ import QSym.PartitionMixture
 import QSym.JointCDF
 import QSym.JointFactors
 import QSym.UniformProductSpline
+import QSym.RealTerm
+import QSym.KnownValue
+import QSym.FiniteLaw
+import QSym.NestedLaw
+import QSym.ReportedStatistics
+import QSym.ReportedProbes
+import QSym.ReportedMixtures

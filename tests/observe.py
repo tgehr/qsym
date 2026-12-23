@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 parser = argparse.ArgumentParser()
@@ -11,7 +12,11 @@ parser.add_argument("--lake", default="lake")
 parser.add_argument("--lean", help="Lean with a preconfigured module path")
 options = parser.parse_args()
 root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root / "tools"))
+from export_audit import FORBIDDEN  # noqa: E402
+
 qsym = root / "build/qsym"
+tactics = []  # the queries whose certificate still runs a tactic
 law = "addD(scaleD(1/4,δ(0)),scaleD(1/2,δ(3)))"
 
 
@@ -23,6 +28,8 @@ def observe(*args, error=None):
         assert p.returncode == 0, p
         if "--lean" in args:
             assert "Check the certificate with Lean" in p.stderr, p
+            if FORBIDDEN.search(Path(args[args.index("--lean") + 1]).read_text(encoding="utf-8")):
+                tactics.append(args[-1])
             if options.verify:
                 path = args[args.index("--lean") + 1]
                 checker = [options.lean] if options.lean else [options.lake, "env", "lean"]
@@ -469,7 +476,7 @@ with tempfile.TemporaryDirectory() as directory:
     for flags, value in (([], "17/4"), (["--nonormalize"], "34/13")):
         assert observe("--lean", proof, *flags, "--expectation", flat) == value
         code = proof.read_text(encoding="utf-8")
-        assert "qsym_flat" in code and "#qsym_check_axioms expected" in code
+        assert "Reported.flat_" in code and "#qsym_check_axioms expected" in code
     gap = "scaleD(2-sqrt(3),δ((7:ℝ)))"
     assert observe("--lean", proof, "--expectation", gap) == "7"
     assert observe(gap) == "δ(7)[x]"
@@ -520,6 +527,9 @@ with tempfile.TemporaryDirectory() as directory:
 
     exp_tail = "bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(x:ℝ).δ(1<x))"
     assert observe("--lean", proof, exp_tail) == "(-exp(-1)+1)·δ(false)[x]+(exp(-1))·δ(true)[x]"
-    assert "Distribution.bool_pairing" in proof.read_text(encoding="utf-8")
+    assert "Reported.complemented" in proof.read_text(encoding="utf-8")
 
+# Every certificate shall be a term. Those of the continuous and the counting
+# families are not yet.
+assert len(tactics) <= 34, tactics
 print("Terminal observation checks passed.")

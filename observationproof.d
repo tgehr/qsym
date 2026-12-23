@@ -3,8 +3,9 @@ module qsym.observationproof;
 import qsym.functional : FunctionSyntax, FunctionResult;
 import qsym.ir : Arena;
 import qsym.readable : readableLean;
-import qsym.report : Report;
+import qsym.report : ObservedTerms, Report;
 import qsym.productmean : averageDefinition, meanCertificate;
+import qsym.realterm : Closed;
 import std.conv : text;
 import std.exception : enforce;
 import std.string : startsWith;
@@ -103,6 +104,56 @@ struct ProjectedObservation {
             (kind == Query.measure ? "(Distribution.scaleValue (Value.inv z) v) Distribution.zeroValue" :
             "(Value.mul v (Value.inv z)) " ~ (kind == Query.error ? "(some ((1 : ℤ) : ℝ))" : "(some ((0 : ℤ) : ℝ))"));
     }
+}
+
+/// The theorems on a law from terms about the evaluated answer. A closed
+/// finite law is evaluated once, and every observation is a computation on
+/// its data. Elsewhere `probe` is the reduction that the terms refer to.
+private string lawTheorems(ref Report report, string args, ref SourceEmbedding input, bool checked,
+                           bool unnormalized, bool expectation, bool failureQuery, string probe = null) {
+    import std.string : replace;
+    auto law = report.law, finite = report.finite;
+    bool evaluated = finite !is null, empty = !unnormalized && law.mass == "0";
+    auto carrier = checked ? "(Distribution.D " ~ law.leanType ~ ")" : law.leanType;
+    auto displayed = report.support !is null && report.support.evidence !is null ? "(displayed γ ξ ρ)" :
+        report.symbolicLaw ? "(displayed ξ)" : "displayed";
+    // A frontend can relate its model to the answer on tests only.
+    string theorem(string name, string delegate(string) @safe claim, string embedding, string proof, string rest = "") {
+        import std.algorithm.searching : canFind;
+        enforce(proof.length,"no proof of an observation: " ~ name);
+        proof = proof.replace("@probe@",probe);
+        auto ofRun = name != "reported" && proof.canFind(ObservedTerms.reported);
+        auto known = "Known.transport (P := fun (d : Option (Distribution.D " ~ carrier ~ ")) => " ~ claim("d") ~ ")\n      ";
+        auto term = ofRun ? proof : input.probes ? embedding ~ " (" ~ (evaluated ? known ~ "(evaluated γ ξ ρ) " : "") ~ proof ~ ")" :
+            known ~ (evaluated ? "((sourceSound γ ξ ρ).trans (evaluated γ ξ ρ))" : "(sourceSound γ ξ ρ)") ~ "\n      " ~ proof;
+        return "\ntheorem " ~ name ~ args ~ " :\n    " ~ claim(input.run) ~
+            (rest.length ? rest ~ " :=\n  ⟨" ~ term ~ ", rfl, rfl⟩" : " :=\n  " ~ term) ~
+            "\n#qsym_check_axioms " ~ name ~ "\n";
+    }
+    auto shown = empty ? "Distribution.zeroValue" :
+        checked ? "(Distribution.withFailure " ~ displayed ~ " errorProbability)" : displayed;
+    auto code = evaluated ? finite.declarations : null;
+    code ~= theorem("reported",(d) => "Distribution." ~ report.relation ~ " " ~ d ~ " " ~ shown,
+        "(sourceSound γ ξ ρ)." ~ (unnormalized || empty ? "total" : "normalized"),evaluated ? finite.law : report.terms.law,
+        empty ? " ∧\n    " ~ displayed ~ " = Distribution.zeroValue ∧ errorProbability = 1" : "");
+    // Without markers the whole mass succeeds.
+    if (failureQuery && !checked)
+        code ~= theorem("reportedError",(d) => "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~
+            d ~ " " ~ d ~ " errorProbability",null,evaluated ? finite.failure : report.terms.failure.length ? report.terms.failure :
+            empty ? "(Distribution.Reported.allFailure (reported γ ξ ρ).1)" :
+            unnormalized ? null : "(Distribution.Reported.noFailure (reported γ ξ ρ))");
+    if (expectation) {
+        auto rows = law.componentMeans.length != 0;
+        auto success = (string d) => checked ? "(Distribution.bindValue " ~ d ~ " (some some))" : d;
+        auto relation = unnormalized ? "RawIntegral" : "ConditionalMean";
+        auto average = report.leanMean.length ? "(average ξ)" : "average";
+        code ~= theorem("expected",(d) => rows ?
+            text("∀ i : Fin ",law.componentMeans.length,", Distribution.",relation," ",success(d)," (fun x => scores x i) (",average," i)") :
+            "Distribution." ~ relation ~ " " ~ success(d) ~ " (" ~ law.score ~ ") " ~ average,
+            "((sourceSound γ ξ ρ).sample some)." ~ (unnormalized ? "raw" : "expect"),
+            evaluated ? finite.mean : report.terms.mean);
+    }
+    return code;
 }
 
 /// Export the binding reduction and terminal observation in one auditable
@@ -293,6 +344,9 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     } else if(expectation && !event) code~=averageDefinition(law,report.leanMean);
     code~="\nend " ~ ns ~ "\n\n/- qsym reduction steps -/\n" ~ certificate[header.length..$];
     import qsym.binding : BindingResult;
+    // The outputs of the reductions in readable form, where a proof refers to them.
+    string[string] readable;
+    enum readableMark = "--@readable ";
     string replay(string name, BindingResult reduction, bool direct = false) {
         import std.string : replace;
         auto proof = result.bindings.exportLean(reduction);
@@ -321,10 +375,21 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         auto scalar = result;
         scalar.reduction = reduction;
         auto term = readableLean(arena,scalar);
-        code ~= "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
+        readable[name] = "namespace QSym." ~ name ~ "\n" ~ term.definition ~ term.witness ~ "end QSym." ~ name ~ "\n";
+        code ~= readableMark ~ name ~ "\n";
         if (direct || name == "Retained" || name == "Positive" || name == "Projection" || name == "Replay" || name == "Rows" || name == "Product" || name == "Reweight" || name == "Coefficients" || name == "Probe" || name == "DefinedTest" || name == "AverageDomain" || name == "Divide" || name == "Complement") return sound;
         return sound ~ " " ~ name ~ ".answer_eq " ~ name ~ ".answer";
     }
+    import qsym.statisticsproof : Reading, StatisticsProofs;
+    // A reduction of a closed value, for the proofs that are terms. The text
+    // that `replay` returns has the arguments of the tactic qsym_stat.
+    Reading reading(string replayed, BindingResult reduction) {
+        import std.string : indexOf;
+        auto names = replayed.indexOf(".answer_eq ");
+        if (names >= 0) foreach_reverse (i; 0 .. names) if (replayed[i] == ' ') { replayed = replayed[0 .. i]; break; }
+        return Reading(replayed,reduction.output);
+    }
+    auto proofs = StatisticsProofs(arena,result,args,input.run,checked,unnormalized);
     if (report.composition !is null) foreach (cell; report.composition.cells) {
         if (cell.marginal.output == BoundTerm.init) continue;
         import std.string : replace;
@@ -397,15 +462,14 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     if (report.support !is null) {
         auto outside = replay("Outside",report.support.outside);
         auto positive = replay("Positive",report.support.positive);
-        report.tactic = "refine Distribution.PointRow.normalized _ _ _ " ~ report.support.point ~
-            " (by norm_num) ?_ ?_ ?_\n  · intro t; exact " ~ report.tactic ~
-            "\n  · qsym_stat " ~ outside ~ "\n  · exact " ~ positive;
-        if (rawPoint) {
-            auto evidence = replay("Retained",*report.support.evidence);
-            report.tactic = "refine Distribution.Normalized.recover ?_ " ~ evidence ~ "\n  " ~ report.tactic;
-        }
+        auto none = proofs.massAs(reading(outside,report.support.outside),"0");
+        enforce(none.length,"no mass outside of a point");
+        auto proof = "(Distribution.PointRow.normalized _ _ _ " ~ report.support.point ~ " " ~
+            Closed.equal(report.support.point,report.support.shown) ~ " (fun _ => " ~ report.tactic ~ ") " ~ none ~ " " ~ positive ~ ")";
+        if (rawPoint) proof = "(Distribution.Normalized.recover " ~ proof ~ " " ~ replay("Retained",*report.support.evidence) ~ ")";
+        report.terms = new ObservedTerms(proof);
     }
-    string linear, densityMass, checkedMean;
+    string linear, densityMass, checkedMean, probeSound, scoredLaw;
     foreach (i,mass; report.factorMass) {
         auto proof = replay(text("FactorMass",i),mass);
         linear ~= text("  have m",i," : Distribution.massValue ((Factor",i,
@@ -448,11 +512,11 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     }
     auto absent = report.relation == "NullProjection";
     if (absent) {
-        linear = "    have nullProbe := " ~ replay("Probe",report.probe.trace) ~ "\n";
+        probeSound = replay("Probe",report.probe.trace);
     } else if (report.probe !is null) {
         auto probe = report.probe;
-        linear = "  have probeProof : _ = (Probe.answer γ).evalDirect ξ ρ := " ~
-                 replay("Probe",probe.trace) ~ "\n";
+        probeSound = replay("Probe",probe.trace);
+        linear = "  have probeProof : _ = (Probe.answer γ).evalDirect ξ ρ := " ~ probeSound ~ "\n";
         if (checkedLaw !is null) {
             auto test = replay("DefinedTest",checkedLaw.domain);
             auto mass = replay("BranchMass",checkedLaw.mass);
@@ -480,22 +544,22 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             auto product = replay("Product",proof.product);
             auto send = checked ? "Distribution.Presentation.dirac Distribution.Presentation.zero" : "id (0 : ℝ)";
             auto lemma = "scored_density";
-            auto scoreArgs = "_ (fun _ => rfl) factors";
+            import std.string : replace;
+            auto scoreArgs = "_ (fun _ => rfl) @factors@";
             if (proof.offset != BoundTerm.init) {
                 auto pole = replay("Pole",proof.exceptional,true);
                 auto marker = replay("Marker",proof.marker,true);
                 code ~= endpointFor("QSym.RawRows",proof.originalRows) ~ endpointFor("QSym.PoleOffset",proof.offset) ~
                     endpointFor("QSym.PoleWeight",proof.markerWeight);
-                linear ~= "  have exceptional := (" ~ pole ~ ").trans (" ~ marker ~ ").symm\n";
                 lemma = "scored_except";
                 scoreArgs = "((RawRows.answer γ).evalDirect ξ ρ) ((PoleOffset.answer γ).evalDirect ξ ρ) " ~
-                    "⟨_,rfl⟩ ((PoleWeight.answer γ).evalDirect ξ ρ) ⟨_,rfl⟩ (fun _ => rfl) factors exceptional";
+                    "⟨_,rfl⟩ ((PoleWeight.answer γ).evalDirect ξ ρ) ⟨_,rfl⟩ (fun _ => rfl) @factors@ " ~
+                    "((" ~ pole ~ ").trans (" ~ marker ~ ").symm)";
             }
-            linear ~= "  have factors := (" ~ rows ~ ").trans (" ~ product ~ ").symm\n" ~
-                (checked ? "  apply Distribution.scored_markers\n" : "") ~
-                "  exact Distribution." ~ lemma ~ " (d := (answer γ).evalDirect ξ ρ) " ~
-                "(probe := (Probe.answer γ).evalDirect ξ ρ) probeProof " ~ send ~
-                " (((Weight.answer γ).evalDirect ξ ρ).getD (fun _ => none)) " ~ scoreArgs ~ "\n";
+            scoredLaw = "(Distribution." ~ lemma ~ " (d := (answer γ).evalDirect ξ ρ) " ~
+                probeSound ~ " " ~ send ~ "\n      (((Weight.answer γ).evalDirect ξ ρ).getD (fun _ => none)) " ~
+                scoreArgs.replace("@factors@","((" ~ rows ~ ").trans (" ~ product ~ ").symm)") ~ ")";
+            if (checked) scoredLaw = "(Distribution.scored_markers " ~ scoredLaw ~ ")";
         } else if (probe.polynomial.length) {
             auto carrier = checked ? "Distribution.D " ~ law.leanType : law.leanType;
             linear ~= "  have scoreValues (f : " ~ carrier ~ " → ℝ) :\n" ~
@@ -556,51 +620,46 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         auto inputExpr = "((InputLaw.answer γ).evalDirect ξ ρ)";
         auto scaledPoint = constant.scale != BoundTerm.init;
         auto original = scaledPoint ? "(Distribution.scaleValue ((UnitScale.answer γ).evalDirect ξ ρ) " ~ value ~ ")" : value;
-        constantProof = "  rw [sourceSound γ ξ ρ]\n" ~
-            "  have hm : Distribution.massValue " ~ inputExpr ~ " = some (" ~ law.mass ~ ") := by\n" ~
-            "    unfold InputLaw.answer\n    qsym_stat " ~ massProof ~ "\n";
-        if (scaledPoint)
-            constantProof ~= "  have hw : (UnitScale.answer γ).evalDirect ξ ρ = some (1 : ℝ) := by\n" ~
-                "    unfold UnitScale.answer\n    qsym_collect_casts <;> norm_num\n";
-        constantProof ~= "  have hx : Distribution.massValue (Distribution.diracValue " ~ original ~ ") = some 1 := by\n" ~
-            "    unfold Atom.answer" ~ (scaledPoint ? " UnitScale.answer" : "") ~ "\n    qsym_stat " ~ defined ~ "\n" ~
-            "  exact ";
+        // The mass of the source, the unit mass of the point, its scale one.
+        auto hm = proofs.massAs(reading(massProof,constant.evidence),law.mass), positive = proofs.positive(law.mass);
+        auto hx = proofs.massAs(reading(defined,constant.defined),"1");
+        auto hw = scaledPoint ? proofs.closed(constant.scale,"1") : "hw";
+        enforce(hm.length && positive.length && hx.length && hw.length,"the masses of a constant point");
         import qsym.ir : Sort;
         auto b = result.bindings;
         auto ty = b.type(b.at(law.coordinates[0].value));
         // A real-valued bind may use the graph representation. This bridge
         // holds for every total test, including one vanishing at the point.
         bool graph = constant.predicate != BoundTerm.init;
+        string body;
         if (constant.rows.length) {
             auto rule = checked ? "checkedCommon" : "common";
-            constantProof ~= "(Distribution.TestsAt." ~ rule ~ " (a := " ~ inputExpr ~ ") (x := " ~ value ~ ") " ~
-                (checked ? "hm " : "hm (by norm_num) ") ~ "hx (fun _ hpoint => " ~ constant.rows ~ "))" ~
-                (unnormalized ? ".2" : ".1") ~ "\n";
+            body = "(Distribution.TestsAt." ~ rule ~ " (a := " ~ inputExpr ~ ") (x := " ~ value ~ ") " ~
+                hm ~ (checked ? " " : " " ~ positive ~ " ") ~ hx ~ " (fun _ hpoint => " ~ constant.rows ~ "))" ~
+                (unnormalized ? ".2" : ".1");
         } else {
-            if (!graph && ty == b.scalarType(Sort.real_))
-                constantProof ~= "Distribution." ~ (unnormalized ? "transfer_raw" : "transfer_normalized") ~
-                    " (Distribution.GraphFibre.realBind_total " ~ inputExpr ~
-                    " (some fun _ => Distribution.diracValue " ~ value ~ ")) ";
             auto lemma = graph ? "constantPushforward (p := (Domain.answer γ).evalDirect ξ ρ)" : "constantPoint";
-            constantProof ~= "(Distribution." ~ lemma ~ " (d := " ~ inputExpr ~ ") (x := " ~ original ~ ") (y := " ~ value ~ ") " ~
-                (nestedPoint ? "(Distribution.lawView id)" : "id") ~ " hm (by norm_num) hx " ~
-                (scaledPoint ? "(Distribution.view_unit_scale _ hw)" : "rfl");
-            if (graph) constantProof ~= ty == b.scalarType(Sort.real_) ?
+            body = "(Distribution." ~ lemma ~ " (d := " ~ inputExpr ~ ") (x := " ~ original ~ ") (y := " ~ value ~ ") " ~
+                (nestedPoint ? "(Distribution.lawView id)" : "id") ~ " " ~ hm ~ " " ~ positive ~ " " ~ hx ~ " " ~
+                (scaledPoint ? "(Distribution.view_unit_scale _ " ~ hw ~ ")" : "rfl");
+            if (graph) body ~= ty == b.scalarType(Sort.real_) ?
                 " (Distribution.GraphFibre.realPushforward_total _ _)" : " (fun _ => rfl)";
-            constantProof ~= ")" ~ (unnormalized ? ".2" : ".1") ~ "\n";
+            body ~= ")" ~ (unnormalized ? ".2" : ".1");
+            if (!graph && ty == b.scalarType(Sort.real_))
+                body = "(Distribution." ~ (unnormalized ? "transfer_raw" : "transfer_normalized") ~
+                    " (Distribution.GraphFibre.realBind_total " ~ inputExpr ~
+                    " (some fun _ => Distribution.diracValue " ~ value ~ ")) " ~ body ~ ")";
         }
+        constantProof = "(" ~ body ~ ")";
     }
 
     string guardProof;
     if (guard !is null) {
         auto hp = replay("DefinedTest",guard.domain);
         auto hm = replay("AtomMass",guard.mass);
-        guardProof = "  rw [sourceSound γ ξ ρ]\n  unfold displayed errorProbability\n" ~
-            "  have hp : Binding.definedValue ((Test.answer γ).evalDirect ξ ρ) = some true := by\n" ~
-            "    exact " ~ hp ~ "\n" ~
-            "  have hm : Distribution.massValue ((Atom.answer γ).evalDirect ξ ρ) = some 1 := by\n" ~
-            "    qsym_stat " ~ hm ~ "\n" ~
-            "  exact (Distribution.guarded_unit _ " ~ live ~ " _ hp hm)." ~ (unnormalized ? "2" : "1") ~ "\n";
+        auto unit = proofs.massAs(reading(hm,guard.mass),"1");
+        enforce(unit.length,"the unit mass of a guarded point");
+        guardProof = "(Distribution.guarded_unit _ " ~ live ~ " _ " ~ hp ~ " " ~ unit ~ ")." ~ (unnormalized ? "2" : "1");
     }
     string reweighted;
     if (normalizedScore) reweighted = replay("Reweight",report.probe.continuous.normalized);
@@ -612,7 +671,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     }
     auto directProof = directQuery is null ? "" : replay("Projection",directQuery.query.reduction);
     auto eval="(answer γ).evalDirect ξ ρ";
-    code~="\nnamespace " ~ ns ~ "\n" ~ input.openNames ~ "set_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n" ~
+    code~="\nnamespace " ~ ns ~ "\n" ~ input.openNames ~ "open scoped Distribution\nset_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n" ~
           "attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n" ~ endpoint.witness ~ "\n" ~
           "theorem translation" ~ args ~ " :\n    " ~
           (input.probes ? "ProbeEq " ~ input.run ~ " ((" : input.run ~ " = (") ~ "BindingCertificate.t" ~
@@ -620,9 +679,9 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
           " := " ~ input.translationProof ~ "\n\n" ~
           "theorem sourceSound" ~ args ~ " :\n    " ~
           (input.probes ? "ProbeEq " ~ input.run ~ " (" ~ eval ~ ")" : input.run ~ " = " ~ eval) ~
-          " := by\n  rw [answer_eq]\n  exact (translation γ ξ ρ).trans (" ~
-          (input.probes ? "ProbeEq.of_eq (" : "") ~ "(BindingCertificate.reduction γ).soundDirect ξ ρ)" ~
-          (input.probes ? ")" : "") ~ "\n" ~
+          " :=\n  (translation γ ξ ρ).trans (" ~ (input.probes ? "ProbeEq.of_eq (" : "") ~
+          "((BindingCertificate.reduction γ).soundDirect ξ ρ).trans\n    " ~
+          "(congrArg (Binding.Expr.evalDirect ξ ρ) (answer_eq γ).symm)" ~ (input.probes ? "))" : ")") ~ "\n" ~
           "#qsym_check_axioms sourceSound\n" ~ eventResult;
     if (directQuery !is null) {
         import qsym.formatquery : Query;
@@ -650,73 +709,67 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     }
     if (scored) {
         auto target = checked ? "(Distribution.tagSuccess (displayed γ ξ ρ))" : "(displayed γ ξ ρ)";
-        auto relation = unnormalized ? "TotalEq" : "Normalized";
-        code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~
-            input.run ~ " " ~ target ~ " := by\n  rw [sourceSound γ ξ ρ]\n  unfold answer displayed\n";
-        if (normalizedScore) {
-            auto lemma = checked ? "normalize_marked_weight" : "normalize_scored_weight";
-            code ~= "  have hw : _ = (Density.answer γ).evalDirect ξ ρ := " ~ reweighted ~ "\n" ~
-                "  rw [← hw]\n  have hz : 0 < " ~ law.mass ~ " := by qsym_factor_positive\n" ~
-                "  refine Distribution." ~ lemma ~
-                " (q := Value.mask (Value.nonzero ((DensityMass.answer γ).evalDirect ξ ρ))" ~
-                " (Value.inv ((DensityMass.answer γ).evalDirect ξ ρ))) (w := (((Weight.answer γ).evalDirect ξ ρ).getD (fun _ => none))) (" ~
-                law.mass ~ ") hz ?_ ?_ ?_\n" ~
-                "  · apply Distribution.mask_inverse hz\n    change (DensityMass.answer γ).evalDirect ξ ρ = _\n" ~
-                "    unfold DensityMass.answer\n    qsym_collect_casts\n    qsym_collect_pairing\n" ~
-                "  · qsym_stat " ~ densityMass ~ "\n";
-        } else if (!unnormalized) {
-            auto lemma = checked ? "normalize_markers" : "normalize_scored";
-            code ~= "  refine Distribution." ~ lemma ~ " (by norm_num) ?_ ?_\n" ~
-                "  · qsym_stat " ~ densityMass ~ "\n";
+        auto proof = scoredLaw;
+        if (!unnormalized) {
+            auto total = report.probe.continuous.mass;
+            auto mass = proofs.massAs(reading(densityMass,total),law.mass), positive = proofs.positive(law.mass);
+            enforce(mass.length && positive.length,"the mass of a density");
+            if (normalizedScore) {
+                // The reciprocal of the mass stands under the integral, masked by its domain.
+                auto z = "((DensityMass.answer γ).evalDirect ξ ρ)";
+                proof = "(Distribution." ~ (checked ? "normalize_marked_weight" : "normalize_scored_weight") ~
+                    " (q := Value.mask (Value.nonzero " ~ z ~ ") (Value.inv " ~ z ~ "))" ~
+                    " (w := (((Weight.answer γ).evalDirect ξ ρ).getD (fun _ => none))) (" ~ law.mass ~ ") " ~ positive ~
+                    "\n      (Distribution.mask_inverse " ~ positive ~ " " ~ proofs.closed(total.output,law.mass) ~ ")\n      " ~
+                    mass ~ "\n      " ~ proof ~ ")";
+                proof = "(Known.transport (P := fun (s : Option (Distribution.D ℝ)) => Distribution.Normalized ((answer γ).evalDirect ξ ρ) " ~
+                    (checked ? "(Distribution.tagSuccess s)" : "s") ~ ")\n      " ~ reweighted ~ ".symm\n      " ~ proof ~ ")";
+            } else proof = "(Distribution." ~ (checked ? "normalize_markers" : "normalize_scored") ~ " (z := " ~ law.mass ~ ") " ~
+                positive ~ " " ~ mass ~ "\n      " ~ proof ~ ")";
         }
-        code ~= linear ~ "#qsym_check_axioms reported\n";
+        code ~= proofs.theorem("reported",(d) => "Distribution." ~ (unnormalized ? "TotalEq " : "Normalized ") ~ d ~ " " ~ target,proof);
     }
     if (report.restriction !is null) {
-        auto relation = unnormalized ? "TotalEq" : "Normalized";
-        code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~ input.run ~ " (displayed γ ξ ρ) := by\n" ~
-            "  have hw : _ = displayed γ ξ ρ := " ~ reweighted ~ "\n" ~
-            "  rw [sourceSound γ ξ ρ, ← hw]\n" ~
-            "  unfold answer\n";
-        if (report.restriction.prefix) {
-            if (!unnormalized) code ~= "  refine Distribution.Retained.normalize (" ~ law.mass ~
-                ") (by norm_num) ?_ ?_ ?_\n  · change Expr.eval ξ " ~ report.restriction.inverse ~
-                " = _\n    norm_num [Expr.eval]\n  · qsym_stat " ~ densityMass ~ "\n";
-            else code ~= "  refine Distribution.Retained.raw (" ~ law.mass ~
-                ") ?_ ?_\n  · qsym_stat " ~ densityMass ~ "\n";
-            foreach (i; 0 .. report.restriction.prefix)
-                code ~= text("  apply Distribution.Retained.step\n  intro x",i,"\n");
-            code ~= "  refine Distribution.Retained.finish _ ?_\n  exact " ~ report.tactic ~ "\n#qsym_check_axioms reported\n";
-        } else {
-            if (!unnormalized && report.restriction.symbolicMass)
-                code ~= "  have hz : 0 < " ~ law.mass ~ " := by qsym_factor_positive\n" ~
-                    "  refine Distribution.TestsAt.normalized_filter (" ~ law.mass ~ ") hz ?_ ?_ ?_\n" ~
-                    "  · apply Distribution.mask_inverse hz\n    change (SourceMass.answer γ).evalDirect ξ ρ = _\n" ~
-                    "    unfold SourceMass.answer\n    qsym_collect_casts\n    qsym_collect_pairing\n" ~
-                    "  · qsym_stat " ~ densityMass ~ "\n";
-            else if (!unnormalized)
-                code ~= "  refine Distribution.TestsAt.normalized_filter (" ~ law.mass ~ ") (by norm_num) ?_ ?_ ?_\n" ~
-                    "  · qsym_collect_casts <;> norm_num\n  · qsym_stat " ~ densityMass ~ "\n";
-            else if (densityMass.length)
-                code ~= "  refine Distribution.TestsAt.filter ⟨" ~ law.mass ~ ", ?_⟩ ?_\n" ~
-                    "  · qsym_stat " ~ densityMass ~ "\n";
-            else code ~= "  apply Distribution.SupportedAt.filter\n";
-            code ~= "  intro x\n  exact " ~ report.tactic ~ "\n#qsym_check_axioms reported\n";
+        auto kept = report.restriction;
+        string mass, positive, proof;
+        if (densityMass.length) {
+            mass = proofs.massAs(reading(densityMass,kept.mass),law.mass);
+            positive = unnormalized ? "-" : proofs.positive(law.mass);
+            enforce(mass.length && positive.length,"the mass of a restricted law");
         }
+        auto rows = report.tactic;
+        if (kept.prefix) {
+            foreach (i; 0 .. kept.prefix) proof ~= text("(Distribution.Retained.step fun x",i," => ");
+            proof ~= "Distribution.Retained.finish _ " ~ rows;
+            foreach (i; 0 .. kept.prefix) proof ~= ")";
+            proof = !unnormalized ? "(Distribution.Retained.normalize (" ~ law.mass ~ ") " ~ positive ~ " " ~ proofs.reciprocal(law.mass) ~ " " ~
+                mass ~ "\n      " ~ proof ~ ")" : "(Distribution.Retained.raw (" ~ law.mass ~ ") " ~ mass ~ "\n      " ~ proof ~ ")";
+        } else if (!unnormalized) {
+            auto inverse = kept.symbolicMass ? "(Distribution.mask_inverse " ~ positive ~ " " ~ proofs.closed(kept.mass.output,law.mass) ~ ")" :
+                proofs.reciprocal(law.mass);
+            proof = "(Distribution.TestsAt.normalized_filter (" ~ law.mass ~ ") " ~ positive ~ " " ~ inverse ~ " " ~ mass ~
+                " (fun _ => " ~ rows ~ "))";
+        } else if (mass.length) proof = "(Distribution.TestsAt.filter ⟨" ~ law.mass ~ ", " ~ mass ~ "⟩ (fun _ => " ~ rows ~ "))";
+        else proof = "(Distribution.SupportedAt.filter _ _ (fun _ => " ~ rows ~ "))";
+        auto type = result.bindings.leanType(result.bindings.type(kept.weighted.output));
+        auto relation = "Distribution." ~ (unnormalized ? "TotalEq " : "Normalized ");
+        proof = "(Known.transport (P := fun (s : Option (" ~ type ~ " : Binding.Ty).denote) => " ~ relation ~ "((answer γ).evalDirect ξ ρ) s)\n      " ~
+            reweighted ~ ".symm\n      " ~ proof ~ ")";
+        code ~= proofs.theorem("reported",(d) => relation ~ d ~ " (displayed γ ξ ρ)",proof);
     }
     if (constant !is null) {
         auto relation = report.relation ~ (nestedPoint ? " (Distribution.lawView id)" : "");
         auto shown = checked ? "(Distribution.withFailure (displayed γ ξ ρ) 0)" : "(displayed γ ξ ρ)";
-        code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~
-            input.run ~ " " ~ shown ~ " := by\n" ~ constantProof ~ "#qsym_check_axioms reported\n";
+        code ~= proofs.theorem("reported",(d) => "Distribution." ~ relation ~ " " ~ d ~ " " ~ shown,constantProof);
     }
     if (guard !is null) {
         auto shown = "(displayed γ ξ ρ)";
-        auto lawClaim = unnormalized ? "TotalEq " ~ input.run ~ " " ~ shown :
-            "Normalized " ~ input.run ~ " " ~ shown ~ " ∨ Distribution.TotalEq " ~ input.run ~
+        auto lawClaim = (string d) => unnormalized ? "TotalEq " ~ d ~ " " ~ shown :
+            "Normalized " ~ d ~ " " ~ shown ~ " ∨ Distribution.TotalEq " ~ d ~
             " Distribution.zeroValue ∧ " ~ shown ~ " = Distribution.zeroValue";
-        code ~= "\ntheorem reported" ~ args ~ " :\n    (Distribution." ~ lawClaim ~ ") ∧\n    Distribution." ~
-            (unnormalized ? "FailureMass " : "FailureShare ") ~ input.run ~ " " ~ input.run ~
-            " (errorProbability γ ξ ρ) := by\n" ~ guardProof ~ "#qsym_check_axioms reported\n";
+        auto claim = (string d) => "(Distribution." ~ lawClaim(d) ~ ") ∧\n    Distribution." ~
+            (unnormalized ? "FailureMass " : "FailureShare ") ~ d ~ " " ~ d ~ " (errorProbability γ ξ ρ)";
+        code ~= proofs.theorem("reported",claim,guardProof);
     }
     auto massProjection = absent || report.relation == "BooleanProjection" || report.relation == "UnitProjection";
     if (partial) {
@@ -780,7 +833,12 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                 "    rw [factored γ ξ ρ]\n" ~ (checked ? "    unfold displayed\n    exact " ~ c.erase ~ "\n" : "") ~
                 "  rw [success]\n  " ~ c.proof ~ "\n#qsym_check_axioms expected\n";
         }
+    } else if (report.finite !is null) {
+        code ~= lawTheorems(report,args,input,checked,unnormalized,expectation,failureQuery);
+    } else if (report.terms !is null) {
+        code ~= lawTheorems(report,args,input,checked,unnormalized,expectation,failureQuery,probeSound);
     } else if(law.literal.length && report.relation != "ZeroEvidence" && !massProjection) {
+        enforce(report.tactic.length,"no proof of an observation");
         bool emptyResult = !unnormalized && law.mass=="0";
         auto start = report.probe !is null && report.probe.flatInput
             ? "  rw [translation γ ξ ρ]" ~ (emptyResult ? "" : "\n  unfold")
@@ -914,160 +972,96 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             "Distribution.GraphFibre.realBindValue" : "Distribution.bindValue";
         auto success=checked ? "(" ~ bind ~ " " ~ input.run ~ " (some some))" : input.run;
         auto z="(" ~ r.evidence.toString ~ ")", u="(" ~ r.surviving.toString ~ ")";
-        auto centered = report.relation == "CenteredMean";
-        if (centered) z = u = "(" ~ law.mass ~ ")";
-        if (!r.integralOnly) code~="\ntheorem reportedError" ~ args ~ " :\n    Distribution." ~
-            (unnormalized ? "FailureMass " : "FailureShare ") ~
-            input.run ~ " " ~ success ~ " errorProbability := by\n" ~
-            "  rw [sourceSound γ ξ ρ]\n  unfold answer errorProbability\n" ~
-            (centered ? "  have hz : 0 < " ~ z ~ " := by qsym_factor_positive\n" ~
-                // Keep the same mass expression as in hz, including its rational factors.
-                "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, hz.le, le_rfl, by simp only [if_neg hz.ne', div_self hz.ne', sub_self]⟩\n" :
-                "  refine ⟨" ~ z ~ ", " ~ u ~ ", ?_, ?_, by norm_num, by norm_num, by norm_num⟩\n") ~
-            "  · qsym_stat " ~ evidence ~ "\n  · qsym_stat " ~ surviving ~ "\n#qsym_check_axioms reportedError\n";
+        if (report.relation == "CenteredMean") z = u = "(" ~ law.mass ~ ")";
+        auto all = Reading.init, succeeded = Reading.init;
+        if (!r.integralOnly) {
+            all = reading(evidence,r.total);
+            succeeded = reading(surviving,r.marked ? r.success : r.total);
+            auto shares = proofs.theorem("reportedError",(d) => "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~
+                d ~ " " ~ proofs.success(d) ~ " errorProbability",proofs.failures(all,succeeded,law.error));
+            enforce(shares.length,"the failures of a law");
+            code ~= shares;
+        }
+        auto conditioned = (string d) => unnormalized ? proofs.success(d) :
+            "(Distribution.normalizeAgainst " ~ d ~ " " ~ proofs.success(d) ~ ")";
+        // The mass of the law, and that of the part where it succeeds.
+        auto mass = r.integralOnly ? null : proofs.massAs(all,z), positive = proofs.positive(z);
+        auto survived = r.integralOnly ? null : proofs.massAs(succeeded,u);
         if (report.relation == "Mixture") {
-            auto lhs = unnormalized ? success : "(Distribution.normalizeAgainst " ~ input.run ~ " " ~ success ~ ")";
-            code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.TotalEq " ~ lhs ~ " (displayed γ ξ ρ) := by\n";
-            if (!unnormalized)
-                code ~= "  have h : Distribution.massValue " ~ input.run ~ " = some " ~ z ~ " := by\n" ~
-                    "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ evidence ~ "\n" ~
-                    "  rw [Distribution.normalizeAgainst, h, Option.some_bind, if_neg (by norm_num)]\n";
-            code ~= "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed Density.answer\n" ~
-                "  qsym_mixture\n#qsym_check_axioms reported\n";
+            auto conditions = unnormalized ? "" : mass ~ " " ~ positive ~ " " ~
+                Closed.equal(z ~ "⁻¹","(" ~ r.evidence.inverse.toString ~ ")") ~ "\n      ";
+            code ~= proofs.theorem("reported",(d) => "Distribution.TotalEq " ~ conditioned(d) ~ " (displayed γ ξ ρ)",
+                "(Distribution.Reported.Spread." ~ (unnormalized ? "raw" : "normalized") ~ (checked ? "_live " : " ") ~ conditions ~ report.tactic ~ ")");
         }
         if (report.relation == "UnitDensity") {
             auto target = checked ? "(Distribution.tagSuccess (displayed γ ξ ρ))" : "(displayed γ ξ ρ)";
-            code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.Normalized " ~ input.run ~ " " ~ target ~ " := by\n" ~
-                "  have h : Distribution.massValue " ~ input.run ~ " = some 1 := by\n" ~
-                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ evidence ~ "\n" ~
-                "  obtain ⟨z, hz, hmass, heq⟩ := Distribution.normalized_self_of_unit h\n" ~
-                "  refine ⟨z, hz, hmass, fun f => (heq f).trans ?_⟩\n" ~
-                "  have hd : Distribution.TotalEq " ~ input.run ~ " " ~ target ~ " := by\n" ~
-                "    rw [sourceSound γ ξ ρ]\n    unfold answer displayed Density.answer\n" ~
-                "    exact " ~ report.tactic ~ "\n  exact hd f\n#qsym_check_axioms reported\n";
+            code ~= proofs.theorem("reported",(d) => "Distribution.Normalized " ~ d ~ " " ~ target,
+                "(Distribution.Reported.unitLaw " ~ proofs.massAs(all,"1") ~ " " ~ report.tactic ~ ")");
         }
-        if (massProjection) {
-            auto projected = unnormalized ? success : "(Distribution.normalizeAgainst " ~ input.run ~ " " ~ success ~ ")";
-            auto m = weights ? "m" : "(" ~ r.moment.toString ~ ")";
-            auto shown = weights ? "(displayed γ ξ ρ)" : "displayed";
-            code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.TotalEq " ~ projected ~ " " ~ shown ~ " := by\n";
-            if (weights)
-                code ~= "  let yes := (TrueWeight.answer γ).evalDirect ξ ρ\n" ~
-                    "  have hd : Binding.definedValue yes = some true := " ~ domain ~ "\n" ~
-                    "  obtain ⟨m, hm⟩ := Option.isSome_iff_exists.mp (Option.some.inj hd)\n" ~
-                    "  have hv : _ = yes := " ~ division ~ "\n" ~
-                    "  have hn : (FalseWeight.answer γ).evalDirect ξ ρ = some (" ~ u ~ " - m) := by\n" ~
-                    "    have he : Value.add (some " ~ u ~ ") (Value.mul yes (some (-1))) =\n" ~
-                    "        (FalseWeight.answer γ).evalDirect ξ ρ := by\n" ~
-                    "      refine Eq.trans ?_ " ~ other ~ "\n" ~
-                    "      apply congrArg₂ Value.add\n" ~
-                    "      · qsym_collect_casts\n        qsym_collect_pairing\n" ~
-                    "      · apply congrArg₂ Value.mul\n        · rfl\n        · qsym_collect_casts\n          qsym_collect_pairing\n" ~
-                    "    rw [← he, hm]\n    qsym_collect_pairing\n";
-            code ~= "  have hs : Distribution.massValue " ~ success ~ " = some " ~ u ~ " := by\n" ~
-                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ surviving ~ "\n";
-            if (report.relation == "BooleanProjection") {
-                code ~= "  have ht : Distribution.massValue (Distribution.weightValue\n" ~
-                    "      (some fun x : Bool => some (if x then 1 else 0)) " ~ success ~ ") = some " ~ m ~ " := by\n" ~
-                    "    rw [sourceSound γ ξ ρ]\n    unfold answer\n";
-                if (weights)
-                    code ~= "    refine Distribution.measurement_unit (hv.trans hm) ?_ ?_\n" ~
-                        "    · qsym_stat " ~ moment ~ "\n    · qsym_collect_casts\n      qsym_collect_pairing\n";
-                else code ~= "    qsym_stat " ~ moment ~ "\n";
-            }
-            if (absent)
-                code ~= "  have empty : Distribution.TotalEq " ~ success ~ " displayed := by\n" ~
-                    "    rw [sourceSound γ ξ ρ] at hs ⊢\n    unfold answer displayed\n" ~ linear ~
-                    "    refine Distribution.NullProjection." ~
-                    (outcomeType(result,checked) == result.bindings.scalarType(Sort.real_) ? "real" : "finish") ~
-                    " ?_ hs\n" ~ report.tactic ~ "\n";
-            code ~= "  intro f\n";
-            if (!unnormalized)
-                code ~= "  have hz : Distribution.massValue " ~ input.run ~ " = some " ~ z ~ " := by\n" ~
-                    "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ evidence ~ "\n" ~
-                    "  rw [Distribution.normalizeAgainst, hz, Option.some_bind, if_neg (by norm_num),\n" ~
-                    "    Distribution.integrate_scaleValue]\n";
-            auto pairing = absent ? "" : report.relation == "UnitProjection" ?
-                "subsingleton_pairing () _ _ hs f" : "bool_pairing _ _ _ hs ht f";
-            if (absent && unnormalized) code ~= "  exact empty f\n#qsym_check_axioms reported\n";
-            else code ~= (absent ? "  rw [empty f]\n" : "  rw [Distribution." ~ pairing ~ "]\n") ~
-                "  unfold displayed\n" ~
-                (weights ? "  change (TrueWeight.answer γ).evalDirect ξ ρ = some m at hm\n  rw [hm, hn]\n" : "") ~
-                "  qsym_collect_pairing\n#qsym_check_axioms reported\n";
+        if (absent) {
+            import std.string : replace;
+            auto empty = "(Distribution.NullProjection." ~
+                (outcomeType(result,checked) == result.bindings.scalarType(Sort.real_) ? "real " : "finish ") ~
+                report.tactic.replace("@probe@",probeSound) ~ " " ~ proofs.massAs(succeeded,"0") ~ ")";
+            code ~= proofs.theorem("reported",(d) => "Distribution.TotalEq " ~ conditioned(d) ~ " displayed",
+                unnormalized ? empty : "(Distribution.Reported.noSuccess " ~ mass ~ " " ~ positive ~ " " ~ empty ~ ")");
+        } else if (weights) {
+            // The weight of true is the moment, and that of false its complement.
+            auto b = result.bindings, factors = b.node(r.division.input), sum = b.node(report.complement.input);
+            code ~= proofs.theorem("reported",(d) => "Distribution.TotalEq " ~ conditioned(d) ~ " (displayed γ ξ ρ)",
+                "(Distribution.Reported.complemented" ~ (unnormalized ? "" : r.evidence.one ? "_unit " ~ mass : "_normalized " ~ mass ~ " " ~ positive) ~
+                " " ~ survived ~ "\n      " ~ proofs.truths(reading(moment,r.integral)) ~ " " ~ proofs.closed(b.at(factors.b),"1") ~ " " ~ division ~ " " ~ domain ~ "\n      " ~
+                proofs.closed(b.at(sum.a),u) ~ " " ~ proofs.closed(b.at(b.node(b.at(sum.b)).b),"-1") ~ " " ~ other ~ ")");
+        } else if (massProjection) {
+            auto boolean = report.relation == "BooleanProjection";
+            auto projected = proofs.theorem("reported",(d) => "Distribution.TotalEq " ~ conditioned(d) ~ " displayed",
+                proofs.projection(law,all,succeeded,boolean ? reading(moment,r.integral) : Reading.init,boolean));
+            enforce(projected.length,"a projection on masses");
+            code ~= projected;
         }
         if (report.relation == "ZeroEvidence") {
             enforce(!unnormalized && !expectation && r.evidence.zero, "invalid conditioning proof");
-            code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.massValue " ~ input.run ~
-                " = some 0 ∧\n    Distribution.normalizeAgainst " ~ input.run ~ " " ~ success ~
-                " = displayed ∧ errorProbability = 1 := by\n" ~
-                "  have h : Distribution.massValue " ~ input.run ~ " = some 0 := by\n" ~
-                "    rw [sourceSound γ ξ ρ]\n    unfold answer\n    qsym_stat " ~ evidence ~ "\n" ~
-                "  exact ⟨h, Distribution.normalizeAgainst_zero _ h, rfl⟩\n#qsym_check_axioms reported\n";
+            code ~= proofs.theorem("reported",(d) => "Distribution.massValue " ~ d ~ " = some 0 ∧\n    " ~
+                "Distribution.normalizeAgainst " ~ d ~ " " ~ proofs.success(d) ~ " = displayed ∧ errorProbability = 1",
+                "(Distribution.Reported.noEvidence _ " ~ proofs.massAs(all,"0") ~ ")");
         }
         if (point) {
             auto relation = scaled ? (unnormalized ? "ViewEq " : "ViewNormalized ") ~
                 "(Distribution.lawView (Distribution.lawView id)) " : unnormalized ? "TotalEq " : "Normalized ";
             auto shown = checked ? "(Distribution.withFailure (displayed γ ξ ρ) errorProbability)" : "(displayed γ ξ ρ)";
-            code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ input.run ~ " " ~ shown ~
-                " := by\n  rw [sourceSound γ ξ ρ]\n";
-            if (checked) {
-                code ~= "  have hm : Distribution.massValue (" ~ eval ~ ") = some 1 := by\n" ~
-                    "    unfold answer\n    qsym_stat " ~ evidence ~ "\n";
-                auto choice = unnormalized ? ".2" : ".1";
-                if (!scaled) code ~= "  exact (Distribution.checkedPoint (x := " ~ value ~ ") hm)" ~ choice ~ "\n";
-                else code ~= "  have hw : (UnitScale.answer γ).evalDirect ξ ρ = some (1 : ℝ) := by\n" ~
-                    "    unfold UnitScale.answer\n    qsym_collect_casts <;> norm_num\n" ~
-                    "  exact (Distribution.checkedLawPoint hm (Distribution.view_unit_scale " ~
-                    value ~ " hw))" ~ choice ~ "\n";
-            } else if (unnormalized)
-                code ~= "  intro f\n  rfl\n";
-            else
-                code ~= "  change Distribution.Normalized _ (" ~ eval ~ ")\n" ~
-                    "  apply Distribution.normalized_self_of_unit\n" ~
-                    "  unfold answer\n  qsym_stat " ~ evidence ~ "\n";
-            code ~= "#qsym_check_axioms reported\n";
+            // The point keeps its value, and its unit mass says that it is defined.
+            auto unit = proofs.massAs(all,"1"), scale = scaled ? proofs.closed(
+                result.bindings.at(result.bindings.node(report.taggedPayload).a),"1") : null;
+            auto proof = !checked ? unnormalized ? "(fun _ => rfl)" : "(Distribution.normalized_self_of_unit " ~ unit ~ ")" :
+                "(" ~ (scaled ? "Distribution.checkedLawPoint " ~ unit ~ " (Distribution.view_unit_scale " ~ value ~ " " ~ scale ~ ")" :
+                    "Distribution.checkedPoint (x := " ~ value ~ ") " ~ unit) ~ ")" ~ (unnormalized ? ".2" : ".1");
+            enforce(!checked && unnormalized || unit.length && (!scaled || scale.length),"a point of unit mass");
+            code ~= proofs.theorem("reported",(d) => "Distribution." ~ relation ~ d ~ " " ~ shown,proof);
         }
+        string averages;
+        auto relationOf = unnormalized ? "RawIntegral" : "ConditionalMean";
         if (symbolic) {
-            auto relation = unnormalized ? "RawIntegral" : "ConditionalMean";
-            code ~= "\ntheorem expected" ~ args ~ " :\n    ∃ v : ℝ, average γ ξ ρ = some v ∧\n" ~
-                "      Distribution." ~ relation ~ " " ~ success ~ " (" ~ law.score ~ ") v := by\n" ~
-                "  have hd : Binding.definedValue (average γ ξ ρ) = some true := " ~ domain ~ "\n" ~
-                "  obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp (Option.some.inj hd)\n" ~
-                "  refine ⟨v, hv, ?_⟩\n  rw [sourceSound γ ξ ρ]\n  unfold answer\n" ~
-                "  have hs : _ = average γ ξ ρ := " ~ division ~ "\n";
-            if (unnormalized)
-                code ~= "  apply Distribution.rawIntegral_of_mass\n" ~
-                    "  refine Distribution.measurement_unit (hs.trans hv) ?_ ?_\n";
-            else
-                code ~= "  refine Distribution.mean_of_measurement " ~ u ~ " (hs.trans hv) ?_ ?_ ?_ (by norm_num)\n" ~
-                    "  · qsym_stat " ~ surviving ~ "\n";
-            code ~= "  · qsym_stat " ~ moment ~ "\n  · qsym_collect_casts\n    qsym_collect_pairing\n" ~
-                "#qsym_check_axioms expected\n";
+            auto b = result.bindings;
+            averages = proofs.theorem("expected",(d) => "∃ v : ℝ, average γ ξ ρ = some v ∧\n      Distribution." ~ relationOf ~
+                " " ~ proofs.success(d) ~ " (" ~ law.score ~ ") v",
+                proofs.definedMean(succeeded,reading(moment,r.integral),reading(domain,r.domain),reading(division,r.division),
+                    b.at(b.node(r.division.input).b)));
         } else if (projections.length) {
-            auto relation = unnormalized ? "RawIntegral" : "ConditionalMean";
-            code ~= text("\ntheorem expected",args," :\n    ∀ i : Fin ",projections.length,
-                ", Distribution.",relation," ",success," (fun x => scores x i) (average i) := by\n",
-                "  intro i\n  rw [sourceSound γ ξ ρ]\n  unfold answer average scores\n  fin_cases i\n");
-            foreach(i,projection; projections) {
-                if (unnormalized) code ~= "  · apply Distribution.rawIntegral_of_mass\n";
-                else code ~= "  · refine Distribution.mean_of_masses " ~ u ~ " (" ~ r.moments[i].toString ~
-                    ") ?_ ?_ (by norm_num) (by norm_num)\n    · qsym_stat " ~ surviving ~ "\n";
-                code ~= "    qsym_stat " ~ projection ~ "\n";
-            }
-            code ~= "#qsym_check_axioms expected\n";
-        } else if(expectation && unnormalized)
-            code~="\ntheorem expected" ~ args ~ " :\n    Distribution.RawIntegral " ~
-                success ~ " (" ~ law.score ~ ") average := by\n" ~
-                "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~
-                "  apply Distribution.rawIntegral_of_mass\n  qsym_stat " ~ moment ~ "\n#qsym_check_axioms expected\n";
-        else if(expectation)
-            code~="\ntheorem expected" ~ args ~ " :\n    Distribution.ConditionalMean " ~
-                success ~ " (" ~ law.score ~ ") average := by\n" ~
-                "  rw [sourceSound γ ξ ρ]\n  unfold answer average\n" ~
-                "  refine Distribution.mean_of_masses " ~ u ~ " (" ~ r.moment.toString ~ ") ?_ ?_ " ~
-                (centered ? "(by qsym_factor_positive) (by simp)\n" : "(by norm_num) (by norm_num)\n") ~
-                "  · qsym_stat " ~ surviving ~ "\n  · qsym_stat " ~ moment ~ "\n#qsym_check_axioms expected\n";
+            Reading[] moments;
+            foreach (k, projection; projections) moments ~= reading(projection,r.projections[k]);
+            averages = proofs.theorem("expected",(d) => text("∀ i : Fin ",projections.length,", Distribution.",relationOf," ",
+                proofs.success(d)," (fun x => scores x i) (average i)"),proofs.means(succeeded,moments,law.componentMeans));
+        } else if (expectation)
+            averages = proofs.theorem("expected",(d) => "Distribution." ~ relationOf ~ " " ~ proofs.success(d) ~ " (" ~ law.score ~
+                ") average",proofs.mean(succeeded,reading(moment,r.integral),law.mean));
+        enforce(!expectation || averages.length,"the mean of a law from its moments");
+        code ~= averages;
     }
     code~="end " ~ ns ~ "\n";
+    foreach (name, definition; readable) {
+        import std.algorithm.searching : canFind;
+        import std.string : replace;
+        code = code.replace(readableMark ~ name ~ "\n",code.canFind(name ~ ".answer") ? definition : "");
+    }
     return code;
 }

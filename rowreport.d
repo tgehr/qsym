@@ -43,7 +43,7 @@ Report rowReport(Arena a, FunctionResult result, bool markers, bool normalize) {
         empty &= length == 0;
         points.add(display,value,atom.weight);
     }
-    auto key = "(fun x : " ~ carrier ~ " => (List.range x.1).map (x.2 ⟨0, by decide⟩))";
+    auto key = "(fun x : " ~ carrier ~ " => (List.range x.1).map (x.2 ⟨0, of_decide_eq_true rfl⟩))";
     auto law = points.render(carrier,mass,failure,normalize);
     if (!law.literal.length) return Report.init;
     // Singleton tests remove one pair of delimiters belonging to δ.
@@ -329,7 +329,7 @@ Report rowTupleReport(Arena a, FunctionSyntax* syntax, FunctionResult result, bo
         if (fields.kind != TypeKind.tuple || fields.fields.length != 2 ||
             p.view(fields.fields[0]).kind != TypeKind.natural) return Report.init;
         fields = p.view(fields.fields[1]);
-        root = "(" ~ root ~ ".2 ⟨0, by decide⟩)";
+        root = "(" ~ root ~ ".2 ⟨0, of_decide_eq_true rfl⟩)";
     }
     auto homogeneous = fields.kind == TypeKind.vector;
     if (homogeneous ? !fields.dimension.constant || fields.length != rows.length :
@@ -342,7 +342,7 @@ Report rowTupleReport(Arena a, FunctionSyntax* syntax, FunctionResult result, bo
     string[] keys, items;
     foreach (i,isRow; rows) {
         auto field = fields.fields[homogeneous ? 0 : i];
-        auto x = i < pairs ? root ~ ".1" : text("(",root," ⟨",i-pairs,", by decide⟩)");
+        auto x = i < pairs ? root ~ ".1" : text("(",root," ⟨",i-pairs,", of_decide_eq_true rfl⟩)");
         if (i < pairs) root ~= ".2";
         string item;
         if (isRow) {
@@ -352,7 +352,7 @@ Report rowTupleReport(Arena a, FunctionSyntax* syntax, FunctionResult result, bo
             auto fn = p.view(row.fields[1]);
             if (fn.kind != TypeKind.function_ || fn.fields[0] != row.fields[0]) return Report.init;
             item = printer.carrier(fn.fields[1]);
-            x = "(List.range " ~ x ~ ".1).map (" ~ x ~ ".2 ⟨0, by decide⟩)";
+            x = "(List.range " ~ x ~ ".1).map (" ~ x ~ ".2 ⟨0, of_decide_eq_true rfl⟩)";
         } else item = printer.carrier(field);
         if (!item.length) return Report.init;
         keys ~= x;

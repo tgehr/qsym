@@ -15,6 +15,9 @@ package struct NestedObservation {
     string key;
     bool symbolic;
     string leanMean;
+    uint layers;             // of the laws that are returned
+    string leaf;             // the type of the outcomes of the innermost laws
+    string[uint] literals;   // of all outcomes, by their nodes
 }
 
 // A finite scalar observation can include parameters. Integrate their
@@ -86,6 +89,7 @@ package NestedObservation observeNested(Arena a, FunctionResult result, bool mar
     bool symbolic;
     LinearMoment moment;
     string leanMean;
+    string[uint] literals;
     FunctionSyntax types;
     types.pool = pool;
     string carrier(uint depth) {
@@ -175,6 +179,7 @@ package NestedObservation observeNested(Arena a, FunctionResult result, bool mar
                 shown = "(" ~ inner.display ~ ")";
                 literal = inner.literal["some ".length .. $];
             }
+            literals[point] = literal;
             if (!weight.zero) {
                 values.add(shown,literal,weight);
                 if (tagged && !outer) marked.add("(δ" ~ shown ~ ")","(δᵐ " ~ literal ~ ")",weight);
@@ -199,7 +204,7 @@ package NestedObservation observeNested(Arena a, FunctionResult result, bool mar
     if (!layers && leaf != "Empty" && !symbolic) return NestedObservation.init;
     string key = "id";
     if (layers) foreach (_; 0 .. layers + cast(uint)markers) key = "(Distribution.lawView " ~ key ~ ")";
-    return NestedObservation(law,key,symbolic,leanMean);
+    return NestedObservation(law,key,symbolic,leanMean,layers,leaf,literals);
 }
 
 Collected nestedCollected(Arena a, FunctionResult result) {

@@ -3,11 +3,12 @@ module qsym.report;
 import qsym.binding : BindingResult, BoundOp, BoundTerm;
 import qsym.collected : Collected, collected, checkedCollected;
 import qsym.functional : FunctionResult, FunctionSyntax;
-import qsym.ir : Arena;
+import qsym.ir : Arena, Term;
 import qsym.nested : observeNested;
 import qsym.uniformreport : Interval;
 import qsym.product : productCollected;
 import qsym.statistics : Statistics;
+import qsym.realterm : Closed;
 import qsym.scoreprobe : ObservationProbe, totalSupport;
 
 /// A symbolic test retains one atom or rejects the observation. Distinguish
@@ -29,7 +30,7 @@ struct RetainedDensity {
 struct PointSupport {
     BindingResult outside, positive;
     BindingResult* evidence;
-    string point;
+    string point, shown; // a numeral of the language, and the literal of the law
 }
 
 struct ConstantValue {
@@ -48,6 +49,16 @@ struct ProductProof {
     string[] factors;
     // One index can bind an entire group of independent coordinates.
     string jointPrefix;
+}
+
+/// Proofs of what a report states, as terms about the evaluated answer. In
+/// them `@probe@` stands for the certified reduction that the report probes.
+/// Those that use the theorem on the law are about the program itself.
+struct ObservedTerms {
+    string law;     // the reported relation
+    string mean;    // that of the mean
+    string failure; // that the whole mass succeeds, where there are no markers
+    enum reported = "(reported γ ξ ρ"; // applied to the environments, and perhaps to a score
 }
 
 /// A terminal observation is deliberately separate from an exact reduction.
@@ -91,6 +102,9 @@ struct Report {
     ProductProof* composition;
     BindingResult[] factorMass; // Independent integrability witnesses for joint densities.
     string successView; // A scaled abstraction for the unnormalized measure.
+    import qsym.finiteproof : FiniteEvidence;
+    FiniteEvidence* finite; // a closed finite law as data, with terms for the proofs
+    ObservedTerms* terms;   // proofs of what is reported, about the answer itself
     @safe void indexedMean(string n, string N, string index, string value, string probability) {
         rowLength = N;
         leanMean = probability;
@@ -980,7 +994,7 @@ private Report nullProjection(Arena a, FunctionResult result, bool markers, bool
         }
     }
 
-    string steps, applied = "nullProbe";
+    string steps, closing, applied = "@probe@";
     for (uint depth; depth < 32; ++depth) {
         auto bind = b.node(tree);
         if (bind.op != BoundOp.distributionBind) return Report.init;
@@ -989,7 +1003,8 @@ private Report nullProjection(Arena a, FunctionResult result, bool markers, bool
         auto row = b.at(kernel.a);
         if (b.node(row).op == BoundOp.distributionBind) {
             auto name = text("outer",depth);
-            steps ~= "    refine Distribution.NullProjection.rows _ _ ?_\n    intro " ~ name ~ "\n";
+            steps ~= "(Distribution.NullProjection.rows _ _ fun " ~ name ~ " => ";
+            closing ~= ")";
             applied = "(Distribution.NullProjection.specialize " ~ applied ~ " " ~ name ~ ")";
             tree = row;
             continue;
@@ -1015,9 +1030,8 @@ private Report nullProjection(Arena a, FunctionResult result, bool markers, bool
         }
         auto check = b.normalize(probe,4096,true);
         if (check.exhausted || check.output != zero) return Report.init;
-        steps ~= "    refine Distribution.NullProjection." ~
-            (realChart ? "realDensity" : "density") ~ " _ _ ?_ ?_\n" ~
-            "    · intro x; exact " ~ proof ~ "\n    · refine Eq.trans " ~ applied ~ " ?_\n      change some ((0 : ℤ) : ℝ) = some 0\n      norm_num";
+        steps ~= "(Distribution.NullProjection." ~ (realChart ? "realDensity" : "density") ~ " _ _ (fun _ => " ~ proof ~ ") (" ~
+            applied ~ ".trans (congrArg some Int.cast_zero)))" ~ closing;
         Points points;
         auto law = points.render(carrier,stats.evidence,stats.evidence,normalize);
         auto report = Report(law,"NullProjection",steps);
@@ -1099,7 +1113,7 @@ private Report pointSupport(Arena a, FunctionResult result, bool normalize) {
         display.mass = display.successMass = null;
         auto report = Report(display,"Normalized",witness);
         auto castPoint = "((" ~ candidate.toString ~ " : " ~ (candidate.integral ? "ℤ" : "ℚ") ~ ") : ℝ)";
-        report.support = new PointSupport(off,positive,null,castPoint);
+        report.support = new PointSupport(off,positive,null,castPoint,"(" ~ candidate.toString ~ ")");
         if (!normalize) {
             auto mass = b.normalize(total,4096,true);
             if (mass.exhausted || b.node(mass.output).op != BoundOp.scalar) return Report.init;
@@ -1124,6 +1138,12 @@ private Report pointSupport(Arena a, FunctionResult result, bool normalize) {
         return report;
     }
     return Report.init;
+}
+
+/// That a real literal evaluates to a number, in the form that is shown.
+package string literalValue(Arena a, FunctionResult result, Term t, string shown) {
+    import qsym.statisticsproof : StatisticsProofs;
+    return StatisticsProofs(a,result).scalarAs(t,shown);
 }
 
 /// Check which point each terminal row can return. The tests-only
@@ -1152,8 +1172,10 @@ package string rowSupport(FunctionResult result, uint root, bool testsOnly,
                     import qsym.ir : Number;
                     Number q;
                     auto w = b.node(b.at(n.a));
-                    if (w.op == BoundOp.scalar && b.literalNumber(arena.at(w.data),q) && q.re.zero)
-                        return "(.zeroPoint (by qsym_collect_casts; norm_num) _)";
+                    if (w.op == BoundOp.scalar && b.literalNumber(arena.at(w.data),q) && q.re.zero) {
+                        auto zero = literalValue(arena,result,arena.at(w.data),"0");
+                        if (zero.length) return "(.zeroPoint " ~ zero ~ " _)";
+                    }
                 }
                 auto row = witness(n.b,depth);
                 return row.length ? "(.scale _ " ~ row ~ ")" : null;
@@ -1191,7 +1213,8 @@ private Report supportedRows(Arena a, FunctionResult result, bool normalize) {
             x.re.words > 64 || found && value != x.re) return null;
         found = true;
         value = x.re;
-        return "(.point (by qsym_collect_casts; norm_num))";
+        auto known = literalValue(a,result,a.at(scalar.data),"(" ~ x.re.toString ~ ")");
+        return known.length ? "(.point " ~ known ~ ")" : null;
     });
     if (!found || !support.length) return Report.init;
     auto mass = b.normalize(b.distribution(b.empty(),BoundOp.distributionMass,[law]),4096,true);
@@ -1213,14 +1236,13 @@ private Report supportedRows(Arena a, FunctionResult result, bool normalize) {
     display.values = ["(" ~ point ~ ")"];
     display.factors = [factor];
     display.atoms = [display.display];
-    auto tactic = "refine Distribution.TestsAt." ~ (normalize ? "normalized " : "raw ") ~
-        "(" ~ point ~ ") (" ~ literal ~ ")" ~ (normalize ? " (by qsym_factor_positive)" : "") ~ " ?_ ?_\n" ~
-        // Use the same domain checks as common-factor cancellation. A
-        // probe can return a folded product containing roots and inverses.
-        "  · refine Eq.trans probeProof ?_\n    try qsym_eval_factor\n" ~
-        "    norm_num [Functions.expR, Functions.sqrtR, Value.add, Value.mul] <;> ring\n" ~
-        "  · exact " ~ support;
-    auto report = Report(display,normalize ? "Normalized" : "TotalEq",tactic);
+    import qsym.statisticsproof : Reading, StatisticsProofs;
+    auto evidence = StatisticsProofs(a,result).massAs(Reading("@probe@",mass.output),literal);
+    if (!evidence.length) return Report.init;
+    auto report = Report(display,normalize ? "Normalized" : "TotalEq");
+    report.terms = new ObservedTerms("(Distribution.TestsAt." ~ (normalize ? "normalized " : "raw ") ~ "(" ~ point ~ ") (" ~ literal ~ ") " ~
+        (normalize ? Closed.positive(literal) ~ " " : "") ~ evidence ~ " " ~ support ~ ")");
+    if (!normalize) report.terms.failure = "(Distribution.Reported.wholeMass " ~ evidence ~ " " ~ Closed.nonnegative(literal) ~ ")";
     report.probe = new ObservationProbe(mass);
     auto atomLaw = b.distribution(b.empty(),BoundOp.distributionDirac,[b.scalar(b.empty(),a.real_(value))]);
     report.probedTree = b.distribution(b.empty(),BoundOp.distributionScale,[mass.output,atomLaw]);
@@ -1370,7 +1392,13 @@ private Report mixtureReport(Arena a, ref FunctionSyntax syntax, FunctionResult 
     string shown;
     uint budget = 256;
     bool continuous, split;
-    bool visit(uint id, Rational factor, out BoundTerm outLaw) {
+    // The factor that a component gets is a literal of the language again.
+    enum spread = "Distribution.Reported.Spread.", outcomes = "Distribution.Reported.Outcomes.";
+    string leaf(Rational factor, string same) {
+        return factor.one ? "(" ~ spread ~ "one " ~ same ~ ")" : "(" ~ spread ~ "leaf " ~
+            literalValue(a,result,a.real_(factor),"(" ~ factor.toString ~ ")") ~ " " ~ same ~ ")";
+    }
+    bool visit(uint id, Rational factor, out BoundTerm outLaw, out string proof) {
         if (!budget || factor.words > 64) return false;
         --budget;
         auto n = b.node(b.at(id));
@@ -1379,30 +1407,45 @@ private Report mixtureReport(Arena a, ref FunctionSyntax syntax, FunctionResult 
             Number q;
             if (w.op != BoundOp.scalar || !b.literalNumber(a.at(w.data),q) ||
                 !q.im.zero || q.words > 64 || q.re < Rational(0)) return false;
-            return visit(n.b,factor*q.re,outLaw);
+            if (!visit(n.b,factor*q.re,outLaw,proof)) return false;
+            proof = "(" ~ spread ~ "scale " ~ literalValue(a,result,a.at(w.data),"(" ~ q.re.toString ~ ")") ~ " " ~
+                Closed.equal("(" ~ factor.toString ~ ") * (" ~ q.re.toString ~ ")","(" ~ (factor*q.re).toString ~ ")") ~ " " ~ proof ~ ")";
+            return true;
         }
         if (n.op == BoundOp.distributionAdd) {
             split = true;
             BoundTerm l,r;
-            if (!visit(n.a,factor,l) || !visit(n.b,factor,r)) return false;
+            string left, right;
+            if (!visit(n.a,factor,l,left) || !visit(n.b,factor,r,right)) return false;
+            proof = "(" ~ spread ~ (l == BoundTerm.init ? "right " : r == BoundTerm.init ? "left " : "add ") ~ left ~ " " ~ right ~ ")";
             outLaw = l == BoundTerm.init ? r : r == BoundTerm.init ? l :
                 b.distribution(ctx,BoundOp.distributionAdd,[l,r]);
             return true;
         }
-        if (n.op == BoundOp.distributionZero) return true;
+        if (n.op == BoundOp.distributionZero) {
+            proof = "(" ~ spread ~ "null " ~ (markers ? outcomes ~ "none_" : "(" ~ outcomes ~ "same _)") ~ ")";
+            return true;
+        }
+        auto same = "(" ~ outcomes ~ "same _)";
         if (markers) {
             if (n.op == BoundOp.distributionDirac) {
                 id = n.a;
                 n = b.node(b.at(id));
-                if (n.op == BoundOp.distributionZero) return true;
+                if (n.op == BoundOp.distributionZero) {
+                    proof = "(" ~ spread ~ "null " ~ outcomes ~ "failure)";
+                    return true;
+                }
                 if (n.op != BoundOp.distributionDirac) return false;
+                same = "(" ~ outcomes ~ "point _)";
             } else {
                 id = successSource(a,result,id);
                 if (id == uint.max) return false;
                 n = b.node(b.at(id));
+                same = "(" ~ outcomes ~ "drawn _)";
             }
         }
         outLaw = b.at(id);
+        proof = leaf(factor,same);
         if (!factor.one)
             outLaw = b.distribution(ctx,BoundOp.distributionScale,[b.scalar(ctx,a.real_(factor)),outLaw]);
         string item;
@@ -1432,18 +1475,21 @@ private Report mixtureReport(Arena a, ref FunctionSyntax syntax, FunctionResult 
         return true;
     }
     BoundTerm law;
-    if (!visit(result.reduction.output.id,start,law) || !continuous || !split || law == BoundTerm.init)
+    string proof;
+    if (!visit(result.reduction.output.id,start,law,proof) || !continuous || !split || law == BoundTerm.init)
         return Report.init;
     auto output = Report(Collected(shown,"ℝ",null,stats.evidence.toString,null,null,"0",stats.surviving.toString),
-                         "Mixture",null,null,true);
+                         "Mixture",proof,null,true);
     output.density = law;
     output.readings = stats;
     return output;
 }
 
+private struct NullCut { string side; uint id; }
+
 // Only terminal tests can discard a zero-weight point. Check the
 // complete finite summand, including the domain of every atom.
-private BoundTerm stripNullSummands(Arena a, FunctionResult result, bool markers, out string[] cuts) {
+private BoundTerm stripNullSummands(Arena a, FunctionResult result, bool markers, out NullCut[] cuts) {
     auto b = result.bindings;
     auto live = result.reduction.output;
     bool empty(uint id) {
@@ -1458,8 +1504,8 @@ private BoundTerm stripNullSummands(Arena a, FunctionResult result, bool markers
     }
     while (b.node(live).op == BoundOp.distributionAdd && cuts.length < 16) {
         auto n = b.node(live);
-        if (empty(n.b)) { live = b.at(n.a); cuts ~= "right"; }
-        else if (empty(n.a)) { live = b.at(n.b); cuts ~= "left"; }
+        if (empty(n.b)) { live = b.at(n.a); cuts ~= NullCut("right",n.b); }
+        else if (empty(n.a)) { live = b.at(n.b); cuts ~= NullCut("left",n.a); }
         else break;
     }
     return live;
@@ -1475,7 +1521,7 @@ private Report directDensity(Arena a, ref FunctionSyntax syntax, FunctionResult 
     auto b = result.bindings;
     if (!axis.length || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_) ||
         hasNegativeScale(a,result)) return Report.init;
-    string[] cuts;
+    NullCut[] cuts;
     auto live = stripNullSummands(a,result,markers,cuts);
     auto id = markers ? successSource(a,result,live.id) : live.id;
     if (id == uint.max || markers && b.node(live).op != BoundOp.distributionBind) return Report.init;
@@ -1487,10 +1533,14 @@ private Report directDensity(Arena a, ref FunctionSyntax syntax, FunctionResult 
     auto shown = syntax.format(a,result);
     if (!shown.length) return Report.init;
     string proof = "(fun _ => rfl)";
-    foreach_reverse (side; cuts) {
-        auto zero = "(by qsym_collect)";
-        proof = "(Distribution.add_null_" ~ side ~ " " ~
-            (side == "left" ? zero ~ " " ~ proof : "(" ~ proof ~ ") " ~ zero) ~ ")";
+    foreach_reverse (cut; cuts) {
+        import qsym.finiteproof : vanishes;
+        auto part = result;
+        part.reduction.output = b.at(cut.id);
+        auto empty = vanishes(a,part,Collected(null,"ℝ"),markers);
+        if (!empty.length) return Report.init;
+        proof = "(Distribution.add_null_" ~ cut.side ~ " " ~
+            (cut.side == "left" ? empty ~ " " ~ proof : proof ~ " " ~ empty) ~ ")";
     }
     auto report = Report(Collected(shown,"ℝ",null,"1",null,null,"0","1"),"UnitDensity",proof,null,true);
     report.density = result.reduction.output;
@@ -1565,12 +1615,12 @@ private Report closureReport(Arena a, FunctionResult result, bool markers, bool 
     auto element = pool.view(arrow.fields[1]).fields[0];
     if (!law.literal.length && pool.view(element).kind == TypeKind.unit)
         law = productCollected(a,body,false,false);
-    string key = "id";
-    if (!law.literal.length) {
-        auto nested = observeNested(a,body,false,false,false);
-        law = nested.law;
-        key = nested.key;
-    }
+    import qsym.nested : NestedObservation;
+    auto observed = NestedObservation(law,"id");
+    observed.leaf = law.leanType;
+    if (!law.literal.length) observed = observeNested(a,body,false,false,false);
+    law = observed.law;
+    auto key = observed.key;
     if (!law.literal.length) return Report.init;
 
     // Keep the existing binder hints for an already compact presentation.
@@ -1600,9 +1650,10 @@ private Report closureReport(Arena a, FunctionResult result, bool markers, bool 
     outer.factors = [""];
     key = "(Distribution.kernelView " ~ key ~ ")";
     if (markers) key = "(Distribution.lawView " ~ key ~ ")";
-    auto relation = (normalize ? "ViewNormalized " : "ViewEq ") ~ key;
-    auto tactic = "unfold Distribution.kernelView\n  " ~ (normalize ? "qsym_view_normalize (1)" : "qsym_view");
-    return Report(outer,relation,tactic);
+    auto report = Report(outer,(normalize ? "ViewNormalized " : "ViewEq ") ~ key);
+    import qsym.finiteproof : closureTerms;
+    report.terms = closureTerms(a,result,body.reduction.output,observed,outer,markers,normalize);
+    return report;
 }
 
 private Report markedDensity(Arena a, FunctionResult result, bool normalize = true, Interval* box = null) {
@@ -1751,21 +1802,17 @@ private Report nestedReport(Arena a, FunctionResult result, bool markers, bool n
         }
         return closureReport(a,result,markers,normalize);
     }
-    if (normalize && law.mass == "0") return Report(law,"TotalEq","qsym_collect");
+    import qsym.finiteproof : finiteEvidence, nestedTerms;
+    bool empty = normalize && law.mass == "0";
     Report report;
     if (observed.key == "id") {
-        report = normalize ?
-            Report(law,"Normalized","qsym_normalize (" ~ law.mass ~ ")") :
-            Report(law,"TotalEq","qsym_collect");
-        if (law.mean.length) {
-            report.leanMean = observed.leanMean;
-            report.meanTactic = normalize ? "qsym_mean (" ~ law.successMass ~ ")" :
-                "unfold Distribution.RawIntegral\n  qsym_collect_casts\n  qsym_collect_pairing";
-        }
+        report = Report(law,normalize && !empty ? "Normalized" : "TotalEq");
+        report.leanMean = law.mean.length ? observed.leanMean : null;
+        if (law.mean.length) law.mean = observed.leanMean;
+        report.finite = finiteEvidence(a,result,law,markers,normalize);
     } else {
-        report = normalize ?
-            Report(law,"ViewNormalized " ~ observed.key,"qsym_view_normalize (" ~ law.mass ~ ")") :
-            Report(law,"ViewEq " ~ observed.key,"qsym_view");
+        report = Report(law,empty ? "TotalEq" : (normalize ? "ViewNormalized " : "ViewEq ") ~ observed.key);
+        report.terms = nestedTerms(a,result,observed,markers,nestedMarkers,normalize);
     }
     report.symbolicLaw = observed.symbolic;
     return report;
@@ -1806,11 +1853,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
                       FunctionSyntax* syntax = null, bool nestedMarkers = false) {
     auto law = markers ? checkedCollected(a,result) : collected(a,result);
     if (!law.literal.length) law = productCollected(a,result,markers);
-    if (law.literal.length) {
-        if (law.mass == "0") return Report(law,"TotalEq","qsym_collect",null);
-        return Report(law,"Normalized","qsym_normalize (" ~ law.mass ~ ")",
-            law.mean.length ? "qsym_mean (" ~ law.successMass ~ ")" : null);
-    }
+    if (law.literal.length) return finiteReport(a,result,law,markers,true);
     if (result.bindings is null || !result.bindings.integrateDiscrete()) return Report.init;
     if (markers && syntax !is null) {
         import qsym.geometricpoint : geometricPoint;
@@ -1961,7 +2004,7 @@ private Report rowReport(Arena a, FunctionResult result, bool normalized = false
     if (outcome == TypeId.init || !b.integrateContinuous()) return Report.init;
     auto row = b.typePool.view(outcome);
     if (row.kind != TypeKind.vector || !row.dimension.constant || row.length != 1) return Report.init;
-    string[] cuts;
+    NullCut[] cuts;
     auto input = result;
     if (normalized) input.reduction.output = stripNullSummands(a,input,markers,cuts);
     // A single bind can introduce several dimensions. Preserve bind
@@ -2016,8 +2059,8 @@ private Report rowReport(Arena a, FunctionResult result, bool normalized = false
         law.literal = "Distribution.ImageEq.image " ~ map ~ " (" ~ law.literal ~ ")";
     }
     if (normalized) {
-        foreach_reverse (side; cuts)
-            tactic = "apply Distribution.Normalized.add_null_" ~ side ~ "\n  · qsym_collect\n  " ~ tactic;
+        foreach_reverse (cut; cuts)
+            tactic = "apply Distribution.Normalized.add_null_" ~ cut.side ~ "\n  · qsym_collect\n  " ~ tactic;
         law.mass = law.successMass = scalar.law.mass;
         return Report(law,"Normalized",tactic ~ scalar.tactic,null,true);
     }
@@ -2146,6 +2189,8 @@ private Report constantReport(Arena a, FunctionResult result, bool markers, bool
     auto report=Report(law,normalized?"Normalized":"TotalEq",tactic,mean);
     report.probe=new ObservationProbe(stats.total);
     report.probedTree=tree;
+    import qsym.finiteproof : constantTerms;
+    report.terms=constantTerms(a,result,row,stats.total.output,law,markers,normalize);
     return report;
 }
 
@@ -2276,6 +2321,9 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
     report.symbolicLaw = parameters;
     report.probe = proof;
     report.probedTree = tree;
+    import qsym.finiteproof : probeTerms;
+    if (!proof.arguments.length && !parameters && !proof.flatInput)
+        report.terms = probeTerms(a,result,proof.trace.output,finite,markers,normalize,flatten);
     return report;
 }
 
@@ -2403,8 +2451,20 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         }
         return probeReport(a,result,markers,false,syntax);
     }
-    return Report(law,"TotalEq","qsym_collect",
-                  law.mean.length ? "unfold Distribution.RawIntegral\n  qsym_collect_casts\n  qsym_collect_pairing" : null);
+    return finiteReport(a,result,law,markers,false);
+}
+
+/// The report of a closed finite law. The tactics are only for points or
+/// weights that `finiteEvidence` does not read.
+private Report finiteReport(Arena a, FunctionResult result, Collected law, bool markers, bool normalize) {
+    import qsym.finiteproof : finiteEvidence;
+    bool unit = normalize && law.mass != "0";
+    auto mean = !law.mean.length ? null : unit ? "qsym_mean (" ~ law.successMass ~ ")" :
+        "unfold Distribution.RawIntegral\n  qsym_collect_casts\n  qsym_collect_pairing";
+    auto report = Report(law,unit ? "Normalized" : "TotalEq",
+                         unit ? "qsym_normalize (" ~ law.mass ~ ")" : "qsym_collect",mean);
+    report.finite = finiteEvidence(a,result,law,markers,normalize);
+    return report;
 }
 
 unittest {

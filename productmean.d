@@ -58,7 +58,7 @@ package void describeMoments(ref Collected law, TypePool types, TypeId ty, Ratio
             }
             if (!view.dimension.constant || view.length > remaining) return null;
             foreach (i; 0 .. view.length) {
-                auto field = visit(view.fields[0],text("(",x," ⟨",i,", by decide⟩)"));
+                auto field = visit(view.fields[0],text("(",x," ⟨",i,", of_decide_eq_true rfl⟩)"));
                 if (!field.length) return null;
                 parts ~= field;
             }
