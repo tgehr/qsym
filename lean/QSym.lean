@@ -443,6 +443,7 @@ import QSym.GaussianComparison
 import QSym.GaussianPosteriorProof
 import QSym.UniformOrder
 import QSym.GaussianIntervalLaw
+import QSym.Ellipsoid
 import QSym.MaskProduct
 import QSym.GaussianTrial
 import QSym.CubicImage

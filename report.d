@@ -298,6 +298,9 @@ Report observeFinite(ref FunctionResult input, scope Report delegate(ref Functio
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
     if (!markers && !errorOnly) {
+        import qsym.ellipsoid : uniformQuadratic;
+        auto quadratic = uniformQuadratic(a,result,normalize);
+        if (quadratic.available) return quadratic;
         import qsym.continuousorder : countedOrder;
         auto candidate = result;
         auto foldOrder = countedOrder(a,candidate,normalize);
