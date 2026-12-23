@@ -4,7 +4,7 @@ import qsym.binding : BoundOp;
 import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Builtin, Op, Rational, Sort;
-import qsym.orbit : Reader;
+import qsym.orbit : Reader, LatticeCDF;
 import qsym.report : Report;
 import qsym.uniformreport : Interval, interval;
 import std.algorithm : min, max;
@@ -98,6 +98,38 @@ package bool logPair(ref Reader r, uint id, ref Axis[2] axes, bool outer, out st
     return true;
 }
 
+/// Condition on the first coordinate. Below the left cut every value
+/// of the second coordinate is accepted. Between the cuts integrate its
+/// logarithmic CDF against the first density. The same primitive applies
+/// to a checked log of the sum after changing the threshold.
+package LatticeCDF sumRay(ref const Axis x, ref const Axis y, bool outer, string terminal) {
+    auto a = x.logs.lo, b = x.logs.hi, c = y.logs.lo, d = y.logs.hi;
+    string at(Rational q) { return q.zero ? "1" : text("exp(",q,")"); }
+    string diff(string s, Rational q) {
+        if (q.zero) return s;
+        return q < Rational(0) ? text(s,"+",-q) : text(s,"-",q);
+    }
+    auto z = outer ? "exp(@axis@)" : "@axis@";
+    auto l = text("max(",at(a),",",z,"-",at(d),")");
+    auto h = text("min(",at(b),",",z,"-",at(c),")");
+    auto prefix = diff(text("log(",l,")"),a);
+    auto width = d-c;
+    if (!width.one) prefix = text(width,"·(",prefix,")");
+    auto logz = diff(outer ? "@axis@" : "log(@axis@)",c);
+    if (!c.zero) logz = "(" ~ logz ~ ")";
+    auto area = (b-a)*width;
+    auto divisor = area.one ? "" : area.integral ? text("/",area) : text("/(",area,")");
+    auto display = text("if ",z,"≤",at(a),"+",at(c)," then 0 else if ",at(b),"+",at(d),"≤",z,
+        " then 1 else (",prefix,"+",logz,"·log(",h,"/",l,")+polylog(2,",l,"/",z,
+        ")-polylog(2,",h,"/",z,"))",divisor);
+    auto limits = x.logs.arguments ~ y.logs.arguments;
+    auto literal = text("(fun z => Distribution.LogConvolution.cumulativeSum",limits,
+        outer ? " (Real.exp z))" : " z)");
+    auto proof = text(outer ? "qsym_log_ray" : "qsym_sum_ray",limits," ",x.residual," ",y.residual," t",
+        "\n  · ",x.proof,"\n  · ",y.proof,terminal);
+    return LatticeCDF(display,literal,proof);
+}
+
 package Report logConvolution(Arena a, FunctionResult result, bool normalize) {
     auto b = result.bindings;
     if (b is null || result.scalarOnly || result.lowered || result.exhausted ||
@@ -121,5 +153,7 @@ package Report logConvolution(Arena a, FunctionResult result, bool normalize) {
     auto tactic = text("qsym_log_sum ",x.residual," ",y.residual,
         "\n  · ",x.proof,"\n  · ",y.proof,"\n  · intro x y; qsym_log_point");
     auto law = Collected(display,"ℝ",literal,"1",null,null,"0","1");
-    return Report(law,normalize ? "BoundedNormalized" : "BoundedEq",tactic,null,true);
+    auto report = Report(law,normalize ? "BoundedNormalized" : "BoundedEq",tactic,null,true);
+    report.lowerRay = sumRay(x,y,false,"\n  · intro x y; qsym_log_point");
+    return report;
 }

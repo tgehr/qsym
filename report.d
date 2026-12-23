@@ -129,7 +129,10 @@ struct Report {
     string pointView(string axis, bool cumulative = false, bool numericBits = true) const {
         import std.array : join;
         import std.string : startsWith;
-        if (cumulative && lowerRay.display.length) return lowerRay.display;
+        if (cumulative && lowerRay.display.length) {
+            import std.string : replace;
+            return lowerRay.display.replace("@axis@",axis);
+        }
         if (law.latticePMF.length && !cumulative) return law.latticePMF;
         if (law.display == "0") return "0";
         if (cumulative && (relation.startsWith("View") || law.coordinates.length)) return null;

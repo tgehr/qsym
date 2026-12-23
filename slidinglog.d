@@ -4,7 +4,7 @@ import qsym.binding : BoundOp;
 import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Builtin, Op, Rational, Sort;
-import qsym.logconvolution : Axis, logPair;
+import qsym.logconvolution : Axis, logPair, sumRay;
 import qsym.orbit : Reader;
 import qsym.randomwalkchecked : Walk;
 import qsym.report : Report;
@@ -71,7 +71,9 @@ package Report slidingLog(Arena a, FunctionResult result) {
             "Distribution.SlidingLog.outerUnit",limits," (by norm_num) (by norm_num)");
         auto resultLaw = Collected(pair ~ "·λ[@axis@]","ℝ",term,"1",null,null,"0","1");
         resultLaw.density = pair;
-        return Report(resultLaw,"MarkedBoundedEq",witness,null,true,mass);
+        auto report = Report(resultLaw,"MarkedBoundedEq",witness,null,true,mass);
+        report.lowerRay = sumRay(left,right,true,terminal);
+        return report;
     }
     auto sum = w.node(id);
     auto x = sum.a, y = sum.b;

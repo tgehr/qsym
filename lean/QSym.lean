@@ -105,6 +105,7 @@ import QSym.NormalProduct
 import QSym.UniformScale
 import QSym.LogConvolution
 import QSym.SlidingLog
+import QSym.LogSumCDF
 import QSym.ConditionalVariance
 import QSym.SmoothConvolution
 import QSym.BoundedImage
