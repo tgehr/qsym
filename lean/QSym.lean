@@ -99,6 +99,7 @@ import QSym.Nested
 import QSym.GeometricLaw
 import QSym.GaussianConvolution
 import QSym.MixedConvolution
+import QSym.MixedSection
 import QSym.SmoothConvolution
 import QSym.BoundedImage
 import QSym.GaussianAffine
@@ -404,6 +405,7 @@ import QSym.RealFill
 
 import QSym.CellStep
 import QSym.Parametric
+import QSym.ParametricMoment
 import QSym.Symmetric
 import QSym.EventLaw
 import QSym.CellMarginal
@@ -418,6 +420,7 @@ import QSym.AffineRatio
 import QSym.ContinuousOrder
 import QSym.ConditionalUniform
 import QSym.GaussianChain
+import QSym.GaussianComparison
 import QSym.GaussianPosteriorProof
 import QSym.UniformOrder
 import QSym.GaussianIntervalLaw

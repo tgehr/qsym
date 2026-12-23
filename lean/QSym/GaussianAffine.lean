@@ -16,27 +16,29 @@ open MeasureTheory
 def expect (m v : ℝ) (t : ℝ → Option ℝ) :=
   partialIntegral volume (fun x => Value.mul (some (pdf m v x)) (t x))
 
-private def predict (m v : ℝ) (t : ℝ → Option ℝ) :=
+def predict (m v : ℝ) (t : ℝ → Option ℝ) :=
   if v = 0 then t m else expect m v t
+
+theorem scaled_pdf (m b : ℝ) {v a : ℝ} (hv : 0 < v) (ha : a ≠ 0) (x : ℝ) :
+    pdf m v x = |a| * pdf (a*m+b) (a^2*v) (a*x+b) := by
+  unfold pdf
+  rw [← mul_assoc |a|, show 2 * Real.pi * (a^2*v) = a^2 * (2 * Real.pi * v) by ring,
+    Real.sqrt_mul (sq_nonneg a), Real.sqrt_sq_eq_abs]
+  congr 1
+  · rw [mul_inv, ← mul_assoc, mul_inv_cancel₀ (abs_ne_zero.mpr ha), one_mul]
+  · congr 1
+    field_simp
+    ring
 
 theorem change_axis (m b : ℝ) {v a : ℝ} (hv : 0 < v) (ha : a ≠ 0)
     (t : ℝ → Option ℝ) :
     expect m v (fun x => t (a*x+b)) = expect (a*m+b) (a^2*v) t := by
-  have density (x : ℝ) : pdf m v x = |a| * pdf (a*m+b) (a^2*v) (a*x+b) := by
-    unfold pdf
-    rw [← mul_assoc |a|, show 2 * Real.pi * (a^2*v) = a^2 * (2 * Real.pi * v) by ring,
-      Real.sqrt_mul (sq_nonneg a), Real.sqrt_sq_eq_abs]
-    congr 1
-    · rw [mul_inv, ← mul_assoc, mul_inv_cancel₀ (abs_ne_zero.mpr ha), one_mul]
-    · congr 1
-      field_simp
-      ring
   unfold expect
   rw [← StepSource.partialIntegral_scaled ha (-b/a)
       (fun y => Value.mul (some (pdf (a*m+b) (a^2*v) y)) (t y))]
   apply congrArg (partialIntegral volume)
   funext x
-  rw [density, show a * (x - -b / a) = a*x+b by field_simp; ring]
+  rw [scaled_pdf m b hv ha, show a * (x - -b / a) = a*x+b by field_simp; ring]
   cases ht : t (a*x+b) <;> simp [ht, Value.mul, mul_assoc]
 
 private theorem constant (m : ℝ) {v : ℝ} (hv : 0 < v) (t : Option ℝ) :
@@ -49,7 +51,7 @@ private theorem constant (m : ℝ) {v : ℝ} (hv : 0 < v) (t : Option ℝ) :
     rw [Convolution.partial_of_integrable ((integrable m hv).mul_const c),
       integral_mul_const, integral m hv, one_mul]
 
-private theorem fold (m a b : ℝ) {v w : ℝ} (hv : 0 < v) (hw : 0 ≤ w)
+theorem fold (m a b : ℝ) {v w : ℝ} (hv : 0 < v) (hw : 0 ≤ w)
     (f : ℝ → ℝ) (hf : Measurable f) (hb : ∃ C, ∀ x, ‖f x‖ ≤ C) :
     expect m v (fun x => predict (a*x+b) w (some ∘ f)) =
       predict (a*m+b) (a^2*v+w) (some ∘ f) := by

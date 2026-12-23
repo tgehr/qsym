@@ -389,6 +389,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.branchspline : branchSpline;
         auto branches = branchSpline(a,result,normalize);
         if (branches.available) return branches;
+        import qsym.mixedsection : mixedSection;
+        auto sections = mixedSection(a,result,normalize);
+        if (sections.available) return sections;
         import qsym.gaussianchain : gaussianChain;
         if (normalize) {
             auto chain = gaussianChain(a,result,axis);
@@ -404,6 +407,13 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             import qsym.retainedrows : retainedRows;
             auto rows = retainedRows(a,result,*syntax,axis,normalize);
             if (rows.available) return rows;
+        }
+        // Keep direct and retained-coordinate presentations stable before
+        // eliminating additional Gaussian draws from comparison blocks.
+        if (!normalize) {
+            import qsym.gaussiancomparison : gaussianComparisons;
+            auto compared = gaussianComparisons(a,result,axis);
+            if (compared.available) return compared;
         }
     }
     // Prefer existing direct joint laws before eliminating hidden Gaussian draws.
@@ -471,6 +481,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             import qsym.parametric : parametric;
             auto draw = parametric(a,*syntax,result,axis);
             if (draw.available) return draw;
+            import qsym.parametricmoment : parametricMoment;
+            auto moment = parametricMoment(a,*syntax,result,axis);
+            if (moment.available) return moment;
         }
     }
     if (!mean && !markers && syntax !is null) {
