@@ -54185,7 +54185,7 @@ final class Bindings{
 			foreach(part;scalarParts) if(part.needed){
 				if(part.nodes) liveNodes~=part.nodes;
 				if(result.domains.length<64) domains~=part.code;
-				else domains~="qsym_declarations\n  "~part.code[0..$-1].replace("\n","\n  ")~"\n";
+				else domains~=ScalarReplayNodes.grouped(part.code);
 			}
 			code=leanExportHeader~ScalarReplayNodes.declarations(arena,liveNodes)~domains~code[leanExportHeader.length..$];
 		}

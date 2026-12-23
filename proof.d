@@ -456,6 +456,7 @@ private ACCode acEvidence(Arena a,Deduction e){
 // and value nodes. Each proof records the names it exports; the binding
 // certificate emits their union after selecting its live scalar goals.
 package final class ScalarReplayNodes{
+	private enum batchSize=32;
 	private struct Use{ uint id; bool syntax,bag,value,evaluated; }
 	private Use[] uses;
 	private void add(uint id,bool syntax,bool bag,bool value,bool evaluated){
@@ -473,6 +474,35 @@ package final class ScalarReplayNodes{
 		import std.string : join;
 		return names.length?"export QSym.BindingScalarTerms ("~names.join(" ")~")\n":"";
 	}
+	// Binding groups scalar certificates to limit the top-level command chain.
+	// A single refinement can itself contain thousands of theorems. Split
+	// those blocks at unindented theorem boundaries, keeping their namespace,
+	// local attributes, proof order and final axiom checks intact.
+	static string grouped(string part){
+		import std.algorithm : splitter,startsWith;
+		import std.string : replace;
+		string group(string text){
+			return "qsym_declarations\n  "~text[0..$-1].replace("\n","\n  ")~"\n";
+		}
+		size_t[] cuts;
+		size_t offset,proofs;
+		foreach(line;part.splitter('\n')){
+			if(line.startsWith("theorem ")){
+				if(proofs && proofs%batchSize==0) cuts~=offset;
+				++proofs;
+			}
+			offset+=line.length+1;
+		}
+		// Keep short certificates together, including a single trailing batch.
+		if(cuts.length<2) return group(part);
+		string code;
+		size_t start;
+		foreach(end;cuts){
+			code~=group(part[start..end]);
+			start=end;
+		}
+		return code~group(part[start..$]);
+	}
 	static string declarations(Arena a,ScalarReplayNodes[] parts){
 		if(!parts.length) return "";
 		auto used=new Use[a.length];
@@ -486,7 +516,7 @@ package final class ScalarReplayNodes{
 			import std.string : replace;
 			if(!count) code~="qsym_declarations\n";
 			code~="  "~declaration[0..$-1].replace("\n","\n  ")~"\n";
-			count=(count+1)%32;
+			count=(count+1)%batchSize;
 		}
 		foreach(i,n;used){
 			auto id=cast(uint)i,t=a.at(id);
@@ -496,6 +526,19 @@ package final class ScalarReplayNodes{
 		foreach(i,n;used) if(n.evaluated) append(evaluationLemma(cast(uint)i));
 		return code~"end QSym.BindingScalarTerms\n";
 	}
+}
+unittest{
+	import std.string : count,replace;
+	// Split between top-level theorems, preserving nested proof lines.
+	string code="namespace QSym.Batch\n";
+	foreach(i;0..65){
+		if(i==64) assert(ScalarReplayNodes.grouped(code).count("qsym_declarations\n")==1);
+		code~="theorem p"~to!string(i)~" (ρ : Env) : ρ = ρ := by\n  rfl\n";
+	}
+	code~="#qsym_check_axioms p64\nend QSym.Batch\n";
+	auto grouped=ScalarReplayNodes.grouped(code);
+	assert(grouped.count("qsym_declarations\n")==3);
+	assert(grouped.replace("qsym_declarations\n","")=="  "~code[0..$-1].replace("\n","\n  ")~"\n");
 }
 private enum scalarAttributes="attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n"~
 	"attribute [local irreducible] Value.add Value.mul\nset_option maxRecDepth 8192\n";
