@@ -376,6 +376,10 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq" || report.relation == "MarkedBoundedEq") && !report.meanTactic.length)
         report = Report.init;
     if (report.law.literal.length) return report;
+    if (!mean && !errorOnly && normalize) {
+        auto image = rowReport(a,result,true,markers);
+        if (image.available) return image;
+    }
     // Finite expansion may have consumed *all* recursive calls while
     // leaving open integrals. Retry that failed observation on the
     // compact operator. This covers small counts and large counts alike.
@@ -1437,6 +1441,30 @@ private Report mixtureReport(Arena a, ref FunctionSyntax syntax, FunctionResult 
     return output;
 }
 
+// Only terminal tests can discard a zero-weight point. Check the
+// complete finite summand, including the domain of every atom.
+private BoundTerm stripNullSummands(Arena a, FunctionResult result, bool markers, out string[] cuts) {
+    auto b = result.bindings;
+    auto live = result.reduction.output;
+    bool empty(uint id) {
+        import qsym.collected : literalAtoms;
+        import qsym.finite : WeightedAtom;
+        import qsym.ir : Rational;
+        auto part = result;
+        part.reduction.output = b.at(id);
+        WeightedAtom[] atoms;
+        Rational mass, failure;
+        return literalAtoms(a,part,markers,atoms,mass,failure) && mass.zero;
+    }
+    while (b.node(live).op == BoundOp.distributionAdd && cuts.length < 16) {
+        auto n = b.node(live);
+        if (empty(n.b)) { live = b.at(n.a); cuts ~= "right"; }
+        else if (empty(n.a)) { live = b.at(n.b); cuts ~= "left"; }
+        else break;
+    }
+    return live;
+}
+
 // A unit density may be returned directly or mapped into success
 // markers. Arithmetic at a boundary sometimes leaves a finite summand
 // of mass zero. Check the entire summand before discarding it.
@@ -1447,20 +1475,8 @@ private Report directDensity(Arena a, ref FunctionSyntax syntax, FunctionResult 
     auto b = result.bindings;
     if (!axis.length || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_) ||
         hasNegativeScale(a,result)) return Report.init;
-    auto live = result.reduction.output;
     string[] cuts;
-    bool empty(uint id) {
-        auto part = result;
-        part.reduction.output = b.at(id);
-        auto law = markers ? checkedCollected(a,part,false) : collected(a,part,false);
-        return law.literal.length && law.mass == "0";
-    }
-    while (b.node(live).op == BoundOp.distributionAdd && cuts.length < 16) {
-        auto n = b.node(live);
-        if (empty(n.b)) { live = b.at(n.a); cuts ~= "right"; }
-        else if (empty(n.a)) { live = b.at(n.b); cuts ~= "left"; }
-        else return Report.init;
-    }
+    auto live = stripNullSummands(a,result,markers,cuts);
     auto id = markers ? successSource(a,result,live.id) : live.id;
     if (id == uint.max || markers && b.node(live).op != BoundOp.distributionBind) return Report.init;
     auto weight = b.node(b.at(id));
@@ -1937,13 +1953,20 @@ private Report affineNormal(Arena a, FunctionResult result, bool checked) {
 
 /// A singleton vector introduces no second coordinate. Lift an existing
 /// scalar density through each actual constructor in the return path.
-private Report rowReport(Arena a, FunctionResult result) {
-    import qsym.types : TypeKind;
+private Report rowReport(Arena a, FunctionResult result, bool normalized = false, bool markers = false) {
+    import qsym.collected : outcomeType;
+    import qsym.types : TypeId, TypeKind;
     auto b = result.bindings;
-    if (b is null || result.scalarOnly || result.lowered || result.exhausted)
-        return Report.init;
+    auto outcome = outcomeType(result,markers);
+    if (outcome == TypeId.init || !b.integrateContinuous()) return Report.init;
+    auto row = b.typePool.view(outcome);
+    if (row.kind != TypeKind.vector || !row.dimension.constant || row.length != 1) return Report.init;
+    string[] cuts;
     auto input = result;
-    size_t depth;
+    if (normalized) input.reduction.output = stripNullSummands(a,input,markers,cuts);
+    // A single bind can introduce several dimensions. Preserve bind
+    // boundaries to replay exactly the maps that occur in the source.
+    size_t[] layers;
     for (;;) {
         auto draw = b.node(input.reduction.output);
         if (draw.op != BoundOp.distributionBind) break;
@@ -1951,27 +1974,52 @@ private Report rowReport(Arena a, FunctionResult result) {
         if (cont.op != BoundOp.lambda) break;
         auto point = b.node(b.at(cont.a));
         if (point.op != BoundOp.distributionDirac) break;
-        auto vector = b.node(b.at(point.a));
-        if (vector.op != BoundOp.vectorCons || b.node(b.at(vector.b)).op != BoundOp.vectorNil)
-            break;
-        auto field = b.node(b.at(vector.a));
-        if (field.op != BoundOp.variable || field.data) break;
+        if (markers && !layers.length) {
+            point = b.node(b.at(point.a));
+            if (point.op != BoundOp.distributionDirac) break;
+        }
+        auto field = b.node(b.at(point.a));
+        size_t depth;
+        while (field.op == BoundOp.vectorCons && b.node(b.at(field.b)).op == BoundOp.vectorNil) {
+            field = b.node(b.at(field.a));
+            ++depth;
+        }
+        if (field.op != BoundOp.variable || field.data || !depth || (!normalized && depth != 1)) break;
         input.reduction.output = b.at(draw.a);
-        ++depth;
+        layers ~= depth;
     }
-    if (!depth) return Report.init;
+    if (!layers.length) return Report.init;
     auto ty = b.typePool.view(b.type(input.reduction.output));
     if (ty.kind != TypeKind.distribution || b.typePool.view(ty.fields[0]).kind != TypeKind.real_)
         return Report.init;
     auto scalar = terminalReport(a,input);
-    if (scalar.relation != "BoundedEq" || !scalar.massTactic.length || !scalar.law.density.length)
-        return Report.init;
+    if (!scalar.law.density.length) return Report.init;
+    if (normalized) {
+        if (scalar.relation != "Normalized" || !scalar.law.literal.length ||
+            scalar.probe !is null || scalar.symbolicLaw || scalar.readableLaw) return Report.init;
+    } else if (scalar.relation != "BoundedEq" || !scalar.massTactic.length) return Report.init;
     auto law = Collected(scalar.law.display,"ℝ",scalar.law.literal,"1",null,null,"0","1");
     string tactic;
-    foreach (i; 0..depth) {
-        law.leanType = "(Fin 1 → " ~ law.leanType ~ ")";
-        law.literal = "Distribution.ImageEq.image Distribution.ImageEq.singleton (" ~ law.literal ~ ")";
-        tactic ~= "apply Distribution.ImageEq.row_eval\n  ";
+    foreach_reverse (i, depth; layers) {
+        auto map = "Distribution.ImageEq.singleton";
+        auto domain = law.leanType;
+        foreach (j; 0..depth) law.leanType = "(Fin 1 → " ~ law.leanType ~ ")";
+        if (normalized) {
+            auto rule = markers && !i ? "checked_eval" : "normalized_eval";
+            tactic = "apply Distribution.ImageEq." ~ rule ~ "\n  · rfl\n  " ~ tactic;
+            map = "x";
+            foreach (j; 0..depth) map = "Distribution.ImageEq.singleton (" ~ map ~ ")";
+            map = "(fun x : " ~ domain ~ " => " ~ map ~ ")";
+        } else {
+            tactic ~= "apply Distribution.ImageEq.row_eval\n  ";
+        }
+        law.literal = "Distribution.ImageEq.image " ~ map ~ " (" ~ law.literal ~ ")";
+    }
+    if (normalized) {
+        foreach_reverse (side; cuts)
+            tactic = "apply Distribution.Normalized.add_null_" ~ side ~ "\n  · qsym_collect\n  " ~ tactic;
+        law.mass = law.successMass = scalar.law.mass;
+        return Report(law,"Normalized",tactic ~ scalar.tactic,null,true);
     }
     return Report(law,"ImageEq",tactic ~ "apply Distribution.ImageEq.ofReal\n  " ~ scalar.tactic,null,true,
                   "simp only [Distribution.ImageEq.image_mass]\n  " ~ scalar.massTactic);

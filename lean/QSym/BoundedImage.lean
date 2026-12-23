@@ -1,5 +1,6 @@
 import QSym.Convolution
 import QSym.DistributionBindObservation
+import QSym.LinearTests
 
 /-!
 Bounded measurable observations commute with a deterministic pushforward.
@@ -61,5 +62,71 @@ theorem row_eval {a : Binding.Ty} [MeasurableSpace a.denote] {Γ : List Binding.
     ImageEq (α := Fin 1 → a.denote) ((bindD (b := .vector a 1) d (lam a fun x => δ (vector a [useVar x]))).evalDirect ξ ρ)
       (image singleton e) := row h
 
+/- A total map sends total tests to total tests. The map need not be
+measurable when the scalar report already proves this stronger relation. -/
+omit [MeasurableSpace α] [MeasurableSpace β] in
+theorem normalized (g : α → β) {d e : Option (D α)} (h : Normalized d e) :
+    Normalized (image g d) (image g e) := by
+  obtain ⟨z, hz, hm, ht⟩ := h
+  refine ⟨z, hz, (image_mass g d).trans hm, ?_⟩
+  intro f
+  rw [integrate_scaleValue, test, test]
+  have eq := ht (f ∘ g)
+  rw [integrate_scaleValue] at eq
+  exact eq
+
+open Readable
+variable {a b : Binding.Ty} {Γ : List Binding.Ty} {ξ : QSym.Env} {ρ : Binding.Env Γ}
+  {d : Binding.Expr Γ (.distribution a)} {g : a.denote → b.denote}
+  {e : Option (D a.denote)}
+
+theorem normalized_eval {k : Binding.Expr Γ (.arrow a (.distribution b))}
+    (hk : k.evalDirect ξ ρ = some (fun x => some (.dirac (g x))))
+    (h : Normalized (d.evalDirect ξ ρ) e) :
+    Normalized ((bindD d k).evalDirect ξ ρ) (image g e) := by
+  change Normalized (bindValue _ (k.evalDirect ξ ρ)) _
+  rw [hk]
+  exact normalized g h
+
+theorem checked_eval {k : Binding.Expr Γ (.arrow a (.distribution (.distribution b)))}
+    (hk : k.evalDirect ξ ρ = some (fun x => some (.dirac (.dirac (g x)))))
+    (h : Normalized (d.evalDirect ξ ρ) e) :
+    Normalized ((bindD d k).evalDirect ξ ρ) (withFailure (image g e) 0) := by
+  change Normalized (bindValue _ (k.evalDirect ξ ρ)) _
+  rw [hk]
+  obtain ⟨z, hz, hm, ht⟩ := normalized (fun x => Presentation.dirac (g x)) h
+  refine ⟨z, hz, hm, ?_⟩
+  intro f
+  refine (ht f).trans ?_
+  rw [test, withFailure, integrate_addValue]
+  change _ = Value.add ((image Presentation.dirac (image g e)).bind
+    (fun u => integrate u (fun x => some (f x)))) (some (0 * f .zero))
+  rw [zero_mul, Value.add_zero_right, test, test]
+
 end ImageEq
+
+namespace Normalized
+
+theorem of_total {α : Type} {d e p : Option (D α)} (h : TotalEq d e) (t : Normalized e p) :
+    Normalized d p := by
+  obtain ⟨z, hz, hm, ht⟩ := t
+  refine ⟨z, hz, h.mass.trans hm, ?_⟩
+  intro f
+  rw [← ht f, integrate_scaleValue, integrate_scaleValue, h f]
+
+open Readable
+variable {a : Binding.Ty} {Γ : List Binding.Ty} {ξ : QSym.Env} {ρ : Binding.Env Γ}
+  {u v : Binding.Expr Γ (.distribution a)} {p : Option (D a.denote)}
+
+theorem add_null_left (hz : TotalEq (u.evalDirect ξ ρ) zeroValue)
+    (h : Normalized (v.evalDirect ξ ρ) p) :
+    Normalized ((addD u v).evalDirect ξ ρ) p :=
+  of_total (Distribution.add_null_left hz (fun _ => rfl)) h
+
+theorem add_null_right (hz : TotalEq (v.evalDirect ξ ρ) zeroValue)
+    (h : Normalized (u.evalDirect ξ ρ) p) :
+    Normalized ((addD u v).evalDirect ξ ρ) p :=
+  of_total (Distribution.add_null_right (fun _ => rfl) hz) h
+
+end Normalized
 end QSym.Distribution
