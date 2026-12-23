@@ -227,13 +227,13 @@ package struct RowSearch {
             (prefix ? "qsym_recursive_prefix_substring " : "qsym_recursive_substring ") ~
             N ~ " " ~ c.q ~ " " ~ c.p ~ " " ~ c.word;
         if (observation) {
-            e.proof = c.proof ~ "\n  apply Distribution.Automaton.report_raw result\n  exact fun _ => rfl";
+            e.proof = "exact Distribution.Automaton.report_raw (" ~ c.term ~ ") (fun _ => rfl)";
         } else if (joined) {
             auto args = N ~ " " ~ c.q ~ " " ~ c.p;
             auto accepts = "Distribution.Automaton.contains " ~ c.word;
             e.proof = c.proof ~ "\n  apply Distribution.Automaton.report_raw result\n  ";
             if (prefix) e.proof ~= "apply Distribution.Automaton.report_raw (Distribution.Automaton.product_drop " ~
-                args ~ " (" ~ accepts ~ ") (by norm_num))\n  ";
+                args ~ " (" ~ accepts ~ ") " ~ c.sum ~ ")\n  ";
             auto predicate = prefix ? "(fun xs => " ~ accepts ~ " xs.dropLast)" : "(" ~ accepts ~ ")";
             e.proof ~= "qsym_rows_steps " ~ args ~ " " ~ predicate ~ "\n  qsym_verify_search " ~ c.word;
         }

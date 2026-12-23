@@ -1,3 +1,4 @@
+import QSym.Numeric
 import QSym.Automaton
 
 /-! Exact finite-state probabilities for rational symbol weights.
@@ -97,24 +98,24 @@ theorem binary_eq (A : Mat k) (bits n : ℕ) (h : n < 2^bits) :
       simp only [ho, ↓reduceIte, ← pow_succ, hsum]
 
 /-- Compare ratios by cross multiplication, so the emitter can reduce fractions.
-Skip the trivial power of one for deterministic draws. For very large n this
-keeps kernel reduction logarithmic even when it would unfold 1^n recursively. -/
+Use binary powering on both sides. The term elaborator can reduce this even
+when the exponent is above the limit for ordinary natural powers. Compare
+the natural products directly to avoid unfolding recursive multiplication. -/
 def check (n den : ℕ) (A : Mat k) (accept : Fin k → Bool) (s : Fin k)
     (num denom : ℕ) : Bool :=
   den != 0 && denom != 0 &&
-    dot (binary A n n s) (fun j => if accept j then 1 else 0) * denom == num * (if den = 1 then 1 else den^n)
+    Nat.beq (dot (binary A n n s) (fun j => if accept j then 1 else 0) * denom)
+      (num * Numeric.power n den n)
 
 end PowerCheck
 
-/-- Kernel-check an exact probability for a concrete length. A single
-`by decide +kernel` discharges the premise, without a native evaluator. -/
+/-- Kernel-check an exact probability for a concrete length. The premise
+reduces to a Boolean equality, without a native evaluator. -/
 theorem probability_eq (n a b den : ℕ) (step : Fin k → Bool → Fin k)
     (accept : Fin k → Bool) (s : Fin k) (num denom : ℕ)
     (h : PowerCheck.check n den (counts a b step) accept s num denom = true) :
     probability n (a / den : ℝ) (b / den : ℝ) step accept s = (num:ℝ) / denom := by
-  have scale : (if den = 1 then 1 else den^n) = den^n := by
-    by_cases hd : den = 1 <;> simp [hd]
-  simp only [PowerCheck.check, scale, Bool.and_eq_true, bne_iff_ne, beq_iff_eq,
+  simp only [PowerCheck.check, Numeric.power_sound n den n le_rfl, Bool.and_eq_true, bne_iff_ne, Nat.beq_eq,
     PowerCheck.binary_eq _ _ _ Nat.lt_two_pow_self, PowerCheck.dot_eq] at h
   rw [probability_ratio, div_eq_div_iff (pow_ne_zero n (Nat.cast_ne_zero.mpr h.1.1))
     (Nat.cast_ne_zero.mpr h.1.2), ← Nat.cast_pow, ← Nat.cast_mul, ← Nat.cast_mul]
@@ -128,9 +129,24 @@ theorem one_sub_ratio (num denom other : ℕ)
   rw [sub_eq_iff_eq_add, ← add_div, ← Nat.cast_add, h.2,
     div_self (Nat.cast_ne_zero.mpr h.1)]
 
+/-- Check the common denominator of the two input weights once. -/
+theorem ratio_sum (a b den : ℕ) (h : (den != 0 && a + b == den) = true) :
+    (a:ℝ) / den + (b:ℝ) / den = 1 :=
+  eq_sub_iff_add_eq.mp (one_sub_ratio b den a h).symm
+
+/-- Replace the acceptance probability and its complement together.
+The same transport handles both an evaluated ratio and a matrix power. -/
+theorem report_probability {d : Option (D Bool)} {p hit miss : ℝ}
+    (law : TotalEq d (some (IndependentProduct.two (1 - p) p false true)))
+    (weight : p = hit) (complement : 1 - hit = miss) :
+    TotalEq d (some (IndependentProduct.two miss hit false true)) :=
+  complement ▸ weight ▸ law
+
 #qsym_check_axioms probability_ratio
 #qsym_check_axioms probability_matrix
 #qsym_check_axioms probability_eq
 #qsym_check_axioms one_sub_ratio
+#qsym_check_axioms ratio_sum
+#qsym_check_axioms report_probability
 
 end QSym.Distribution.Automaton

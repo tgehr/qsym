@@ -161,7 +161,7 @@ private theorem map_some {α β : Type} {f : α → β} {x : Option α} {v : β}
     (h : x.map f = some v) : ∃ a, x = some a ∧ f a = v := by
   cases x <;> simp_all
 
-private theorem power_sound {α : Type} [Monoid α] (fuel : ℕ) (x : α) (n : ℕ) (h : n≤fuel) : power fuel x n = x^n := by
+theorem power_sound {α : Type} [Monoid α] (fuel : ℕ) (x : α) (n : ℕ) (h : n≤fuel) : power fuel x n = x^n := by
   induction fuel generalizing x n with
   | zero =>
     have hn : n=0 := by omega

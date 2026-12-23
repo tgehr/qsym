@@ -3,9 +3,13 @@ from fractions import Fraction
 from itertools import product
 from pathlib import Path
 from subprocess import run
-from sys import argv
+from tempfile import TemporaryDirectory
+import sys
 
-cmd = [argv[1], "automaton"]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from export_audit import audit_export  # noqa: E402
+
+cmd = [sys.argv[1], "automaton"]
 
 def query(*args, error=False):
     proc = run([*cmd, *args], text=True, capture_output=True, timeout=15)
@@ -57,17 +61,22 @@ for opt, invalid in [("--bias", ["", "2", "1/0", "-1/2", "1/-1", "1/2/3", "1e-2"
     for value in invalid:
         query(*pattern, opt, value, error=True)
 
-if len(argv) > 2:
-    root = Path(argv[2])
+with TemporaryDirectory() as tmp:
+    root = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(tmp)
     root.mkdir(parents=True, exist_ok=True)
     for name, args, expected in [
         ("Symbolic", pattern, symbolic), ("Table", (*table, "--length", "5"), "11/32"),
         ("Biased", (*pattern, "--length", "5", "--bias", "1/3"), "50/243"),
         ("Empty", ("--contains", "", "--length", "0"), "1"),
+        ("Merged", ("--table", "1,1;0,0", "--start", "1", "--accept", "0", "--bias", "1/3"),
+         "get(((0,3),(3,0))^n@(1,0),1)/3^n"),
+        ("Deterministic", ("--contains", "0", "--length", huge, "--bias", "1"), "0"),
         ("Long", (*pattern, "--length", "10000"), exact),
         ("BeyondBudget", (*pattern, "--length", huge), symbolic.replace("^n", "^"+huge)),
     ]:
         path = root / (name+".lean")
         assert query(*args, "--lean", str(path)) == expected
-        assert "theorem" in path.read_text()
+        source = path.read_text()
+        assert "theorem reported" in source and "#qsym_check_axioms reported" in source
+        audit_export(source, str(path))
 print("automaton CLI checks passed")

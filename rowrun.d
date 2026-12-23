@@ -624,7 +624,7 @@ package struct RunScan {
         }
         auto verify = counterSort == Sort.integer ? "qsym_verify_scan_int" : "qsym_verify_scan_with";
         e.proof = c.proof ~ text("\n  let stop : Fin ",states.length," → Bool := ![",flags.join(", "),"]") ~
-            (mean ? "\n  apply Distribution.Automaton.report_marked result (by norm_num)\n  " :
+            (mean ? "\n  apply Distribution.Automaton.report_marked result " ~ c.sum ~ "\n  " :
                     "\n  apply Distribution.Automaton.report_raw result\n  ") ~
             (joined ? "qsym_rows_steps " : "qsym_sampled_row ") ~ N ~ " " ~ c.q ~ " " ~ c.p ~ " " ~ c.event ~
             text("\n  ",verify," step accept stop (0 : Fin ",states.length,") ![",values.join(", "),"]");

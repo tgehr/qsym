@@ -9,19 +9,28 @@ import std.string : join, replace;
 
 private enum ns = "Distribution.Automaton.";
 private enum product = "Distribution.IndependentProduct.";
-private enum casts = "simpa only [Nat.cast_ofNat, Nat.cast_one, Nat.cast_zero] using ";
+
+// The matrix lemmas take natural weights. Keep their casts explicit,
+// including at zero and one where a real numeral has a different definition.
+private string leanReal(string n) {
+    return "((" ~ n ~ " : ℕ) : ℝ)";
+}
+
+private string ratio(string num, string den) {
+    return "(" ~ leanReal(num) ~ " / " ~ leanReal(den) ~ ")";
+}
 
 /// The same probability expression and replay are used by the table
 /// command and by observations on a composed product and search kernel.
 package struct MachineCertificate {
-    string definitions, word, q, p, event, check, value, miss, showMiss;
+    string definitions, word, q, p, sum, event, term, value, miss;
 
     string displayed() const {
         return "(some (" ~ product ~ "two (" ~ miss ~ ") (" ~ value ~ ") false true))";
     }
 
     string proof() const {
-        return definitions ~ check ~ "\n  rw [weight" ~ (showMiss.length ? ", complement" : "") ~ "] at result";
+        return definitions ~ "have result := " ~ term;
     }
 }
 
@@ -32,7 +41,7 @@ private string vector(string[] fields) {
 /// N is the length in Lean. Only literal lengths are candidates for exact
 /// evaluation. The symbolic certificate also checks every entry of M.
 package MachineCertificate machineCertificate(Automaton machine, Rational p, string N,
-        string pattern, bool substring, bool concrete) {
+        string pattern, bool substring, bool concrete, bool standalone = false) {
     MachineCertificate c;
     auto n = machine.next.length, start = machine.start.to!string;
     auto state = text("Fin ",n);
@@ -44,36 +53,42 @@ package MachineCertificate machineCertificate(Automaton machine, Rational p, str
     }
     foreach (b; pattern) bits ~= b == '1' ? "true" : "false";
     c.word = "[" ~ bits.join(", ") ~ "]";
-    c.definitions = "let step : " ~ state ~ " → Bool → " ~ state ~ " := fun i b =>\n" ~
-        "    (if b then " ~ vector(one) ~ " else " ~ vector(zero) ~ ") i\n" ~
-        "  let accept : " ~ state ~ " → Bool := " ~ vector(accepting) ~ "\n  ";
+    auto step = "fun i b => (if b then " ~ vector(one) ~ " else " ~ vector(zero) ~ ") i";
+    auto accept = vector(accepting);
+    auto stepType = state ~ " → Bool → " ~ state, acceptType = state ~ " → Bool";
+    if (standalone || !substring)
+        c.definitions = "let step : " ~ stepType ~ " := " ~ step ~ "\n  " ~
+            "let accept : " ~ acceptType ~ " := " ~ accept ~ "\n  ";
+    // In a composed proof the names refer to local lets. Feed the closed
+    // tables to the verifier so Lean can reduce natural arithmetic directly.
+    auto tables = standalone ? "step accept" :
+        "(" ~ step ~ " : " ~ stepType ~ ") (" ~ accept ~ " : " ~ acceptType ~ ")";
     auto a = (p.denominator - p.numerator).to!string;
     auto b = p.numerator.to!string, den = p.denominator.to!string;
-    c.q = "(" ~ a ~ "/" ~ den ~ ")";
-    c.p = "(" ~ b ~ "/" ~ den ~ ")";
-    auto args = N ~ " " ~ c.q ~ " " ~ c.p ~ " step accept " ~ start;
-    auto nums = N ~ " " ~ a ~ " " ~ b ~ " " ~ den ~ " step accept " ~ start;
+    c.q = ratio(a,den);
+    c.p = ratio(b,den);
+    auto args = N ~ " " ~ c.q ~ " " ~ c.p ~ " " ~ tables ~ " " ~ start;
+    auto nums = N ~ " " ~ a ~ " " ~ b ~ " " ~ den ~ " " ~ tables ~ " " ~ start;
+    c.sum = "(" ~ ns ~ "ratio_sum " ~ a ~ " " ~ b ~ " " ~ den ~ " rfl)";
     string law;
     if (substring) {
         c.event = "(" ~ ns ~ "contains " ~ c.word ~ ")";
         law = ns ~ "substring_law " ~ args ~ " " ~ c.word ~
-            " (fun s => " ~ c.word ~ ".take s.val) (by norm_num) (by decide)";
+            " (fun s => " ~ c.word ~ ".take s.val) " ~ c.sum ~ " (of_decide_eq_true rfl)";
     } else {
         c.event = "(fun xs => accept (xs.foldl step " ~ start ~ "))";
-        law = ns ~ "law " ~ args ~ " (by norm_num)";
+        law = ns ~ "law " ~ args ~ " " ~ c.sum;
     }
     auto weights = machineLaw(machine,[Rational(1)-p,p]);
-    c.check = "have result := " ~ law ~ "\n  ";
-    string verification;
+    string verification, complement;
     if (concrete && exactMachineLength(n,p,N.to!ulong)) {
         auto r = weights.probability(N.to!ulong);
         auto num = r.numerator.to!string, total = r.denominator.to!string;
         auto other = (r.denominator-r.numerator).to!string;
-        c.value = "(" ~ num ~ " : ℝ)/" ~ total;
-        c.miss = "(" ~ other ~ " : ℝ)/" ~ total;
-        verification = ns ~ "probability_eq " ~ nums ~ " " ~ num ~ " " ~ total ~ " (by decide +kernel)";
-        c.showMiss = "\n  have complement : 1 - " ~ c.value ~ " = " ~ c.miss ~ " := by\n    " ~
-            casts ~ ns ~ "one_sub_ratio " ~ num ~ " " ~ total ~ " " ~ other ~ " (by decide +kernel)";
+        c.value = ratio(num,total);
+        c.miss = ratio(other,total);
+        verification = ns ~ "probability_eq " ~ nums ~ " " ~ num ~ " " ~ total ~ " rfl";
+        complement = "(" ~ ns ~ "one_sub_ratio " ~ num ~ " " ~ total ~ " " ~ other ~ " rfl)";
     } else {
         string[] rows, indicator;
         foreach (i,row; weights.matrix) {
@@ -84,24 +99,23 @@ package MachineCertificate machineCertificate(Automaton machine, Rational p, str
         }
         auto matrix = "(Matrix.of " ~ vector(rows) ~ " : Matrix (" ~ state ~ ") (" ~ state ~ ") ℕ)";
         c.value = "(((" ~ matrix ~ " ^ " ~ N ~ ").mulVec " ~ vector(indicator) ~
-            " " ~ start ~ " : ℕ) : ℝ) / (" ~ den ~ " : ℝ)^" ~ N;
+            " " ~ start ~ " : ℕ) : ℝ) / " ~ leanReal(den) ~ "^" ~ N;
         c.miss = "1 - " ~ c.value;
         verification = ns ~ "probability_matrix " ~ nums ~ " " ~ matrix ~ " " ~
-            vector(indicator) ~ " (by decide +kernel)";
+            vector(indicator) ~ " (of_decide_eq_true rfl)";
+        complement = "rfl";
     }
-    c.check ~= "have weight : " ~ ns ~ "probability " ~ args ~ " = " ~ c.value ~
-        " := by\n    " ~ casts ~ verification ~ c.showMiss;
+    c.term = ns ~ "report_probability\n    (" ~ law ~ ")\n    (" ~ verification ~ ")\n    " ~ complement;
     return c;
 }
 
 string machineProof(Automaton machine, Rational p, string length, string pattern, bool substring) {
-    auto c = machineCertificate(machine,p,length,pattern,substring,length != "n");
+    auto c = machineCertificate(machine,p,length,pattern,substring,length != "n",true);
     auto header = "import QSym.AutomatonPower\n\nnamespace QSym.MachineQuery\n" ~
         "set_option maxHeartbeats 4000000\nset_option maxRecDepth 4096\n\n";
     auto definitions = c.definitions.replace("let ", "def ").replace("\n  ","\n");
     auto source = product ~ "product " ~ length ~ " " ~ c.q ~ " " ~ c.p ~ " false true " ~ c.event;
     return header ~ definitions ~ "\ntheorem reported" ~ (length == "n" ? " (n : ℕ)" : "") ~ " :\n" ~
-        "    Distribution.TotalEq (" ~ source ~ ")\n      " ~ c.displayed ~ " := by\n  " ~
-        c.check ~ "\n  rw [weight" ~ (c.showMiss.length ? ", complement" : "") ~ "] at result\n" ~
-        "  exact result\n#qsym_check_axioms reported\n\nend QSym.MachineQuery\n";
+        "    Distribution.TotalEq (" ~ source ~ ")\n      " ~ c.displayed ~ " :=\n  " ~
+        c.term ~ "\n#qsym_check_axioms reported\n\nend QSym.MachineQuery\n";
 }
