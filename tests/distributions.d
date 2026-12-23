@@ -3901,7 +3901,11 @@ private Case[] cases(){
 	Case("SolvedSlopeMoment","∫dx [0≤x]*[x≤1]*[a*x≤1]*x*λ[x]","ℝ","[0<a]·([1<a]·((a^2)⁻¹·(1/2))+[a≤1]·(1/2))+[a=0]·(1/2)+[a<0]·(1/2)"),
 	Case("SolvedSlopePartial","∫dx [0≤x]*[x≤1]*[log(a)*x≤1]*λ[x]","ℝ","guard(0<a,[1<a]·([1<log(a)]·log(a)⁻¹+[log(a)≤1])+[a=1]+[a<1])"),
 	Case("SolvedSlopeFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*[t*x≤1]*λ[x]","ℝ→ℝ","λ(t:ℝ). [0<t]·([1<t]·t⁻¹+[t≤1])+[t=0]+[t<0]"),
-	Case("SolvedSlopeBoth","∫dx [0≤x]*[x≤1]*[x≤a*x+1]*λ[x]","ℝ"),
+	Case("SolvedSlopeBoth","∫dx [0≤x]*[x≤1]*[x≤a*x+1]*λ[x]","ℝ","[a<1]·([a<0]·(-a+1)⁻¹+[0≤a])+[a=1]+[1<a]"),
+	Case("SolvedSlopeBothTerms","∫dx [0≤x]*[x≤1]*[b*x≤a*x+1]*λ[x]","ℝ","[0<b-a]·([1<b-a]·(b-a)⁻¹+[b-a≤1])+[b=a]+[b-a<0]"),
+	Case("SolvedSlopeBothStrict","∫dx [0≤x]*[x≤1]*[x<a*x+1]*λ[x]","ℝ","[a<1]·([a≤0]·(-a+1)⁻¹+[0<a])+[a=1]+[1<a]"),
+	Case("SolvedSlopeBothRight","∫dx [0≤x]*[x≤1]*[a*x+1≤x]*λ[x]","ℝ","[a≤0]·(1+(a-1)⁻¹)"),
+	Case("SolvedSlopeBothRate","∫dx [0≤x]*[a*x≤x+1]*e^(-x)*λ[x]","ℝ","[1<a]·(-exp(-(a-1)⁻¹)+1)+[a=1]+[a<1]"),
 	Case("SolvedSlopeProduct","∫dx [0≤x]*[x≤1]*[a*b*x≤1]*λ[x]","ℝ","[0<a·b]·([a⁻¹·b⁻¹<1∧0≤a⁻¹·b⁻¹]·(a⁻¹·b⁻¹)+[1≤a⁻¹·b⁻¹])+[a·b<0]·([0<a⁻¹·b⁻¹∧a⁻¹·b⁻¹≤1]·(1-a⁻¹·b⁻¹)+[a⁻¹·b⁻¹≤0])+[a=0∨b=0]"),
 	Case("SolvedSlopeDomain","∫dx [0≤x]*[x≤1]*[a*x≤1]*(1/c)*λ[x]","ℝ","(guard(a≠0∨c≠0,[a=0]·c⁻¹))+[0<a]·([1<a]·(guard(c≠0,a⁻¹·c⁻¹))+[a≤1]·(guard(c≠0,c⁻¹)))+[a<0]·(guard(c≠0,c⁻¹))"),
 	Case("SolvedSlopeCurved","∫dx [0≤x]*[x≤1]*[a*x^2≤1]*λ[x]","ℝ"),
@@ -11869,8 +11873,13 @@ private void run(string directory){
 		// before. A slope that is a term is the choice of three cases, by
 		// its sign: the bound from one side, from the other side, and none
 		// where the slope is zero, as the sum of three masks that exclude
-		// each other. A symbolic slope on both sides, a square of the axis times a term
-		// and a third power of the axis keep their integral.
+		// each other. With the axis on both sides and a slope that is a
+		// term, `x≤a·x+1`, the comparison is that of the difference of
+		// its sides with zero, which is missing where a side is; the
+		// simplifier writes that with the axis on one side, `-x·a+x≤1`,
+		// and it is such a choice of cases by the sign of `-a+1`. A
+		// square of the axis times a term and a third power of the axis
+		// keep their integral.
 		if(c.name.indexOf("Solved")==0){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
@@ -11878,7 +11887,8 @@ private void run(string directory){
 			bool square=c.name.indexOf("SolvedSquare")==0,squareRight=among("SolvedSquareRight","SolvedSquareRightStrict","SolvedSquareDomainRight");
 			bool squareDomain=among("SolvedSquareDomainWeight","SolvedSquareDomainRate","SolvedSquareDomainBounds");
 			bool slope=c.name.indexOf("SolvedSlope")==0;
-			bool retained=among("SolvedSlopeBoth","SolvedSlopeCurved","SolvedSquareCubic");
+			bool retained=among("SolvedSlopeCurved","SolvedSquareCubic");
+			bool difference=among("SolvedSlopeBoth","SolvedSlopeBothTerms","SolvedSlopeBothStrict","SolvedSlopeBothRight","SolvedSlopeBothRate");
 			bool outside=among("SolvedSquareOutside","SolvedSquareOutsideDomain"),outsideLeft=among("SolvedSquareOutsideLeft");
 			bool both=c.name.indexOf("SolvedBoth")==0,cancelled=among("SolvedBothEqual");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
@@ -11910,7 +11920,8 @@ private void run(string directory){
 			bool slopeRight=among("SolvedSlopeRight","SolvedSlopeNegative");
 			enforce(has("Exclusive.slope_left ")==(slope&&!retained&&!slopeRight),c.name~" slope that is a term, on the left");
 			enforce(has("Exclusive.slope_right ")==slopeRight,c.name~" slope that is a term, on the right");
-			enforce(has("Exclusive.slope_left true ")==among("SolvedSlopeStrict"),c.name~" strict comparison with a slope that is a term");
+			enforce(has("Exclusive.slope_left true ")==among("SolvedSlopeStrict","SolvedSlopeBothStrict"),c.name~" strict comparison with a slope that is a term");
+			enforce(has("compare_difference ")==difference&&has("compare_difference true ")==among("SolvedSlopeBothStrict"),c.name~" difference of two sides with a slope that is a term");
 			enforce(has("Exclusive.signs ")==(slope&&!retained),c.name~" the two signs of a slope");
 			enforce((has("Parabola.times ")||has("Parabola.timed "))==(slope&&!retained),c.name~" term times a side of degree one");
 			if(among("SolvedSlopeOffset")) enforce(has("Parabola.add ")&&has("Parabola.constant "),c.name~" term beside the axis");
@@ -11924,7 +11935,7 @@ private void run(string directory){
 				both&&!cancelled&&!among("SolvedBothValue","SolvedBothTwo")||
 				among("SolvedSquare","SolvedSquareStrict","SolvedSquareOffset","SolvedSquareLinear","SolvedSquareScaled","SolvedSquareRight","SolvedSquareBound",
 					"SolvedSquareTwo","SolvedSquareDomainBounds","SolvedSquareDomainRight")||
-				among("SolvedSlopeRight","SolvedSlopePositive")),c.name~" competing bounds");
+				among("SolvedSlopeRight","SolvedSlopePositive","SolvedSlopeBothRight")),c.name~" competing bounds");
 		}
 		if(offset){
 			bool retained=c.name=="HalfLineOffsetGrowing"||c.name=="LimitOffsetGrowing",limit=c.name.indexOf("Limit")==0;

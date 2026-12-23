@@ -56,6 +56,30 @@ private theorem compare_missing_left (s : Bool) (b : Option ℝ) : compare s non
 private theorem compare_missing_right (s : Bool) (a : Option ℝ) : compare s a none = none := by
   cases s <;> cases a <;> rfl
 
+/-- A comparison is that of the difference of its sides with zero, and is
+missing exactly where that is: where a side is missing. So a comparison with
+the axis on both sides is one with the axis on one side. -/
+theorem compare_difference (σ : Bool) (a b : Option ℝ) {m z : Option ℝ}
+    (hm : m = some (Numeric.denote (s := .real) (-1 : ℚ)))
+    (hz : z = some (Numeric.denote (s := .real) (0 : ℚ))) :
+    compare σ a b = compare σ (Value.add a (Value.mul m b)) z := by
+  subst hm hz
+  rcases a with _ | a
+  · rw [compare_missing_left]
+    exact (compare_missing_left σ _).symm
+  rcases b with _ | b
+  · rw [compare_missing_right]
+    exact (compare_missing_left σ _).symm
+  have hm1 : (Numeric.denote (s := .real) (-1 : ℚ)) = (-1 : ℝ) := by simp [Numeric.denote]
+  have hzero : (Numeric.denote (s := .real) (0 : ℚ)) = (0 : ℝ) := by simp [Numeric.denote]
+  rw [hm1, hzero]
+  show compare σ (some a) (some b) = compare σ (some (a + -1 * b)) (some 0)
+  rw [compare_real, compare_real]
+  congr 1
+  apply decide_eq_decide.2
+  cases σ <;> simp only [holds, Bool.false_eq_true, if_false, if_true] <;>
+    constructor <;> intro h <;> linarith
+
 /-- A point satisfies a bound. -/
 private def meets (lower s : Bool) (a x : ℝ) : Prop :=
   if lower = true then holds s a x else holds s x a

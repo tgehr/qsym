@@ -8570,7 +8570,12 @@ final class Bindings{
 	// a term is. Or both sides are of degree one, with different slopes,
 	// `x+a≤2·x+b`: a bound of the axis by the difference of what the two
 	// sides have beside it, times the inverse of the difference of the
-	// slopes. Or one side is of degree two, `x^2≤a`: it is that a number
+	// slopes. Where a slope is a term, `x≤a·x+1`, the comparison is that
+	// of the difference of the two sides with zero, which is missing
+	// where a side is: that has the axis on one side, and the simplifier
+	// writes it with the terms that do not mention the axis on the other,
+	// `-x·a+x≤1`, where the sign of the slope gives the cases. Or one side
+	// is of degree two, `x^2≤a`: it is that a number
 	// `d` is not negative and that the axis is between two roots, which
 	// have the square root of `d`; and `a<x^2` is that `d` is negative or
 	// that the axis is outside the two. The conjunction and the
@@ -8601,7 +8606,19 @@ final class Bindings{
 					// of the difference of the slopes. So a comparison and its
 					// negation, which the domain of a value has, give one bound.
 					Rational r;
-					if(!slope(q.a,p,0)||!slope(q.b,r,0)||(p-r).zero) return Spread(id);
+					if(!slope(q.a,p,0)||!slope(q.b,r,0)){
+						// A slope that is a term: the difference of the two
+						// sides, each of degree one, against zero.
+						Rational first,second;
+						if(!axisCurvature(q.a,first)||!axisCurvature(q.b,second)||!first.zero||!second.zero) return Spread(id);
+						auto nought=arena.real_(0),sumOp=arena.add(nought,nought,true),productOp=arena.mul(arena.real_(1),arena.real_(1),true);
+						auto opposite=primitive(productOp,[scalar(inner,arena.real_(Rational(-1))),at(q.b)]);
+						auto apart=primitive(arena.at(q.data),[primitive(sumOp,[at(q.a),opposite]),scalar(inner,nought)]);
+						string evidence;
+						if(under) evidence="("~src~"compare_difference"~(isOp(id,Op.lt)?" true ":" false ")~under(q.a)~" "~under(q.b)~" "~literal(Rational(-1))~" "~literal(Rational(0))~")";
+						return Spread(apart.id,evidence);
+					}
+					if((p-r).zero) return Spread(id);
 					bool upper=r<p; auto kappa=Rational(1)/(upper?p-r:r-p); if(kappa.words>64) return Spread(id);
 					string e1,e2; auto left=offset(q.a,e1),right=offset(q.b,e2),zero=arena.real_(0);
 					auto addOp=arena.add(zero,zero,true),mulOp=arena.mul(arena.real_(1),arena.real_(1),true);
