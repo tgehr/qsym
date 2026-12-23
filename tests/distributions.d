@@ -676,7 +676,7 @@ private Case[] cases(){
 	Case("AffineCallsCancelled","λ(f:ℕ→ℤ).λ(n:ℕ). f(n)-f(n)+0*f(n+1)≠0","(ℕ→ℤ)→ℕ→𝔹","λ(f:ℕ→ℤ). λ(n:{n:ℕ | ((n∈domain(f)))∧((n+1∈domain(f)))}). false"),
 	// Rational recursions by a stride whose calls add up to the coefficient one.
 	Case("StrideRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n<2 then 1 else f(n sub 2)+(1/3)*n+1","ℕ→ℚ","λ(n:ℕ). divN(n,2)·(1/3·n+1/3-1/3·divN(n,2))+divN(n,2)+1"),
-	Case("StrideRationalCalls","μ(f:ℕ→ℚ).λ(n:ℕ).if n≤1 then 0 else (1/2)*f(n sub 2)+f(n sub 2)*(1/2)+n","ℕ→ℚ","λ(n:ℕ). ((divN(n,2)+1)·divN(n,2)+[divN(n,2)≠0]·(divN(n,2)·(n-2·divN(n,2))):ℚ)"),
+	Case("StrideRationalCalls","μ(f:ℕ→ℚ).λ(n:ℕ).if n≤1 then 0 else (1/2)*f(n sub 2)+f(n sub 2)*(1/2)+n","ℕ→ℚ","λ(n:ℕ). (divN(n,2)+divN(n,2)·n-divN(n,2)^2:ℚ)"),
 	Case("SelectedGuardInSum","λ(p:ℝ).if p>0 then sumD(λ(n:ℕ).guard(p>0,δ(n))) else zeroD(ℕ)","ℝ→Distribution(ℕ)","λ(p:ℝ). Λ(x:ℕ). if 0<p then (∑(n:ℕ). δ(n)[x]) else 0"),
 	Case("UnrelatedGuardInSum","λ(p:ℕ).if p>0 then sumD(λ(n:ℕ).guard(n>0,δ(n))) else zeroD(ℕ)","ℕ→Distribution(ℕ)","λ(p:ℕ). Λ(x:ℕ). if p≠0 then (∑(n:ℕ). (guard(n≠0,δ(n)))[x]) else 0"),
 	Case("SelectedMaskInSum","λ(p:ℝ).if p>0 then sumD(λ(n:ℕ).if n<3 then δ([p>0]·((n:ℝ)+p)) else zeroD(ℝ)) else zeroD(ℝ)","ℝ→Distribution(ℝ)","λ(p:ℝ). Λ(x:ℝ). if 0<p then (∑(n:ℕ). if n≤2 then δ(p+n)[x] else 0) else 0"),
