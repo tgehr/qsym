@@ -287,6 +287,7 @@ with tempfile.TemporaryDirectory() as directory:
                 "scaleD(exp(-1/2)/sqrt(2*π),δ((-3:ℤ))))")
     assert observe(weighted) == "3/4·δ(1)[x]+1/4·δ(-3)[x]"
     assert observe("--lean", proof, "--expectation", weighted) == "0"
+    assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
     assert "#qsym_check_axioms expected" in proof.read_text(encoding="utf-8")
     # Distinct positive factors need the full normalizer.
     unequal = "addD(scaleD(exp(1),δ(true)),scaleD(exp(2),δ(false)))"
@@ -486,6 +487,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert "Reported.flat_" in code and "#qsym_check_axioms expected" in code
     gap = "scaleD(2-sqrt(3),δ((7:ℝ)))"
     assert observe("--lean", proof, "--expectation", gap) == "7"
+    assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
     assert observe(gap) == "δ(7)[x]"
     observe("scaleD(1-sqrt(3),δ(2))", error="terminal observation")
     assert observe("--lean", proof, "δ(sqrt(2))") == "δ(sqrt(2))[x]"
@@ -545,5 +547,5 @@ with tempfile.TemporaryDirectory() as directory:
 
 # Every certificate shall be a term. Those of the continuous and the counting
 # families are not yet.
-assert len(tactics) <= 24, tactics
+assert len(tactics) <= 22, tactics
 print("Terminal observation checks passed.")

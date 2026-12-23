@@ -184,8 +184,13 @@ struct RealTerms {
     static RealForm negated(RealForm x) {
         return RealForm("(-" ~ grouped(x.expression) ~ ")","(.neg " ~ x.term ~ ")",x.number,-x.value,false,x.number ? null : x.scaled(Rational(-1)));
     }
-    static RealForm inverted(RealForm x) {
-        enforce(!x.number || !x.value.zero,"division by zero");
+    RealForm inverted(RealForm x) {
+        // Polynomial comparison can divide only by rational constants. Treat
+        // a shared nonnumeric inverse as one atom. Its evaluator still proves
+        // the operand nonzero before using Known.inv.
+        if (!x.number)
+            return atom("inv " ~ x.term,grouped(x.expression) ~ "⁻¹",x.positive ? "(inv_pos.mpr " ~ positive(x) ~ ")" : null);
+        enforce(!x.value.zero,"division by zero");
         return RealForm(grouped(x.expression) ~ "⁻¹","(.inv " ~ x.term ~ ")",x.number,x.number ? x.value.inverse : Rational.init,x.positive);
     }
     static RealForm raised(RealForm x, uint n) {
@@ -282,10 +287,31 @@ struct RealTerms {
 /// Proofs about closed real expressions as they are shown, by computation on
 /// their data. Nothing is returned where the forms do not decide the claim.
 struct Closed {
-    static string positive(string x) {
+    static string positive(string x) { return positive(readLean(x)); }
+
+    // Strict positivity composes across independently proved factors.
+    // In particular a rational minus a multiple of a root can be decided
+    // using rational comparisons alone, without approximating the root.
+    private static string positive(LeanTerm t) {
         RealTerms reals;
-        auto v = reals.read(x);
-        return reals.positiveIfKnown(v);
+        auto proof = reals.positiveIfKnown(reals.read(t));
+        if (proof.length) return proof;
+        alias K = LeanTerm.Kind;
+        if (t.kind == K.mul || t.kind == K.add) {
+            auto left = positive(t.args[0]), right = positive(t.args[1]);
+            if (left.length && right.length)
+                return "(" ~ (t.kind == K.mul ? "mul_pos " : "add_pos ") ~ left ~ " " ~ right ~ ")";
+        }
+        if (t.kind != K.sub || t.args[1].kind != K.mul) return null;
+        auto right = t.args[1], root = right.args[1];
+        if (root.kind != K.apply || root.args.length != 2 || root.args[0].token != "Real.sqrt") return null;
+        auto a = reals.read(t.args[0]), k = reals.read(right.args[0]), r = reals.read(root.args[1]);
+        if (!a.number || !k.number || !r.number) return null;
+        auto zero = rationalForm(Rational(0));
+        auto ha = reals.ordered(zero,a,true), hr = reals.ordered(zero,r,false);
+        auto gap = reals.ordered(RealTerms.multiplied(RealTerms.raised(k,2),r),RealTerms.raised(a,2),true);
+        if (!ha.length || !hr.length || !gap.length) return null;
+        return "(Distribution.root_gap_pos (k := " ~ k.expression ~ ") " ~ ha ~ " " ~ hr ~ " " ~ gap ~ ")";
     }
     static string nonnegative(string x) {
         RealTerms reals;
@@ -319,10 +345,10 @@ unittest {
     assert(rationalForm(Rational(-1)/Rational(2)).term == "(.div (.neg .one) (.nat 2))");
     assert(reals.read("-1/2").term == "(.div (.neg .one) (.nat 2))");
     auto e = reals.read("(Real.sqrt (((2 : ℝ) * Real.pi)))⁻¹ * Real.exp (-1/2)");
-    assert(e.term == "(.mul (.inv (.atom 1)) (.atom 2))" && e.positive && !e.number);
-    assert(reals.list == "[Real.pi, (Real.sqrt (((2 : ℝ) * Real.pi))), Real.exp (-1/2)]");
+    assert(e.term == "(.mul (.atom 2) (.atom 3))" && e.positive && !e.number);
+    assert(reals.list == "[Real.pi, (Real.sqrt (((2 : ℝ) * Real.pi))), (Real.sqrt (((2 : ℝ) * Real.pi)))⁻¹, Real.exp (-1/2)]");
     // One atom for equal arguments.
-    assert(reals.read("Real.exp (-(1/2))").term == "(.atom 2)");
+    assert(reals.read("Real.exp (-(1/2))").term == "(.atom 3)");
     assert(!reals.read("1 - Real.exp (-1)").positive);
     assert(Closed.positive("1 - Real.exp (-1)").length);
     assert(Closed.positive("3 * (Real.exp (-2) - Real.exp (-4)) / 7").length);

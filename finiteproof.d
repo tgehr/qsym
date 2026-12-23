@@ -70,19 +70,26 @@ FiniteEvidence* finiteEvidence(Arena a, FunctionResult result, Collected law, bo
         string lift(string name, string term) {
             return !pruning.length ? term : "(Distribution.NullRows." ~ name ~ " (evaluated γ ξ ρ) " ~ term ~ ")";
         }
+        string positive(RealForm x, string shown) {
+            if (x.positive) return r.positive(x);
+            import qsym.realterm : Closed;
+            auto proof = Closed.positive(shown);
+            enforce(proof.length,"no positivity witness for the mass");
+            return proof;
+        }
         // Without evidence, the conditioned law is zero by convention.
         auto shown = empty && normalize ? ".zero" : checked ? writer.markedLaw(share) : writer.shown;
         auto common = atoms ~ " " ~ rows ~ " " ~ rows ~ " rfl lawData " ~ shown;
         if (empty || !normalize) evidence.law = "(" ~ ns ~ "totalEq " ~ common ~ " rfl)";
-        else evidence.law = "(" ~ ns ~ "normalized " ~ common ~ " " ~ mass.term ~ " " ~ r.positive(mass) ~ " rfl)";
+        else evidence.law = "(" ~ ns ~ "normalized " ~ common ~ " " ~ mass.term ~ " " ~ positive(mass,law.mass) ~ " rfl)";
         auto whole = " " ~ atoms ~ " " ~ rows ~ " lawData ";
-        evidence.failure = "(" ~ ns ~ (!normalize ? "failureMass" ~ whole ~ mass.term ~ " " ~ (empty ? "le_rfl" : r.positive(mass) ~ ".le") :
-            empty ? "failureShare_empty" ~ whole : "failureShare" ~ whole ~ mass.term ~ " " ~ r.positive(mass)) ~ " rfl)";
+        evidence.failure = "(" ~ ns ~ (!normalize ? "failureMass" ~ whole ~ mass.term ~ " " ~ (empty ? "le_rfl" : positive(mass,law.mass) ~ ".le") :
+            empty ? "failureShare_empty" ~ whole : "failureShare" ~ whole ~ mass.term ~ " " ~ positive(mass,law.mass)) ~ " rfl)";
         evidence.law = lift(empty || !normalize ? "raw" : "normalized",evidence.law);
         evidence.failure = lift(normalize ? "failureShare" : "failureMass",evidence.failure);
         if (law.mean.length) evidence.mean = writer.means(law,outcomeType(result,checked),(score,values,v) =>
             lift(normalize ? "mean" : "moment","(" ~ ns ~ (normalize ? "conditionalMean" : "rawIntegral") ~ (checked ? "_live" : "") ~ " " ~ atoms ~ " " ~ values_ ~ " " ~ score ~ " " ~
-            values ~ " rfl lawData " ~ (normalize ? success.term ~ " " : "") ~ v ~ " " ~ (normalize ? r.positive(success) ~ " " : "") ~ "rfl)"));
+            values ~ " rfl lawData " ~ (normalize ? success.term ~ " " : "") ~ v ~ " " ~ (normalize ? positive(success,law.successMass) ~ " " : "") ~ "rfl)"));
         return evidence;
     } catch (Exception) return null;
 }

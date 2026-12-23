@@ -1892,8 +1892,14 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (remainder.law.literal.length) return remainder;
     import qsym.factorreport : factorReport;
     auto sharedLaw = factorReport(a,result,markers);
-    if (sharedLaw.tactic.length)
-        return Report(sharedLaw.law,"Normalized",sharedLaw.tactic,sharedLaw.meanTactic);
+    if (sharedLaw.tactic.length) {
+        auto report = Report(sharedLaw.law,"Normalized",sharedLaw.tactic,sharedLaw.meanTactic);
+        // Compare the original weights with the reported probabilities times
+        // their common mass. The stripping pass only proposes the result.
+        import qsym.finiteproof : finiteEvidence;
+        report.finite = finiteEvidence(a,result,sharedLaw.law,markers,true);
+        return report;
+    }
     import qsym.relative : relativeWeights;
     auto relative = relativeWeights(a,result,markers);
     if (relative.available) return relative;
