@@ -58,6 +58,7 @@ private enum BindingRule:ushort{
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
 	sumTailNonzero,
+	conditionalPoint,
 	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,scalarUnderTest,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
@@ -20197,6 +20198,17 @@ final class Bindings{
 		auto point=nodes[nodes[n.b].a];
 		return point.op==BoundOp.distributionDirac && nodes[point.a].op==BoundOp.variable && nodes[point.a].data==0;
 	}
+	// Pull common point constructors out of a choice before duplicating
+	// its continuation. Stop at data, keeping choices between measures
+	// (including success versus failure) visible to the observers.
+	private bool pointBranches(uint x,uint y){
+		if(nodes[x].op!=BoundOp.distributionDirac) return false;
+		while(nodes[x].op==BoundOp.distributionDirac){
+			if(nodes[y].op!=BoundOp.distributionDirac) return false;
+			x=nodes[x].a; y=nodes[y].a;
+		}
+		return pool.view(types[nodes[x].type]).kind!=TypeKind.distribution;
+	}
 	// Commuting consumers must preserve bottom in the selected argument.
 	// In particular, domain/defined/holds and inactive Boolean branches do not.
 	private bool conditionalStrict(BoundNode n,bool right=false){
@@ -29120,17 +29132,16 @@ final class Bindings{
 			while(primitiveOp(id,Op.builtin)&&arena.view(arena.at(q.data)).value>=Builtin.castNZ&&arena.view(arena.at(q.data)).value<=Builtin.castQR){ under=true; id=q.a; q=nodes[id]; }
 			return under&&primitiveOp(id,Op.mask)&&pointTest(q.a);
 		}
-		// A product of reals one of whose factors is the mask of a point of the
-		// index of a sum, where the other factors are defined wherever its test
-		// is, as (h(0)+i+1)/(h(0)+1) is where [h(0)+i=x] is: the mask of the
-		// product, and the proof.
-		BoundTerm pointFactor(BoundTerm x,uint depth,out uint proof){
+		// Expose a point or a finite range under a strict product. Every
+		// other factor must be defined wherever the test is defined, even
+		// on excluded indices. Reuse that proof at each nested product.
+		BoundTerm supportFactor(BoundTerm x,uint depth,out uint proof){
 			auto q=node(x); if(!primitiveOp(x.id,Op.mul)||q.b==uint.max||type(x)!=scalarType(Sort.real_)) return BoundTerm.init;
 			foreach(left;[false,true]){
 				auto masked=at(left?q.a:q.b),factor=at(left?q.b:q.a); uint inside=uint.max;
-				if(primitiveOp(masked.id,Op.mask)){ if(!pointTest(node(masked).a)) continue; }
+				if(primitiveOp(masked.id,Op.mask)){ if(!pointTest(node(masked).a)&&!boundedMask(node(masked))) continue; }
 				else if(embeddedPoint(masked.id)){ auto exposed=exposeSumMasks(masked); masked=at(exposed.output); inside=exposed.proof; if(!primitiveOp(masked.id,Op.mask)) continue; }
-				else{ masked=pointFactor(masked,depth,inside); if(masked==BoundTerm.init) continue; }
+				else{ masked=supportFactor(masked,depth,inside); if(masked==BoundTerm.init) continue; }
 				auto test=at(node(masked).a),value=at(node(masked).b),query=defined(factor),condition=tryForward(query);
 				if(condition==uint.max||!holdsWithin(condition,test.id)) continue;
 				auto checked=visit(query,depth+1); if(checked.output!=condition) continue;
@@ -29851,7 +29862,10 @@ final class Bindings{
 						auto options=Options(DensityMode.preserve,commit); options.expandPowers=expand; options.expandScalarEmbeddings=expandedEmbeddings>0;
 						if(splitExponents) options.splitExponents=index;
 						value=simplify(arena,source,options);
-						if(commit) exhausted|=value.exhausted; else if(value.exhausted) return BoundTerm.init;
+						// A pointwise rewrite is speculative. Discard the whole
+						// trial on exhaustion, including any partial simplification.
+						// The enclosing sum may still have a finite support proof.
+						if(value.exhausted) return BoundTerm.init;
 						if(arena.castTo(value.output,arena.sort(source))==source) return BoundTerm.init;
 						simplified=restoreBody(arena.castTo(value.output,arena.sort(source)),ctx,argument);
 						// Re-embedding may change only where closed scalar subtrees
@@ -37309,6 +37323,10 @@ final class Bindings{
 				else if(nodes[current.a].op==BoundOp.bottom){ next=bottom(ctx,type(at(result.output))); rule=BindingRule.conditionalBottom; }
 				else if(steps<budget&&missingPredicate(current.a)){ next=bottom(ctx,type(at(result.output))); rule=BindingRule.conditionalUndefined; }
 				else if(current.b==current.c){ next=sequence(at(current.a),at(current.b)); rule=BindingRule.conditionalSame; }
+				else if(distributeChoices&&pointBranches(current.b,current.c)){
+					auto value=conditional(at(current.a),at(nodes[current.b].a),at(nodes[current.c].a));
+					next=distribution(ctx,BoundOp.distributionDirac,[value]); rule=BindingRule.conditionalPoint;
+				}
 				else if((next=decidedBranch(current,extra))!=BoundTerm.init) rule=BindingRule.conditionalDecided;
 				else if(nodes[current.c].op==BoundOp.bottom||nodes[current.b].op==BoundOp.bottom){
 					bool positive=nodes[current.c].op==BoundOp.bottom;
@@ -37515,7 +37533,7 @@ final class Bindings{
 					}
 				}
 				if(steps<budget){
-					uint proof; auto masked=pointFactor(at(nodes[current.a].a),depth,proof);
+					uint proof; auto masked=supportFactor(at(nodes[current.a].a),depth,proof);
 					if(masked!=BoundTerm.init){
 						auto fn=inheritHint(at(current.a),lambda(masked)),out_=summation(fn);
 						auto step=emit(BindingRule.congr,result.output,out_.id,emit(BindingRule.congr,current.a,fn.id,proof)); ++steps;
@@ -48642,6 +48660,8 @@ final class Bindings{
 				case BindingRule.conditionalUndefined:
 					proof=".ofEq (fun ξ ρ => Binding.conditional_undefined ("~name(n.a)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ) ("~name(n.c)~
 						".eval ξ ρ) (QSym.BindingScalar"~to!string(p.extra)~".DomainCertificate.domain_correct ξ))"; break;
+				case BindingRule.conditionalPoint:
+					proof=".ofEq (fun ξ ρ => (Binding.conditional_map Distribution.diracValue rfl ("~name(n.a)~".eval ξ ρ) ("~name(nodes[n.b].a)~".eval ξ ρ) ("~name(nodes[n.c].a)~".eval ξ ρ)).symm)"; break;
 				case BindingRule.conditionalSame:proof=".conditionalSame "~name(n.a)~" "~name(n.b); break;
 				case BindingRule.conditionalBool:proof=".conditionalBool "~name(n.a)~" "~name(n.b)~" "~name(n.c); break;
 				case BindingRule.closedRationalValue:{

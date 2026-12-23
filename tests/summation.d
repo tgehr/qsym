@@ -21,6 +21,12 @@ private Case[] cases(){ return [
  Case("PowerProductNegative","∑(i:ℕ).(-1:ℤ)^i*(1/2:ℝ)^i","(2/3:ℝ)","SummationElementary.PowerAt.product"),
  Case("PowerProductGrowingFactor","∑(i:ℕ).(2:ℝ)^i*(1/4:ℝ)^i","(2:ℝ)","SummationElementary.PowerAt.product"),
  Case("PowerProductDiverges","∑(i:ℕ).(-2:ℝ)^i*(1/2:ℝ)^i","undefined(ℝ)","SummationElementary.PowerAt.product"),
+ // An upper bound may move over total factors. The pole at the
+ // excluded index still matters for a factor outside the mask.
+ Case("BoundedProductPole","∑(i:ℕ).mulR([i<4]·(2:ℝ),((i:ℝ)-4)⁻¹)","undefined(ℝ)"),
+ Case("BoundedProductSafe","∑(i:ℕ).mulR((i+1:ℝ),[i≤3]·((i:ℝ)-4)⁻¹)","(-77/12:ℝ)","Binding.mul_mask_within"),
+ Case("BoundedProductNested","∑(i:ℕ).mulR(mulR((i+2:ℝ),[i<4]·(2:ℝ)),(i+1:ℝ))","(80:ℝ)","Binding.mul_mask_within"),
+ Case("BoundedProductShared","λ(h:ℕ→ℕ).∑(i:ℕ).mulR([i<h(0)]·(2:ℝ),(h(0):ℝ))","λ(h:ℕ→ℕ). ([h(0)≠0]·(2·h(0)·h(0)):ℝ)","Binding.mul_mask_within"),
  Case("PowerProductFinite","∑(i:ℕ).[i<4]·((-2:ℝ)^i*(1/2:ℝ)^i)","(0:ℝ)"),
  Case("PowerProductOffset","∑(i:ℕ).(-1:ℝ)^(i+1)*(1/2:ℝ)^(i+1)","(-1/3:ℝ)","SummationElementary.PowerAt.product"),
  Case("PowerProductImaginary","∑(i:ℕ).ⅈ^i*(1/2:ℝ)^i","1/(1-ⅈ/2)","SummationElementary.PowerAt.product"),
