@@ -8113,11 +8113,16 @@ private void sharedEndpoint(string directory){
 	enforce(law.display=="16384/16385·δ(3)+1/16385·δ(7)"&&law.mass=="16385","missed a shared contribution");
 	view=readableLean(a,result);
 	enforce(view.definition.length<6000,"expanded a shared finite law");
+	import qsym.finiteproof:finiteEvidence;
+	auto evidence=finiteEvidence(a,result,law,false,true);
+	enforce(evidence !is null&&evidence.declarations.length<6000,"expanded a shared finite witness");
 	write(buildPath(directory,"SharedCollection.lean"),"import QSym\nnamespace QSym.CheckedAnswer\n"~
-		"open scoped Distribution\nset_option maxHeartbeats 2000000\n"~view.definition~
+		"open scoped Distribution\nset_option maxHeartbeats 2000000\n"~
+		"attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n"~view.definition~evidence.declarations~
 		"theorem normalized (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env []) :\n"~
-		"    Distribution.Normalized ((answer γ).evalDirect ξ ρ) ("~law.literal~") := by\n"~
-		"  unfold answer\n  qsym_normalize ("~law.mass~")\n"~
+		"    Distribution.Normalized ((answer γ).evalDirect ξ ρ) ("~law.literal~") :=\n"~
+		"  Known.transport (P := fun d : Option (Distribution.D ℕ) => Distribution.Normalized d ("~law.literal~"))\n"~
+		"    (evaluated γ ξ ρ) "~evidence.law~"\n"~
 		"#qsym_check_axioms normalized\nend QSym.CheckedAnswer\n");
 }
 

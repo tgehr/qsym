@@ -360,6 +360,10 @@ unittest {
     assert(Closed.atMost("Real.exp (-2) + 1","1 + Real.exp (-2)").length);
     assert(Closed.less("Real.exp (-2) + 1","1 + Real.exp (-1)").length);
     assert(reals.read("((3 : ℤ) : ℝ)").term == "(.int (3))");
-    assert(reals.read("(x : ℝ) + 1").term == "(.add (.atom 4) .one)");
+    RealTerms variables;
+    assert(variables.read("(x : ℝ) + 1").term == "(.add (.atom 0) .one)");
+    assert(variables.read("x + x").term == "(.add (.atom 0) (.atom 0))");
+    assert(Closed.positive("(2 : ℝ) - (1 : ℝ) * Real.sqrt (3)").length);
+    assert(!Closed.positive("(2 : ℝ) - (1 : ℝ) * Real.sqrt (4)").length);
     assert(grouped("f x") == "(f x)" && grouped("(f x)⁻¹") == "((f x)⁻¹)" && grouped("(a+b)") == "(a+b)" && grouped("-1") == "(-1)");
 }
