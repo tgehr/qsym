@@ -77,7 +77,13 @@ unittest{
 }
 unittest{
 	auto owner=Session.open(); auto a=owner.arena; auto s=syntax();
-	auto strict=s.parse(a,"y+mulR(-[p],x)");
+	// Total factors may move inside a mask on display. Check the value
+	// after reparsing, and preserve the strict product for a partial factor.
+	auto total=s.parse(a,"y+mulR(-[p],x)");
+	auto displayed=s.format(a,total);
+	assert(displayed=="y+[p]·-x",displayed);
+	assert(simplify(a,s.parse(a,displayed)).output==simplify(a,total).output);
+	auto strict=s.parse(a,"y+mulR([p],x⁻¹)");
 	assert(s.parse(a,s.format(a,strict))==strict);
 	foreach(pair;[["[3*x+1=7]","[x=2]"],["[x^2=1]*[x<1]","[x=-1]"],
 		["x-2","x-2"],["-x","-x"],["-2*x","-2·x"],["x-y=0","x=y"]]){

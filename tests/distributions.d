@@ -2896,7 +2896,7 @@ private Case[] cases(){
 	Case("AxisRootInverseLine","∫dx [1≤x≤2]*(2/sqrt(2*x+1)+x)*λ[x]","ℝ","-2·sqrt(3)+2·sqrt(5)+3/2"),
 	Case("AxisRootInverseUnder","∫dx [1≤x≤2]*sqrt(1/x)*λ[x]","ℝ","2·sqrt(2)-2"),
 	Case("AxisRootInverseUnderProduct","∫dx [1≤x≤2]*x*sqrt(1/x)*λ[x]","ℝ","4/3·sqrt(2)-2/3"),
-	Case("AxisRootInverseUnderBounds","∫dx [a≤x≤b]*sqrt(1/x)*λ[x]","ℝ","[a≤b]·(guard(0<a∧0≤b,-2·sqrt(a)+2·sqrt(b)))"),
+	Case("AxisRootInverseUnderBounds","∫dx [a≤x≤b]*sqrt(1/x)*λ[x]","ℝ","[a≤b]·(guard(0<a,-2·sqrt(a)+2·sqrt(b)))"),
 	Case("AxisRootInverseUnderFunction","λ(t:ℝ).∫dx [1≤x]*[x≤t]*(1/sqrt(x)+1)*λ[x]","ℝ→ℝ","λ(t:ℝ). [1≤t]·(t+2·sqrt(t)-3)"),
 	Case("AxisRootPoleInverseSum","∫dx [1≤x≤2]*(1/sqrt(x+1)+x)*λ[x]","ℝ","-2·sqrt(2)+2·sqrt(3)+3/2"),
 	Case("AxisRootPoleInverseTwo","∫dx [1≤x≤2]*(1/sqrt(x)+1/sqrt(x+1))*λ[x]","ℝ","2·sqrt(3)-2"),
@@ -3871,7 +3871,7 @@ private Case[] cases(){
 	Case("OpenedDirect","∫dx ∫dy [0≤x]*[x≤1]*[x≤y]*[y≤2*x]*λ[x]*λ[y]","ℝ","1/2"),
 	Case("OpenedParts","λ(t:ℝ).∫dx [0≤x]*(x+t)*exp(-(x-m)^2/(2*s^2))*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | s≠0}). m·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·m^2)+[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹)))"),
 	Case("OpenedPartsLogarithm","λ(a:ℝ).∫dx [0<x]*[x≤1]*[log(2*x)≤a]*λ[x]","ℝ→ℝ","λ(a:ℝ). [exp(a)<2]·(1/2·exp(a))+[2≤exp(a)]"),
-	Case("OpenedPartsRoot","λ(b:ℝ).∫dx [0≤x]*[x≤1]*[sqrt(a)*x≤b]*λ[x]","ℝ→ℝ","λ(b:{b:ℝ | 0≤a}). [0<a]·([b<sqrt(a)∧0≤b]·(b·sqrt(a)⁻¹)+[sqrt(a)≤b])+[a=0∧0≤b]"),
+	Case("OpenedPartsRoot","λ(b:ℝ).∫dx [0≤x]*[x≤1]*[sqrt(a)*x≤b]*λ[x]","ℝ→ℝ","λ(b:{b:ℝ | 0≤a}). [a≠0]·([b<sqrt(a)∧0≤b]·(b·sqrt(a)⁻¹)+[sqrt(a)≤b])+[a=0∧0≤b]"),
 	Case("OpenedPartsInverse","λ(a:ℝ).∫dx [0<x]*[x≤1]*[a≤1/(x+1)]*λ[x]","ℝ→ℝ","λ(a:ℝ). [0<a]·([1/2<a∧a<1]·((-a+1)·a⁻¹)+[a≤1/2])+[a=0]+[a<0]"),
 	Case("OpenedPartsFactor","λ(t:ℝ).exp(-t^2/2)*(∫dx [0≤x]*(x+t)*exp(-x^2/(2*s^2))*λ[x])","ℝ→ℝ","λ(t:ℝ). (guard(s≠0,t·(1/2)·abs(s)·sqrt(2·π)+s^2))·exp(-1/2·t^2)"),
 	Case("OpenedPartsNested","∫dt [0≤t]*[t≤1]*(∫dx [0<x]*[x≤1]*[log(2*x)≤t]*λ[x])*λ[t]","ℝ","[1<log(2)]·(1/2·e-1/2)+[log(2)≤1]·(-log(2)+3/2)"),
@@ -3938,8 +3938,8 @@ private Case[] cases(){
 	Case("ConditionedLogarithm","∫dx [log(a)<0]*[0<b]*exp(-abs(x-m)/b)/b*λ[x]","ℝ","guard(0<a,[a<1∧0<b]·2)"),
 	Case("ConditionedOutside","[0<a∧0<b]*∫dx (exp(-a*x)-exp(-b*x))*[0≤x]*λ[x]","ℝ","[0<a∧0<b]·(-b⁻¹+a⁻¹)"),
 	Case("ConditionedSum","[0<a]*(1+∫dx (p*exp(-a*x)+q*exp(-2*a*x))*[0≤x]*λ[x])","ℝ","[0<a]·([p≠0]·(p·a⁻¹)+[q≠0]·(q·a⁻¹·(1/2))+1)"),
-	Case("ConditionedGuard","guard(0<a,1+∫dx (p*exp(-a*x)+q*exp(-2*a*x))*[0≤x]*λ[x])","ℝ","guard(0<a,(guard(p=0∨0<a,[p≠0]·(p·a⁻¹)))+(guard(q=0∨0<a,[q≠0]·(q·a⁻¹·(1/2))))+1)"),
-	Case("ConditionedBoth","[0<a]*(∫dx [0<b]*(p*exp(-a*x)+q*exp(-b*x))*[0≤x]*λ[x])","ℝ","[0<a]·([0<b]·(guard(0<a∧0<b,[p≠0]·(p·a⁻¹)+[q≠0]·(q·b⁻¹))))"),
+	Case("ConditionedGuard","guard(0<a,1+∫dx (p*exp(-a*x)+q*exp(-2*a*x))*[0≤x]*λ[x])","ℝ","guard(0<a,[p≠0]·(p·a⁻¹)+[q≠0]·(q·a⁻¹·(1/2))+1)"),
+	Case("ConditionedBoth","[0<a]*(∫dx [0<b]*(p*exp(-a*x)+q*exp(-b*x))*[0≤x]*λ[x])","ℝ","[0<a∧0<b]·([p≠0]·(p·a⁻¹)+[q≠0]·(q·b⁻¹))"),
 	Case("ConditionedNested","∫dy [1<y]*[y<2]*(∫dx [0≤x]*(exp(-y*x)-exp(-2*y*x))*λ[x])*λ[y]","ℝ","1/2·log(2)"),
 	Case("ConditionedNestedFactor","∫dy [1<y]*[y<2]*y*(∫dx [0≤x]*(exp(-y*x)-exp(-2*y*x))*λ[x])*λ[y]","ℝ","1/2"),
 	Case("ConditionedFunction","λ(a:ℝ).[0<a]*∫dx (p*exp(-a*x)-q*exp(-2*a*x))*[0≤x]*λ[x]","ℝ→ℝ","λ(a:ℝ). [0<a]·([p≠0]·(p·a⁻¹)+[q≠0]·(-q·a⁻¹·(1/2)))"),
@@ -3967,14 +3967,14 @@ private Case[] cases(){
 	Case("NamedSlopeWeight","∫dx x*[0≤x]*[x≤1]*[(a^2-1)*x≤1]*λ[x]","ℝ","[a<-1∨1<a]·([a<-sqrt(2)∨sqrt(2)<a]·(((a^2-1)^2)⁻¹·(1/2))+[-sqrt(2)≤a∧a≤sqrt(2)]·(1/2))+[-1<a∧a<1]·(1/2)+[a=-1∨a=1]·(1/2)"),
 	Case("NamedSlopeRate","∫dx [0≤x]*exp(-x)*[(a^2-1)*x≤1]*λ[x]","ℝ","[a<-1∨1<a]·(-exp(-(a^2-1)⁻¹)+1)+[-1<a∧a<1]+[a=-1∨a=1]"),
 	Case("NamedSlopeFactors","∫dx [0≤x]*[x≤1]*[(a-1)*(a-2)*x≤1]*λ[x]","ℝ","[a<1∨2<a]·([(a-2)⁻¹·(a-1)⁻¹<1∧0≤(a-2)⁻¹·(a-1)⁻¹]·((a-2)⁻¹·(a-1)⁻¹)+[1≤(a-2)⁻¹·(a-1)⁻¹])+[1<a∧a<2]+[a=1∨a=2]"),
-	Case("NamedSlopeGiven","∫dx [0≤x]*[x≤1]*[(1/a-1)*x≤1]*λ[x]","ℝ","guard(a≠0,[0<a∧a<1]·([a<1/2]·(-1+a⁻¹)⁻¹+[1/2≤a])+[a=1]+[a<0∨1<a])"),
+	Case("NamedSlopeGiven","∫dx [0≤x]*[x≤1]*[(1/a-1)*x≤1]*λ[x]","ℝ","guard(a≠0,[0<a∧a<1]·([a<1/2]·(a·(-a+1)⁻¹)+[1/2≤a])+[a=1]+[a<0∨1<a])"),
 	Case("NamedSlopeFunction","λ(t:ℝ).∫dx [0≤x]*[x≤1]*[(t^2-1)*x≤1]*λ[x]","ℝ→ℝ","λ(t:ℝ). [t<-1∨1<t]·([t<-sqrt(2)∨sqrt(2)<t]·(t^2-1)⁻¹+[-sqrt(2)≤t∧t≤sqrt(2)])+[-1<t∧t<1]+[t=-1∨t=1]"),
 	Case("NamedBound","∫dx [a^2-1≤x^2]*exp(-x^2)*λ[x]","ℝ","[-1≤a∧a≤1]·sqrt(π)+[a<-1∨1<a]·(sqrt(π)·erfc(sqrt(a^2-1)))"),
 	Case("NamedBoundExponential","∫dx [0<x]*[x≤1]*[exp(1/x)≤a^2-1]*λ[x]","ℝ","[a<-1∧(a<-sqrt(2)∧1≤log(a^2-1))∨1<a∧(sqrt(2)<a∧1≤log(a^2-1))]·(1-log(a^2-1)⁻¹)"),
 	Case("NamedSide","∫dx [0≤x]*[x≤1]*[x+a^2-1≤x+b]*λ[x]","ℝ","[a^2-1≤b]"),
 	Case("NamedMean","∫dx [0≤x]*x*exp(-(y-(k^2-1)*x)^2/2)*exp(-x^2/2)*λ[x]","ℝ","(y·(-k^2+1)·(1/4)·sqrt(-(-1/2·k^4+k^2-1)⁻¹·π)·exp((-1/2·k^4+k^2-1)⁻¹·(1/4)·y^2)·erfc(-y·(-k^2+1)·(-1/2·k^4+k^2-1)⁻¹·(1/2)·sqrt(1/2·(-k^2+1)^2+1/2))-1/2·exp(-1/2·y^2))·(-1/2·k^4+k^2-1)⁻¹"),
-	Case("SolvedSlopeNever","∫dx [0≤x]*[x≤1]*[x/a≤1]*λ[x]","ℝ","guard(a≠0,[a≠0]·([a<1∧0<a]·a+[1≤a])+[a<0])"),
-	Case("SolvedSlopeNeverRoot","∫dx [0≤x]*[x≤1]*[sqrt(a)*x≤b]*λ[x]","ℝ","guard(0≤a,[0<a]·([b<sqrt(a)∧0≤b]·(b·sqrt(a)⁻¹)+[sqrt(a)≤b])+[a=0∧0≤b])"),
+	Case("SolvedSlopeNever","∫dx [0≤x]*[x≤1]*[x/a≤1]*λ[x]","ℝ","guard(a≠0,[a<1∧0<a]·a+[a<0]+[1≤a])"),
+	Case("SolvedSlopeNeverRoot","∫dx [0≤x]*[x≤1]*[sqrt(a)*x≤b]*λ[x]","ℝ","guard(0≤a,[a≠0]·([b<sqrt(a)∧0≤b]·(b·sqrt(a)⁻¹)+[sqrt(a)≤b])+[a=0∧0≤b])"),
 	Case("SolvedSlopeNeverTerm","∫dx [0≤x]*[x≤1]*[x/a≤b]*x*λ[x]","ℝ","guard(a≠0,[0<a]·([a·b<1∧0≤b]·(1/2·a^2·b^2)+[1≤a·b]·(1/2))+[a<0]·([b<0∧a·b≤1]·(-1/2·a^2·b^2+1/2)+[0≤b]·(1/2)))"),
 	Case("SolvedSlopeNeverRate","∫dx [0≤x]*[x/a≤1]*e^(-x)*λ[x]","ℝ","guard(a≠0,[0<a]·(-exp(-a)+1)+[a<0])"),
 	Case("SolvedSlopeNeverOffset","∫dx [0≤x]*[x≤1]*[x/a+b≤1]*λ[x]","ℝ","guard(a≠0,[0<a]·([a·(-b+1)<1∧b≤1]·(a·(-b+1))+[1≤a·(-b+1)])+[a<0]·([1<b∧a·(-b+1)≤1]·(-a·(-b+1)+1)+[b≤1]))"),
@@ -7471,7 +7471,7 @@ private Case[] cases(){
 	Case("ObservedGuardCritical","defined(densityAtD(guard(true,δ((0:ℝ))),0))","𝔹","false"),
 	Case("ObservedGuardAbsent","defined(massD(weightD(λ(x:ℝ).x,guard(undefined(𝔹),δ((3:ℝ))))))","𝔹","false"),
 	Case("ObservedGuardEmpty","defined(massD(weightD(undefined(ℝ→ℝ),guard(true,zeroD(ℝ)))))","𝔹","false"),
-	Case("ObservedGuardMasked","λ(p:𝔹).∫dx [p]·λ[x]","𝔹→ℝ","λ(p:𝔹). [p]·(undefined(ℝ))"),
+	Case("ObservedGuardMasked","λ(p:𝔹).∫dx [p]·λ[x]","𝔹→ℝ","λ(p:{p:𝔹 | ¬p}). (0:ℝ)"),
 	Case("ObservedGuardUnknown","λ(h:ℝ→ℝ).λ(t:ℝ).massD(weightD(h,guard(t≠0,δ(t))))","(ℝ→ℝ)→ℝ→ℝ","λ(h:ℝ→ℝ). λ(t:{t:ℝ | t≠0}). h(t)"),
 	Case("ObservedGuardPartialPoint","defined(densityAtD(guard(false,Λx. λ[x]),(1:ℝ)))","𝔹","false"),
 	Case("AffineCycleMass","massD("~reflectAcross()~")","ℝ","2"),
@@ -10568,11 +10568,9 @@ private void run(string directory){
 			enforce(has("between_add_constant ")==among("AxisRootScaleConstant","AxisRootConstant","AxisRootInverseTerm"),c.name~" summand that is a term");
 			bool scaled=c.name.indexOf("AxisRootScale")==0;
 			bool pole=c.name.indexOf("AxisRootPole")==0||among("AxisRootScaleSquare","AxisRootScalePole","AxisRootScalePoleBounds","AxisRootTwo");
-			// In a sum the simplifier writes the inverse of the root as the
-			// root of the inverse, `sqrt(x⁻¹)+1`, which is the same partial
-			// value. It is read as that inverse, also where it is given so.
-			bool under=among("AxisRootInverseOne","AxisRootInverseTerm","AxisRootInverseReflected","AxisRootInverseLine","AxisRootInverseUnder","AxisRootInverseUnderProduct",
-				"AxisRootInverseUnderBounds","AxisRootInverseUnderFunction","AxisRootInverseDomain","AxisRootInverseLog","AxisRootPoleInverseSum");
+			// A lone reciprocal root stays exposed, even in a sum. Only
+			// a root of a reciprocal needs the extra equivalence below.
+			bool under=among("AxisRootInverseUnder","AxisRootInverseUnderProduct","AxisRootInverseUnderBounds");
 			enforce(has("RootOn.under ")==under,c.name~" root of an inverse");
 			enforce(has("root_between"~(scaled?"_scaled ":" "))!=(outsideAxisRule||power||above),c.name~" root between bounds");
 			// The sums add, each summand by its structure.
@@ -10595,7 +10593,7 @@ private void run(string directory){
 			enforce(has("root_mul_right ")==among("AxisRootPolynomial","AxisRootMixed","AxisRootInverseProduct","AxisRootDomainProduct","AxisRootScaleJoined"),c.name~" root times polynomial");
 			enforce(has("root_add ")==among("AxisRootSum","AxisRootMixed","AxisRootInverseSum"),c.name~" sum of roots");
 			enforce(has("root_add_left ")==among("AxisRootMixed","AxisRootSquare","AxisRootInverseSum","AxisRootInverseDomain","AxisRootDomain","AxisRootScaleSum","AxisRootScaleSquare","AxisRootScaleJoinedFirst",
-				"AxisRootInverseOne","AxisRootInverseUnderFunction","AxisRootPoleInverseSum"),c.name~" polynomial and root");
+				"AxisRootInverseOne","AxisRootInverseReflected","AxisRootInverseUnderFunction","AxisRootPoleInverseSum"),c.name~" polynomial and root");
 			enforce(has("root_add_right ")==among("AxisRootMinus","AxisRootInverseLine"),c.name~" root and polynomial");
 			// Factors that do not mention the axis.
 			enforce(has("RootFraction.scale ")==scaled,c.name~" factor");
