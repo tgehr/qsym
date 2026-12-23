@@ -59,6 +59,9 @@ FiniteEvidence* finiteEvidence(Arena a, FunctionResult result, Collected law, bo
             "noncomputable def realAtoms" ~ environment ~ " : List ℝ := " ~ r.list ~ "\n" ~
             "noncomputable def lawPoints" ~ environment ~ " : List " ~ law.leanType ~ " := " ~ outcomes ~ "\n" ~
             "def lawData : Distribution.FiniteLaw :=\n  " ~ ns ~ "known " ~ data ~ "\n    " ~ tree ~ "\n\n" ~
+            // Compare real binds structurally. Unfolding one can expand
+            // the representation of a whole integral during unification.
+            (pruning.length ? "attribute [local irreducible] Distribution.GraphFibre.realBindValue in\n" : "") ~
             "theorem evaluated (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env []) :\n" ~
             (pruning.length ? "    Distribution.TotalEq ((answer γ).evalDirect ξ ρ) (some (lawData.denote " ~ atoms ~ " " ~ rows ~ ")) :=\n" ~
                 "  Distribution.NullRows.evaluate " ~ pruning ~ "\n    (" :
