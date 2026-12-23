@@ -383,7 +383,11 @@ private struct IntegralSolution{
 	// Or it is under a guard that mentions the axis and is the domain of
 	// what is under it, and is that at every point: the certificates that
 	// the guard is that domain, or its normal form.
-	bool own; ScalarDomain[] ownChecks; uint ownAt=uint.max;
+	// Or its guard holds wherever the condition `given` around the
+	// observation does, `implied`, by the one certificate that the
+	// condition fails or the guard holds; and it may be a zero there,
+	// `nought`.
+	bool own,implied,nought; ScalarDomain[] ownChecks; uint ownAt=uint.max;
 	// The summands of a weight with a factor under its sum: for each the
 	// certificate of its normal form, if that differs. Before that the
 	// weight may be split where its absolute values change sign: with
@@ -26408,6 +26412,32 @@ final class Bindings{
 			}
 			ownDomains[ownDomainAt.get(id,uint.max)]=OwnDomain(true,found); checks=found; return true;
 		}
+		// A summand under a guard that mentions the axis and holds wherever
+		// the condition `given` of a guard around the observation does:
+		// given that condition the summand is what is under its guard at
+		// every point. So a case of a weight that never applies, `[√a<0]`
+		// under `guard(0≤a,…)`: the simplifier writes it as a zero under
+		// the guard of the domain that the case had, `x<0∨(1<x∨0≤a)`, and
+		// that is not the domain of a zero. The evidence is that
+		// `¬given∨guard` is the literal true at a point of the axis that
+		// is a variable. The answer is kept.
+		OwnDomain[ulong] impliedGuards;
+		bool impliedGuard(uint id,uint given,out ScalarDomain[] checks){
+			auto key=(cast(ulong)given<<32)|id;
+			if(auto known=key in impliedGuards){ checks=known.checks; return known.holds; }
+			impliedGuards[key]=OwnDomain.init;
+			auto top=nodes[id]; if(top.op!=BoundOp.guard||!depends(at(top.a),0)) return false;
+			auto index=freshScalarIndex(top.a),other=freshScalarIndex(given); if(other>index) index=other;
+			auto argument=arena.variable(Sort.real_,index),condition=scalarBody(at(given),argument),standing=scalarBody(at(top.a),argument);
+			if(condition==Term.init||standing==Term.init) return false;
+			auto opts=Options(DensityMode.preserve,true),either=arena.or_(arena.not_(condition),standing); ScalarResult holds,everywhere;
+			try{ holds=simplify(arena,either,opts); everywhere=simplifyDomain(arena,either,[],opts); }catch(Exception){ return false; }
+			if(holds.exhausted||everywhere.exhausted||!holds.traced||holds.output!=arena.boolean(true)||everywhere.output!=arena.boolean(true)) return false;
+			auto implication=ScalarDomain(either,everywhere,holds,index,Sort.real_,[],BoundOp.scalar); implication.implied=true;
+			checks=[implication]; impliedGuards[key]=OwnDomain(true,checks); return true;
+		}
+		// The weight that is zero at every point.
+		bool noughtWeight(uint id){ Number z; return nodes[id].op==BoundOp.scalar&&literalNumber(arena.at(nodes[id].data),z)&&z.re.zero&&z.im.zero; }
 		// A summand of a sum of observations: an observation between bounds
 		// of its own, or such a one of the whole line, or one of another
 		// kind whose value exists where the summand does, or a weight with
@@ -26420,7 +26450,8 @@ final class Bindings{
 		// for the summand without a condition in front.
 		// With `given`, the condition of a guard around the observation at a
 		// point of the axis, the observations of the third kind may be
-		// such given that condition.
+		// such given that condition, and one under a guard that the
+		// condition implies is such a summand without it, or a zero.
 		bool summandObserved(BoundTerm t,uint id,uint depth,uint given=uint.max){
 			IntegralSolution trial; if(integrateInterval(t,trial,id,false)!=BoundTerm.init) return true;
 			trial=IntegralSolution.init; if(integrateGaussian(t,trial,id,false)!=BoundTerm.init) return true;
@@ -26435,8 +26466,9 @@ final class Bindings{
 			if(s.excluded||q.op!=BoundOp.guard) return false;
 			if(!depends(at(q.a),0)) return summandObserved(t,q.b,depth+1,given);
 			// Under the guard of its own domain: such a summand without it.
-			ScalarDomain[] checks;
-			return summandObserved(t,q.b,depth+1,given)&&ownDomain(id,checks);
+			ScalarDomain[] checks; bool inside=summandObserved(t,q.b,depth+1,given);
+			if(inside&&ownDomain(id,checks)) return true;
+			return given!=uint.max&&(inside||noughtWeight(q.b))&&impliedGuard(id,given,checks);
 		}
 		BoundTerm integrateSummand(BoundTerm t,uint id,out IntegralSolution piece,uint depth,uint given=uint.max){
 			IntegralSolution trial;
@@ -26465,10 +26497,15 @@ final class Bindings{
 				if(depends(at(q.a),0)){
 					// The guard of its own domain says nothing: the value is
 					// that of the summand under it.
-					ScalarDomain[] checks;
-					if(!summandObserved(t,q.b,depth+1,given)||!ownDomain(id,checks)) return BoundTerm.init;
-					auto same=integrateSummand(t,q.b,first,depth+1,given); if(same==BoundTerm.init) return same;
-					piece.from=[id]; piece.competing=piece.own=true; piece.ownChecks=checks; piece.pieces=[first]; piece.output=same.id;
+					ScalarDomain[] checks; bool inside=summandObserved(t,q.b,depth+1,given),own=inside&&ownDomain(id,checks);
+					// A guard that the condition implies says nothing either.
+					bool nought=!own&&noughtWeight(q.b);
+					if(!own&&(given==uint.max||!inside&&!nought||!impliedGuard(id,given,checks))) return BoundTerm.init;
+					BoundTerm same;
+					if(nought){ same=scalar(context(t),arena.real_(0)); first.from=[q.b]; first.competing=first.nought=true; first.output=same.id; }
+					else{ same=integrateSummand(t,q.b,first,depth+1,given); if(same==BoundTerm.init) return same; }
+					piece.from=[id]; piece.competing=true; piece.own=own; piece.implied=!own; if(!own) piece.given=given;
+					piece.ownChecks=checks; piece.pieces=[first]; piece.output=same.id;
 					return same;
 				}
 				auto inside=integrateSummand(t,q.b,first,depth+1,given); if(inside==BoundTerm.init) return inside;
@@ -26760,7 +26797,11 @@ final class Bindings{
 				if(depth>=64) return false;
 				BoundSplit s;
 				if(competingBody(id,s)&&!s.excluded) return readable(s.kept.id,depth+1)&&(s.free||readable(s.changed.id,depth+1));
-				if(nodes[id].op==BoundOp.guard&&depends(at(nodes[id].a),0)) return readable(nodes[id].b,depth+1);
+				if(nodes[id].op==BoundOp.guard&&depends(at(nodes[id].a),0)){
+					// A zero under a guard is a summand given the condition only.
+					if(noughtWeight(nodes[id].b)){ ++count; needs=true; return true; }
+					return readable(nodes[id].b,depth+1);
+				}
 				if(!primitiveOp(id,Op.mask)) return false;
 				auto spread=spreadProducts(id,32,null,true);
 				return spread.id!=uint.max&&spread.id!=id&&sum(spread.id)&&readable(spread.id,depth+1);
@@ -42572,6 +42613,22 @@ final class Bindings{
 				}
 				if(piece.gaussian)return gaussianProof(piece,true);
 				if(!piece.competing)return between(piece,true);
+				if(piece.nought){
+					// The weight that is zero at every point.
+					cert.roots~=piece.output;
+					string zero(uint id){return "Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" (0 : ℚ) rfl";}
+					return "(Distribution.StepSource.Piece.nought (z := "~functionAt(piece.from[0])~") (fun _ => "~zero(piece.from[0])~") ("~zero(piece.output)~"))";
+				}
+				if(piece.implied){
+					// Under a guard that holds wherever the condition around
+					// the observation does, `hg`.
+					auto q=nodes[piece.from[0]];
+					enforce(q.op==BoundOp.guard&&piece.pieces.length==1&&piece.pieces[0].from[0]==q.b&&piece.ownAt!=uint.max&&piece.ownChecks.length==1&&piece.given!=uint.max,
+						"missing guard that a condition implies");
+					auto env="({ ξ with real := fun i => if i = "~to!string(piece.ownChecks[0].variable)~" then x else ξ.real i })",check="QSym.BindingScalar"~to!string(piece.ownAt);
+					return "(Distribution.StepSource.Piece.of_given (g := "~cert.outside(piece.given)~") hg (f := "~functionAt(piece.from[0])~") (v := "~functionAt(q.b)~") (e := "~functionAt(q.a)~") "~
+						summand_(piece.pieces[0])~" (fun _ => rfl) (fun x => LinearRecurrence.known ("~check~".DomainCertificate.domain_correct "~env~") ("~check~".ValueCertificate.refinement "~env~")))";
+				}
 				if(piece.own){
 					// Under a guard that is the domain of what is under it, or
 					// the normal form of that domain: the same at every point.

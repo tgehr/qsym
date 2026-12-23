@@ -3920,6 +3920,13 @@ private Case[] cases(){
 	Case("SolvedSlopeBothTerms","∫dx [0≤x]*[x≤1]*[b*x≤a*x+1]*λ[x]","ℝ","[0<b-a]·([1<b-a]·(b-a)⁻¹+[b-a≤1])+[b=a]+[b-a<0]"),
 	Case("SolvedSlopeBothStrict","∫dx [0≤x]*[x≤1]*[x<a*x+1]*λ[x]","ℝ","[a<1]·([a≤0]·(-a+1)⁻¹+[0<a])+[a=1]+[1<a]"),
 	Case("SolvedSlopeBothRight","∫dx [0≤x]*[x≤1]*[a*x+1≤x]*λ[x]","ℝ","[a≤0]·(1+(a-1)⁻¹)"),
+	Case("SolvedSlopeNever","∫dx [0≤x]*[x≤1]*[x/a≤1]*λ[x]","ℝ","guard(a≠0,[a≠0]·([a<1∧0<a]·a+[1≤a])+[a<0])"),
+	Case("SolvedSlopeNeverRoot","∫dx [0≤x]*[x≤1]*[sqrt(a)*x≤b]*λ[x]","ℝ","guard(0≤a,[0<a]·([b<sqrt(a)∧0≤b]·(b·sqrt(a)⁻¹)+[sqrt(a)≤b])+[a=0∧0≤b])"),
+	Case("SolvedSlopeNeverTerm","∫dx [0≤x]*[x≤1]*[x/a≤b]*x*λ[x]","ℝ","guard(a≠0,[0<a]·([a·b<1∧0≤b]·(1/2·a^2·b^2)+[1≤a·b]·(1/2))+[a<0]·([b<0∧a·b≤1]·(-1/2·a^2·b^2+1/2)+[0≤b]·(1/2)))"),
+	Case("SolvedSlopeNeverRate","∫dx [0≤x]*[x/a≤1]*e^(-x)*λ[x]","ℝ","guard(a≠0,[0<a]·(-exp(-a)+1)+[a<0])"),
+	Case("SolvedSlopeNeverOffset","∫dx [0≤x]*[x≤1]*[x/a+b≤1]*λ[x]","ℝ","guard(a≠0,[0<a]·([a·(-b+1)<1∧b≤1]·(a·(-b+1))+[1≤a·(-b+1)])+[a<0]·([1<b∧a·(-b+1)≤1]·(-a·(-b+1)+1)+[b≤1]))"),
+	Case("SolvedSlopeNeverRight","∫dx [0≤x]*[x≤1]*[1≤x/a]*λ[x]","ℝ","guard(a≠0,[0<a∧a≤1]·(-a+1))"),
+	Case("SolvedSlopeNeverFunction","λ(a:ℝ).∫dx [0≤x]*[x≤1]*[x/a≤1]*λ[x]","ℝ→ℝ","λ(a:{a:ℝ | a≠0}). [a<1∧0<a]·a+[a<0]+[1≤a]"),
 	Case("SolvedSlopeBothRate","∫dx [0≤x]*[a*x≤x+1]*e^(-x)*λ[x]","ℝ","[1<a]·(-exp(-(a-1)⁻¹)+1)+[a=1]+[a<1]"),
 	Case("SolvedSlopeProduct","∫dx [0≤x]*[x≤1]*[a*b*x≤1]*λ[x]","ℝ","[0<a·b]·([a⁻¹·b⁻¹<1∧0≤a⁻¹·b⁻¹]·(a⁻¹·b⁻¹)+[1≤a⁻¹·b⁻¹])+[a·b<0]·([0<a⁻¹·b⁻¹∧a⁻¹·b⁻¹≤1]·(1-a⁻¹·b⁻¹)+[a⁻¹·b⁻¹≤0])+[a=0∨b=0]"),
 	Case("SolvedSlopeDomain","∫dx [0≤x]*[x≤1]*[a*x≤1]*(1/c)*λ[x]","ℝ","(guard(a≠0∨c≠0,[a=0]·c⁻¹))+[0<a]·([1<a]·(guard(c≠0,a⁻¹·c⁻¹))+[a≤1]·(guard(c≠0,c⁻¹)))+[a<0]·(guard(c≠0,c⁻¹))"),
@@ -11901,9 +11908,13 @@ private void run(string directory){
 		// term, `x≤a·x+1`, the comparison is that of the difference of
 		// its sides with zero, which is missing where a side is; the
 		// simplifier writes that with the axis on one side, `-x·a+x≤1`,
-		// and it is such a choice of cases by the sign of `-a+1`. A
-		// square of the axis times a term and a third power of the axis
-		// keep their integral.
+		// and it is such a choice of cases by the sign of `-a+1`. Where
+		// a slope may be missing the guard of its domain leaves the
+		// observation, and one of the three cases may be none under it,
+		// `[√a<0]` under `guard(0≤a,…)`: a zero under a guard that holds
+		// wherever that one does, which adds zero given it. A square of
+		// the axis times a term and a third power of the axis keep their
+		// integral.
 		if(c.name.indexOf("Solved")==0){
 			enum src="Distribution.StepSource.";
 			bool among(string[] names...){ foreach(name;names) if(c.name==name) return true; return false; }
@@ -11913,6 +11924,8 @@ private void run(string directory){
 			bool slope=c.name.indexOf("SolvedSlope")==0;
 			bool retained=among("SolvedSlopeCurved","SolvedSquareCubic");
 			bool difference=among("SolvedSlopeBoth","SolvedSlopeBothTerms","SolvedSlopeBothStrict","SolvedSlopeBothRight","SolvedSlopeBothRate");
+			bool never=c.name.indexOf("SolvedSlopeNever")==0;
+			enforce(has("Piece.of_given ")==never&&has("Piece.nought ")==never,c.name~" case that never applies under the guard");
 			bool outside=among("SolvedSquareOutside","SolvedSquareOutsideDomain"),outsideLeft=among("SolvedSquareOutsideLeft");
 			bool both=c.name.indexOf("SolvedBoth")==0,cancelled=among("SolvedBothEqual");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
@@ -11941,7 +11954,7 @@ private void run(string directory){
 			enforce(has("solve_square_left_neg ")==(among("SolvedSquareDomainRight")||outsideLeft)&&has("solve_square_left_neg true ")==among("SolvedSquareDomainRight"),
 				c.name~" outside the roots, the negation in the domain with the square on the left");
 			enforce(has("Exclusive.or ")==(outside||outsideLeft||among("SolvedSlopeProduct")),c.name~" disjoint alternatives as a weight");
-			bool slopeRight=among("SolvedSlopeRight","SolvedSlopeNegative");
+			bool slopeRight=among("SolvedSlopeRight","SolvedSlopeNegative","SolvedSlopeNeverRight");
 			enforce(has("Exclusive.slope_left ")==(slope&&!retained&&!slopeRight),c.name~" slope that is a term, on the left");
 			enforce(has("Exclusive.slope_right ")==slopeRight,c.name~" slope that is a term, on the right");
 			enforce(has("Exclusive.slope_left true ")==among("SolvedSlopeStrict","SolvedSlopeBothStrict"),c.name~" strict comparison with a slope that is a term");

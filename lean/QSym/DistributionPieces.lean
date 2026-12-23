@@ -301,4 +301,32 @@ theorem Piece.of_domain {f v : ℝ → Option ℝ} {out : Option ℝ} (h : Piece
   rw [he]
   exact h
 
+/-- A summand under a guard that holds wherever a condition `g` does: given
+`g` it is what is under the guard at every point, and adds as that does. The
+evidence is one condition that is true at a point of the axis that is a
+variable: `g` fails or the guard holds. -/
+theorem Piece.of_given {g : Option Bool} (hg : g = some true) {f v : ℝ → Option ℝ}
+    {e : ℝ → Option Bool} {out : Option ℝ} (h : Piece v out)
+    (hf : ∀ x, f x = Binding.guardValue (e x) (v x))
+    (he : ∀ x, Value.or (Value.not g) (e x) = some true) : Piece f out :=
+  Piece.of_domain h fun x => by
+    subst hg
+    have holds : e x = some true := he x
+    rw [hf, holds]
+    rfl
+
+/-- The weight that is zero at every point adds zero. -/
+theorem Piece.nought {z : ℝ → Option ℝ} {out : Option ℝ}
+    (hz : ∀ x, z x = some (Numeric.denote (s := .real) (0 : ℚ)))
+    (ho : out = some (Numeric.denote (s := .real) (0 : ℚ))) : Piece z out := by
+  have hzero : (Numeric.denote (s := .real) (0 : ℚ)) = (0 : ℝ) := by simp [Numeric.denote]
+  rw [hzero] at ho
+  have hx : ∀ x, z x = some 0 := fun x => by rw [hz, hzero]
+  have hfun : (fun x => (z x).getD 0) = fun _ => (0 : ℝ) := funext fun x => by rw [hx]; rfl
+  refine Or.inl ⟨fun x => ⟨0, hx x⟩, ?_, ?_⟩
+  · rw [hfun]
+    exact integrable_zero _ _ _
+  · rw [hfun, ho]
+    simp
+
 end QSym.Distribution.StepSource
