@@ -691,12 +691,16 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         auto rendered = "(Displayed.answer γ).evalDirect ξ ρ";
         code ~= "\ntheorem " ~ name ~ args ~ " :\n    (" ~
             directQuery.specification(result,input.run,checked,unnormalized) ~
-            ") = " ~ (spline.value.length ? "some (cumulativeValue ξ)" : rendered) ~ " := by\n" ~
-            "  rw [translation γ ξ ρ]\n";
+            ") = " ~ (spline.value.length ? "some (cumulativeValue ξ)" : rendered);
         if (spline.value.length)
-            code ~= "  refine Eq.trans (b := " ~ rendered ~ ") " ~ directProof ~ " ?_\n" ~
+            code ~= " := by\n  rw [translation γ ξ ρ]\n  refine Eq.trans (b := " ~ rendered ~ ") " ~ directProof ~ " ?_\n" ~
                     "  unfold Displayed.answer cumulativeValue\n  qsym_cdf_eval\n" ~ spline.proof ~ "\n";
-        else code ~= "  exact " ~ directProof ~ "\n";
+        else {
+            auto type = result.bindings.leanType(result.bindings.type(result.reduction.input));
+            code ~= " :=\n  Known.transport (P := fun (v : Option (" ~ type ~ " : Binding.Ty).denote) => (" ~
+                directQuery.specification(result,"v",checked,unnormalized) ~ ") = " ~ rendered ~ ")\n    " ~
+                "(translation γ ξ ρ) " ~ directProof ~ "\n";
+        }
         code ~= "#qsym_check_axioms " ~ name ~ "\n";
     }
     if (checkedLaw !is null) {
