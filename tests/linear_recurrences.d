@@ -27,8 +27,8 @@ private Case[] cases(){ return [
 	Case("Stride","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then n else 2*f(n sub 3)+1)(7)","7"),
 	// A constant second difference: the triple root 1.
 	Case("SecondDifference","μ(f:ℕ→ℤ).λ(n:ℕ).if n<2 then n else 2*f(n sub 1)-f(n sub 2)+1","λ(n:ℕ). floor(1/2·(n^2+n))"),
-	// The roots ±1 of a stride of two meet the root 1 of the constant.
-	Case("StrideTwo","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 2)+1","λ(n:ℕ). floorN(1/2·n-1/4·(-1)^n+1/4)"),
+	// A stride of two adds one per complete step to the initial remainder.
+	Case("StrideTwo","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 2)+1","λ(n:ℕ). (n sub 2·divN(n,2))+divN(n,2)"),
 	Case("NestedSeeds","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 2 else if n=1 then -1 else 2*f(n sub 1)-3*f(n sub 2)+4",""),
 	Case("NestedSeedsFive","(μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 2 else if n=1 then -1 else 2*f(n sub 1)-3*f(n sub 2)+4)(5)","35"),
 	Case("NestedScale","(μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else 2*(f(n sub 1)+f(n sub 2)+3)+1)(4)","79"),
@@ -70,7 +70,10 @@ private void run(string directory=""){
 		enforce(s.format(owner.arena,s.run(owner.arena,text))==text,c.name~" round trip");
 		auto proof=s.exportCertificate(owner.arena,r);
 		// The peeled prefix has a constant base value read at zero: it is affine.
-		if(c.name!="InactiveInput"&&c.name!="Domain"&&c.name!="UndefinedInput"&&c.name!="FirstOrderPrefix") enforce(proof.indexOf("LinearRecurrence.solve_matrix")>=0,c.name~" missing solver proof");
+		if(c.name=="Stride"||c.name=="StrideTwo"||c.name=="ZeroScale")
+			enforce(proof.indexOf("DivideConquer.solve_sumStride ")>=0,c.name~" missing stride solution");
+		else if(c.name!="InactiveInput"&&c.name!="Domain"&&c.name!="UndefinedInput"&&c.name!="FirstOrderPrefix")
+			enforce(proof.indexOf("LinearRecurrence.solve_matrix")>=0,c.name~" missing solver proof");
 		if(c.name.indexOf("OneBased")==0||c.name=="ShiftedPair") enforce(proof.indexOf("Recursion.fixed_shift")>=0,c.name~" missing shift proof");
 		if(c.name=="FirstOrderPrefix") enforce(proof.indexOf("Recursion.fixed_peel")>=0&&proof.indexOf("Recursion.mask_zero_base")>=0,c.name~" missing peel proof");
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
