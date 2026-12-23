@@ -52288,7 +52288,28 @@ final class Bindings{
 						cases~="  cases "~v~"\n  · simp only [Function1.apply, Function2.apply, Option.bind_none, Option.some_bind, Option.none_bind]\n";
 						args~=" ("~name(x)~".evalDirect ξ ρ)";
 					}
-					stepPrefix~="private theorem "~symbol~binders~" :\n    "~test.lhs~" =\n    "~checks~"some "~(test.truth?"true":"false")~" := by\n"~cases~
+					// A positive right offset is a successor by reduction. Preserve
+					// the missing operand and discharge the two total domains.
+					auto arg=nodes[n.a]; ulong offset;
+					bool successorTest=test.truth&&test.atoms.length==1&&arena.view(arena.at(n.data)).value==Builtin.nonzeroN&&
+						primitiveOp(n.a,Op.builtin)&&arena.view(arena.at(arg.data)).value==Builtin.addN&&
+						arg.a==test.atoms[0]&&naturalLiteral(arg.b,offset)&&offset>0;
+					// Beyond the unit step, keep the predecessor abstract. Otherwise
+					// kernel reduction can unfold addition once per unit of offset.
+					string step="1";
+					if(successorTest&&offset>1){
+						binders~=" (k : ℕ)";
+						args~=" "~to!string(offset-1);
+						step="k.succ";
+						test.lhs="Functions.nonzeroN.apply (Functions.addN.apply x0 (some k.succ))";
+					}
+					stepPrefix~="private theorem "~symbol~binders~" :\n    "~test.lhs~" =\n    "~checks~"some "~(test.truth?"true":"false")~" := ";
+					if(successorTest){
+						enum total="@if_pos True (Classical.propDecidable True) True.intro _ ";
+						stepPrefix~="match x0 with\n  | none => rfl\n  | some x =>\n"~
+							"    Eq.trans (congrArg Functions.nonzeroN.apply ("~total~"(some (x + "~step~")) none))\n"~
+							"      ("~total~"(some true) none)\n";
+					}else stepPrefix~="by\n"~cases~
 						"  simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addZ, Functions.mulZ, Functions.addN, Functions.mulN,\n"~
 						"    Functions.leN, Functions.leZ, Functions.ltN, Functions.ltZ, Functions.nonzeroN, Functions.nonzeroZ]\n  all_goals omega\n";
 					proof=".ofDirect (fun ξ ρ => "~symbol~args~")"; break;
