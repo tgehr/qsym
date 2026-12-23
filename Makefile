@@ -281,6 +281,7 @@ test: build-tests build/qsym
 	./build/recovered-algebra-tests build/recovered-algebra
 	python3 tests/repl.py
 	python3 tests/terminal.py
+	python3 tools/export_audit.py
 
 demo: build/qsym
 	./build/qsym demo

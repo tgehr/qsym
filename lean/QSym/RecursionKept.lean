@@ -7,9 +7,15 @@ the recursion on the other part, with the kept one as it is there. -/
 namespace QSym.Recursion
 variable {α β ι : Type}
 
-/-- A state is the tuple of its components. -/
-macro "qsym_state_eta" : tactic =>
-  `(tactic| (intro x; repeat' (first | rfl | apply Prod.ext | (funext i; fin_cases i))))
+/-- A vector is the one of its components: of none, and of the first and the
+others. -/
+theorem no_components (x y : Fin 0 → α) : x = y := funext fun i => i.elim0
+
+theorem first_component {n : ℕ} {x : Fin (n+1) → α} {rest : Fin n → α} (h : rest = fun i => x i.succ) :
+    (Fin.cases (motive := fun _ => α) (x 0) rest : Fin (n+1) → α) = x := by
+  subst h
+  funext i
+  refine Fin.cases ?_ (fun j => ?_) i <;> rfl
 
 /-- The approximants at the arguments `put x i`, whose kept part is that of `x`,
 are those of the recursion on the other part. -/

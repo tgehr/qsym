@@ -39,7 +39,7 @@ private theorem ExactScalar.embed_add (s : ExactScalar) (a b : Option s.carrier)
     simp [ExactScalar.add, ExactScalar.embed, Value.add, Functions.addN, Functions.addZ, Functions.addQ,
       Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply, Function2.apply]
 
-private theorem ExactScalar.embed_mul (s : ExactScalar) (a b : Option s.carrier) :
+theorem ExactScalar.embed_mul (s : ExactScalar) (a b : Option s.carrier) :
     s.embed (s.mul a b) = Value.mul (s.embed a) (s.embed b) := by
   cases s <;> cases a <;> cases b <;>
     simp [ExactScalar.mul, ExactScalar.embed, Value.mul, Functions.mulN, Functions.mulZ, Functions.mulQ,

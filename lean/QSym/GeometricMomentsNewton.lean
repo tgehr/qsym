@@ -24,13 +24,13 @@ private def expansion : List ℚ → ℕ → SampledPolynomial
 
 /-- Both sides of each sample are compared as integers, including when
 the source and its expansion have different denominators. -/
-private def sameSamples (p b : SampledPolynomial) : Bool :=
+def sameSamples (p b : SampledPolynomial) : Bool :=
   (List.range (max p.degree b.degree + 1)).all
     (fun n => decide (p.num n * b.den = b.num n * p.den))
 
 def checks (p : SampledPolynomial) (cs : List ℚ) : Bool := sameSamples p (expansion cs 0)
 
-private theorem samples_equal {p b : SampledPolynomial} (h : sameSamples p b = true) :
+theorem samples_equal {p b : SampledPolynomial} (h : sameSamples p b = true) :
     p.poly = b.poly := by
   change (List.range (max p.degree b.degree + 1)).all _ = true at h
   apply sub_eq_zero.mp

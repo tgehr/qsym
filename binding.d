@@ -1217,7 +1217,7 @@ final class Bindings{
 	// values. Collect a signed affine difference, using nonnegativity only
 	// for natural operands. An atom with zero net coefficient still needs a
 	// domain check: cancelling a missing value must never make it defined.
-	private struct AffineTest{ uint[] atoms; bool truth; string lhs; }
+	private struct AffineTest{ uint[] atoms; bool truth; string lhs,form; }
 	private bool affineTest(uint id,out AffineTest test,bool writing=false){
 		if(!primitiveOp(id,Op.builtin)) return false;
 		auto n=nodes[id],op=cast(Builtin)arena.view(arena.at(n.data)).value;
@@ -1234,13 +1234,15 @@ final class Bindings{
 			q=arena.number(arena.at(nodes[j].data)).re;
 			return q.small&&q.integral;
 		}
-		bool term(uint j,Rational factor,ref string out_){
+		// The function applied to its operands, and the same as data for
+		// the decision in Lean.
+		bool term(uint j,Rational factor,ref string out_,ref string form){
 			if(!fuel||factor.words>8) return false;
 			--fuel;
 			Rational q;
 			if(literal(j,q)){
 				constant=constant+factor*q;
-				if(writing) out_~=" (some ("~q.toString~"))";
+				if(writing){ out_~=" (some ("~q.toString~"))"; form~=" (.literal ("~q.toString~"))"; }
 				return true;
 			}
 			auto r=nodes[j];
@@ -1250,9 +1252,15 @@ final class Bindings{
 				bool left=mul&&literal(r.a,q);
 				if(cast_||f==Builtin.addN||f==Builtin.addZ||mul&&(left||literal(r.b,q))){
 					if(writing) out_~=" (Functions."~builtinInfo(f).code~".apply";
-					if(!term(r.a,mul?(left?Rational(0):factor*q):factor,out_)) return false;
-					if(!cast_&&!term(r.b,mul?(left?factor*q:Rational(0)):factor,out_)) return false;
-					if(writing) out_~=")";
+					string a,b;
+					if(!term(r.a,mul?(left?Rational(0):factor*q):factor,out_,a)) return false;
+					if(!cast_&&!term(r.b,mul?(left?factor*q:Rational(0)):factor,out_,b)) return false;
+					if(writing){
+						out_~=")";
+						// A literal factor is that of its sum.
+						if(mul) form~=" ("~(left?".scale ("~q.toString~")"~b:".scaled"~a~" ("~q.toString~")")~")";
+						else form~=" ("~(cast_?".cast":".add")~a~b~")";
+					}
 					return true;
 				}
 			}
@@ -1263,12 +1271,12 @@ final class Bindings{
 				atoms~=j; coefficients~=Rational(0);
 			}
 			coefficients[k]=coefficients[k]+factor;
-			if(writing) out_~=" x"~to!string(k);
+			if(writing){ out_~=" x"~to!string(k); form~=" (.operand "~to!string(k)~")"; }
 			return true;
 		}
-		string lhs;
-		if(writing) lhs="Functions."~builtinInfo(op).code~".apply";
-		if(!term(n.a,Rational(1),lhs)||!nonzero&&!term(n.b,Rational(-1),lhs)||!atoms.length) return false;
+		string lhs,form;
+		if(writing){ lhs="Functions."~builtinInfo(op).code~".apply"; form="."~builtinInfo(op).code; }
+		if(!term(n.a,Rational(1),lhs,form)||!nonzero&&!term(n.b,Rational(-1),lhs,form)||!atoms.length) return false;
 		bool up=true,down=true;
 		foreach(k,x;atoms){
 			auto c=coefficients[k];
@@ -1287,7 +1295,7 @@ final class Bindings{
 			if(down&&constant<=Rational(0)) yes=true;
 			else if(!up||constant<=Rational(0)) return false;
 		}
-		test=AffineTest(atoms,yes,lhs);
+		test=AffineTest(atoms,yes,lhs,form);
 		return true;
 	}
 	// A step to the normal form of a natural offset by literals, as the
@@ -3261,7 +3269,7 @@ final class Bindings{
 		if(!closedRational(at(power.b),q,e)||q<Rational(0)) return null;
 		string exp=SourceCertificates.q(q);
 		auto h="(Binding.unit_power "~exp~" "~lo~" "~hi~" (Numeric.calculate_sound ξ n"~
-			to!string(e.id)~" "~exp~" rfl) (by decide +kernel))"~(right==one?".2":".1");
+			to!string(e.id)~" "~exp~" rfl) (of_decide_eq_true rfl))"~(right==one?".2":".1");
 		truth=!strict;
 		return strict?opposite(h):h;
 	}
@@ -7368,8 +7376,8 @@ final class Bindings{
 						d.rate<Rational(0)||d.rate>=Rational(1)) return BoundTerm.init;
 					geometric=true;
 				}else{
-					Rational a,b;
-					if(!reader.linear(id,a,b)||!d.slope.zero&&!b.zero) return BoundTerm.init;
+					Rational a,b; MomentPolynomial score;
+					if(!reader.linear(id,a,b)||!momentPolynomial(id,score,false)||!d.slope.zero&&!b.zero) return BoundTerm.init;
 					d.slope=d.slope*a+b*d.offset;
 					d.offset=d.offset*a;
 				}
@@ -7379,6 +7387,34 @@ final class Bindings{
 		auto z=Rational(1)-d.rate,c=d.offset+d.slope*d.shape*d.rate/z;
 		auto power=arena.call(Builtin.powerR,[arena.real_(z),arena.real_(-d.shape)]);
 		return scalar(context(sum),arena.mul(arena.real_(c),power,true));
+	}
+	// The proof that a summand that `risingMoment` has read is the score times
+	// the rising coefficient times the power, factor by factor.
+	private string risingRow(uint id,RisingMoment d){
+		enum ns="Distribution.Rising.Row.";
+		auto v=nodes[id]; Sort sort; enforce(pool.scalarSort(type(at(id)),sort),"a factor of a summand");
+		bool exact=sort!=Sort.real_; auto kind=sort==Sort.natural?".natural":sort==Sort.integer?".integer":".rational";
+		auto op=primitiveOp(id,Op.builtin)?cast(Builtin)arena.view(arena.at(v.data)).value:Builtin.invalid;
+		string polynomial(uint id){ MomentPolynomial p; enforce(momentPolynomial(id,p,true),"a score of a summand"); return p.proof; }
+		string literal(uint id,Rational q){ return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~SourceCertificates.q(q)~" rfl)"; }
+		if(primitiveOp(id,Op.mul)||op==Builtin.mulQ||op==Builtin.mulZ||op==Builtin.mulN)
+			return "("~ns~(exact?"mulExact "~kind:"mul")~" "~risingRow(v.a,d)~" "~risingRow(v.b,d)~" rfl)";
+		// The embedding of an exact scalar is this chain of casts.
+		if(op>=Builtin.castNZ&&op<=Builtin.castQR) return risingRow(v.a,d);
+		if(v.op==BoundOp.chooseN){
+			auto k=(d.shape-Rational(1)).toString;
+			return "("~ns~(nodes[v.b].op==BoundOp.variable?"choose_index "~k:"choose_fixed "~k)~" "~polynomial(v.a)~" rfl rfl"~
+				(nodes[v.b].op==BoundOp.variable?"":" rfl")~")";
+		}
+		if(v.op==BoundOp.apply){
+			auto choice=nodes[nodes[nodes[v.a].a].a],factor=nodes[nodes[nodes[nodes[choice.b].b].a].a];
+			bool swapped=primitiveOp(factor.a,Op.inv); auto top=swapped?factor.b:factor.a,bottom=nodes[swapped?factor.a:factor.b].a;
+			return "("~ns~"product"~(swapped?"_swap ":" ")~polynomial(top)~" "~polynomial(bottom)~" rfl (Numeric.calculate_real_one ξ n"~
+				to!string(nodes[choice.c].data)~" rfl))";
+		}
+		bool lifted; if(geometricRatio(id,lifted)!=BoundTerm.init)
+			return "("~ns~"power"~(exact?"Q ":"R ")~literal(v.a,d.rate)~")";
+		return "("~ns~(exact?"exact "~kind:"real")~" "~polynomial(id)~")";
 	}
 	private struct NewtonMoment{
 		uint test=uint.max, ratio, witness, grouped=uint.max, constantPower=uint.max;
@@ -11309,7 +11345,7 @@ final class Bindings{
 				if(den.zero) return BoundTerm.init;
 				proof~=" "~q(r)~" "~q((a*den-(a*r+b)*c)/(den*den));
 			}
-			auto num=unit?"(Distribution.StepSource.affine_constant (some 1) 1 (by simp))":cert.affineProof(numerator).proof;
+			auto num=unit?"(Distribution.StepSource.affine_constant (some 1) 1 (congrArg some Rat.cast_one.symm))":cert.affineProof(numerator).proof;
 			proof~=" "~num~" "~cert.affineProof(denominator).proof~
 				" "~cert.affineProof(miss.b).proof~" "~cert.closedProof(at(observer.b),z)~" (of_decide_eq_true rfl)";
 		}
@@ -42944,7 +42980,7 @@ final class Bindings{
 					// The integrand and primitive can present the same exponent
 					// as a shifted power and an expanded polynomial. Check the
 					// coefficient equality independently of term elaboration.
-					hG="(Limit.EventualExp.castExponent "~hG~" (by decide +kernel))";
+					hG="(Limit.EventualExp.castExponent "~hG~" (of_decide_eq_true rfl))";
 					string literal(uint id,Rational value){return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~cert.q(value)~" rfl)";}
 					string list="[";foreach(i,c;g.primitive)list~=(i?", ":"")~cert.q(c);list~="]";
 					auto rest="(GR := fun o : Option ℝ => "~name(r.primitive)~".eval ξ (Binding.Env.cons (a := .scalar .real) o ρ))";
@@ -43533,6 +43569,39 @@ final class Bindings{
 		// elaborator goes by default.
 		code~="namespace QSym.BindingCertificate\nset_option maxRecDepth 8192\nattribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n";
 		foreach(s;result.solutions) if(s.cfinite){ code~="attribute [local semireducible] Nat.div Nat.modCore\n"; break; }
+		// A strict binary primitive can match its arguments together. Inspect
+		// the other optional value so both constructor cases reduce directly.
+		string binaryNone(string operation,string other,bool right){
+			return "(Option.rec (motive := fun other => "~operation~(right?" other none":" none other")~
+				" = none) rfl (fun _ => rfl) "~other~")";
+		}
+		// A proof that a value is undefined where a node along a path of
+		// operands that it is strict in is: from hx, that the node is.
+		string undefinedAlong(uint e,const(bool)[] path,size_t k,string leaf="hx",string env="ρ"){
+			string v(uint id){ return "("~name(id)~".eval ξ "~env~")"; }
+			if(k==path.length) return leaf;
+			auto q=nodes[e]; bool right=path[k]; auto inner="("~undefinedAlong(right?q.b:q.a,path,k+1,leaf,env)~" : "~v(right?q.b:q.a)~" = none)";
+			// The operand along the path, typed, so that the operation reads it.
+			auto o="(o : Option ("~leanType(types[nodes[right?q.b:q.a].type])~" : Binding.Ty).denote)";
+			if(q.op==BoundOp.apply) return right?
+				"(Eq.trans (congrArg (fun "~o~" => "~v(q.a)~".bind (fun g => o.bind g)) "~inner~") (Option.rec (motive := fun f => f.bind (fun g => Option.bind none g) = none) rfl (fun _ => rfl) "~v(q.a)~"))":
+				"(Eq.trans (congrArg (fun "~o~" => o.bind (fun g => "~v(q.b)~".bind g)) "~inner~") rfl)";
+			if(q.op==BoundOp.sequence) return right?
+				"(Eq.trans (congrArg (fun "~o~" => "~v(q.a)~".bind (fun _ => o)) "~inner~") (Option.rec (motive := fun x => x.bind (fun _ => (none : Option _)) = none) rfl (fun _ => rfl) "~v(q.a)~"))":
+				"(Eq.trans (congrArg (fun "~o~" => o.bind (fun _ => "~v(q.b)~")) "~inner~") rfl)";
+			auto op=valueOperation(q);
+			if(q.op==BoundOp.conditional) return "(Eq.trans (congrArg (fun "~o~" => "~op~" o "~v(q.b)~" "~v(q.c)~") "~inner~") rfl)";
+			if(q.b==uint.max) return "(Eq.trans (congrArg (fun "~o~" => "~op~" o) "~inner~") rfl)";
+			if(!right) return "(Eq.trans (congrArg (fun "~o~" => "~op~" o "~v(q.b)~") "~inner~") rfl)";
+			auto none_=q.op==BoundOp.guard?"(Ascent.guard_none "~v(q.a)~")":binaryNone(op,v(q.a),true);
+			return "(Eq.trans (congrArg (fun "~o~" => "~op~" "~v(q.a)~" o) "~inner~") "~none_~")";
+		}
+		// That the update of an accumulator, the variable 0, is undefined where
+		// the accumulator is, in an environment that has it undefined.
+		string strictUpdate(uint update,string env){
+			bool[] path; enforce(strictPath(update,variable(context(at(update)),0).id,path),"an update that is strict in its accumulator");
+			return undefinedAlong(update,path,0,"rfl",env);
+		}
 		string rowTotalProof(uint id){
 			auto index=to!string(result.domains[id].variable);
 			auto env="({ ξ with real := fun i => if i = "~index~" then x else ξ.real i })";
@@ -45149,7 +45218,7 @@ final class Bindings{
 						auto argument="(fun w => (Tensor.pairValue (Functions.subN.apply (some (n+1)) (some 1)) w).bind g)";
 						auto hs="(fun g n s => (congrFun (Option.some.inj (body"~pid~full~" g)) (n+1, s)).symm.trans (Eq.trans ("~vsel~" "~vabove~")\n      (Eq.trans (congrArg "~argument~" (Accumulate.head_moved "~name(s.accStep)~" "~name(s.accRead)~" Accumulate.skip2 ξ _)) (Accumulate.call_prod g n _))))";
 						auto hT0="(fun s => (Recursion.value_unfold _ 0).trans ((congrFun (Option.some.inj (body"~iid~dimArg~" γ ξ "~begin("s")~" _)) 0).symm.trans (Accumulate.cond_select true _ _ Accumulate.zero_test)))";
-						auto hTs="(fun s m => (Recursion.value_unfold _ (m+1)).trans ((congrFun (Option.some.inj (body"~iid~dimArg~" γ ξ "~begin("s")~" _)) (m+1)).symm.trans\n      (Eq.trans (Accumulate.cond_select false _ _ (Accumulate.step_test m)) (Eq.trans (Accumulate.head_moved "~name(s.accStep)~" "~name(s.accCall)~" Accumulate.skip3 ξ _)\n      (Eq.trans (congrArg (fun o => "~name(s.accStep)~".eval ξ (Binding.Env.cons (a := "~vectorType~") o ρ)) (Accumulate.sub_one _ m))\n      (Accumulate.strict_bind (fun o => "~name(s.accStep)~".eval ξ (Binding.Env.cons (a := "~vectorType~") o ρ)) (by qsym_strict_step) _))))))";
+						auto hTs="(fun s m => (Recursion.value_unfold _ (m+1)).trans ((congrFun (Option.some.inj (body"~iid~dimArg~" γ ξ "~begin("s")~" _)) (m+1)).symm.trans\n      (Eq.trans (Accumulate.cond_select false _ _ (Accumulate.step_test m)) (Eq.trans (Accumulate.head_moved "~name(s.accStep)~" "~name(s.accCall)~" Accumulate.skip3 ξ _)\n      (Eq.trans (congrArg (fun o => "~name(s.accStep)~".eval ξ (Binding.Env.cons (a := "~vectorType~") o ρ)) (Accumulate.sub_one _ m))\n      (Accumulate.strict_bind (fun o => "~name(s.accStep)~".eval ξ (Binding.Env.cons (a := "~vectorType~") o ρ)) "~strictUpdate(s.accStep,"(Binding.Env.cons (a := "~vectorType~") none ρ)")~" _))))))";
 						auto final_="(Eq.trans (congrArg some (funext (fun x => (Accumulate.read_prod "~rows~" _).symm)))\n    (congrArg (fun (G : "~gType~") => some (fun (x : "~stateLean~".denote) => "~name(xbody)~".eval ξ (Binding.Env.cons (a := "~leanType(stateType)~") (some x)"~
 							" (Binding.Env.cons (a := "~leanType(type(at(counted)))~") (some G) (Binding.Env.cons (a := "~leanType(type(at(nodes[nodes[s.target].a].b)))~") (some "~rows~") ρ)))))\n      (funext (fun u => fixed"~iid~dimArg~" γ ξ "~begin("u")~"))).symm)";
 						code~="set_option maxHeartbeats 2000000 in\ntheorem solve"~pid~srcArgs~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~pid~full~") (Eq.trans (congrArg some (Accumulate.solve (rec"~pid~full~") Prod.mk "~vcnt~" "~vacc~" (fun _ => rfl) "~B~" "~W~" "~T~
@@ -45239,14 +45308,15 @@ final class Bindings{
 						string inner(string j){ return "(congrFun (Option.some.inj (body"~iid~dimArg~" γ ξ "~at2("s","i")~" _)) "~j~").symm"; }
 						auto hT0="(fun i s => (Recursion.value_unfold _ 0).trans ("~inner("0")~".trans ("~isel~" true _ _ Accumulate.zero_test)))";
 						auto step0=name(s.accStep);
-						string update(string o,string k){ return step0~".eval ξ (Binding.Env.cons (a := "~svType~") "~o~" (Binding.Env.cons (a := "~natType~") "~k~" ρ))"; }
-						auto hTs="(fun i s j => (Recursion.value_unfold _ (j+1)).trans ("~inner("(j+1)")~".trans\n      (Eq.trans ("~isel~" false _ _ (Accumulate.step_test j)) (Eq.trans (Accumulate.head2_moved "~step0~" "~name(s.accCall)~" "~name(s.accIndex)~" Accumulate.skip4 ξ _)\n      (Eq.trans (congrArg₂ (fun o k => "~update("o","k")~") (Accumulate.sub_one _ j) (Accumulate.counter_step i j))\n      (Accumulate.strict_bind (fun o => "~update("o","(some (i+j))")~") (by qsym_strict_step) _))))))";
+						string updateEnv(string o,string k){ return "(Binding.Env.cons (a := "~svType~") "~o~" (Binding.Env.cons (a := "~natType~") "~k~" ρ))"; }
+						string update(string o,string k){ return step0~".eval ξ "~updateEnv(o,k); }
+						auto hTs="(fun i s j => (Recursion.value_unfold _ (j+1)).trans ("~inner("(j+1)")~".trans\n      (Eq.trans ("~isel~" false _ _ (Accumulate.step_test j)) (Eq.trans (Accumulate.head2_moved "~step0~" "~name(s.accCall)~" "~name(s.accIndex)~" Accumulate.skip4 ξ _)\n      (Eq.trans (congrArg₂ (fun o k => "~update("o","k")~") (Accumulate.sub_one _ j) (Accumulate.counter_step i j))\n      (Accumulate.strict_bind (fun o => "~update("o","(some (i+j))")~") "~strictUpdate(s.accStep,updateEnv("none","(some (i+j))"))~" _))))))";
 						auto climbLemma=pair?"Accumulate.climb_pair":"Accumulate.climb_vector",climbArgs=" _";
 						if(s.accFromFirst){
 							// The recursion on one index from the first update, which is its
 							// base, and from there on the update at the counter i+j.
 							auto hH0="(fun i s => (Recursion.value_unfold _ 0).trans ("~inner("0")~".trans (Eq.trans ("~isel~" true _ _ Accumulate.zero_test)\n      (Accumulate.head2_moved "~step0~" "~name(s.accStartRead)~" "~name(s.accStartCounter)~" Accumulate.skip4 ξ _))))";
-							auto hHs="(fun i s j => (Recursion.value_unfold _ (j+1)).trans ("~inner("(j+1)")~".trans\n      (Eq.trans ("~isel~" false _ _ (Accumulate.step_test j)) (Eq.trans (Accumulate.head2_moved "~step0~" "~name(s.accCall)~" "~name(s.accIndex)~" Accumulate.skip4 ξ _)\n      (Eq.trans (congrArg₂ (fun o k => "~update("o","k")~") (Accumulate.sub_one _ j) (Accumulate.add_some i (j+1)))\n      (Accumulate.strict_bind (fun o => "~update("o","(some (i+(j+1)))")~") (by qsym_strict_step) _))))))";
+							auto hHs="(fun i s j => (Recursion.value_unfold _ (j+1)).trans ("~inner("(j+1)")~".trans\n      (Eq.trans ("~isel~" false _ _ (Accumulate.step_test j)) (Eq.trans (Accumulate.head2_moved "~step0~" "~name(s.accCall)~" "~name(s.accIndex)~" Accumulate.skip4 ξ _)\n      (Eq.trans (congrArg₂ (fun o k => "~update("o","k")~") (Accumulate.sub_one _ j) (Accumulate.add_some i (j+1)))\n      (Accumulate.strict_bind (fun o => "~update("o","(some (i+(j+1)))")~") "~strictUpdate(s.accStep,updateEnv("none","(some (i+(j+1)))"))~" _))))))";
 							hT0="(fun i s => rfl)";
 							hTs="(Accumulate.shifted_steps "~W~" "~H~"\n      "~hH0~"\n      "~hHs~")";
 							climbLemma=pair?"Accumulate.climb_pair_from":"Accumulate.climb_vector_from"; climbArgs=" _ _";
@@ -45279,7 +45349,7 @@ final class Bindings{
 					auto hT0="(fun s => (Recursion.value_unfold _ 0).trans ((congrFun (Option.some.inj (body"~iid~dimArg~" γ ξ "~start("s")~" _)) 0).symm.trans ("~isel~" true _ _ Accumulate.zero_test)))";
 					// The step at the value at the predecessor, which it is strict in.
 					auto call=s.accCall;
-					auto hTs="(fun s m => (Recursion.value_unfold _ (m+1)).trans ((congrFun (Option.some.inj (body"~iid~dimArg~" γ ξ "~start("s")~" _)) (m+1)).symm.trans\n      (Eq.trans ("~isel~" false _ _ (Accumulate.step_test m)) (Eq.trans (Accumulate.head_moved "~name(s.accStep)~" "~name(call)~" Accumulate.skip3 ξ _)\n      (Eq.trans (congrArg (fun o => "~name(s.accStep)~".eval ξ (Binding.Env.cons (a := "~svType~") o ρ)) (Accumulate.sub_one _ m))\n      (Accumulate.strict_bind (fun o => "~name(s.accStep)~".eval ξ (Binding.Env.cons (a := "~svType~") o ρ)) (by qsym_strict_step) _))))))";
+					auto hTs="(fun s m => (Recursion.value_unfold _ (m+1)).trans ((congrFun (Option.some.inj (body"~iid~dimArg~" γ ξ "~start("s")~" _)) (m+1)).symm.trans\n      (Eq.trans ("~isel~" false _ _ (Accumulate.step_test m)) (Eq.trans (Accumulate.head_moved "~name(s.accStep)~" "~name(call)~" Accumulate.skip3 ξ _)\n      (Eq.trans (congrArg (fun o => "~name(s.accStep)~".eval ξ (Binding.Env.cons (a := "~svType~") o ρ)) (Accumulate.sub_one _ m))\n      (Accumulate.strict_bind (fun o => "~name(s.accStep)~".eval ξ (Binding.Env.cons (a := "~svType~") o ρ)) "~strictUpdate(s.accStep,"(Binding.Env.cons (a := "~svType~") none ρ)")~" _))))))";
 					auto readLemma=pair?"Accumulate.read_pair":"Accumulate.read_vector";
 					auto final_="(Eq.trans (congrArg some (funext (fun x => ("~readLemma~" "~rows~" _).symm)))\n    (congrArg (fun (G : "~gType~") => some (fun (x : "~stateLean~".denote) => "~name(xbody)~".eval ξ (Binding.Env.cons (a := "~leanType(stateType)~") (some x)"~
 						" (Binding.Env.cons (a := "~leanType(type(at(counted)))~") (some G) (Binding.Env.cons (a := "~leanType(type(at(nodes[nodes[s.target].a].b)))~") (some "~rows~") ρ)))))\n      (funext (fun u => fixed"~iid~dimArg~" γ ξ "~start("u")~"))).symm)";
@@ -46168,9 +46238,9 @@ final class Bindings{
 							if(!strict) return shown(false,q.sort==Sort.natural?"(Nat.zero_le _)":"le_rfl");
 							if(q.sort==Sort.natural) return shown(true,"(Nat.succ_pos "~to!string(r.numerator-1)~")");
 							if(q.sort==Sort.real_&&number.one) return shown(true,"one_pos");
-							if(q.sort==Sort.real_) return shown(true,"(Int.cast_pos.mpr (by norm_num : (0 : ℤ) < "~to!string(r.numerator)~"))");
+							if(q.sort==Sort.real_) return shown(true,"(Int.cast_pos.mpr (of_decide_eq_true rfl : (0 : ℤ) < "~to!string(r.numerator)~"))");
 							auto literal=q.sort==Sort.integer?"("~to!string(r.numerator)~" : ℤ)":SourceCertificates.q(r);
-							return shown(true,"(by norm_num : (0 : "~ring~") < "~literal~")");
+							return shown(true,"(of_decide_eq_true rfl : (0 : "~ring~") < "~literal~")");
 						}
 						if(q.sort==Sort.natural&&!strict) return shown(false,"(Nat.zero_le _)");
 						auto a=arena.viewChild(t,0),b=q.arity>1?arena.viewChild(t,1):Term.init;
@@ -46332,13 +46402,27 @@ final class Bindings{
 								if(toll.ascending)params=addOp~" "~mulOp~" "~ha~" "~hm~" "~params;
 								auto coef="n"~to!string(s.divideExpressions[s.cfRoot].coefficient.id);
 								if(!toll.geometric&&valueSort==Sort.rational){
-									// Lean's literal 1 and the parsed 1/1 are propositionally
-									// equal. Reduce the coefficient in the recurrence itself.
-									string literals;
-									foreach(item;s.divideExpressions)
-										if(item.kind==CFiniteExprKind.left||item.kind==CFiniteExprKind.right)
-											literals~=", n"~to!string(item.value.id);
-									hc="(fun _ => by norm_num [divideExpr"~id~", AffineRecurrence.Expr.coefficient, Expr.eval"~literals~"])";
+									// The coefficient of the recurrence at any index, from the
+									// literals of its factors, and then its value.
+									string factor(uint k){ return SourceCertificates.q(arena.number(s.divideExpressions[k].value).re); }
+									string calculated(uint k) @safe{
+										auto e=s.divideExpressions[k];
+										final switch(e.kind){
+											case CFiniteExprKind.force:return "(0 : ℚ)";
+											case CFiniteExprKind.previous:return "(1 : ℚ)";
+											case CFiniteExprKind.add:return "("~calculated(e.a)~" + "~calculated(e.b)~")";
+											case CFiniteExprKind.left:return "("~factor(k)~" * "~calculated(e.a)~")";
+											case CFiniteExprKind.right:return "("~calculated(e.a)~" * "~factor(k)~")";
+										}
+									}
+									string steps(uint k) @safe{
+										auto e=s.divideExpressions[k];
+										if(e.kind==CFiniteExprKind.force||e.kind==CFiniteExprKind.previous) return "rfl";
+										if(e.kind==CFiniteExprKind.add) return "(congrArg₂ (fun u v : ℚ => u + v) "~steps(e.a)~" "~steps(e.b)~")";
+										auto literal="(congrArg (fun v => v.getD 0) (Numeric.calculate_sound ξ n"~to!string(e.value.id)~" "~factor(k)~" rfl))";
+										return "(congrArg₂ (fun u v : ℚ => u * v) "~(e.kind==CFiniteExprKind.left?literal~" "~steps(e.a):steps(e.a)~" "~literal)~")";
+									}
+									hc="(fun _ => Eq.trans "~steps(s.cfRoot)~" (of_decide_eq_true rfl : "~calculated(s.cfRoot)~" = 1))";
 								}
 								if(!toll.geometric&&valueSort==Sort.real_)
 									hc="(fun _ => Option.some.inj (Eq.trans (Eq.symm "~co.proof~") (Numeric.calculate_real_one ξ "~coef~" rfl)))";
@@ -47142,13 +47226,15 @@ final class Bindings{
 					auto scalar="("~mul~" "~raw(p.coefficient)~" ("~pow~" ("~cast_~" (some x)) (some "~degree~")))";
 					auto common="("~pow~" "~raw(p.ratio)~" (some x))",geometric=common;
 					if(p.factors.length){
-						auto defs="n"~to!string(p.ratio.id);
+						// The bases are literals, and the ratio is their product.
+						string literal(Term t){ return "(Numeric.calculate_sound ξ n"~to!string(t.id)~" "~SourceCertificates.q(arena.number(t).re)~" rfl)"; }
+						auto embed=sort==Sort.rational?"id":"Rat.cast"; string powers;
 						foreach(i,base;p.factors){
-							auto piece="("~pow~" "~raw(base)~" (some x))";
+							auto piece="("~pow~" "~raw(base)~" (some x))",one="(Summation.Tail.power_literal "~embed~" "~hp~" "~SourceCertificates.q(arena.number(base).re)~" "~literal(base)~" x)";
 							geometric=i?"("~mul~" "~geometric~" "~piece~")":piece;
-							defs~=", n"~to!string(base.id);
+							powers=i?"(Summation.Tail.power_mul "~embed~" "~(sort==Sort.rational?"(fun _ _ => rfl)":"Rat.cast_mul")~" "~hm~" "~powers~" "~one~")":one;
 						}
-						auto hpowers="(show "~geometric~" = "~common~" by norm_num ["~defs~", Expr.eval, Spectral.pow"~suffix~", Spectral.power, AffineRecurrence.mulQ, Value.mul, ← mul_pow])";
+						auto hpowers="(Summation.Tail.power_product "~embed~" "~hp~" "~SourceCertificates.q(arena.number(p.ratio).re)~" "~literal(p.ratio)~" (of_decide_eq_true rfl) "~powers~" : "~geometric~" = "~common~")";
 						ht="(Eq.trans (congrArg (fun power => "~add~" ("~mul~" "~scalar~" power) "~rawTail~") "~hpowers~") "~ht~")";
 					}
 					rawTail="("~add~" ("~mul~" "~scalar~" "~geometric~") "~rawTail~")";
@@ -47158,12 +47244,6 @@ final class Bindings{
 			}
 			auto proof="Summation.range_solution_partial "~f~" "~g~" "~add~" "~(sort==Sort.rational?"Summation.addQ":"Summation.add")~" "~initial~" "~hs~" ("~name(n.b)~".eval ξ ρ)";
 			code~="theorem summation"~to!string(j)~dimDecl~" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~ctxName(n.context)~") : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ := "~proof~"\n";
-		}
-		// A strict binary primitive can match its arguments together. Inspect
-		// the other optional value so both constructor cases reduce directly.
-		string binaryNone(string operation,string other,bool right){
-			return "(Option.rec (motive := fun other => "~operation~(right?" other none":" none other")~
-				" = none) rfl (fun _ => rfl) "~other~")";
 		}
 		// A guard that has left strict operations: the old term is the new
 		// one under that guard, from the end of `path`, where `leaf` is the
@@ -47195,27 +47275,6 @@ final class Bindings{
 			auto law="(Binding.guard_map_strict "~f~" "~binaryNone(op,other,right)~" "~domain~" "~bare~")";
 			return first?law:"(Eq.trans (congrArg "~f~" "~inner~") "~law~")";
 		}
-		// A proof that a value is undefined where a node along a path of
-		// operands that it is strict in is: from hx, that the node is.
-		string undefinedAlong(uint e,const(bool)[] path,size_t k,string leaf="hx"){
-			string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
-			if(k==path.length) return leaf;
-			auto q=nodes[e]; bool right=path[k]; auto inner="("~undefinedAlong(right?q.b:q.a,path,k+1,leaf)~" : "~v(right?q.b:q.a)~" = none)";
-			// The operand along the path, typed, so that the operation reads it.
-			auto o="(o : Option ("~leanType(types[nodes[right?q.b:q.a].type])~" : Binding.Ty).denote)";
-			if(q.op==BoundOp.apply) return right?
-				"(Eq.trans (congrArg (fun "~o~" => "~v(q.a)~".bind (fun g => o.bind g)) "~inner~") (Option.rec (motive := fun f => f.bind (fun g => Option.bind none g) = none) rfl (fun _ => rfl) "~v(q.a)~"))":
-				"(Eq.trans (congrArg (fun "~o~" => o.bind (fun g => "~v(q.b)~".bind g)) "~inner~") rfl)";
-			if(q.op==BoundOp.sequence) return right?
-				"(Eq.trans (congrArg (fun "~o~" => "~v(q.a)~".bind (fun _ => o)) "~inner~") (Option.rec (motive := fun x => x.bind (fun _ => (none : Option _)) = none) rfl (fun _ => rfl) "~v(q.a)~"))":
-				"(Eq.trans (congrArg (fun "~o~" => o.bind (fun _ => "~v(q.b)~")) "~inner~") rfl)";
-			auto op=valueOperation(q);
-			if(q.op==BoundOp.conditional) return "(Eq.trans (congrArg (fun "~o~" => "~op~" o "~v(q.b)~" "~v(q.c)~") "~inner~") rfl)";
-			if(q.b==uint.max) return "(Eq.trans (congrArg (fun "~o~" => "~op~" o) "~inner~") rfl)";
-			if(!right) return "(Eq.trans (congrArg (fun "~o~" => "~op~" o "~v(q.b)~") "~inner~") rfl)";
-			auto none_=q.op==BoundOp.guard?"(Ascent.guard_none "~v(q.a)~")":binaryNone(op,v(q.a),true);
-			return "(Eq.trans (congrArg (fun "~o~" => "~op~" "~v(q.a)~" o) "~inner~") "~none_~")";
-		}
 		// That a term has in the environment S the value that its image has in
 		// D, which differ in the values of a recursion, the variable k+1 under
 		// the k functions around the term: node by node, by `call` at its calls.
@@ -47246,7 +47305,14 @@ final class Bindings{
 		}
 		string tupleProjection(TypeId[] f,TypeId whole,size_t i,string x){
 			auto start=tupleSuffix(f,whole); foreach(j;0..i<start?i:start) x~=".2";
-			return i<start?x~".1":"("~x~" ⟨"~to!string(i-start)~", by decide⟩)";
+			return i<start?x~".1":"("~x~" ⟨"~to!string(i-start)~", of_decide_eq_true rfl⟩)";
+		}
+		// A tuple is the one of its components, for a tuple x.
+		string tupleEta(TypeId[] f,TypeId whole){
+			auto start=tupleSuffix(f,whole); string x="x",tuple="v",proof="(Recursion.no_components _ _)"; foreach(i;0..start) x~=".2";
+			foreach_reverse(i;0..start){ string before="x"; foreach(j;0..i) before~=".2"; tuple="("~before~".1, "~tuple~")"; }
+			foreach(i;start..f.length) proof="(Recursion.first_component "~proof~")";
+			return "(fun x => (congrArg (fun v => "~tuple~") ("~proof~" : _ = "~x~")))";
 		}
 		string constructedTuple(TypeId[] f,TypeId whole,string[] values){
 			auto start=tupleSuffix(f,whole),e="("~leanType(f[$-1])~" : Binding.Ty).denote",r="(Fin.elim0 : Fin 0 → "~e~")";
@@ -47288,9 +47354,31 @@ final class Bindings{
 				string[] v; foreach(c;0..fields.length){ auto j=place(c); v~=j==size_t.max?"(some "~tupleProjection(fields,state,c,"x")~")":values[j]; }
 				return "("~evaluatedTuple(fields,state,v)~".bind k)";
 			}
-			string[] o,present; string binders,names,splits;
-			foreach(j;0..order.length){ auto v=to!string(j); o~="o"~v; present~="v"~v; names~=" o"~v; binders~=" (o"~v~" : Option "~denote(parts[j])~")"; splits~="(rcases o"~v~" with _ | v"~v~") <;> "; }
-			auto reached="(have call : ∀"~binders~", "~call(o)~" = ("~(single?o[0]:evaluatedTuple(parts,part,o))~".bind g) := by intro"~names~"; "~splits~"first | rfl | exact hk "~(single?present[0]:constructedTuple(parts,part,present))~"
+			string[] o,present; string binders,names;
+			foreach(j;0..order.length){ auto v=to!string(j); o~="o"~v; present~="v"~v; names~=" o"~v; binders~=" (o"~v~" : Option "~denote(parts[j])~")"; }
+			// At values of these components the recursion is called there, and
+			// without one of them both sides are undefined.
+			string calledAt(string[] values){ return call(values)~" = ("~(single?values[0]:evaluatedTuple(parts,part,values))~".bind g)"; }
+			string split(string[] values,size_t j,string missing,string there){
+				return "(Option.rec (motive := fun ("~o[j]~" : Option "~denote(parts[j])~") => "~calledAt(values)~") "~missing~" (fun "~present[j]~" => "~there~") "~o[j]~")";
+			}
+			// The source is undefined for want of the component `order[j]`,
+			// whatever the components are that it reads before that one.
+			string absent(string[] values,size_t j){
+				values[j]="(none : Option "~denote(parts[j])~")";
+				size_t[] before; foreach(c;0..order[j]){ auto l=place(c); if(l!=size_t.max&&l>j) before~=l; }
+				string proof="rfl"; foreach_reverse(k,l;before){
+					auto at_=values.dup; foreach(e;before[0..k]) at_[e]="(some "~present[e]~")";
+					proof=split(at_,l,"rfl",proof);
+				}
+				return proof;
+			}
+			auto reaches="(hk "~(single?present[0]:constructedTuple(parts,part,present))~")";
+			foreach_reverse(j;0..order.length){
+				auto values=o.dup; foreach(l;0..j) values[l]="(some "~present[l]~")";
+				reaches=split(values,j,absent(values.dup,j),reaches);
+			}
+			auto reached="(have call : ∀"~binders~", "~calledAt(o)~" := fun"~names~" => "~reaches~"
       ";
 			uint image(uint x) @safe{ auto y=moved.get(x,uint.max); enforce(y!=uint.max,"a node of the kept recursion"); return y; }
 			string delegate(uint,string,string,uint) @safe agree;
@@ -47312,7 +47400,7 @@ final class Bindings{
 			return law~" (fun g => "~name(sourceFn)~".eval ξ (Binding.Env.cons (a := "~leanType(fnType)~") (some g) ρ))"~
 				" (fun x g => "~name(targetFn)~".eval ξ (Binding.Env.cons (a := "~leanType(targetType)~") (some g) "~given~"))"~
 				"
-    "~e~" "~put~" (by qsym_state_eta)
+    "~e~" "~put~" "~tupleEta(fields,state)~"
     (fun x i k g hk => "~reached~agree(nodes[sourceFn].a,S,D,0)~"))";
 		}
 		// A proof that a value is the one with the node at the end of a path of
@@ -48433,26 +48521,11 @@ final class Bindings{
 				}
 				case BindingRule.sumRisingMoment:{
 					RisingMoment d; enforce(risingMoment(at(p.from),d)==at(p.to));
-					string[] defs=["unaryTerm","binaryTerm"];
-					bool[uint] seen,scalars;
-					uint[] visit=[p.from,p.to];
-					while(visit.length){
-						auto id=visit[$-1]; --visit.length;
-						auto rep=sharedSyntax.representative(id);
-						if(rep in seen) continue;
-						seen[rep]=true;
-						defs~=(sharedSyntax.specialized(id)?"term":"t")~to!string(rep);
-						auto term=nodes[id];
-						if(term.op==BoundOp.scalar) foreach(k;arena.viewPostorder(arena.at(term.data))){
-							if(k in scalars) continue;
-							scalars[k]=true; defs~="n"~to!string(k);
-						}
-						foreach(k;[term.a,term.b,term.c]) if(k!=uint.max) visit~=k;
-					}
-					proof=".ofEq (fun ξ ρ => by simp only ["~defs.join(", ")~"]; qsym_rising_moment";
-					foreach(q;[d.shape,d.rate,d.offset,d.slope]) proof~=" ("~q.toString~")";
-					if(d.pascal) proof~=" qsym_pascal_column ("~(d.shape-Rational(1)).toString~")";
-					proof~=")"; break;
+					auto product=arena.at(nodes[p.to].data),power=arena.viewChild(product,1); string literals;
+					foreach(t;[arena.viewChild(product,0),arena.viewChild(power,0),arena.viewChild(power,1)])
+						literals~=" (Numeric.calculate_sound ξ n"~to!string(t.id)~" "~SourceCertificates.q(arena.number(t).re)~" rfl)";
+					proof=".ofEq (fun ξ ρ => Distribution.Rising.moment "~SourceCertificates.q(d.shape)~" "~SourceCertificates.q(d.rate)~" "~SourceCertificates.q(d.offset)~" "~
+						SourceCertificates.q(d.slope)~" "~risingRow(nodes[n.a].a,d)~" rfl rfl"~literals~")"; break;
 				}
 				case BindingRule.sumPolynomialGeometric:{
 					NewtonMoment d; enforce(polynomialGeometric(at(p.from),d));
@@ -50044,7 +50117,7 @@ final class Bindings{
 						stepPrefix~="def "~tag~"Parent : Fin "~size~" → Fin "~size~" := "~vector(parent)~"\n";
 						stepPrefix~="def "~tag~"RawColumns : Fin "~size~" → Fin "~size~" → ℚ := "~vector(columns)~"\n";
 						stepPrefix~="noncomputable def "~tag~"Columns : Fin "~size~" → Fin "~size~" → ℚ := fun j => if ("~tag~"Rows j).output.isSome then "~tag~"RawColumns j else fun _ => 0\n";
-						auto checked="(Distribution.Atomic.absorptionTerminalColumns "~tag~"Rows 0 "~tag~"RawColumns "~tag~"Bounds "~SourceCertificates.q(table.solution.contraction)~" "~tag~"Parent (by decide +kernel) (by decide +kernel) (by decide +kernel))";
+						auto checked="(Distribution.Atomic.absorptionTerminalColumns "~tag~"Rows 0 "~tag~"RawColumns "~tag~"Bounds "~SourceCertificates.q(table.solution.contraction)~" "~tag~"Parent rfl rfl rfl)";
 						string pointArgs,stop,law="probe";
 						if(expanded){
 							law=weighted?"expanded_probe":"expanded_mass";
@@ -50592,7 +50665,7 @@ final class Bindings{
 					auto suffix="";
 					if(path.upward){
 						auto z=nodes[n.b].a;
-						auto zero=arena.isNumber(arena.at(nodes[z].data))?"rfl":"(by change Functions.castNZ.apply (some 0) = some 0; simp [Functions.castNZ, Function1.apply])";
+						auto zero=arena.isNumber(arena.at(nodes[z].data))?"rfl":"Distribution.IndependentProduct.initial";
 						suffix=" (zero := ("~name(z)~".eval ξ ρ)) (hz := "~zero~")";
 					}
 					auto body=path.simple?
@@ -50645,7 +50718,7 @@ final class Bindings{
 					bool down=directRecursiveCall(nodes[branch.c],1);
 					string hp,zero;
 					if(!down){
-						zero=arena.isNumber(arena.at(nodes[state.a].data))?"rfl":"(by change Functions.castNZ.apply (some 0) = some 0; simp [Functions.castNZ, Function1.apply])";
+						zero=arena.isNumber(arena.at(nodes[state.a].data))?"rfl":"Distribution.IndependentProduct.initial";
 						auto limit=nodes[guard_.b];
 						bool slice=p.rule==BindingRule.kernelUnused;
 						hp=slice?"(fun _ _ => rfl)":"(fun _ _ _ => rfl)";
@@ -51057,10 +51130,9 @@ final class Bindings{
 						auto exponent=to!string(k);
 						if(sort==Sort.real_){
 							hw="(fun (x : ℝ) => ⟨x ^ "~exponent~", rfl⟩)";
-							string endpoint(string x,string a){
-								return "(by change some ("~x~" ^ "~exponent~") = some ("~a~" : ℝ); norm_num)";
-							}
-							hp0=endpoint(p0,"0"); hp1=endpoint(p1,"1");
+							// The points are the embedded zero and one.
+							enforce(!given.length,"the points of a power of a draw");
+							hp0="(Recursion.weight_power_zero "~exponent~" (of_decide_eq_true rfl))"; hp1="(Recursion.weight_power_one "~exponent~")";
 						}else{
 							auto carrier=sort==Sort.natural?"ℕ":"ℤ";
 							hw="(fun (x : "~carrier~") => "~hw~" (x ^ "~exponent~"))";
@@ -52300,12 +52372,12 @@ final class Bindings{
 					// Lean independently verifies the open comparison. Each missing
 					// operand short-circuits both sides, including cancelled terms.
 					auto symbol="affineTest"~to!string(i);
-					string binders,checks,cases,args;
+					string binders,checks,operands,args;
 					foreach(k,x;test.atoms){
 						auto v="x"~to!string(k);
 						binders~=" ("~v~" : Option "~(type(at(x))==scalarType(Sort.natural)?"ℕ":"ℤ")~")";
 						checks~=v~".bind fun _ => ";
-						cases~="  cases "~v~"\n  · simp only [Function1.apply, Function2.apply, Option.bind_none, Option.some_bind, Option.none_bind]\n";
+						operands~=(k?", ":"")~(type(at(x))==scalarType(Sort.natural)?".natural ":".integer ")~v;
 						args~=" ("~name(x)~".evalDirect ξ ρ)";
 					}
 					// A positive right offset is a successor by reduction. Preserve
@@ -52329,9 +52401,7 @@ final class Bindings{
 						stepPrefix~="match x0 with\n  | none => rfl\n  | some x =>\n"~
 							"    Eq.trans (congrArg Functions.nonzeroN.apply ("~total~"(some (x + "~step~")) none))\n"~
 							"      ("~total~"(some true) none)\n";
-					}else stepPrefix~="by\n"~cases~
-						"  simp [Function1.apply, Function2.apply, Functions.castNZ, Functions.addZ, Functions.mulZ, Functions.addN, Functions.mulN,\n"~
-						"    Functions.leN, Functions.leZ, Functions.ltN, Functions.ltZ, Functions.nonzeroN, Functions.nonzeroZ]\n  all_goals omega\n";
+					}else stepPrefix~="\n  AffineComparison.decided ("~test.form~") ["~operands~"] "~(test.truth?"true":"false")~" rfl\n";
 					proof=".ofDirect (fun ξ ρ => "~symbol~args~")"; break;
 				}
 				case BindingRule.popcount:{

@@ -16,6 +16,11 @@ theorem weight_total {β : Type} {w : β → Option ℝ}
   | none => simp [Binding.definedValue, hw] at h'
   | some r => exact ⟨r, rfl⟩
 
+/-- A power of the point as its weight, at zero and at one. -/
+theorem weight_power_zero (k : ℕ) (h : k ≠ 0) : some (((0 : ℤ) : ℝ) ^ k) = some (0 : ℝ) := by simp [h]
+
+theorem weight_power_one (k : ℕ) : some (((1 : ℤ) : ℝ) ^ k) = some (1 : ℝ) := by simp
+
 /-- Two values that agree where the weight of a point is not zero and where it
 is, as the masks of the two by either test do, agree. -/
 theorem split_weight {w : Option ℝ} (hw : ∃ r, w = some r) {x y : Option ℝ}

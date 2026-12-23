@@ -118,3 +118,25 @@ theorem negativeReverseC (q : Option ℂ) (n : Option ℕ) (m : ℕ) (offset min
   rw [hc]; exact negativeC q n m offset minus ho hm
 
 end QSym.SummationPowers
+
+namespace QSym.Summation
+/-! A product of powers of literals with one exponent is the power of the
+product of the literals, which `e` embeds. -/
+
+theorem Tail.power_literal {K : Type} [CommSemiring K] {pow : Option K → Option ℕ → Option K} (e : ℚ → K)
+    (hp : pow = Spectral.power) (p : ℚ) {a : Option K} (ha : a = some (e p)) (n : ℕ) :
+    pow a (some n) = some (e p ^ n) := by
+  subst hp ha; rfl
+
+theorem Tail.power_mul {K : Type} [CommSemiring K] {mul : Option K → Option K → Option K} (e : ℚ → K)
+    (he : ∀ p q, e (p * q) = e p * e q) (hm : mul = Value.mul) {p q : ℚ} {u v : Option K} {n : ℕ}
+    (hu : u = some (e p ^ n)) (hv : v = some (e q ^ n)) : mul u v = some (e (p * q) ^ n) := by
+  subst hm hu hv
+  rw [he, mul_pow]; rfl
+
+theorem Tail.power_product {K : Type} [CommSemiring K] {pow : Option K → Option ℕ → Option K} (e : ℚ → K)
+    (hp : pow = Spectral.power) (r : ℚ) {c : Option K} (hc : c = some (e r)) {q : ℚ} (h : q = r) {n : ℕ}
+    {u : Option K} (hu : u = some (e q ^ n)) : u = pow c (some n) := by
+  subst hp hc h hu; rfl
+
+end QSym.Summation

@@ -208,6 +208,7 @@ import QSym.RecursionPickBranch
 import QSym.StrictPolynomial
 import QSym.RecursionComponents
 import QSym.RecursionKept
+import QSym.AffineComparison
 import QSym.RecursionLoop
 import QSym.RecursionShift
 import QSym.RecursionGuard
