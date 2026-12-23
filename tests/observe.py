@@ -536,6 +536,13 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, exp_tail) == "(-exp(-1)+1)·δ(false)[x]+(exp(-1))·δ(true)[x]"
     assert "Reported.complemented" in proof.read_text(encoding="utf-8")
 
+    # The normalizer has a negative coefficient, 1 - exp(-1)/2.
+    laplace = "weightD(λ(x:ℝ).exp(-abs(x))/2,lebesgueD())"
+    restricted = f"bindD({laplace},λ(x:ℝ).if x<1 then δ(x) else zeroD(ℝ))"
+    assert observe("--lean", proof, restricted) == "([exp(-1)≠2∧x<1]·((-1/2·exp(-1)+1)⁻¹·(1/2)·exp(-abs(x))))·λ[x]"
+    code = proof.read_text(encoding="utf-8")
+    assert "RealTerm.positive_of_equal" in code and not FORBIDDEN.search(code)
+
 # Every certificate shall be a term. Those of the continuous and the counting
 # families are not yet.
 assert len(tactics) <= 24, tactics

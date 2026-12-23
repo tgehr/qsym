@@ -81,11 +81,9 @@ struct StatisticsProofs {
     static string truths(Reading moment) { return scored(moment.sound,TypeKind.boolean,"rfl"); }
 
     private static string nonnegative(RealTerms* reals, RealForm x) {
-        return x.positive ? reals.positive(x) ~ ".le" :
+        auto proof = reals.positiveIfKnown(x);
+        return proof.length ? proof ~ ".le" :
             x.number && x.value.zero ? "(RealTerm.atMost [] .zero " ~ x.term ~ " rfl)" : null;
-    }
-    private static string most(RealForm x, RealForm y) {
-        return x.term == y.term ? "le_rfl" : x.number && y.number ? "(RealTerm.atMost [] " ~ x.term ~ " " ~ y.term ~ " rfl)" : null;
     }
 
     /// The share, or the mass, of the failures.
@@ -94,11 +92,12 @@ struct StatisticsProofs {
         auto p = reals.read(error);
         auto z = value(reals,all), s = z.known ? value(reals,succeeded) : z;
         if (!s.known) return null;
-        auto least = nonnegative(reals,s.real_), order = most(s.real_,z.real_);
+        auto least = nonnegative(reals,s.real_), order = reals.ordered(s.real_,z.real_,false);
         if (!least.length || !order.length) return null;
         auto common = reals.list ~ " " ~ z.real_.term ~ " " ~ s.real_.term ~ " " ~ p.term ~ " " ~ z.proof ~ " " ~ s.proof ~ " ";
         if (unnormalized) return "(" ~ ns ~ "failureMass " ~ common ~ least ~ " " ~ order ~ " rfl)";
-        if (z.real_.positive) return "(" ~ ns ~ "failureShare " ~ common ~ reals.positive(z.real_) ~ " " ~ least ~ " " ~ order ~ " rfl)";
+        auto positive = reals.positiveIfKnown(z.real_);
+        if (positive.length) return "(" ~ ns ~ "failureShare " ~ common ~ positive ~ " " ~ least ~ " " ~ order ~ " rfl)";
         if (!z.real_.number) return null;
         return "(" ~ ns ~ "failureShare_none " ~ zero(z) ~ " " ~ zero(s) ~ ")";
     }
@@ -123,9 +122,10 @@ struct StatisticsProofs {
         if (!m.known) return null;
         if (unnormalized) return "(" ~ ns ~ "integral " ~ reals.list ~ " " ~ m.real_.term ~ " " ~ v.term ~ " " ~ m.proof ~ " rfl)";
         auto z = value(reals,succeeded);
-        if (!z.known || !z.real_.positive) return null;
+        auto positive = z.known ? reals.positiveIfKnown(z.real_) : null;
+        if (!positive.length) return null;
         return "(" ~ ns ~ "mean " ~ reals.list ~ " " ~ z.real_.term ~ " " ~ m.real_.term ~ " " ~ v.term ~ " " ~
-            z.proof ~ " " ~ m.proof ~ " " ~ reals.positive(z.real_) ~ " rfl)";
+            z.proof ~ " " ~ m.proof ~ " " ~ positive ~ " rfl)";
     }
 
     string mean(Reading succeeded, Reading moment_, string average) {
@@ -162,8 +162,8 @@ struct StatisticsProofs {
         if (unnormalized) return "(" ~ ns ~ "integral_defined " ~ domain.sound ~ " " ~ division.sound ~ " " ~ same ~
             " (Known.of (Known.shown [] " ~ k.real_.term ~ " .one " ~ k.proof ~ " rfl) rfl))";
         auto z = value(reals,succeeded);
-        if (!z.known || !z.real_.positive) return null;
-        auto positive = reals.positive(z.real_);
+        auto positive = z.known ? reals.positiveIfKnown(z.real_) : null;
+        if (!positive.length) return null;
         return "(" ~ ns ~ "mean_defined " ~ grouped(z.value) ~ " " ~ domain.sound ~ " " ~ division.sound ~ " " ~ z.proof ~ " " ~ same ~
             "\n      (" ~ ns ~ "factor " ~ reals.list ~ " " ~ z.real_.term ~ " " ~ k.real_.term ~ " (Known.of " ~ k.proof ~ " rfl) " ~ positive ~
             " rfl) " ~ positive ~ ")";
@@ -191,14 +191,16 @@ struct StatisticsProofs {
             m = moment(reals,moment_,TypeKind.boolean);
             if (!m.known) return null;
         }
+        string positive;
         if (!unnormalized) {
             z = value(reals,all);
-            if (!z.known || !z.real_.positive) return null;
+            positive = z.known ? reals.positiveIfKnown(z.real_) : null;
+            if (!positive.length) return null;
         }
         return "(" ~ ns ~ (boolean ? "boolean" : "single") ~ (unnormalized ? "_raw " : " ") ~ (boolean ? "" : "() ") ~ reals.list ~ " " ~
             (unnormalized ? "" : z.real_.term ~ " ") ~ u.real_.term ~ " " ~ (boolean ? m.real_.term ~ " " : "") ~ e ~ " " ~
             (unnormalized ? "" : z.proof ~ " ") ~ u.proof ~ " " ~ (boolean ? m.proof ~ " " : "") ~
-            (unnormalized ? "" : reals.positive(z.real_) ~ " ") ~ "rfl)";
+            (unnormalized ? "" : positive ~ " ") ~ "rfl)";
     }
 
     /// The mass of the answer in the form that is asked for.
@@ -236,6 +238,6 @@ struct StatisticsProofs {
     string positive(string shown) {
         RealTerms* reals = new RealTerms;
         auto x = reals.read(shown);
-        return x.positive ? reals.positive(x) : null;
+        return reals.positiveIfKnown(x);
     }
 }

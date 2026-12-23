@@ -356,6 +356,12 @@ theorem positive (xs : List ℝ) (signs : List Bool) (hx : Signed signs xs) (t :
     exact div_pos (iha h.1) (ihb h.2)
   | pow a n iha => exact pow_pos (iha h) n
 
+/-- Verify a decomposition into positive summands modulo polynomial equality. -/
+theorem positive_of_equal (xs : List ℝ) (s t : Term) (h : s.same t = true)
+    (ht : 0 < t.denote xs) : 0 < s.denote xs :=
+  lt_of_lt_of_eq ht (equal xs s t h).symm
+
+#qsym_check_axioms positive_of_equal
 #qsym_check_axioms equal
 #qsym_check_axioms less
 #qsym_check_axioms atMost

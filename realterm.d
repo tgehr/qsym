@@ -16,6 +16,21 @@ struct RealForm {
     bool number;    // with the value `value`
     Rational value;
     bool positive;  // by its form and the signs of the atoms
+    private const(Exponential)[] exponentials; // when a linear combination with rational coefficients
+
+    private const(Exponential)[] scaled(Rational c) {
+        if (number) return [Exponential(Rational(0),c * value,".one",".zero")];
+        if (c.one) return exponentials;
+        auto result = exponentials.dup;
+        foreach (ref e; result) e.weight = c * e.weight;
+        return result;
+    }
+}
+
+// One summand w exp(x), or w itself (written with basis .one).
+private struct Exponential {
+    Rational exponent, weight;
+    string basis, argument;
 }
 
 /// The numeral, quotient or negative that a rational number is shown as.
@@ -117,7 +132,11 @@ struct RealTerms {
             atom(key,expression.length ? expression : "(" ~ f ~ " " ~ grouped(x.expression) ~ ")",sign);
             atoms[$-1].argument = x;
         }
-        return at(indices[key]);
+        auto i = indices[key];
+        auto result = at(i);
+        if (f == "Real.exp" && x.number)
+            result.exponentials = [Exponential(x.value,Rational(1),result.term,atoms[i].argument.term)];
+        return result;
     }
 
     RealForm atom(string key, string expression, string sign) {
@@ -152,11 +171,18 @@ struct RealTerms {
         return combine("div"," / ",x,y,x.number && y.number ? x.value / y.value : Rational.init,x.positive && y.positive);
     }
     private static RealForm combine(string name, string op, RealForm x, RealForm y, Rational q, bool positive) {
-        return RealForm("(" ~ grouped(x.expression) ~ op ~ grouped(y.expression) ~ ")","(." ~ name ~ " " ~ x.term ~ " " ~ y.term ~ ")",
-                        x.number && y.number,q,positive);
+        auto result = RealForm("(" ~ grouped(x.expression) ~ op ~ grouped(y.expression) ~ ")","(." ~ name ~ " " ~ x.term ~ " " ~ y.term ~ ")",
+                              x.number && y.number,q,positive);
+        if (result.number) return result;
+        if (name == "mul" && x.number) result.exponentials = y.scaled(x.value);
+        else if (name == "mul" && y.number) result.exponentials = x.scaled(y.value);
+        else if (name == "div" && y.number) result.exponentials = x.scaled(y.value.inverse);
+        else if ((name == "add" || name == "sub") && (x.number || x.exponentials.length) && (y.number || y.exponentials.length))
+            result.exponentials = x.scaled(Rational(1)) ~ y.scaled(Rational(name == "add" ? 1 : -1));
+        return result;
     }
     static RealForm negated(RealForm x) {
-        return RealForm("(-" ~ grouped(x.expression) ~ ")","(.neg " ~ x.term ~ ")",x.number,-x.value);
+        return RealForm("(-" ~ grouped(x.expression) ~ ")","(.neg " ~ x.term ~ ")",x.number,-x.value,false,x.number ? null : x.scaled(Rational(-1)));
     }
     static RealForm inverted(RealForm x) {
         enforce(!x.number || !x.value.zero,"division by zero");
@@ -165,7 +191,7 @@ struct RealTerms {
     static RealForm raised(RealForm x, uint n) {
         auto q = Rational(1);
         if (x.number) foreach (_; 0 .. n) q = q * x.value;
-        return RealForm(text("(",grouped(x.expression)," ^ ",n,")"),text("(.pow ",x.term," ",n,")"),x.number,q,x.positive);
+        return RealForm(text("(",grouped(x.expression)," ^ ",n,")"),text("(.pow ",x.term," ",n,")"),x.number,q,x.positive,n == 1 ? x.exponentials : null);
     }
 
     /// The atoms as a list of reals.
@@ -185,6 +211,68 @@ struct RealTerms {
         return "(RealTerm.positive " ~ list() ~ " [" ~ known.join(", ") ~ "] " ~ proof ~ " " ~ x.term ~ " rfl)";
     }
 
+    string positiveIfKnown(RealForm x) const {
+        bool zero;
+        return sign(x,zero);
+    }
+
+    /// Try the signs first, then summation by parts for signed exponentials.
+    /// In decreasing order of exponents each prefix weight multiplies a
+    /// difference of adjacent exponentials. The last multiplies the least
+    /// exponential itself. The kernel checks the resulting polynomial identity.
+    private string sign(RealForm x, out bool zero) const {
+        import std.algorithm.sorting : sort;
+        if (x.positive) return positive(x);
+        if (x.number) {
+            zero = x.value.zero;
+            return x.value > Rational(0) ? "(RealTerm.less [] .zero " ~ x.term ~ " rfl)" : null;
+        }
+        if (!x.exponentials.length) return null;
+        auto terms = x.exponentials.dup;
+        terms.sort!((a,b) => a.exponent > b.exponent);
+        Rational weight;
+        string sum, proof;
+        foreach (i,e; terms) {
+            weight = weight + e.weight;
+            bool last = i+1 == terms.length;
+            if (weight.zero || !last && e.basis == terms[i+1].basis) continue;
+            if (weight < Rational(0)) return null;
+            auto basis = e.basis;
+            string positiveBasis = basis == ".one" ? "one_pos" : "(Real.exp_pos _)";
+            if (!last) {
+                auto next = terms[i+1];
+                if (e.exponent == next.exponent) return null;
+                auto order = basis == ".one" ? "Real.exp_lt_one_iff" :
+                    next.basis == ".one" ? "Real.one_lt_exp_iff" : "Real.exp_lt_exp";
+                basis = "(.sub " ~ basis ~ " " ~ next.basis ~ ")";
+                positiveBasis = "(sub_pos.mpr (" ~ order ~ ".mpr (RealTerm.less [] " ~ next.argument ~ " " ~ e.argument ~ " rfl)))";
+            }
+            auto w = rationalForm(weight).term;
+            auto term = "(.mul " ~ w ~ " " ~ basis ~ ")";
+            auto part = "(mul_pos (RealTerm.positive [] [] trivial " ~ w ~ " rfl) " ~ positiveBasis ~ ")";
+            sum = sum.length ? "(.add " ~ sum ~ " " ~ term ~ ")" : term;
+            proof = proof.length ? "(add_pos " ~ proof ~ " " ~ part ~ ")" : part;
+        }
+        zero = !sum.length;
+        return zero ? null : "(RealTerm.positive_of_equal " ~ list() ~ " " ~ x.term ~ " " ~ sum ~ " rfl " ~ proof ~ ")";
+    }
+
+    /// Compare linear combinations by the sign of their difference. Exact
+    /// cancellation gives equality even if the terms are written differently.
+    string ordered(RealForm x, RealForm y, bool strict) const {
+        if (x.term == y.term) return strict ? null : "le_rfl";
+        if (x.number && y.number) {
+            if (x.value > y.value || strict && x.value == y.value) return null;
+            return "(RealTerm." ~ (strict ? "less" : "atMost") ~ " [] " ~ x.term ~ " " ~ y.term ~ " rfl)";
+        }
+        bool zero;
+        auto h = sign(subtracted(y,x),zero);
+        if (zero && !strict) return "(le_of_eq " ~ equal(x,y) ~ ")";
+        if (!h.length) return null;
+        auto lt = "(sub_pos.mp " ~ h ~ ")";
+        return strict ? lt : "(le_of_lt " ~ lt ~ ")";
+    }
+
     /// A proof that two forms of a value are equal.
     string equal(RealForm x, RealForm y) const {
         return "(RealTerm.equal " ~ list() ~ " " ~ x.term ~ " " ~ y.term ~ " rfl)";
@@ -197,12 +285,13 @@ struct Closed {
     static string positive(string x) {
         RealTerms reals;
         auto v = reals.read(x);
-        return v.positive ? reals.positive(v) : null;
+        return reals.positiveIfKnown(v);
     }
     static string nonnegative(string x) {
         RealTerms reals;
         auto v = reals.read(x);
-        return v.positive ? "(le_of_lt " ~ reals.positive(v) ~ ")" : v.number && v.value.zero ? atMost("0",x) : null;
+        auto proof = reals.positiveIfKnown(v);
+        return proof.length ? "(le_of_lt " ~ proof ~ ")" : reals.ordered(rationalForm(Rational(0)),v,false);
     }
     static string equal(string x, string y) {
         RealTerms reals;
@@ -219,8 +308,7 @@ struct Closed {
     private static string ordered(string x, string y, bool strict) {
         RealTerms reals;
         auto v = reals.read(x), w = reals.read(y);
-        if (!v.number || !w.number || !(v.value < w.value || !strict && v.value == w.value)) return null;
-        return "(RealTerm." ~ (strict ? "less" : "atMost") ~ " [] " ~ v.term ~ " " ~ w.term ~ " rfl)";
+        return reals.ordered(v,w,strict);
     }
 }
 
@@ -236,6 +324,15 @@ unittest {
     // One atom for equal arguments.
     assert(reals.read("Real.exp (-(1/2))").term == "(.atom 2)");
     assert(!reals.read("1 - Real.exp (-1)").positive);
+    assert(Closed.positive("1 - Real.exp (-1)").length);
+    assert(Closed.positive("3 * (Real.exp (-2) - Real.exp (-4)) / 7").length);
+    assert(Closed.positive("Real.exp 2 - Real.exp 1 / 2 - 1/2").length);
+    assert(Closed.positive("Real.exp 1 - 1").length);
+    assert(!Closed.positive("Real.exp (1/3) - Real.exp (2/6)").length);
+    assert(!Closed.positive("1 - Real.exp 1").length);
+    assert(!Closed.positive("Real.exp 1 - 2 * Real.exp (3/4)").length);
+    assert(Closed.atMost("Real.exp (-2) + 1","1 + Real.exp (-2)").length);
+    assert(Closed.less("Real.exp (-2) + 1","1 + Real.exp (-1)").length);
     assert(reals.read("((3 : ℤ) : ℝ)").term == "(.int (3))");
     assert(reals.read("(x : ℝ) + 1").term == "(.add (.atom 4) .one)");
     assert(grouped("f x") == "(f x)" && grouped("(f x)⁻¹") == "((f x)⁻¹)" && grouped("(a+b)") == "(a+b)" && grouped("-1") == "(-1)");
