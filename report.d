@@ -112,6 +112,11 @@ struct Report {
         meanFromLaw = true;
     }
 
+    /// There is a proof of the mean, beside that of the law.
+    bool provesMean() const {
+        return meanTactic.length || finite !is null && finite.mean.length || terms !is null && terms.mean.length;
+    }
+
     bool available() const { return relation == "CheckedChoice" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
     // The finite symbolic observer isolates each Boolean leaf in parentheses.
@@ -374,7 +379,7 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.partitionreport : partitionMixture;
         auto candidate = result;
         auto mixed = partitionMixture(a,candidate,markers,normalize);
-        if (mixed.available && (!mean || mixed.law.mean.length && mixed.meanTactic.length)) {
+        if (mixed.available && (!mean || mixed.law.mean.length && mixed.provesMean)) {
             result = candidate;
             return mixed;
         }
@@ -387,7 +392,7 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         report = Report.init;
     // Identity is unbounded. A law on bounded terminal probes alone
     // is insufficient for its mean, so use the original score integral.
-    if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq" || report.relation == "MarkedBoundedEq") && !report.meanTactic.length)
+    if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq" || report.relation == "MarkedBoundedEq") && !report.provesMean)
         report = Report.init;
     if (report.law.literal.length) return report;
     if (!mean && !errorOnly && normalize) {
@@ -403,7 +408,7 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (result.bindings.compactFiniteRows(compact.reduction,0,true)) {
             auto candidate = normalize ? terminalReport(a,compact,false,axis,syntax,nestedMarkers) :
                 unnormalizedReport(a,compact,false,syntax,nestedMarkers,axis);
-            if (candidate.available && (!mean || candidate.meanTactic.length && candidate.law.mean.length)) {
+            if (candidate.available && (!mean || candidate.provesMean && candidate.law.mean.length)) {
                 result = compact;
                 return candidate;
             }
@@ -1892,13 +1897,13 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (remainder.law.literal.length) return remainder;
     import qsym.factorreport : factorReport;
     auto sharedLaw = factorReport(a,result,markers);
-    if (sharedLaw.tactic.length) {
-        auto report = Report(sharedLaw.law,"Normalized",sharedLaw.tactic,sharedLaw.meanTactic);
+    if (sharedLaw.literal.length) {
         // Compare the original weights with the reported probabilities times
         // their common mass. The stripping pass only proposes the result.
         import qsym.finiteproof : finiteEvidence;
-        report.finite = finiteEvidence(a,result,sharedLaw.law,markers,true);
-        return report;
+        auto report = Report(sharedLaw,"Normalized");
+        report.finite = finiteEvidence(a,result,sharedLaw,markers,true);
+        if (report.finite !is null) return report;
     }
     import qsym.relative : relativeWeights;
     auto relative = relativeWeights(a,result,markers);
@@ -2180,24 +2185,12 @@ private Report constantReport(Arena a, FunctionResult result, bool markers, bool
     auto law=markers ? checkedCollected(a,result,normalize) : collected(a,result,normalize);
     if (!law.literal.length) law=productCollected(a,result,markers,normalize);
     if (!law.literal.length) return Report.init;
-    bool normalized=normalize && law.mass!="0";
-    auto transfer="qsym_constant (" ~ stats.evidence.toString ~ ") probeProof\n  ";
-    auto tactic=transfer ~
-        (normalized?"qsym_normalize (" ~ law.mass ~ ")":"qsym_collect");
-    string mean;
-    if (law.mean.length && markers)
-        mean=transfer ~ (normalized?"qsym_mean (" ~ law.successMass ~ ")":
-            "unfold Distribution.RawIntegral\n  qsym_collect_casts\n  qsym_collect_pairing");
-    else if (law.mean.length)
-        mean=normalized ? "apply (reported γ ξ ρ).mean\n  unfold displayed\n  qsym_collect_pairing"
-             : "have eq := reported γ ξ ρ\n  rw [sourceSound γ ξ ρ] at eq\n  unfold answer at eq\n  " ~
-               "unfold Distribution.RawIntegral\n  refine Eq.trans (eq _) ?_\n  unfold displayed\n  qsym_collect_pairing";
-    auto report=Report(law,normalized?"Normalized":"TotalEq",tactic,mean);
+    auto report=Report(law,normalize && law.mass!="0"?"Normalized":"TotalEq");
     report.probe=new ObservationProbe(stats.total);
     report.probedTree=tree;
     import qsym.finiteproof : constantTerms;
     report.terms=constantTerms(a,result,row,stats.total.output,law,markers,normalize);
-    return report;
+    return report.terms is null ? Report.init : report;
 }
 
 /// A probe reading is useful even when no finite presentation can replace
@@ -2292,68 +2285,29 @@ private Report probeReport(Arena a, FunctionResult result, bool markers, bool no
         parameters = true;
     }
     if (!finite.literal.length) return Report.init;
-    string mean;
-    if (normalize && finite.mean.length)
-        mean = markers ? "qsym_linear_bind_mean (" ~ finite.successMass ~ ") probeProof"
-                       : "apply (reported γ ξ ρ).mean\n  unfold displayed\n  qsym_collect_pairing";
-    if (!normalize && finite.mean.length)
-        mean = markers ? "qsym_raw_bind_integral probeProof" : "qsym_raw_integral probeProof";
-    auto report = normalize && finite.mass!="0"
-        ? Report(finite,"Normalized",finite.mass=="1" ? "qsym_linear_probability probeProof"
-                       : "qsym_linear (" ~ finite.mass ~ ") probeProof",mean)
-        : Report(finite,"TotalEq","qsym_linear_raw probeProof",mean);
-    if (flatten) {
-        report.tactic = normalize && finite.mass!="0"
-            ? "qsym_flat (" ~ finite.mass ~ ") probeProof" : "qsym_flat_raw probeProof";
-        if (!normalize && finite.mean.length) report.meanTactic = "qsym_flat_integral probeProof";
-    }
-    if (proof.arguments.length) {
-        string simplify(string indent) {
-            return proof.polynomial.length ? "norm_num [Distribution.Bernstein.value, Distribution.PowerWeight.area] <;> "
-                                           : "unfold Coefficients.answer\n" ~ indent;
-        }
-        auto finish = "rw [scoreValues f]\n  " ~ simplify("  ") ~ "qsym_collect_pairing";
-        auto normalized = proof.flatInput ? "normalize_flat_linear probeProof (" ~ finite.mass ~ ")"
-                                          : "normalized_of_linear (" ~ finite.mass ~ ") probeProof";
-        import qsym.ir : Sort;
-        bool realChart = b.type(law) == b.typePool.distribution(b.scalarType(Sort.real_));
-        auto raw = proof.flatInput ? (realChart ? "raw_flat_linear" : "raw_flat_bind") : "raw_of_linear";
-        report.tactic = normalize && finite.mass!="0"
-            ? "refine Distribution." ~ normalized ~ " (by norm_num) ?_ ?_\n" ~
-              "  · rw [scoreValues (fun _ => 1)]\n    " ~ simplify("    ") ~ "qsym_collect_pairing\n  intro f\n  " ~ finish
-            : "refine Distribution." ~ raw ~ " probeProof ?_\n  intro f\n  " ~ finish;
-        report.meanTactic = null;
-    }
+    auto report = Report(finite,normalize && finite.mass != "0" ? "Normalized" : "TotalEq");
     report.symbolicLaw = parameters;
     report.probe = proof;
     report.probedTree = tree;
     import qsym.finiteproof : probeTerms;
-    if (!proof.arguments.length && !parameters && !proof.flatInput)
-        report.terms = probeTerms(a,result,proof.trace.output,finite,markers,normalize,flatten);
+    report.terms = probeTerms(a,result,proof,finite,markers,normalize,flatten || proof.flatInput);
+    if (report.terms is null) return Report.init;
     return report;
 }
 
 private Report zeroDensityReport(Arena a, FunctionResult result, bool markers, bool normalize) {
+    import qsym.finiteproof : finiteEvidence;
     import qsym.zerodensity : zeroDensityCollected, nullPruning;
     BoundTerm kept;
     auto law = zeroDensityCollected(a,result,markers,normalize,kept);
     if (!law.literal.length) return Report.init;
-    bool unit = normalize && law.mass != "0";
-    auto report = Report(law,unit ? "Normalized" : "TotalEq",
-        unit ? "qsym_zero_normalize (" ~ law.mass ~ ")" : "intro f\n  qsym_zero_pairing",
-        !law.mean.length ? null : unit ? "qsym_zero_mean (" ~ law.successMass ~ ")" :
-            "unfold Distribution.RawIntegral\n  qsym_zero_pairing");
-    // Total tests of a checked law are not, in general, tests of its
-    // successful projection. Keep that obligation separate.
-    if (!markers) {
-        auto pruning = nullPruning(a,result);
-        if (pruning.length) {
-            import qsym.finiteproof : finiteEvidence;
-            auto finite = result;
-            finite.reduction.output = kept;
-            report.finite = finiteEvidence(a,finite,law,false,normalize,pruning);
-        }
-    }
+    auto pruning = nullPruning(a,result,markers);
+    if (!pruning.length) return Report.init;
+    auto report = Report(law,normalize && law.mass != "0" ? "Normalized" : "TotalEq");
+    auto finite = result;
+    finite.reduction.output = kept;
+    report.finite = finiteEvidence(a,finite,law,markers,normalize,pruning);
+    if (report.finite is null) return Report.init;
     return report;
 }
 
@@ -2513,7 +2467,7 @@ unittest {
     assert(repeated.law.mean == "13/2");
     auto empty = check("zeroD(𝔹^2)");
     assert(empty.relation == "TotalEq" && empty.measure("x,y") == "0");
-    assert(empty.law.error == "1" && !empty.meanTactic.length);
+    assert(empty.law.error == "1" && !empty.provesMean);
     FunctionSyntax projectionSyntax;
     auto projected = unnormalizedReport(a,projectionSyntax.run(a,"zeroD(𝔹^2)"));
     assert(projected.relation == "TotalEq" && projected.law.mass == "0");

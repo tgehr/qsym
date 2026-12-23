@@ -11,11 +11,6 @@ import std.array : join;
 
 @safe:
 
-struct FactorReport {
-    Collected law;
-    string tactic, meanTactic;
-}
-
 /// Read a strictly positive closed real as a Lean term. An inverse or root
 /// must have an independently justified domain. The exported proof replays
 /// these checks on the original expression, before any cancellation.
@@ -72,8 +67,8 @@ package string positive(Arena a, Bindings b, uint id, ref uint budget) {
 /// A finite measure can have exact rational probabilities even if its
 /// evidence is transcendental. Keep that evidence in both certificates.
 /// Only a terminal normalization may discard it from the reported weights.
-FactorReport factorReport(Arena a, FunctionResult result, bool markers = false) {
-    if (outcomeType(result,markers) == TypeId.init) return FactorReport.init;
+Collected factorReport(Arena a, FunctionResult result, bool markers = false) {
+    if (outcomeType(result,markers) == TypeId.init) return Collected.init;
     auto b = result.bindings, ctx = b.empty();
     uint budget = 512;
     uint[] path, common;
@@ -127,19 +122,18 @@ FactorReport factorReport(Arena a, FunctionResult result, bool markers = false) 
         }
     }
     auto tree = strip(result.reduction.output.id);
-    if (tree == BoundTerm.init || !common.length) return FactorReport.init;
+    if (tree == BoundTerm.init || !common.length) return Collected.init;
     result.reduction.output = tree;
     auto law = markers ? checkedCollected(a,result) : collected(a,result);
     if (!law.literal.length) law = productCollected(a,result,markers);
-    if (!law.literal.length || law.mass == "0") return FactorReport.init;
+    if (!law.literal.length || law.mass == "0") return Collected.init;
     string[] factors;
     foreach (id; common) factors ~= terms[id];
     auto factor = factors.join(" * ");
     string mass(string q) { return q == "0" ? q : "((" ~ q ~ " : ℝ) * (" ~ factor ~ "))"; }
     law.mass = mass(law.mass);
     law.successMass = mass(law.successMass);
-    return FactorReport(law,"qsym_common " ~ law.mass,
-                        law.mean.length ? "qsym_common_mean " ~ law.successMass : null);
+    return law;
 }
 
 /// Try the structural positivity rules first. For signed exponential

@@ -5,9 +5,11 @@ import qsym.budget : Budget, Limit;
 import qsym.collected : Collected, outcomeType, scalarCarrier;
 import qsym.elementary : Elementary;
 import qsym.factorreport : positive;
+import qsym.finiteproof : RadicalLaw, radicalEvidence;
 import qsym.functional : FunctionResult;
 import qsym.gaussianreport : square;
 import qsym.ir : Arena, Builtin, Number, Op, Rational;
+import qsym.realterm : grouped;
 import qsym.report : Report;
 import qsym.types : TypeId;
 import std.algorithm : sort;
@@ -16,13 +18,12 @@ import std.conv : text;
 
 @safe:
 
-// Record the original product as well as its proposed normal form.
 // A closed positive scale is q · sqrt(r · π^k) · exp(t). Each factor
 // must pass domain checks even when the incoming path has zero weight.
 private struct Likelihood {
     Rational q = Rational(1), r = Rational(1), t;
     int k;
-    string[] factors, exponents;
+    bool transcendental; // there is a factor that is no number
 
     bool multiply(Arena a, Bindings b, uint id, ref uint budget) {
         if (!budget) return false;
@@ -39,25 +40,17 @@ private struct Likelihood {
         if (n.op == Op.builtin && n.value == Builtin.expR) {
             if (!b.literalNumber(a.at(n.a),v) || v.words > 32) return false;
             t = t+v.re;
-            exponents = exponents ~ ("Real.exp (" ~ v.re.toString ~ ")");
+            transcendental = true;
             return t.words <= 64;
         }
         Rational sq;
         int power;
         if (!square(a,id,sq,power,budget)) return false;
-        auto factor = positive(a,b,id,budget);
-        if (!factor.length) return false;
-        factors = factors ~ factor;
+        if (!positive(a,b,id,budget).length) return false;
+        transcendental = true;
         r = r*sq;
         k += power;
         return r.words <= 64 && -16 <= k && k <= 16;
-    }
-
-    string raw() {
-        string[] pieces = ["(" ~ q.toString ~ " : ℝ)"];
-        pieces ~= factors;
-        if (exponents.length) pieces ~= "(" ~ exponents.join(" * ") ~ ")";
-        return "(" ~ pieces.join(" * ") ~ ")";
     }
 }
 
@@ -67,7 +60,6 @@ private struct Leaf {
     string literal;
     Rational coefficient, radicand;
     int residual;
-    string name;
 
     string value(bool lean, bool factor = false) {
         string[] pieces;
@@ -143,7 +135,7 @@ package Report relativeWeights(Arena a, FunctionResult result, bool checked) {
         // Mixed powers remain visible on their own paths.
         if (w.k != k) k = 0;
         if (w.q > pivot) pivot = w.q;
-        transcendental |= w.factors.length != 0 || w.exponents.length != 0;
+        transcendental |= w.transcendental;
     }
     if (!transcendental) return Report.init;
     auto root = new Elementary(a,new Budget(100_000,8,128));
@@ -152,10 +144,7 @@ package Report relativeWeights(Arena a, FunctionResult result, bool checked) {
         common ~= k<0 ? " * (Real.sqrt Real.pi)⁻¹" : " * Real.sqrt Real.pi";
     common = "(" ~ common ~ ")";
 
-    // Build the certificate against each original path, before
-    // combining contributions to identical outcomes or moments.
-    string local;
-    foreach (i,ref leaf; leaves) {
+    foreach (ref leaf; leaves) {
         Rational scale = Rational(1), rad = leaf.weight.r;
         try {
             if (!rad.one) root.extract(leaf.weight.r,2,scale,rad);
@@ -163,9 +152,6 @@ package Report relativeWeights(Arena a, FunctionResult result, bool checked) {
         leaf.coefficient = (leaf.weight.q/pivot)*scale;
         leaf.radicand = rad;
         leaf.residual = leaf.weight.k-k;
-        leaf.name = text("weight",i);
-        local ~= "have " ~ leaf.name ~ " : " ~ leaf.weight.raw ~ " = " ~ common ~ " * (" ~
-                 leaf.value(true) ~ ") := by qsym_relative_weight\n  ";
     }
 
     // Add like radical-exponential terms in both the mass and the
@@ -217,7 +203,8 @@ package Report relativeWeights(Arena a, FunctionResult result, bool checked) {
         auto inverse = "(" ~ denominator ~ ")⁻¹";
         return numerator == "1" ? inverse : inverse ~ "·" ~ numerator;
     }
-    auto ratio = z ~ "⁻¹ * ";
+    // The numerator is one factor of the shown quotient, as in the proof.
+    string quotient(string numerator) { return z ~ "⁻¹ * " ~ grouped(numerator); }
     Collected law;
     law.leanType = type;
     law.mass = law.successMass = rawMass;
@@ -230,42 +217,27 @@ package Report relativeWeights(Arena a, FunctionResult result, bool checked) {
         law.values ~= key;
         law.factors ~= factor;
         law.atoms ~= factor ~ "δ" ~ key;
-        points ~= (labels.length == 1 ? "" : "(" ~ ratio ~ atom.render(true,true) ~ ") •ᵐ ") ~ "δᵐ " ~ key;
+        points ~= (labels.length == 1 ? "" : "(" ~ quotient(atom.render(true,true)) ~ ") •ᵐ ") ~ "δᵐ " ~ key;
     }
     law.display = law.atoms.join("+");
     law.literal = "some (" ~ points.join(" +ᵐ ") ~ ")";
     auto m = moment.render(false,true);
     law.mean = labels.length == 1 ? leaves[0].point.toString : normalized(m);
 
-    string pair(bool score, bool point) {
-        string[] summands, scaled;
-        string transport;
-        foreach (ref x; leaves) {
-            string factor;
-            if (score) factor = "(" ~ x.point.toString ~ " : ℝ)";
-            if (point) factor = "f " ~ (checked ? "(Distribution.Presentation.dirac " ~ x.literal ~ ")" : x.literal);
-            auto suffix = factor.length ? " * " ~ factor : "";
-            summands ~= x.weight.raw ~ suffix;
-            scaled ~= common ~ " * (" ~ x.value(true) ~ ")" ~ suffix;
-            // Congruence changes one scalar occurrence at a time. A
-            // coinciding coefficient elsewhere (even in an exponent)
-            // must not be replaced by a global rewrite.
-            auto equality = factor.length ? "(congrArg (fun w : ℝ => w * " ~ factor ~ ") " ~ x.name ~ ")" : x.name;
-            transport = transport.length ? "(congrArg₂ (· + ·) " ~ transport ~ " " ~ equality ~ ")" : equality;
-        }
-        return (point ? "intro f\n    " : "") ~ "qsym_relative_sum\n    calc\n      _ = " ~
-            summands.join(" + ") ~ " := by norm_num <;> ring!\n      _ = " ~
-            scaled.join(" + ") ~ " := " ~ transport ~ "\n      _ = _ := by " ~
-            (score || point ? "field_simp <;> ring" : "ring");
-    }
-    auto start = local ~ "qsym_eval_factor\n  ";
-    auto tactic = start ~ "refine Distribution.normalize_common " ~ rawMass ~ " (by positivity) ?_ ?_\n  · " ~
-        pair(false,false) ~ "\n  · " ~ pair(false,true);
-    auto meanTactic = start ~ "refine ⟨" ~ rawMass ~ ", by positivity, ?_, ?_⟩\n  · " ~
-        pair(false,false) ~ "\n  · " ~ pair(true,false);
-    auto report = Report(law,"Normalized",tactic,meanTactic);
+    RadicalLaw shown;
+    shown.common = common;
+    shown.sum = z;
+    shown.points = labels;
+    foreach (key; labels) shown.numerators ~= atoms[key].render(true,true);
+    shown.moment = labels.length == 1 ? leaves[0].point.toString : moment.render(true,true);
+    law.mass = law.successMass = rawMass;
+    auto report = Report(law,"Normalized");
+    auto view = law;
+    view.mean = shown.moment;
+    report.finite = radicalEvidence(a,result,view,shown,checked);
+    if (report.finite is null) return Report.init;
     report.leanMean = labels.length == 1 ? leaves[0].point.toString :
-                      m == "0" ? "0" : ratio ~ moment.render(true,true);
+                      m == "0" ? "0" : quotient(shown.moment);
     return report;
 }
 

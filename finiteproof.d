@@ -10,6 +10,7 @@ import qsym.nested : NestedObservation;
 import qsym.product : ProductPrinter;
 import qsym.realterm : RealForm, RealTerms, grouped;
 import qsym.report : ObservedTerms;
+import qsym.scoreprobe : ObservationProbe;
 import qsym.types : TypeId, TypeKind;
 import std.array : join;
 import std.conv : text;
@@ -47,31 +48,11 @@ FiniteEvidence* finiteEvidence(Arena a, FunctionResult result, Collected law, bo
         bool empty = law.mass == "0";
         auto tree = writer.source(result.reduction.output.id);
         if (!tree.length) return null;
-        auto outcomes = "[" ~ writer.points.join(", ") ~ "]";
-        auto data = "[" ~ writer.weightForms.join(", ") ~ "] [" ~ writer.pointPlaces.join(", ") ~ "]";
-        // Points can refer to the free variables.
-        import std.algorithm.searching : canFind;
-        bool symbolic = r.list.canFind("ξ.") || outcomes.canFind("ξ.");
-        auto environment = symbolic ? " (ξ : Env)" : "", at = (string name) => symbolic ? "(" ~ name ~ " ξ)" : name;
-        auto atoms = at("realAtoms"), values_ = at("lawPoints");
-        auto rows = checked ? "(" ~ ns ~ "markers " ~ values_ ~ ")" : values_;
-        evidence.declarations = "\n/- The answer as data: weights over `realAtoms`, points as indices of `lawPoints`. -/\n" ~
-            "noncomputable def realAtoms" ~ environment ~ " : List ℝ := " ~ r.list ~ "\n" ~
-            "noncomputable def lawPoints" ~ environment ~ " : List " ~ law.leanType ~ " := " ~ outcomes ~ "\n" ~
-            "def lawData : Distribution.FiniteLaw :=\n  " ~ ns ~ "known " ~ data ~ "\n    " ~ tree ~ "\n\n" ~
-            // Compare real binds structurally. Unfolding one can expand
-            // the representation of a whole integral during unification.
-            (pruning.length ? "attribute [local irreducible] Distribution.GraphFibre.realBindValue in\n" : "") ~
-            "theorem evaluated (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env []) :\n" ~
-            (pruning.length ? "    Distribution.TotalEq ((answer γ).evalDirect ξ ρ) (some (lawData.denote " ~ atoms ~ " " ~ rows ~ ")) :=\n" ~
-                "  Distribution.NullRows.evaluate " ~ pruning ~ "\n    (" :
-                "    (answer γ).evalDirect ξ ρ = some (lawData.denote " ~ atoms ~ " " ~ rows ~ ") :=\n  ") ~
-            ns ~ "evaluate_known " ~ atoms ~ " " ~ data ~ " " ~ rows ~ "\n    " ~
-            chain(writer.weightProofs) ~ "\n    " ~ chain(writer.pointProofs) ~ "\n    " ~ tree ~ " rfl" ~
-            (pruning.length ? ") rfl\n" : "\n");
-        evidence.tested = pruning.length != 0;
-        string lift(string name, string term) {
-            return !pruning.length ? term : "(Distribution.NullRows." ~ name ~ " (evaluated γ ξ ρ) " ~ term ~ ")";
+        auto data = declare(writer,tree,*evidence,pruning);
+        auto atoms = data.atoms, values_ = data.points, rows = data.rows;
+        // With markers the remainder has the same successes, too.
+        string lift(string name, string term, string part = "total") {
+            return !pruning.length ? term : "(Distribution.NullRows." ~ name ~ " (evaluated γ ξ ρ)" ~ (checked ? "." ~ part : "") ~ " " ~ term ~ ")";
         }
         string positive(RealForm x, string shown) {
             if (x.positive) return r.positive(x);
@@ -92,7 +73,85 @@ FiniteEvidence* finiteEvidence(Arena a, FunctionResult result, Collected law, bo
         evidence.failure = lift(normalize ? "failureShare" : "failureMass",evidence.failure);
         if (law.mean.length) evidence.mean = writer.means(law,outcomeType(result,checked),(score,values,v) =>
             lift(normalize ? "mean" : "moment","(" ~ ns ~ (normalize ? "conditionalMean" : "rawIntegral") ~ (checked ? "_live" : "") ~ " " ~ atoms ~ " " ~ values_ ~ " " ~ score ~ " " ~
-            values ~ " rfl lawData " ~ (normalize ? success.term ~ " " : "") ~ v ~ " " ~ (normalize ? positive(success,law.successMass) ~ " " : "") ~ "rfl)"));
+            values ~ " rfl lawData " ~ (normalize ? success.term ~ " " : "") ~ v ~ " " ~ (normalize ? positive(success,law.successMass) ~ " " : "") ~ "rfl)","successes"));
+        return evidence;
+    } catch (Exception) return null;
+}
+
+// The data of the evaluated answer as definitions, and the theorem on them.
+// They take the free variables where points or atoms refer to these.
+private struct Data { string atoms, points, rows; }
+private Data declare(ref Writer writer, string tree, ref FiniteEvidence evidence, string pruning = null) {
+    import std.algorithm.searching : canFind;
+    enum ns = "Distribution.FiniteLaw.";
+    auto list = writer.reals.list, outcomes = "[" ~ writer.points.join(", ") ~ "]";
+    auto data = "[" ~ writer.weightForms.join(", ") ~ "] [" ~ writer.pointPlaces.join(", ") ~ "]";
+    bool symbolic = list.canFind("ξ.") || outcomes.canFind("ξ.");
+    auto environment = symbolic ? " (ξ : Env)" : "", at = (string name) => symbolic ? "(" ~ name ~ " ξ)" : name;
+    auto atoms = at("realAtoms"), points = at("lawPoints");
+    auto rows = writer.markers ? "(" ~ ns ~ "markers " ~ points ~ ")" : points;
+    auto answer = "((answer γ).evalDirect ξ ρ)", value = "(some (lawData.denote " ~ atoms ~ " " ~ rows ~ "))";
+    evidence.declarations = "\n/- The answer as data: weights over `realAtoms`, points as indices of `lawPoints`. -/\n" ~
+        "noncomputable def realAtoms" ~ environment ~ " : List ℝ := " ~ list ~ "\n" ~
+        "noncomputable def lawPoints" ~ environment ~ " : List " ~ writer.carrier ~ " := " ~ outcomes ~ "\n" ~
+        "def lawData : Distribution.FiniteLaw :=\n  " ~ ns ~ "known " ~ data ~ "\n    " ~ tree ~ "\n\n" ~
+        // Compare binds structurally. Unfolding one can expand the
+        // representation of a whole integral during unification.
+        (pruning.length ? "attribute [local irreducible] Distribution.bindValue Distribution.GraphFibre.realBindValue in\n" : "") ~
+        "theorem evaluated (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env []) :\n    " ~
+        (!pruning.length ? "(answer γ).evalDirect ξ ρ = some (lawData.denote " ~ atoms ~ " " ~ rows ~ ") :=\n  Known.of (" :
+            writer.markers ? "Distribution.NullRows.Agree Distribution.NullRows.markers " ~ answer ~ " " ~ value ~ " :=\n" ~
+                "  Distribution.NullRows.evaluateMarkers " ~ pruning ~ "\n    (" :
+            "Distribution.TotalEq " ~ answer ~ " " ~ value ~ " :=\n  Distribution.NullRows.evaluate " ~ pruning ~ "\n    (") ~
+        ns ~ "evaluate_known " ~ atoms ~ " " ~ data ~ " " ~ rows ~ "\n    " ~
+        chain(writer.weightProofs) ~ "\n    " ~ chain(writer.pointProofs) ~ "\n    " ~ tree ~ " rfl) rfl\n";
+    evidence.tested = pruning.length != 0;
+    return Data(atoms,points,rows);
+}
+
+/// A finite law whose weights are products of radicals and exponentials. Its
+/// mass is `common` times the sum `sum` of the numerators, by which the
+/// weights that are shown and the mean are quotients.
+struct RadicalLaw {
+    string common, sum;
+    string[] points, numerators;
+    string moment;
+}
+
+/// The same evidence for such a law. A single point is shown without weight.
+FiniteEvidence* radicalEvidence(Arena a, FunctionResult result, Collected law, RadicalLaw shown, bool checked) {
+    import qsym.radicals : Radicals;
+    enum ns = "Distribution.FiniteLaw.";
+    auto writer = Writer(a,result.bindings,checked,law.leanType);
+    writer.reals = new RealTerms;
+    auto evidence = new FiniteEvidence;
+    try {
+        auto r = writer.reals;
+        auto c = r.read(shown.common), z = r.read(shown.sum), m = r.read(shown.moment);
+        bool single = shown.points.length == 1;
+        foreach (i, p; shown.points) {
+            auto point = text("(.point ",writer.place(p),")");
+            auto item = single ? point : "(.scale (.mul (.inv " ~ z.term ~ ") " ~ r.read(shown.numerators[i]).term ~ ") " ~ point ~ ")";
+            writer.shown = i ? "(.add " ~ writer.shown ~ " " ~ item ~ ")" : item;
+        }
+        auto tree = writer.source(result.reduction.output.id);
+        if (!tree.length || !c.positive || !z.positive) return null;
+        auto e = checked ? writer.markedLaw(r.read("0")) : writer.shown;
+        // The values of the score come before the list of atoms is written.
+        auto rational = r.multiplied(c,z);
+        bool ratio = !single && !(m.number && m.value.zero);
+        auto kind = checked ? "_live " : " ";
+        auto readings = writer.means(law,outcomeType(result,checked),(score,values,mean) => score ~ " " ~ values);
+        auto data = declare(writer,tree,*evidence);
+        auto rows = data.rows;
+        auto arguments = Radicals.of(*r).arguments ~ " ";
+        auto signs = r.positive(c) ~ " " ~ r.positive(z) ~ " ";
+        evidence.law = "(" ~ ns ~ (single ? "normalized_radical " : "normalized_ratio ") ~ arguments ~ rows ~ " " ~ rows ~ " rfl lawData " ~ e ~ " " ~
+            (single ? rational.term ~ " " ~ r.positive(rational) ~ " " : c.term ~ " " ~ z.term ~ " " ~ signs) ~ "rfl)";
+        evidence.mean = "(" ~ ns ~ (ratio ? "conditionalMean_ratio" : "conditionalMean_radical") ~ kind ~ arguments ~ data.points ~ " " ~
+            readings ~ " rfl lawData " ~
+            (ratio ? c.term ~ " " ~ z.term ~ " " ~ m.term ~ " " ~ signs : rational.term ~ " " ~ m.term ~ " " ~ r.positive(rational) ~ " ") ~ "rfl)";
+        evidence.failure = "(Distribution.Reported.noFailure (reported γ ξ ρ))";
         return evidence;
     } catch (Exception) return null;
 }
@@ -201,7 +260,9 @@ private struct Writer {
             import qsym.ir : Number;
             Number q;
             if (a.view(t).op == Op.boolLit) return a.view(t).value ? "(true)" : "(false)";
-            if (a.view(t).op == Op.variable) return Evaluation(a,b,reals).scalar(t).value;
+            import qsym.scoreprobe : parameterPoint;
+            auto symbolic = parameterPoint(a,b,id);
+            if (symbolic.length) return symbolic;
             if (b.literalNumber(t,q) && q.im.zero) return "(" ~ q.re.toString ~ ")";
             return closedRealPoint(a,b,id,text_,value) ? value : null;
         }
@@ -395,6 +456,7 @@ private struct Writer {
         auto x = Evaluation(a,b,reals).term(id);
         if (!x.known) return x;
         if (x.isReal) x.proof = Evaluation(a,b,reals).convert(x,reals.read(points[number]));
+        else if (readLean(x.value).key != readLean(points[number]).key) return Evaluated.init;
         x.value = points[number];
         if (markers) x.proof = "(Known.dirac " ~ x.proof ~ ")";
         return x;
@@ -538,17 +600,22 @@ private Shown shownParts(ref Writer writer, Collected law) {
 /// A law that is read from the integral of an arbitrary test, which is a
 /// linear expression in the values of the test. With `flat` it is that of the
 /// outcomes of a law of laws.
-ObservedTerms* probeTerms(Arena a, FunctionResult result, BoundTerm probe, Collected law, bool checked,
+/// Where the test cannot leave an integral, the values are read from the
+/// expression over them that takes its place, and `@coefficients@` is the
+/// certified reduction of that.
+ObservedTerms* probeTerms(Arena a, FunctionResult result, ObservationProbe* reduced, Collected law, bool checked,
                           bool normalize, bool flat) {
     import qsym.ir : Sort;
     auto b = result.bindings;
+    auto arguments = reduced.arguments;
+    auto probe = arguments.length ? reduced.coefficients.output : reduced.trace.output;
     auto writer = Writer(a,b,checked,law.leanType);
     writer.reals = new RealTerms;
     auto r = writer.reals;
     enum ns = "Distribution.Reported.";
     try {
         auto lambda = b.node(probe);
-        enforce(lambda.op == BoundOp.lambda,"a probe");
+        enforce(lambda.op == BoundOp.lambda && !reduced.polynomial.length,"a linear probe");
         // Every point of the probe has a number before the lists are written.
         auto shown = shownParts(writer,law);
         bool empty = law.mass == "0", unit = normalize && !empty;
@@ -564,7 +631,7 @@ ObservedTerms* probeTerms(Arena a, FunctionResult result, BoundTerm probe, Colle
                 // The test is integrated against a returned law.
                 auto m = b.node(b.at(id));
                 if (m.op == BoundOp.distributionZero)
-                    return Evaluated(RealForm("0",".zero",true),"(Known.test_score_zero f " ~ writer.emptyMarker ~ ")");
+                    return Evaluated(RealForm.numeral("0",".zero",Rational(0)),"(Known.test_score_zero f " ~ writer.emptyMarker ~ ")");
                 if (m.op != BoundOp.distributionDirac) return Evaluated.init;
                 auto x = writer.tested(m.a,i);
                 if (!x.known) return x;
@@ -577,7 +644,38 @@ ObservedTerms* probeTerms(Arena a, FunctionResult result, BoundTerm probe, Colle
             return Evaluated(RealForm("(f " ~ point ~ ")","(.atom " ~ writer.testAtom ~ (i == size_t.max ? "f" : text(i)) ~ "@)"),
                              "(Known.test f " ~ x.proof ~ ")");
         }
-        auto value = body(&applied);
+        // The value of one of the numbers, which are the outermost variables.
+        Evaluated number(uint index) {
+            auto shown = arguments[$-1-index];
+            auto proof = "(rfl : some (" ~ shown ~ " : ℝ) = some (" ~ shown ~ "))";
+            if (shown == "0") return Evaluated(RealForm.numeral("0",".zero",Rational(0)),proof);
+            enum test_ = "f ", marker = "(.dirac ";
+            auto point = shown[test_.length .. $];
+            if (point == ".zero") return Evaluated(RealForm("(" ~ shown ~ ")","(.atom " ~ writer.testAtom ~ "f@)"),proof);
+            if (point.startsWith(marker)) point = point[marker.length .. $-1];
+            return Evaluated(RealForm("(" ~ shown ~ ")",text("(.atom ",writer.testAtom,writer.place(point),"@)")),proof);
+        }
+        Evaluated value;
+        string proof;
+        if (arguments.length) {
+            auto inner = probe;
+            foreach (_; arguments) inner = b.at(b.node(inner).a);
+            auto evaluation = Evaluation(a,b,r);
+            evaluation.variable = &number;
+            value = evaluation.term(inner.id);
+            enforce(value.known && value.isReal,"a value of the probe");
+            // The expression is a function of the numbers, one after the other.
+            string applied_ = "c", bound = "rfl";
+            foreach (i, x; arguments) {
+                applied_ = "(" ~ applied_ ~ ".bind fun g => g (" ~ x ~ "))";
+                if (i) bound = "(Known.bound " ~ bound ~ " rfl)";
+            }
+            proof = "(Known.replayed (fun (c : Option (" ~ b.leanType(b.type(probe)) ~ " : Binding.Ty).denote) => " ~ applied_ ~
+                ") @coefficients@ (Known.bound rfl " ~ reduced.replay ~ ") rfl (Known.bound " ~ bound ~ " " ~ value.proof ~ "))";
+        } else {
+            value = body(&applied);
+            proof = "(Known.bound rfl " ~ value.proof ~ ")";
+        }
         shown.law = !normalize || !empty ? (checked ? writer.markedLaw(r.read(law.error)) : writer.shown) : ".zero";
         auto rows = writer.rows;
         auto terms = new ObservedTerms;
@@ -585,9 +683,9 @@ ObservedTerms* probeTerms(Arena a, FunctionResult result, BoundTerm probe, Colle
         auto name = flat ? (unit ? "flat_normalized" : realChart ? "flat_total_real" : "flat_total") : unit ? "probe_normalized" : "probe_total";
         auto common = r.list ~ " " ~ rows ~ " ";
         terms.law = "(" ~ ns ~ name ~ " " ~ common ~ writer.numbered(value.real_.term) ~ " " ~ shown.law ~ " @probe@ " ~
-            (unit ? shown.mass.term ~ " " ~ r.positive(shown.mass) ~ " " : "") ~ "(fun f => (Known.bound rfl " ~ value.proof ~ ")) rfl)";
+            (unit ? shown.mass.term ~ " " ~ r.positive(shown.mass) ~ " " : "") ~ "(fun f => " ~ proof ~ ") rfl)";
         terms.failure = failureTerm(r,common,shown,normalize,empty);
-        if (!law.mean.length) return terms;
+        if (!law.mean.length || checked && arguments.length) return terms;
         if (!checked) {
             terms.mean = writer.means(law,outcomeType(result,checked),(score,values,v) => meanFromLaw(common,shown,score,values,v,normalize));
             return terms;
@@ -598,8 +696,8 @@ ObservedTerms* probeTerms(Arena a, FunctionResult result, BoundTerm probe, Colle
             size_t i;
             auto x = writer.tested(id,i);
             if (!x.known) return x;
-            return i == size_t.max ? Evaluated(RealForm("0",".zero",true),"(Known.test_mass_zero " ~ x.proof ~ ")") :
-                Evaluated(RealForm("1",".one",true,Rational(1),true),"(Known.test_mass " ~ x.proof ~ ")");
+            return i == size_t.max ? Evaluated(RealForm.numeral("0",".zero",Rational(0)),"(Known.test_mass_zero " ~ x.proof ~ ")") :
+                Evaluated(RealForm.numeral("1",".one",Rational(1)),"(Known.test_mass " ~ x.proof ~ ")");
         }
         auto mass = body(&masses);
         terms.mean = writer.means(law,outcomeType(result,checked),(score,values,v) {
@@ -608,7 +706,7 @@ ObservedTerms* probeTerms(Arena a, FunctionResult result, BoundTerm probe, Colle
                 size_t i;
                 auto x = writer.tested(id,i);
                 if (!x.known) return x;
-                if (i == size_t.max) return Evaluated(RealForm("0",".zero",true),"(Known.test_score_zero " ~ score ~ " " ~ x.proof ~ ")");
+                if (i == size_t.max) return Evaluated(RealForm.numeral("0",".zero",Rational(0)),"(Known.test_score_zero " ~ score ~ " " ~ x.proof ~ ")");
                 return Evaluated(RealForm("(" ~ score ~ " " ~ grouped(x.value) ~ ")",known[i]),"(Known.test_score " ~ score ~ " " ~ x.proof ~ ")");
             }
             auto moment = body(&scores);

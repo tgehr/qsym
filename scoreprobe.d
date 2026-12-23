@@ -14,6 +14,7 @@ import qsym.product : ProductPrinter;
 package struct ObservationProbe {
     BindingResult trace, coefficients;
     string[] arguments;
+    string replay; // the probe at a total test `f` is an expression over the arguments
     bool flatInput;
     ScoreDensity* continuous;
     CheckedChoice* choice;
@@ -23,7 +24,7 @@ package struct ObservationProbe {
 /// Polynomials over scalar parameters are defined at every assignment.
 /// A bound variable (including an integration coordinate) is not a scalar
 /// parameter. Reject it and partial operations before abstracting the score.
-private string parameterPoint(Arena a, Bindings b, uint id) {
+package string parameterPoint(Arena a, Bindings b, uint id) {
     import qsym.ir : Builtin, Number, Op, Term;
     import std.conv : text;
     auto point = b.node(b.at(id));
@@ -357,6 +358,8 @@ private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe*
         sort!((x,y) => cmp(coordinates[x.dirac.id].retro,coordinates[y.dirac.id].retro) < 0)(atoms);
         return atoms.length != 0;
     }
+    probe.replay = Replay(a,b,markers,flat,applications,erased,probe.arguments).same(body);
+    if (!probe.replay.length) return false;
     foreach (_; 0 .. count) term = b.lambda(term);
     probe.coefficients = b.normalize(term,4096,true);
     if (probe.coefficients.exhausted) return false;
@@ -378,6 +381,161 @@ private bool collectSupport(Arena a, Bindings b, bool markers, ObservationProbe*
     // not affect the order of the displayed outcomes.
     sort!((x,y) => cmp(coordinates[x.dirac.id],coordinates[y.dirac.id]) < 0)(atoms);
     return true;
+}
+
+/// Proofs, with the lemmas of `Known` and `Distribution.ScoreValue`, that a probe at
+/// a total test `f` has the value of the expression with the numbers
+/// `arguments` in place of the applications of the test. There the domain
+/// tests of these applications are gone, and so are parts that vanish.
+private struct Replay {
+    Arena a;
+    Bindings b;
+    bool markers, flat;
+    uint[uint] applications;
+    bool[uint] erased;
+    string[] arguments;
+    private string[] names; // of the local variables, the innermost last
+
+    private static string lemma(string name, const(string)[] proofs...) {
+        string t = "(" ~ name;
+        foreach (p; proofs) {
+            if (!p.length) return null;
+            t ~= " " ~ p;
+        }
+        return t ~ ")";
+    }
+    private string within(scope string delegate(string) @safe body) {
+        import std.conv : text;
+        names ~= text("x",names.length);
+        scope(exit) names.length--;
+        return body(names[$-1]);
+    }
+
+    /// The proof for a part of the probe, `rfl` where nothing changes.
+    string same(uint id) {
+        auto n = b.node(b.at(id));
+        if (id in erased) return lemma("Eq.trans",zero(id),"(congrArg some Int.cast_zero.symm)");
+        switch (n.op) {
+            case BoundOp.guard: return lemma("Known.guarded",domain(n.a),same(n.b));
+            case BoundOp.apply:
+                auto known = argument(id);
+                if (!known.length) return null;
+                if (!flat) return lemma("Known.test","f",known);
+                return arguments[applications[id]] == "0" ? lemma("Known.outcome_empty","f",known) : lemma("Known.outcome","f",known);
+            case BoundOp.scalar, BoundOp.variable, BoundOp.distributionLebesgue: return "rfl";
+            case BoundOp.lambda:
+                auto p = within((x) { auto p = same(n.a); return p.length && p != "rfl" ? "(fun " ~ x ~ " => " ~ p ~ ")" : p; });
+                return p == "rfl" ? p : lemma("congrArg","some",lemma("funext",p));
+            default: break;
+        }
+        auto x = same(n.a), y = n.b == uint.max ? "rfl" : same(n.b);
+        if (!x.length || !y.length || n.c != uint.max) return null;
+        if (x == "rfl" && y == "rfl") return x;
+        return n.b == uint.max ? lemma("congrArg",b.valueOperation(n),x) : lemma("congrArg₂",b.valueOperation(n),x,y);
+    }
+
+    // The value of the point that the test is applied to, as it is shown.
+    private string argument(uint id) { return point(b.node(b.at(id)).b,arguments[applications[id]]); }
+    private string point(uint id, string shown) {
+        import qsym.evaluation : Evaluation;
+        import qsym.realterm : RealTerms;
+        import std.algorithm.searching : startsWith;
+        auto n = b.node(b.at(id));
+        if (markers && n.op == BoundOp.distributionZero)
+            return "(rfl : (Distribution.zeroValue : " ~ type(id) ~ ") = some .zero)";
+        if (markers) id = n.a;
+        auto reals = new RealTerms;
+        auto x = Evaluation(a,b,reals).term(id);
+        if (!x.known) return null;
+        if (x.isReal && shown.length) {
+            // Of `f (point)` or `f (.dirac (point))`.
+            shown = shown["f ".length .. $];
+            enum marker = "(.dirac ";
+            if (shown.startsWith(marker)) shown = shown[marker.length .. $-1];
+            x.proof = Evaluation(a,b,reals).convert(x,reals.read(shown));
+        }
+        return markers ? lemma("Known.dirac",x.proof) : x.proof;
+    }
+    private string type(uint id) { return "Option (" ~ b.leanType(b.type(b.at(id))) ~ " : Binding.Ty).denote"; }
+
+    // A domain test of closed points.
+    private string domain(uint id) {
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.primitive) return lemma("Known.both",domain(n.a),domain(n.b));
+        auto known = point(n.b,null);
+        if (!flat) return lemma("Known.member","f",known);
+        return b.node(b.at(n.b)).op == BoundOp.distributionZero ? lemma("Known.member_empty","f",known) : lemma("Known.member_flat","f",known);
+    }
+
+    // That a part is zero for all values of the local variables, and nothing
+    // where that is not seen.
+    private string zero(uint id) {
+        import qsym.ir : Number, Op;
+        enum ns = "Distribution.ScoreValue.";
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.scalar) {
+            import qsym.statisticsproof : StatisticsProofs;
+            import qsym.functional : FunctionResult;
+            Number q;
+            if (!b.literalNumber(a.at(n.data),q) || !q.zero) return null;
+            FunctionResult view;
+            view.bindings = b;
+            return StatisticsProofs(a,view).scalarAs(a.at(n.data),"0");
+        }
+        if (n.op == BoundOp.distributionMass) {
+            auto weight = b.node(b.at(n.a));
+            auto fn = weight.op == BoundOp.distributionWeight ? b.node(b.at(weight.a)) : weight;
+            if (fn.op != BoundOp.lambda || b.node(b.at(weight.b)).op != BoundOp.distributionLebesgue) return null;
+            return lemma(ns ~ "mass_zero",within((x) { auto p = zero(fn.a); return p.length ? "(fun " ~ x ~ " => " ~ p ~ ")" : p; }));
+        }
+        if (n.op != BoundOp.primitive) return null;
+        switch (a.view(a.at(n.data)).op) {
+            case Op.mul:
+                auto x = zero(n.a);
+                return x.length ? lemma(ns ~ "zero_mul",x,defined(n.b)) : lemma(ns ~ "mul_zero",defined(n.a),zero(n.b));
+            case Op.add: return lemma(ns ~ "add_zero",zero(n.a),zero(n.b));
+            case Op.mask: return lemma(ns ~ "mask_zero",defined(n.a),zero(n.b));
+            default: return null;
+        }
+    }
+    private string defined(uint id) {
+        import qsym.evaluation : Evaluation;
+        import qsym.realterm : RealTerms;
+        import qsym.ir : Op;
+        enum ns = "Distribution.ScoreValue.";
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+            case BoundOp.scalar, BoundOp.unit, BoundOp.vectorNil:
+                return lemma(ns ~ "known",Evaluation(a,b,new RealTerms).term(id).proof);
+            case BoundOp.variable:
+                if (n.data >= names.length) return null;
+                auto name = names[$-1-n.data];
+                return lemma(ns ~ "known","(rfl : some " ~ name ~ " = some " ~ name ~ ")");
+            case BoundOp.distributionZero: return ns ~ "empty_marker";
+            case BoundOp.distributionDirac: return lemma(ns ~ "marked",defined(n.a));
+            case BoundOp.pair: return lemma(ns ~ "joined",defined(n.a),defined(n.b));
+            case BoundOp.vectorCons: return lemma(ns ~ "extended",defined(n.a),defined(n.b));
+            case BoundOp.apply:
+                auto arg = b.node(b.at(n.b));
+                if (!flat) return lemma(ns ~ "tested","f",defined(n.b));
+                return arg.op == BoundOp.distributionZero ? lemma(ns ~ "tested_empty","f") :
+                    arg.op == BoundOp.distributionDirac ? lemma(ns ~ "tested_flat","f",defined(arg.a)) : null;
+            case BoundOp.primitive:
+                string rule;
+                switch (a.view(a.at(n.data)).op) {
+                    case Op.mul: rule = "multiplied"; break;
+                    case Op.add: rule = "added"; break;
+                    case Op.mask: rule = "mask_defined"; break;
+                    case Op.and_: rule = "and_defined"; break;
+                    case Op.or_: rule = "or_defined"; break;
+                    case Op.lt: rule = "lt_defined"; break;
+                    case Op.le: rule = "le_defined"; break;
+                    default: return null;
+                }
+                return lemma(ns ~ rule,defined(n.a),defined(n.b));
+            default: return lemma(ns ~ "known",zero(id));
+        }
+    }
 }
 
 /// Observe the score at the current integration coordinate and at an

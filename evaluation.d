@@ -28,6 +28,8 @@ struct Evaluation {
     RealTerms* reals;
     /// The value of the variable of a probe at a point, given by its node.
     Evaluated delegate(uint) @safe test;
+    /// The value of a bound variable, given by its index.
+    Evaluated delegate(uint) @safe variable;
     uint budget = 4096;
 
     Evaluated scalar(Term t) {
@@ -151,6 +153,7 @@ struct Evaluation {
         auto n = b.node(b.at(id));
         switch (n.op) {
             case BoundOp.scalar: return scalar(a.at(n.data));
+            case BoundOp.variable: return variable !is null ? variable(n.data) : Evaluated.init;
             case BoundOp.unit: return Evaluated("()","(rfl : (some () : Option Unit) = some ())");
             case BoundOp.vectorNil: return Evaluated("![]","Known.nil");
             case BoundOp.pair, BoundOp.vectorCons:

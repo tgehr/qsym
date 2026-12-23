@@ -1,10 +1,11 @@
 import QSym.AlgebraCertificate
 import QSym.AxiomCheck
 
-/-! Real expressions as data. A numeral, a sum, a product, a quotient by a
-number or a power is read as it is written; anything else is an atom, one of
-a list of reals. Two expressions with the same polynomial in the atoms are
-equal, and one computation on the coefficients decides that. -/
+/-! Real expressions as data. A numeral, a sum, a product or a power is read
+as it is written, and so is a quotient by a product of numbers and atoms.
+Anything else is an atom, one of a list of reals. Two expressions with the
+same polynomial in the atoms and their inverses are equal, and one
+computation on the coefficients decides that. -/
 noncomputable section
 namespace QSym.RealTerm
 open AlgebraCertificate (Monomial multiplyPowers compareMonomial)
@@ -81,11 +82,18 @@ def number : Poly → Option ℚ
   | [([], c)] => some c
   | _ => none
 
-/-- The inverse of a number that is not zero. -/
-def reciprocal (p : Poly) : Option Poly :=
-  match number p with
-  | none => none
-  | some c => if c = 0 then none else some (constant c⁻¹)
+/-- An atom has an even variable, and its inverse the odd one behind it. -/
+def flip (x : ℕ) : ℕ := if x % 2 = 0 then x + 1 else x - 1
+
+def invert : Monomial → Monomial
+  | [] => []
+  | (x, k) :: m => AlgebraCertificate.insertPower (flip x, k) (invert m)
+
+/-- The inverse of a number or of a product of atoms with a coefficient. -/
+def reciprocal : Poly → Option Poly
+  | [] => some []
+  | [(m, c)] => some [(invert m, c⁻¹)]
+  | _ => none
 
 def Term.poly : Term → Option Poly
   | zero => some []
@@ -93,7 +101,7 @@ def Term.poly : Term → Option Poly
   | nat n => some (constant n)
   | int z => some (constant z)
   | rat q => some (constant q)
-  | atom i => some [([(i, 1)], 1)]
+  | atom i => some [([(2 * i, 1)], 1)]
   | neg a => a.poly.map (scaled [] (-1))
   | inv a => a.poly.bind reciprocal
   | add a b => a.poly.bind fun p => b.poly.map (RealTerm.add p)
@@ -172,25 +180,39 @@ theorem number_value (v : ℕ → ℝ) {p : Poly} {c : ℚ} (h : number p = some
   | [], h => cases h; simp [value]
   | [([], d)], h => cases h; simp [value, monomialValue]
 
-theorem reciprocal_value (v : ℕ → ℝ) {p q : Poly} (h : reciprocal p = some q) : value v q = (value v p)⁻¹ := by
-  unfold reciprocal at h
-  cases hp : number p with
-  | none => simp [hp] at h
-  | some c =>
-    simp only [hp] at h
-    split_ifs at h with hc
-    cases h
-    rw [constant_value, number_value v hp, Rat.cast_inv]
+/-- The value of a variable. -/
+def variableAt (xs : List ℝ) (x : ℕ) : ℝ := if x % 2 = 0 then atomAt xs (x / 2) else (atomAt xs (x / 2))⁻¹
+
+theorem flip_value (xs : List ℝ) (x : ℕ) : variableAt xs (flip x) = (variableAt xs x)⁻¹ := by
+  unfold flip variableAt
+  by_cases h : x % 2 = 0
+  · rw [if_pos h, if_pos h, if_neg (by omega), show (x + 1) / 2 = x / 2 by omega]
+  · rw [if_neg h, if_neg h, if_pos (by omega), show (x - 1) / 2 = x / 2 by omega, inv_inv]
+
+theorem invert_value (xs : List ℝ) (m : Monomial) :
+    monomialValue (variableAt xs) (invert m) = (monomialValue (variableAt xs) m)⁻¹ := by
+  induction m with
+  | nil => simp [invert, monomialValue]
+  | cons x m ih => simp only [invert, insertPower_value, monomialValue, flip_value, ih, mul_inv, inv_pow]
+
+theorem reciprocal_value (xs : List ℝ) {p q : Poly} (h : reciprocal p = some q) :
+    value (variableAt xs) q = (value (variableAt xs) p)⁻¹ := by
+  match p, h with
+  | [], h => cases h; simp [value]
+  | [(m, c)], h => cases h; simp [value, invert_value, mul_inv, mul_comm]
 
 theorem poly_value (xs : List ℝ) (t : Term) {p : Poly} (h : t.poly = some p) :
-    t.denote xs = value (atomAt xs) p := by
+    t.denote xs = value (variableAt xs) p := by
   induction t generalizing p with
   | zero => cases h; rfl
   | one => cases h; rw [constant_value]; simp [Term.denote]
   | nat n => cases h; rw [constant_value]; simp [Term.denote]
   | int z => cases h; rw [constant_value]; simp [Term.denote]
   | rat q => cases h; rw [constant_value]; simp [Term.denote]
-  | atom i => cases h; simp [Term.denote, value, monomialValue]
+  | atom i =>
+    cases h
+    have e : variableAt xs (2 * i) = atomAt xs i := by simp [variableAt]
+    simp [Term.denote, value, monomialValue, e]
   | neg a iha =>
     obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.1 h
     rw [Term.denote, iha hp, scaled_value]; simp [monomialValue]

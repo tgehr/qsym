@@ -475,3 +475,5 @@ import QSym.ReportedStatistics
 import QSym.ReportedProbes
 import QSym.ReportedMixtures
 import QSym.NullRows
+import QSym.RadicalTerm
+import QSym.ScoreValue

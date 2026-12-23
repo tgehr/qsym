@@ -226,8 +226,9 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
 /// Construct a term witnessing agreement on all total tests with the finite
 /// remainder. Every scalar subexpression has a domain witness. Binders may
 /// introduce new variables, but a singleton's offset is independent of the
-/// continuous coordinate it restricts.
-package string nullPruning(Arena a, FunctionResult result) {
+/// continuous coordinate it restricts. With markers the tests of the values
+/// behind them agree as well, and these see the successful projection.
+package string nullPruning(Arena a, FunctionResult result, bool checked) {
     import qsym.evaluation : Evaluation;
     import qsym.ir : builtinInfo;
     import qsym.realterm : RealTerms;
@@ -262,6 +263,8 @@ package string nullPruning(Arena a, FunctionResult result) {
                 enforce(e.known,"unsupported literal");
                 return e.proof;
             case BoundOp.distributionDirac: return "(Known.dirac " ~ value(n.a) ~ ")";
+            case BoundOp.distributionZero:
+                return "(rfl : (Distribution.zeroValue : Option (" ~ b.leanType(b.type(b.at(id))) ~ " : Binding.Ty).denote) = some .zero)";
             case BoundOp.pair, BoundOp.vectorCons:
                 return "(Known." ~ (n.op == BoundOp.pair ? "pair " : "cons ") ~ value(n.a) ~ " " ~ value(n.b) ~ ")";
             case BoundOp.primitive:
@@ -319,8 +322,13 @@ package string nullPruning(Arena a, FunctionResult result) {
         auto n = b.node(b.at(id));
         switch (n.op) {
             case BoundOp.distributionZero: return ns ~ "empty";
-            case BoundOp.distributionDirac:
-                return "(" ~ ns ~ "point (fun " ~ x ~ " => " ~ known(n.a) ~ "))";
+            case BoundOp.distributionDirac: {
+                if (!checked) return "(" ~ ns ~ "point (fun " ~ x ~ " => " ~ known(n.a) ~ "))";
+                auto marker = b.node(b.at(n.a));
+                if (marker.op == BoundOp.distributionZero) return ns ~ "failure";
+                enforce(marker.op == BoundOp.distributionDirac,"expected a marker");
+                return "(" ~ ns ~ "success (fun " ~ x ~ " => " ~ known(marker.a) ~ "))";
+            }
             case BoundOp.distributionAdd:
                 return "(" ~ ns ~ "plus " ~ rows(n.a,x) ~ " " ~ rows(n.b,x) ~ ")";
             case BoundOp.distributionScale: {
@@ -342,6 +350,14 @@ package string nullPruning(Arena a, FunctionResult result) {
                 auto i = push();
                 scope(exit) pop();
                 return "(" ~ ns ~ "range " ~ length ~ " (fun " ~ i ~ " => " ~ rows(b.node(b.at(n.b)).a,x) ~ "))";
+            case BoundOp.distributionSum: {
+                // The integers between two bounds, which are literals.
+                auto row = b.node(b.at(b.node(b.at(n.a)).a)), limits = b.node(b.at(row.a));
+                auto lower = value(b.node(b.at(limits.a)).a), upper = value(b.node(b.at(limits.b)).b);
+                auto i = push();
+                scope(exit) pop();
+                return "(" ~ ns ~ "grid (fun _ => " ~ lower ~ ") (fun _ => " ~ upper ~ ") (fun " ~ i ~ " => " ~ rows(row.b,x) ~ "))";
+            }
             default: return "(" ~ ns ~ "nested (fun " ~ x ~ " => " ~ remove(id) ~ "))";
         }
     }
@@ -364,7 +380,7 @@ package string nullPruning(Arena a, FunctionResult result) {
         auto n = b.node(b.at(id));
         switch (n.op) {
             case BoundOp.distributionDirac: return "(" ~ ns ~ "keep " ~ known(id) ~ ")";
-            case BoundOp.distributionZero: return "(" ~ ns ~ "drop ⟨Distribution.zeroValue, fun _ => rfl⟩)";
+            case BoundOp.distributionZero: return "(" ~ ns ~ "drop " ~ ns ~ "nothing)";
             case BoundOp.distributionScale: return "(" ~ ns ~ "times " ~ known(n.a) ~ " " ~ tree(n.b) ~ ")";
             case BoundOp.distributionAdd: return "(" ~ ns ~ "sum " ~ tree(n.a) ~ " " ~ tree(n.b) ~ ")";
             default: return "(" ~ ns ~ "drop " ~ remove(id) ~ ")";

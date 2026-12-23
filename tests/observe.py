@@ -460,7 +460,7 @@ with tempfile.TemporaryDirectory() as directory:
     mixture = (f"bindD({unit},λ(x:ℝ).if 0≤x∧x≤1 then "
                "addD(scaleD(x^2,δ((3:ℕ))),scaleD(1-x^2,δ((2:ℕ)))) else δ((7:ℕ)))")
     assert observe("--lean", proof, mixture) == "2/3·δ(2)[x]+1/3·δ(3)[x]"
-    assert "scoreValues" in proof.read_text(encoding="utf-8")
+    assert "Known.replayed" in proof.read_text(encoding="utf-8")
     assert observe("--expectation", mixture) == "7/3"
     marked_mix = (f"bindD({unit},λ(x:ℝ).if 0≤x∧x≤1 then "
                   "addD(scaleD(x^2,δ(δ((3:ℝ)))),scaleD(1-x^2,δ(zeroD(ℝ)))) else δ(δ((7:ℝ))))")
@@ -547,5 +547,5 @@ with tempfile.TemporaryDirectory() as directory:
 
 # Every certificate shall be a term. Those of the continuous and the counting
 # families are not yet.
-assert len(tactics) <= 22, tactics
+assert len(tactics) <= 16, tactics
 print("Terminal observation checks passed.")

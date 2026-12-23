@@ -110,10 +110,12 @@ struct ProjectedObservation {
 /// finite law is evaluated once, and every observation is a computation on
 /// its data. Elsewhere `probe` is the reduction that the terms refer to.
 private string lawTheorems(ref Report report, string args, ref SourceEmbedding input, bool checked,
-                           bool unnormalized, bool expectation, bool failureQuery, string probe = null) {
+                           bool unnormalized, bool expectation, bool failureQuery, string probe = null, string coefficients = null) {
     import std.string : replace;
     auto law = report.law, finite = report.finite;
     bool evaluated = finite !is null, empty = !unnormalized && law.mass == "0";
+    // The probe of a law of laws reads the input of the reduction.
+    bool ofInput = report.probe !is null && report.probe.flatInput;
     auto carrier = checked ? "(Distribution.D " ~ law.leanType ~ ")" : law.leanType;
     auto displayed = report.support !is null && report.support.evidence !is null ? "(displayed γ ξ ρ)" :
         report.symbolicLaw ? "(displayed ξ)" : "displayed";
@@ -121,12 +123,13 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
     string theorem(string name, string delegate(string) @safe claim, string embedding, string proof, string rest = "") {
         import std.algorithm.searching : canFind;
         enforce(proof.length,"no proof of an observation: " ~ name);
-        proof = proof.replace("@probe@",probe);
+        proof = proof.replace("@probe@",probe).replace("@coefficients@",coefficients);
         auto ofRun = name != "reported" && proof.canFind(ObservedTerms.reported);
         auto known = "Known.transport (P := fun (d : Option (Distribution.D " ~ carrier ~ ")) => " ~ claim("d") ~ ")\n      ";
         bool exactValue = evaluated && !finite.tested;
         auto term = ofRun ? proof : input.probes ? embedding ~ " (" ~ (exactValue ? known ~ "(evaluated γ ξ ρ) " : "") ~ proof ~ ")" :
-            known ~ (exactValue ? "((sourceSound γ ξ ρ).trans (evaluated γ ξ ρ))" : "(sourceSound γ ξ ρ)") ~ "\n      " ~ proof;
+            known ~ (exactValue ? "((sourceSound γ ξ ρ).trans (evaluated γ ξ ρ))" : ofInput ? "(translation γ ξ ρ)" : "(sourceSound γ ξ ρ)") ~
+                "\n      " ~ proof;
         return "\ntheorem " ~ name ~ args ~ " :\n    " ~ claim(input.run) ~
             (rest.length ? rest ~ " :=\n  ⟨" ~ term ~ ", rfl, rfl⟩" : " :=\n  " ~ term) ~
             "\n#qsym_check_axioms " ~ name ~ "\n";
@@ -163,7 +166,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                               Report report, bool expectation, SourceEmbedding input = SourceEmbedding.init,
                               bool checked = false, bool unnormalized = false, bool failureQuery = false, ProjectedObservation* directQuery = null,
                               bool cumulative = false) {
-    enforce(!expectation || report.composition !is null || report.rowLength.length || report.meanTactic.length || (report.readings !is null || report.relation == "CheckedChoice") && report.law.mean.length,"no certified conditional mean available");
+    enforce(!expectation || report.composition !is null || report.rowLength.length || report.provesMean || (report.readings !is null || report.relation == "CheckedChoice") && report.law.mean.length,"no certified conditional mean available");
     auto certificate=syntax.exportCertificate(arena,result);
     auto endpoint=readableLean(arena,result);
 
@@ -470,7 +473,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         if (rawPoint) proof = "(Distribution.Normalized.recover " ~ proof ~ " " ~ replay("Retained",*report.support.evidence) ~ ")";
         report.terms = new ObservedTerms(proof);
     }
-    string linear, densityMass, checkedMean, probeSound, scoredLaw;
+    string linear, densityMass, checkedMean, probeSound, coefficientSound, scoredLaw;
     foreach (i,mass; report.factorMass) {
         auto proof = replay(text("FactorMass",i),mass);
         linear ~= text("  have m",i," : Distribution.massValue ((Factor",i,
@@ -567,23 +570,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                 "      ((Probe.answer γ).evalDirect ξ ρ).bind (fun g => g (fun x => some (f x))) =\n" ~
                 "      some (Distribution.Bernstein.value " ~ probe.polynomial ~ ") := by\n" ~
                 "    qsym_bernstein Probe.answer\n";
-        } else if (probe.arguments.length) {
-            auto scoresView = result;
-            scoresView.reduction.output = probe.coefficients.input;
-            code ~= "namespace QSym.ScoreBody\n" ~ readableLean(arena,scoresView).definition ~ "end QSym.ScoreBody\n";
-            auto carrier = checked ? "Distribution.D " ~ law.leanType : law.leanType;
-            auto score = probe.flatInput ? "fun d => Distribution.integrate d (fun x => some (f x))" :
-                                           "fun x => some (f x)";
-            auto scores = "((Coefficients.answer γ).evalDirect ξ ρ)";
-            foreach (arg; probe.arguments)
-                scores = "(" ~ scores ~ ".bind (fun g => g (" ~ arg ~ ")))";
-            linear ~= "  have coefficients : (ScoreBody.answer γ).evalDirect ξ ρ = (Coefficients.answer γ).evalDirect ξ ρ := " ~
-                replay("Coefficients",probe.coefficients) ~ "\n" ~
-                "  have scoreValues (f : " ~ carrier ~ " → ℝ) :\n" ~
-                "      ((Probe.answer γ).evalDirect ξ ρ).bind (fun g => g (" ~ score ~ ")) =\n" ~
-                "      " ~ scores ~ " := by\n    rw [← coefficients]\n" ~
-                "    qsym_score_values Probe.answer ScoreBody.answer\n";
-        } else linear ~= "  qsym_probe_casts probeProof Probe.answer\n";
+        } else if (probe.arguments.length) coefficientSound = replay("Coefficients",probe.coefficients);
     }
     string eventResult;
     if (event) {
@@ -841,7 +828,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     } else if (report.finite !is null) {
         code ~= lawTheorems(report,args,input,checked,unnormalized,expectation,failureQuery);
     } else if (report.terms !is null) {
-        code ~= lawTheorems(report,args,input,checked,unnormalized,expectation,failureQuery,probeSound);
+        code ~= lawTheorems(report,args,input,checked,unnormalized,expectation,failureQuery,probeSound,coefficientSound);
     } else if(law.literal.length && report.relation != "ZeroEvidence" && !massProjection) {
         enforce(report.tactic.length,"no proof of an observation");
         bool emptyResult = !unnormalized && law.mass=="0";

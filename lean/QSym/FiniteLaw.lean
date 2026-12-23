@@ -189,7 +189,7 @@ def valueAt : List Term → ℕ → Term
   | v :: _, 0 => v
   | _ :: vs, i+1 => valueAt vs i
 
-private theorem score_at (score : α → ℝ) (xs : List ℝ) : ∀ (ps : List α) (vs : List Term),
+theorem score_at (score : α → ℝ) (xs : List ℝ) : ∀ (ps : List α) (vs : List Term),
     ps.map score = vs.map (Term.denote xs) → ∀ i, i < ps.length →
     integrate (pointAt ps i) (fun x => some (score x)) = some ((valueAt vs i).denote xs)
   | [], _, _, _, h => by simp at h

@@ -9,6 +9,95 @@ import std.string : strip;
 
 @safe:
 
+/// A polynomial with rational coefficients, in the normal form of
+/// `RealTerm.Poly`: an atom has an even variable, and its inverse the odd one
+/// behind it. A product of the two is no number, as the atom may be zero.
+struct Polynomial {
+    static struct Power { size_t variable; uint exponent; }
+    static struct Part { Power[] monomial; Rational factor; }
+    Part[] parts; // in the order of their monomials, without zeros
+    bool known;   // unless it was too large
+
+    private enum limit = 4096;
+
+    static Polynomial number(Rational q) { return q.zero ? Polynomial(null,true) : Polynomial([Part(null,q)],true); }
+    static Polynomial variable(size_t v) { return Polynomial([Part([Power(v,1)],Rational(1))],true); }
+
+    private static int compare(const Power[] x, const Power[] y) {
+        foreach (i; 0 .. x.length < y.length ? x.length : y.length) {
+            if (x[i].variable != y[i].variable) return x[i].variable < y[i].variable ? -1 : 1;
+            if (x[i].exponent != y[i].exponent) return x[i].exponent < y[i].exponent ? -1 : 1;
+        }
+        return x.length < y.length ? -1 : x.length > y.length;
+    }
+    private static Power[] product(Power[] x, Power[] y) {
+        Power[] z;
+        while (x.length && y.length) {
+            if (x[0].variable == y[0].variable) {
+                z ~= Power(x[0].variable,x[0].exponent+y[0].exponent);
+                x = x[1 .. $];
+                y = y[1 .. $];
+            } else if (x[0].variable < y[0].variable) { z ~= x[0]; x = x[1 .. $]; }
+            else { z ~= y[0]; y = y[1 .. $]; }
+        }
+        return z ~ x ~ y;
+    }
+
+    Polynomial plus(Polynomial other, Rational q = Rational(1)) {
+        if (!known || !other.known || parts.length + other.parts.length > limit) return Polynomial.init;
+        Part[] z;
+        size_t i, j;
+        while (i < parts.length || j < other.parts.length) {
+            auto c = i == parts.length ? 1 : j == other.parts.length ? -1 : compare(parts[i].monomial,other.parts[j].monomial);
+            if (c < 0) z ~= parts[i++];
+            else if (c > 0) z ~= Part(other.parts[j].monomial,q*other.parts[j++].factor);
+            else {
+                auto sum = parts[i].factor + q*other.parts[j++].factor;
+                if (!sum.zero) z ~= Part(parts[i].monomial,sum);
+                ++i;
+            }
+        }
+        return Polynomial(z,true);
+    }
+    Polynomial times(Polynomial other) {
+        if (!known || !other.known || parts.length*other.parts.length > limit) return Polynomial.init;
+        auto z = Polynomial(null,true);
+        foreach (x; parts) {
+            Part[] row;
+            foreach (y; other.parts) row ~= Part(product(x.monomial,y.monomial),x.factor*y.factor);
+            // A common factor keeps the order unless it changes a power.
+            import std.algorithm.sorting : isSorted, sort;
+            alias before = (p,q) => compare(p.monomial,q.monomial) < 0;
+            if (!row.isSorted!before) (() @trusted => row.sort!before)();
+            z = z.plus(Polynomial(row,true));
+        }
+        return z;
+    }
+    Polynomial scaled(Rational q) { return number(Rational(0)).plus(this,q); }
+    Polynomial power(uint n) {
+        auto z = number(Rational(1));
+        foreach (_; 0 .. n) { z = z.times(this); if (!z.known) break; }
+        return z;
+    }
+    /// The inverse of a single product.
+    Polynomial inverse() {
+        if (!known || parts.length != 1) return Polynomial.init;
+        Power[] m;
+        foreach (p; parts[0].monomial) m = product(m,[Power(p.variable^1,p.exponent)]);
+        return Polynomial([Part(m,parts[0].factor.inverse)],true);
+    }
+
+    bool zero() const { return known && !parts.length; }
+    string key() const {
+        string s;
+        foreach (p; parts) {
+            s ~= " " ~ p.factor.toString;
+            foreach (m; p.monomial) s ~= text("*",m.variable,"^",m.exponent);
+        }
+        return s;
+    }
+}
+
 /// A real expression of Lean, and the same as data of `RealTerm`. Over the
 /// atoms the data denote the expression as it is written, by definition.
 struct RealForm {
@@ -16,21 +105,14 @@ struct RealForm {
     bool number;    // with the value `value`
     Rational value;
     bool positive;  // by its form and the signs of the atoms
-    private const(Exponential)[] exponentials; // when a linear combination with rational coefficients
+    Polynomial poly;
 
-    private const(Exponential)[] scaled(Rational c) {
-        if (number) return [Exponential(Rational(0),c * value,".one",".zero")];
-        if (c.one) return exponentials;
-        auto result = exponentials.dup;
-        foreach (ref e; result) e.weight = c * e.weight;
-        return result;
+    static RealForm numeral(string expression, string term, Rational q) {
+        return RealForm(expression,term,true,q,q > Rational(0),Polynomial.number(q));
     }
-}
-
-// One summand w exp(x), or w itself (written with basis .one).
-private struct Exponential {
-    Rational exponent, weight;
-    string basis, argument;
+    /// A number that is not zero, or a product of such with atoms and their
+    /// inverses. The data can divide by these only.
+    bool monomial() const { return poly.known && poly.parts.length == 1; }
 }
 
 /// The numeral, quotient or negative that a rational number is shown as.
@@ -41,7 +123,7 @@ RealForm rationalForm(Rational q) {
     auto n = q.numerator;
     auto top = n < 0 ? "(.neg " ~ whole(to!string(-n)) ~ ")" : whole(to!string(n));
     auto term = q.integral ? top : "(.div " ~ top ~ " " ~ whole(to!string(q.denominator)) ~ ")";
-    return RealForm("(" ~ q.toString ~ ")",term,true,q,q > Rational(0));
+    return RealForm.numeral("(" ~ q.toString ~ ")",term,q);
 }
 
 /// An expression that can stand as an operand or as an argument.
@@ -61,7 +143,8 @@ string grouped(string expression) {
 struct RealTerms {
     static struct Atom {
         string expression, sign; // a proof that it is positive, or nothing
-        RealForm argument;       // of a function
+        string name;             // of a function, with its argument
+        RealForm argument;
     }
     Atom[] atoms;
     private size_t[string] indices;
@@ -116,7 +199,7 @@ struct RealTerms {
         if (closed.atoms.length || !x.number) return atom(t.key,t.text,null);
         auto sort = type == "ℕ" ? "nat" : type == "ℤ" ? "int" : "rat";
         enforce(sort != "rat" || type == "ℚ","no exact number: " ~ t.text);
-        return RealForm(t.text,"(." ~ sort ~ " (" ~ x.value.toString ~ "))",true,x.value,x.value > Rational(0));
+        return RealForm.numeral(t.text,"(." ~ sort ~ " (" ~ x.value.toString ~ "))",x.value);
     }
 
     private static bool known(string f) { return f == "Real.exp" || f == "Real.sqrt" || f == "Real.log"; }
@@ -124,20 +207,19 @@ struct RealTerms {
     /// An elementary function of an expression. An atom keeps the argument
     /// that it was met with first.
     RealForm apply_(string f, RealForm x, string expression = null) {
-        auto key = f ~ " " ~ (x.number ? x.value.toString : x.term);
+        auto key = f ~ written(x);
         if (key !in indices) {
             string sign;
             if (f == "Real.exp") sign = "(Real.exp_pos _)";
             else if (f == "Real.sqrt" && x.positive) sign = "(Real.sqrt_pos.2 " ~ positive(x) ~ ")";
             atom(key,expression.length ? expression : "(" ~ f ~ " " ~ grouped(x.expression) ~ ")",sign);
+            atoms[$-1].name = f;
             atoms[$-1].argument = x;
         }
-        auto i = indices[key];
-        auto result = at(i);
-        if (f == "Real.exp" && x.number)
-            result.exponentials = [Exponential(x.value,Rational(1),result.term,atoms[i].argument.term)];
-        return result;
+        return at(indices[key]);
     }
+    // The same for equal polynomials, whatever their form.
+    private static string written(RealForm x) { return x.poly.known ? x.poly.key : " " ~ x.term; }
 
     RealForm atom(string key, string expression, string sign) {
         if (key !in indices) {
@@ -148,55 +230,56 @@ struct RealTerms {
     }
 
     /// The argument of an atom that is a function of one.
-    RealForm argument(RealForm atom) const {
+    RealForm argument(RealForm atom) {
         foreach (i, ref x; atoms) if (atom.term == text("(.atom ",i,")")) return x.argument;
         assert(0);
     }
 
     private RealForm at(size_t i) {
-        return RealForm(atoms[i].expression,text("(.atom ",i,")"),false,Rational.init,atoms[i].sign.length != 0);
+        return RealForm(atoms[i].expression,text("(.atom ",i,")"),false,Rational.init,atoms[i].sign.length != 0,Polynomial.variable(2*i));
     }
 
     static RealForm added(RealForm x, RealForm y) {
-        return combine("add"," + ",x,y,x.number && y.number ? x.value + y.value : Rational.init,x.positive && y.positive);
+        return combine("add"," + ",x,y,x.number && y.number ? x.value + y.value : Rational.init,x.positive && y.positive,x.poly.plus(y.poly));
     }
     static RealForm subtracted(RealForm x, RealForm y) {
-        return combine("sub"," - ",x,y,x.number && y.number ? x.value - y.value : Rational.init,false);
+        return combine("sub"," - ",x,y,x.number && y.number ? x.value - y.value : Rational.init,false,x.poly.plus(y.poly,Rational(-1)));
     }
     static RealForm multiplied(RealForm x, RealForm y) {
-        return combine("mul"," * ",x,y,x.number && y.number ? x.value * y.value : Rational.init,x.positive && y.positive);
+        return combine("mul"," * ",x,y,x.number && y.number ? x.value * y.value : Rational.init,x.positive && y.positive,x.poly.times(y.poly));
     }
-    static RealForm divided(RealForm x, RealForm y) {
+    RealForm divided(RealForm x, RealForm y) {
         enforce(!y.number || !y.value.zero,"division by zero");
-        return combine("div"," / ",x,y,x.number && y.number ? x.value / y.value : Rational.init,x.positive && y.positive);
+        auto z = combine("div"," / ",x,y,x.number && y.number ? x.value / y.value : Rational.init,x.positive && y.positive,x.poly.times(y.poly.inverse));
+        if (!y.monomial) {
+            // The data have a product with the atom for the inverse.
+            auto product = multiplied(x,inverted(y));
+            z.term = product.term;
+            z.poly = product.poly;
+        }
+        return z;
     }
-    private static RealForm combine(string name, string op, RealForm x, RealForm y, Rational q, bool positive) {
-        auto result = RealForm("(" ~ grouped(x.expression) ~ op ~ grouped(y.expression) ~ ")","(." ~ name ~ " " ~ x.term ~ " " ~ y.term ~ ")",
-                              x.number && y.number,q,positive);
-        if (result.number) return result;
-        if (name == "mul" && x.number) result.exponentials = y.scaled(x.value);
-        else if (name == "mul" && y.number) result.exponentials = x.scaled(y.value);
-        else if (name == "div" && y.number) result.exponentials = x.scaled(y.value.inverse);
-        else if ((name == "add" || name == "sub") && (x.number || x.exponentials.length) && (y.number || y.exponentials.length))
-            result.exponentials = x.scaled(Rational(1)) ~ y.scaled(Rational(name == "add" ? 1 : -1));
-        return result;
+    private static RealForm combine(string name, string op, RealForm x, RealForm y, Rational q, bool positive, Polynomial poly) {
+        return RealForm("(" ~ grouped(x.expression) ~ op ~ grouped(y.expression) ~ ")","(." ~ name ~ " " ~ x.term ~ " " ~ y.term ~ ")",
+                        x.number && y.number,q,positive,poly);
     }
     static RealForm negated(RealForm x) {
-        return RealForm("(-" ~ grouped(x.expression) ~ ")","(.neg " ~ x.term ~ ")",x.number,-x.value,false,x.number ? null : x.scaled(Rational(-1)));
+        return RealForm("(-" ~ grouped(x.expression) ~ ")","(.neg " ~ x.term ~ ")",x.number,-x.value,false,x.poly.scaled(Rational(-1)));
     }
     RealForm inverted(RealForm x) {
-        // Polynomial comparison can divide only by rational constants. Treat
-        // a shared nonnumeric inverse as one atom. Its evaluator still proves
-        // the operand nonzero before using Known.inv.
-        if (!x.number)
-            return atom("inv " ~ x.term,grouped(x.expression) ~ "⁻¹",x.positive ? "(inv_pos.mpr " ~ positive(x) ~ ")" : null);
-        enforce(!x.value.zero,"division by zero");
-        return RealForm(grouped(x.expression) ~ "⁻¹","(.inv " ~ x.term ~ ")",x.number,x.number ? x.value.inverse : Rational.init,x.positive);
+        enforce(!x.number || !x.value.zero,"division by zero");
+        auto inverse = grouped(x.expression) ~ "⁻¹";
+        // Polynomial comparison can divide only by numbers and products of
+        // atoms. Treat a shared inverse of another expression as one atom.
+        // Its evaluator still proves the operand nonzero before using
+        // Known.inv.
+        if (!x.monomial) return atom("inv" ~ written(x),inverse,x.positive ? "(inv_pos.mpr " ~ positive(x) ~ ")" : null);
+        return RealForm(inverse,"(.inv " ~ x.term ~ ")",x.number,x.number ? x.value.inverse : Rational.init,x.positive,x.poly.inverse);
     }
     static RealForm raised(RealForm x, uint n) {
         auto q = Rational(1);
         if (x.number) foreach (_; 0 .. n) q = q * x.value;
-        return RealForm(text("(",grouped(x.expression)," ^ ",n,")"),text("(.pow ",x.term," ",n,")"),x.number,q,x.positive,n == 1 ? x.exponentials : null);
+        return RealForm(text("(",grouped(x.expression)," ^ ",n,")"),text("(.pow ",x.term," ",n,")"),x.number,q,x.positive,x.poly.power(n));
     }
 
     /// The atoms as a list of reals.
@@ -228,19 +311,29 @@ struct RealTerms {
     private string sign(RealForm x, out bool zero) const {
         import std.algorithm.sorting : sort;
         if (x.positive) return positive(x);
-        if (x.number) {
-            zero = x.value.zero;
-            return x.value > Rational(0) ? "(RealTerm.less [] .zero " ~ x.term ~ " rfl)" : null;
+        zero = x.poly.zero;
+        if (x.number) return x.value > Rational(0) ? "(RealTerm.less [] .zero " ~ x.term ~ " rfl)" : null;
+        // The summands w exp(q), or w itself (written with basis .one).
+        static struct Exponential {
+            Rational exponent, weight;
+            string basis, argument;
         }
-        if (!x.exponentials.length) return null;
-        auto terms = x.exponentials.dup;
+        Exponential[] terms;
+        foreach (p; x.poly.parts) {
+            auto m = p.monomial;
+            if (!m.length) { terms ~= Exponential(Rational(0),p.factor,".one",".zero"); continue; }
+            if (m.length > 1 || m[0].exponent != 1 || m[0].variable % 2) return null;
+            auto e = atoms[m[0].variable/2];
+            if (e.name != "Real.exp" || !e.argument.number) return null;
+            terms ~= Exponential(e.argument.value,p.factor,text("(.atom ",m[0].variable/2,")"),e.argument.term);
+        }
         terms.sort!((a,b) => a.exponent > b.exponent);
         Rational weight;
         string sum, proof;
         foreach (i,e; terms) {
             weight = weight + e.weight;
             bool last = i+1 == terms.length;
-            if (weight.zero || !last && e.basis == terms[i+1].basis) continue;
+            if (weight.zero) continue;
             if (weight < Rational(0)) return null;
             auto basis = e.basis;
             string positiveBasis = basis == ".one" ? "one_pos" : "(Real.exp_pos _)";
@@ -258,8 +351,7 @@ struct RealTerms {
             sum = sum.length ? "(.add " ~ sum ~ " " ~ term ~ ")" : term;
             proof = proof.length ? "(add_pos " ~ proof ~ " " ~ part ~ ")" : part;
         }
-        zero = !sum.length;
-        return zero ? null : "(RealTerm.positive_of_equal " ~ list() ~ " " ~ x.term ~ " " ~ sum ~ " rfl " ~ proof ~ ")";
+        return !sum.length ? null : "(RealTerm.positive_of_equal " ~ list() ~ " " ~ x.term ~ " " ~ sum ~ " rfl " ~ proof ~ ")";
     }
 
     /// Compare linear combinations by the sign of their difference. Exact
@@ -345,10 +437,15 @@ unittest {
     assert(rationalForm(Rational(-1)/Rational(2)).term == "(.div (.neg .one) (.nat 2))");
     assert(reals.read("-1/2").term == "(.div (.neg .one) (.nat 2))");
     auto e = reals.read("(Real.sqrt (((2 : ℝ) * Real.pi)))⁻¹ * Real.exp (-1/2)");
-    assert(e.term == "(.mul (.atom 2) (.atom 3))" && e.positive && !e.number);
-    assert(reals.list == "[Real.pi, (Real.sqrt (((2 : ℝ) * Real.pi))), (Real.sqrt (((2 : ℝ) * Real.pi)))⁻¹, Real.exp (-1/2)]");
+    assert(e.term == "(.mul (.inv (.atom 1)) (.atom 2))" && e.positive && !e.number);
+    assert(reals.list == "[Real.pi, (Real.sqrt (((2 : ℝ) * Real.pi))), Real.exp (-1/2)]");
     // One atom for equal arguments.
-    assert(reals.read("Real.exp (-(1/2))").term == "(.atom 3)");
+    assert(reals.read("Real.exp (-(1/2))").term == "(.atom 2)");
+    // The inverse of a sum is an atom, that of a product is not.
+    RealTerms inverses;
+    assert(inverses.read("(2 * Real.pi)⁻¹").term == "(.inv (.mul (.nat 2) (.atom 0)))");
+    assert(inverses.read("(1 + Real.pi)⁻¹").term == "(.atom 1)" && inverses.read("Real.pi / (1 + Real.pi)").term == "(.mul (.atom 0) (.atom 1))");
+    assert(inverses.read("(Real.pi + 1)⁻¹").term == "(.atom 1)");
     assert(!reals.read("1 - Real.exp (-1)").positive);
     assert(Closed.positive("1 - Real.exp (-1)").length);
     assert(Closed.positive("3 * (Real.exp (-2) - Real.exp (-4)) / 7").length);
@@ -363,6 +460,9 @@ unittest {
     RealTerms variables;
     assert(variables.read("(x : ℝ) + 1").term == "(.add (.atom 0) .one)");
     assert(variables.read("x + x").term == "(.add (.atom 0) (.atom 0))");
+    // Equal arguments are recognized by their polynomials.
+    assert(variables.read("Real.exp (-(x - 1)^2)").term == variables.read("Real.exp (2*x - 1 - x^2)").term);
+    assert(variables.read("x * x⁻¹").poly.key == " 1*0^1*1^1" && variables.read("(x + 1)*(x - 1) + 1").poly.key == " 1*0^2");
     assert(Closed.positive("(2 : ℝ) - (1 : ℝ) * Real.sqrt (3)").length);
     assert(!Closed.positive("(2 : ℝ) - (1 : ℝ) * Real.sqrt (4)").length);
     assert(grouped("f x") == "(f x)" && grouped("(f x)⁻¹") == "((f x)⁻¹)" && grouped("(a+b)") == "(a+b)" && grouped("-1") == "(-1)");
