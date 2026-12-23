@@ -82,7 +82,7 @@ theorem independent_coordinate {α β : Type} (n : ℕ) (d : ℕ → D α) (v : 
         exact const _
   simpa [RawIntegral, independent, prefixValue] using step n [] (by simp)
 
-private theorem coin_mass (j : ℕ) : massValue (some (coins p j)) = some 1 := by
+private theorem coins_mass (j : ℕ) : massValue (some (coins p j)) = some 1 := by
   simp [massValue, coins, two, integrate, Value.add, Value.mul]
 
 private theorem coin_indicator (j : ℕ) :
@@ -91,7 +91,7 @@ private theorem coin_indicator (j : ℕ) :
 
 theorem coordinate (i : Fin n) :
     RawIntegral (independent n (coins p) row) (indicatorAt i) (p i) := by
-  refine independent_coordinate n (coins p) row i _ _ _ (fun j _ => coin_mass p j) ?_
+  refine independent_coordinate n (coins p) row i _ _ _ (fun j _ => coins_mass p j) ?_
     (coin_indicator p i)
   intro xs x _ hx
   change (if xs[i.val]? = some true then (1 : ℝ) else 0) = _
@@ -99,7 +99,7 @@ theorem coordinate (i : Fin n) :
 
 theorem field_coordinate (i : Fin n) :
     RawIntegral (independent n (coins p) (fields n)) (fun xs => if xs i then 1 else 0) (p i) := by
-  refine independent_coordinate n (coins p) (fields n) i _ _ _ (fun j _ => coin_mass p j) ?_
+  refine independent_coordinate n (coins p) (fields n) i _ _ _ (fun j _ => coins_mass p j) ?_
     (coin_indicator p i)
   intro xs x _ hx
   simp [fields, hx]
@@ -117,7 +117,7 @@ theorem iid_field (n : ℕ) (q p : ℝ) (h : q = 1-p) (i : Fin n) :
 theorem coordinate_mean (i : Fin n) :
     ConditionalMean (independent n (coins p) row) (indicatorAt i) (p i) := by
   refine ⟨1, one_pos, independent_mass n (coins p) row ?_, ?_⟩
-  · exact fun j _ => coin_mass p j
+  · exact fun j _ => coins_mass p j
   rw [one_mul]
   exact coordinate n p i
 

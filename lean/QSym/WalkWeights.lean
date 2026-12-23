@@ -15,7 +15,7 @@ noncomputable def moments (s m b : ℕ) (p : ℝ) : ℕ → (ℕ → ℝ) → �
 
 -- Shift the second contribution by one position. Its last term becomes the
 -- new endpoint. The first contribution vanishes at that position.
-private theorem shift (n : ℕ) (u v w : ℕ → ℝ)
+private theorem shift_sum (n : ℕ) (u v w : ℕ → ℝ)
     (first : u 0 = w 0) (last : u (n+1) = 0)
     (step : ∀ k, u (k+1) + v k = w (k+1)) :
     (∑ k ∈ Finset.range (n+1), (u k + v k)) = ∑ k ∈ Finset.range (n+1+1), w k := by
@@ -35,7 +35,7 @@ theorem count (s b : ℕ) (p : ℝ) (n : ℕ) (t : ℕ → ℝ) :
   | succ n ih =>
     rw [moments, ih]
     simp only [one_mul, mul_add]
-    apply shift
+    apply shift_sum
     · simp [pow_succ]
       ring
     · simp
