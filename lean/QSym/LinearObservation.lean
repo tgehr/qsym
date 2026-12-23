@@ -64,7 +64,11 @@ macro "qsym_score_values " probe:ident body:ident : tactic => `(tactic| (
       Functions.castNZ, Functions.castZQ, Function1.apply, if_true, Option.bind_some, Option.some_bind,
       Option.map_some, Distribution.diracValue, Distribution.zeroValue, Binding.Env.cons,
       Distribution.integrate, Expr.sumR, Expr.productR, Region.fold, Positive.repeat, id_eq] <;>
-    norm_num [Binding.guardValue, Binding.memberValue, Binding.inputDomain,
+    -- Exposing the atoms and casts can already make the scores identical.
+    -- Test this before normalizing shared weights and their domain checks.
+    first
+    | rfl
+    | norm_num [Binding.guardValue, Binding.memberValue, Binding.inputDomain,
       Functions.logR, Functions.sqrtR, Functions.expR, Value.add, Value.mul,
       Function2.apply, Functions.addN, Functions.mulN, Functions.addZ, Functions.mulZ,
       Functions.addQ, Functions.mulQ, Tensor.nilValue, Tensor.consValue, Tensor.pairValue,

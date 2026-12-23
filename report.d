@@ -89,6 +89,7 @@ struct Report {
     // A symbolic row is a family of scores, one for each valid position.
     string rowLength;
     ProductProof* composition;
+    BindingResult[] factorMass; // Independent integrability witnesses for joint densities.
     string successView; // A scaled abstraction for the unnormalized measure.
     @safe void indexedMean(string n, string N, string index, string value, string probability) {
         rowLength = N;
@@ -407,6 +408,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     }
     if (!mean && !errorOnly && !report.available) {
         if (markers) {
+            import qsym.reciprocalinterval : reciprocalInterval;
+            auto reciprocal = reciprocalInterval(a,result,normalize);
+            if (reciprocal.available) return reciprocal;
             import qsym.conditionaluniform : conditionalUniform;
             auto intervals = conditionalUniform(a,result);
             if (intervals.available) return intervals;
@@ -414,6 +418,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             auto weightedLaw = gaussianWeight(a,result,normalize);
             if (weightedLaw.available) return weightedLaw;
         }
+        import qsym.jointfactors : jointFactors;
+        auto paired = jointFactors(a,result,axis,markers);
+        if (paired.available) return paired;
         import qsym.gaussianinterval : gaussianInterval;
         auto restricted = gaussianInterval(a,result,markers,normalize);
         if (restricted.available) return restricted;

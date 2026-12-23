@@ -91,6 +91,20 @@ theorem eval_product_cons {α : Type} {n : ℕ} (a : α) (f : Fin n → α) (i :
       if h : i.val = 0 then a else f ⟨i.val - 1, by omega⟩ := by
   cases i using Fin.cases <;> simp
 
+-- Match a projected score pointwise. The carrier of the source can be
+-- a tuple even when the score itself only casts one scalar projection.
+macro "qsym_stat_endpoint " h:ident : tactic => `(tactic| (
+  first
+    | refine Eq.trans $h:ident ?_
+    | refine score_mass ?_ $h:ident ?_
+      · funext x
+        first
+        | exact congrFun nat_score _
+        | exact congrFun int_score _
+        | exact congrFun rat_score _
+        | exact congrFun bool_score _
+))
+
 macro "qsym_stat " proof:term:arg eqn:term:arg value:ident : tactic => `(tactic| (
   have h := $proof
   first
@@ -99,15 +113,7 @@ macro "qsym_stat " proof:term:arg eqn:term:arg value:ident : tactic => `(tactic|
       -- In that case use the reduction endpoint directly.
       try rw [← $eqn] at h
       try unfold $value at h
-      first
-        | refine Eq.trans h ?_
-        | refine score_mass ?_ h ?_
-          · funext x
-            first
-            | exact congrFun nat_score _
-            | exact congrFun int_score _
-            | exact congrFun rat_score _
-            | exact congrFun bool_score _
+      qsym_stat_endpoint h
       qsym_collect_casts
       qsym_collect_pairing
     )
@@ -117,7 +123,7 @@ macro "qsym_stat " proof:term:arg eqn:term:arg value:ident : tactic => `(tactic|
   -- the endpoint really is the closed readable value before normalization.
   | (change _ = Binding.Expr.evalDirect _ _ ($value Binding.Globals.choose) at h
      unfold $value at h
-     refine Eq.trans h ?_
+     qsym_stat_endpoint h
      norm_num [Readable.natR, Readable.intR, Readable.fracR, Binding.Expr.evalDirect_eq,
        Binding.Expr.eval, Expr.eval, Functions.castQR, Functions.castNZ, Functions.castZQ,
        Function1.apply] <;> done)

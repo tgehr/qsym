@@ -370,6 +370,7 @@ private struct GaussianData{
 private struct SameSummand{ uint from=uint.max,to=uint.max; bool own; ScalarDomain[] checks; uint at=uint.max; }
 private struct IntegralSolution{
 	uint kernel=uint.max;
+	bool rayExpansion;
 	uint[] from,to; Rational[] exceptions,probes; IntegralCell[] cells; bool ae,piecewise,closed,polynomial,interval,gaussian; Rational value; Rational[] values; uint output=uint.max,missingWeight=uint.max; uint[] weightFunctions; IntervalData bounds; GaussianData bell; CauchyData cauchy;
 	// The summands of a sum of observations between bounds, each with its own.
 	// A summand with several bounds on one side is the two cases of the
@@ -540,7 +541,7 @@ private enum CFiniteKind:ubyte{ zero,constant,index,geometric,add,mul,left,right
 private struct CFiniteSequence{ CFiniteKind kind; Sort sort; uint source=uint.max,a,b,size,coordinate,stride,start; bool scaleLeft,periodic; Term value,modulus; Term[] matrix,initial,output; }
 private enum CFiniteExprKind:ubyte{ force,previous,add,left,right }
 private struct CFiniteExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; uint lag; }
-private struct AffineToll{ uint root=uint.max; Term slope,offset; bool geometric,ascending; }
+private struct AffineToll{ uint root=uint.max; Term slope,offset; bool geometric,ascending; Rational coefficient; }
 private struct DivideExpression{ CFiniteExprKind kind; uint source,a,b,offset; Term coefficient,value; bool swapped; }
 private struct DomainLeaf{ uint node; Term value; Result domain; }
 private struct DomainRank{
@@ -727,7 +728,10 @@ final class Bindings{
 			if(body.op==BoundOp.apply&&nodes[body.a].op==BoundOp.variable&&nodes[body.a].data==0&&
 				nodes[body.b].op==BoundOp.apply&&nodes[body.b].a==body.a) ++repeats;
 		}
-		if(!range) return 4096;
+		// Acyclic computations can still duplicate a long stochastic
+		// prefix at every use of a local expectation. Allow as much
+		// work as for expanded rows, without increasing loop budgets.
+		if(!range) return recursive ? 4096 : 32768;
 		if(repeats>1||repeats&&recursive){
 			rangeExpansionLimit=2;
 			return 4096;
@@ -9587,20 +9591,9 @@ final class Bindings{
 	private BoundTerm momentMass(BoundTerm t,out IntegralSolution solution,out string proof,SourceCertificates cert=null){
 		import qsym.gammasource : MomentSource;
 		import qsym.orbit : Reader;
+		import qsym.rayexpansion : RayExpansion;
 		auto n=node(t);
 		if(n.op!=BoundOp.distributionMass||!densityBodies(n.a,solution.from)||solution.from.length!=1) return BoundTerm.init;
-		IntervalData d; AxisBounds bounds;
-		if(!intervalMask(solution.from[0],d,bounds)||d.below||bounds.around!=uint.max||d.unit!=uint.max||
-			(!d.half&&(!d.strictLower||!d.strictUpper))) return BoundTerm.init;
-		Rational l,u;
-		if(!literalFactor(bounds.lower,l)||!l.zero||(!d.half&&(!literalFactor(bounds.upper,u)||!u.one))) return BoundTerm.init;
-		auto m=MomentSource(Reader(arena,this),d.strictLower,!d.half);
-		if(!m.read(d.value)) return BoundTerm.init;
-		alias Kind=MomentSource.Kind;
-		foreach(f;m.factors) if(f.kind==Kind.right){
-			Rational[] poly;
-			if(!axisPolynomial(f.base,poly,0,true)||poly.length!=2||!poly[0].one||poly[1]!=Rational(-1)) return BoundTerm.init;
-		}
 		enum ns="Distribution.StepSource.Moments.";
 		auto ctx=context(t),z=arena.real_(0),one=Rational(1),half=one/Rational(2);
 		BoundTerm val(Rational v){return scalar(ctx,arena.real_(v));}
@@ -9610,6 +9603,53 @@ final class Bindings{
 		string literal(BoundTerm x,Rational v){return cert.closedProof(x,v)~" ";}
 		string closed(uint id,Rational v){return literal(dropIndex(at(id)),v);}
 		auto unit=val(one);
+		BoundTerm gamma(Rational a,out string h){
+			BoundTerm result;
+			if(a.one){
+				result=unit;
+				if(cert !is null) h="one "~literal(result,one);
+			}else if(a==half){
+				result=primitive(arena.call(Builtin.sqrtR,[z]),[scalar(ctx,arena.call(Builtin.pi,[]))]);
+				if(cert !is null) h="half";
+			}else if(a>one&&a<=Rational(32)){
+				auto prev=val(a-one); string inner;
+				result=mul(prev,gamma(a-one,inner));
+				if(cert !is null) h="shift "~inner~literal(prev,a-one)~"rfl";
+			}else{
+				auto arg=val(a);
+				result=primitive(arena.call(Builtin.gammaR,[z]),[arg]);
+				if(cert !is null) h="explicit "~q(a)~"rfl "~literal(arg,a);
+			}
+			if(cert !is null) h="("~ns~h~") ";
+			return result;
+		}
+		BoundTerm expand(){
+			auto expansion=RayExpansion(Reader(arena,this),ctx);
+			expansion.moveOut=&dropIndex;
+			if(cert !is null){
+				expansion.literal=&cert.closedProof;
+				expansion.outside=&cert.outside;
+			}
+			expansion.gamma=&gamma;
+			auto result=expansion.read(solution.from[0],proof);
+			if(result!=BoundTerm.init){
+				solution.kernel=t.id; solution.output=result.id; solution.piecewise=true;
+				solution.rayExpansion=true;
+			}
+			return result;
+		}
+		IntervalData d; AxisBounds bounds;
+		if(!intervalMask(solution.from[0],d,bounds)||d.below||bounds.around!=uint.max||d.unit!=uint.max||
+			(!d.half&&(!d.strictLower||!d.strictUpper))) return expand();
+		Rational l,u;
+		if(!literalFactor(bounds.lower,l)||!l.zero||(!d.half&&(!literalFactor(bounds.upper,u)||!u.one))) return expand();
+		auto m=MomentSource(Reader(arena,this),d.strictLower,!d.half);
+		if(!m.read(d.value)) return expand();
+		alias Kind=MomentSource.Kind;
+		foreach(f;m.factors) if(f.kind==Kind.right){
+			Rational[] poly;
+			if(!axisPolynomial(f.base,poly,0,true)||poly.length!=2||!poly[0].one||poly[1]!=Rational(-1)) return expand();
+		}
 		BoundTerm[] scales;
 		string[] parts;
 		foreach(f;m.factors){
@@ -9638,26 +9678,6 @@ final class Bindings{
 			}
 			scales~=c;
 			if(cert !is null) parts~="("~ns~part~") ";
-		}
-		BoundTerm gamma(Rational a,out string h){
-			BoundTerm result;
-			if(a.one){
-				result=unit;
-				if(cert !is null) h="one "~literal(result,one);
-			}else if(a==half){
-				result=primitive(arena.call(Builtin.sqrtR,[z]),[scalar(ctx,arena.call(Builtin.pi,[]))]);
-				if(cert !is null) h="half";
-			}else if(a>one&&a<=Rational(32)){
-				auto prev=val(a-one); string inner;
-				result=mul(prev,gamma(a-one,inner));
-				if(cert !is null) h="shift "~inner~literal(prev,a-one)~"rfl";
-			}else{
-				auto arg=val(a);
-				result=primitive(arena.call(Builtin.gammaR,[z]),[arg]);
-				if(cert !is null) h="explicit "~q(a)~"rfl "~literal(arg,a);
-			}
-			if(cert !is null) h="("~ns~h~") ";
-			return result;
 		}
 		BoundTerm value;
 		if(d.half){
@@ -13981,7 +14001,7 @@ final class Bindings{
 		if(!totalLeaf(base))return BoundTerm.init;
 		bool constant(uint id){return nodes[id].op==BoundOp.scalar&&recurrenceConstant(arena.at(nodes[id].data));}
 		DivideExpression[] expressions;bool recursive,weighted;uint lowerCalls,upperCalls,offset;
-		bool positiveFactors=true,nonUnitFactor;
+		bool nonzeroLiterals=true,nonUnitFactor;
 		uint collect(uint id){
 			auto q=nodes[id];DivideExpression e;e.source=id;
 			if(!depends(at(id),1)){
@@ -14004,7 +14024,7 @@ final class Bindings{
 				weighted=true;bool left=constant(q.a);auto c=left?q.a:q.b;if(!constant(c))return uint.max;
 				e.kind=left?CFiniteExprKind.left:CFiniteExprKind.right;e.a=collect(left?q.b:q.a);if(e.a==uint.max)return uint.max;
 				e.value=arena.at(nodes[c].data);auto child=expressions[e.a];
-				if(!arena.isNumber(e.value)||arena.number(e.value).zero)positiveFactors=false;
+				if(!arena.isNumber(e.value)||arena.number(e.value).zero)nonzeroLiterals=false;
 				else if(!arena.number(e.value).re.one)nonUnitFactor=true;
 				e.coefficient=left?arena.mul(e.value,child.coefficient,true):arena.mul(child.coefficient,e.value,true);
 				e.offset=primitive(arena.at(q.data),left?[at(c),at(child.offset)]:[at(child.offset),at(c)]).id;
@@ -14110,12 +14130,28 @@ final class Bindings{
 			return AffineToll(cast(uint)expressions.length-1,a,b);
 		}
 		// Identify the coefficient of the recursive value through any
-		// combination of additions and multiplications by positive literals.
+		// combination of additions and multiplications by nonzero literals.
 		// This covers, for example, f(n-d)+f(n-d) as well as 2*f(n-d).
-		if(mixed||strideDescent&&sort==Sort.natural&&positiveFactors&&depends(at(node(tollFn).a),0)){
-			toll=affineToll(node(tollFn).a);
-			toll.geometric=!mixed&&(lowerCalls>1||nonUnitFactor);
-			toll.ascending=!mixed&&toll.root==uint.max;
+		if(mixed||strideDescent&&nonzeroLiterals&&depends(at(node(tollFn).a),0)){
+			if(sort==Sort.natural){
+				toll=affineToll(node(tollFn).a);
+				toll.geometric=!mixed&&(lowerCalls>1||nonUnitFactor);
+				toll.ascending=!mixed&&toll.root==uint.max;
+			}else{
+				// Signed factors can cancel, including across separate calls.
+				// Reverse the traversal over any value sort at unit weight.
+				// For a non-unit weight we also need its inverse in that sort.
+				Rational coefficient(uint i){
+					auto e=expressions[i];
+					if(e.kind==CFiniteExprKind.previous) return Rational(1);
+					if(e.kind==CFiniteExprKind.force) return Rational(0);
+					if(e.kind==CFiniteExprKind.add) return coefficient(e.a)+coefficient(e.b);
+					return arena.number(e.value).re*coefficient(e.a);
+				}
+				toll.coefficient=coefficient(root);
+				toll.geometric=sort!=Sort.integer&&!toll.coefficient.zero&&!toll.coefficient.one;
+				toll.ascending=toll.coefficient.one||toll.geometric;
+			}
 		}
 		if(mixed){
 			// For an affine toll all full levels cost a*n+b*2^j. The
@@ -14152,8 +14188,9 @@ final class Bindings{
 			// partial subtraction or a test against the initial input.
 			uint[] indices; foreach(i;0..depth(inner))indices~=i+1;
 			auto js=push(sumScope,scalarType(Sort.natural));
-			auto j=plus(variable(js,0),scalar(js,number(1)));
-			auto x=plus(variable(js,1),times(scalar(js,number(radix)),j));
+			// The input stays natural independently of the value sort.
+			auto j=bin(Builtin.addN,variable(js,0),scalar(js,arena.natural_(1)));
+			auto x=bin(Builtin.addN,variable(js,1),bin(Builtin.mulN,scalar(js,arena.natural_(radix)),j));
 			auto term=apply(lifted(tollFn,js,3),x);
 			auto start=apply(lifted(seedFn,inner,1),terminal);
 			// A non-unit coefficient c becomes the discount 1/c in
@@ -14171,15 +14208,21 @@ final class Bindings{
 				return primitive(arena.mul(arena.real_(0),arena.real_(0),true),[x,y]);
 			}
 			if(toll.geometric){
-				auto discount=primitive(arena.inv(arena.real_(1)),[embed(scalar(js,c))]);
-				auto powers=primitive(arena.call(Builtin.powRN,[arena.real_(0),number(0)]),[discount,j]);
-				term=mulR(powers,embed(term));
+				if(sort==Sort.natural){
+					auto discount=primitive(arena.inv(arena.real_(1)),[embed(scalar(js,c))]);
+					auto powers=primitive(arena.call(Builtin.powRN,[arena.real_(0),number(0)]),[discount,j]);
+					term=mulR(powers,embed(term));
+				}else{
+					auto discount=sort==Sort.real_?primitive(arena.inv(arena.real_(1)),[scalar(js,c)]):unary(Builtin.invQ,scalar(js,c));
+					term=times(power(discount,j),term);
+				}
 			}
 			auto sum=finiteSum(lambda(term),rename(l,sumScope,indices));
 			auto charge=apply(lambda(sum),terminal);
 			if(toll.geometric){
 				start=initial;
-				charge=unary(Builtin.floorN,mulR(embed(power(scalar(inner,c),l)),charge));
+				auto scale=power(scalar(inner,c),l);
+				charge=sort==Sort.natural?unary(Builtin.floorN,mulR(embed(scale),charge)):times(scale,charge);
 			}
 			output=inheritHint(at(n.a),lambda(plus(start,charge)));
 		}else if(toll.geometric){
@@ -30246,10 +30289,10 @@ final class Bindings{
 			if(unsolvedComponents.get(t.id,false)) return miss;
 			auto fail(){ unsolvedComponents.set(t.id,true); return miss; }
 			auto groups=componentGroups(node(t).a); if(!groups.length||!programBody(at(node(t).a))) return fail();
-			{
-				asTheyAre~=t.id; scope(exit) asTheyAre=asTheyAre[0..$-1];
-				auto direct=tryForward(t); if(direct!=uint.max&&!containsFixed(direct)) return miss;
-			}
+			// The domain query can read the original recursion again too.
+			// Keep it whole until all trials and their proofs are done.
+			asTheyAre~=t.id; scope(exit) asTheyAre=asTheyAre[0..$-1];
+			auto direct=tryForward(t); if(direct!=uint.max&&!containsFixed(direct)) return miss;
 			auto whole=domain(t),everywhere=tryForward(whole);
 			if(everywhere==uint.max||nodes[everywhere].op!=BoundOp.set||!isTrue(nodes[everywhere].a,true)) return fail();
 			auto outer=context(t),arrow=pool.view(type(t)),fields=stateFields(arrow.fields[1]); auto values=new BoundTerm[fields.length];
@@ -41931,6 +41974,10 @@ final class Bindings{
 		foreach(r;result.ranks) if(r.lower.output!=Term.init) scalarNodes~=arena.viewPostorder(r.result.output);
 		foreach(r;result.ranks) foreach(step;r.refinements) scalarNodes~=arena.viewPostorder(step.output);
 		foreach(r;result.ranks) if(r.step!=Term.init) foreach(t;[r.slope,r.bound,r.step]) scalarNodes~=arena.viewPostorder(t);
+		// The reversed sum drops a unit multiplier, but the certificate
+		// still proves that the combined coefficient is one.
+		foreach(s;result.solutions) if(s.divide&&s.affineCharge.ascending&&s.affineCharge.coefficient.one)
+			scalarNodes~=arena.viewPostorder(s.divideExpressions[s.cfRoot].coefficient);
 		foreach(s;result.solutions) if(s.cfinite) foreach(m;s.cfModels){
 			if(m.value!=Term.init) scalarNodes~=arena.viewPostorder(m.value);
 			foreach(t;m.matrix~m.initial~m.output) scalarNodes~=arena.viewPostorder(t);
@@ -43986,7 +44033,7 @@ final class Bindings{
 							if(z.op==BoundOp.primitive&&z.b!=uint.max)return "(congrArg₂ "~valueOperation(z)~" "~bridge(z.a)~" "~bridge(z.b)~")";
 							return "rfl";
 						}
-						auto body=nodes[n.a].a;Total co;if(!s.mixed&&(s.affineCharge.geometric||!s.affineCharge.ascending&&s.affineCharge.root==uint.max))co=total(s.divideExpressions[s.cfRoot].coefficient);auto radix=to!string(s.radix);
+						auto body=nodes[n.a].a;Total co;if(!s.mixed&&(!natural||s.affineCharge.geometric||!s.affineCharge.ascending&&s.affineCharge.root==uint.max))co=total(s.divideExpressions[s.cfRoot].coefficient);auto radix=to!string(s.radix);
 						auto hp="(fun g x => Eq.trans ("~programProof(body)~").symm "~bridge(body)~")";
 						auto sfn="(fun x : Option ℕ => "~name(nodes[s.seedFunction].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x ρ))";
 						auto tfn="(fun x : Option ℕ => "~name(nodes[s.tollFunction].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) x ρ))";
@@ -44027,10 +44074,34 @@ final class Bindings{
 								theorem=toll.ascending?"DivideConquer.solve_sumStrideReverse":"DivideConquer.solve_sumStrideAffine";
 								params=bk~" "~decide~" "~decide~" "~test;
 								if(toll.ascending)params=addOp~" "~mulOp~" "~ha~" "~hm~" "~params;
+								auto coef="n"~to!string(s.divideExpressions[s.cfRoot].coefficient.id);
+								if(!toll.geometric&&valueSort==Sort.rational){
+									// Lean's literal 1 and the parsed 1/1 are propositionally
+									// equal. Reduce the coefficient in the recurrence itself.
+									string literals;
+									foreach(item;s.divideExpressions)
+										if(item.kind==CFiniteExprKind.left||item.kind==CFiniteExprKind.right)
+											literals~=", n"~to!string(item.value.id);
+									hc="(fun _ => by norm_num [divideExpr"~id~", AffineRecurrence.Expr.coefficient, Expr.eval"~literals~"])";
+								}
+								if(!toll.geometric&&valueSort==Sort.real_)
+									hc="(fun _ => Option.some.inj (Eq.trans (Eq.symm "~co.proof~") (Numeric.calculate_real_one ξ "~coef~" rfl)))";
 								if(toll.geometric){
-									theorem=toll.ascending?"DivideConquer.solve_sumStrideDiscounted":"DivideConquer.solve_sumStrideWeighted";
-									params=bk~" "~co.value~" "~decide~" "~decide~" "~decide~" "~test;
-									extra~=" (n"~to!string(s.divideExpressions[s.cfRoot].coefficient.id)~".eval ξ) "~co.proof;
+									auto nz=decide;
+									string ops;
+									if(natural) theorem=toll.ascending?"DivideConquer.solve_sumStrideDiscounted":"DivideConquer.solve_sumStrideWeighted";
+									else{
+										theorem="DivideConquer.solve_sumStrideField";
+										auto inv=valueSort==Sort.real_?"Value.inv AffineRecurrence.inv_some":"Functions.invQ.apply DivideConquer.invQ_some";
+										auto q=SourceCertificates.q(toll.coefficient);
+										auto hcoef="(Option.some.inj (Eq.trans (Eq.symm "~co.proof~") (Numeric.calculate_sound ξ "~coef~" "~q~" rfl)))";
+										auto ne="(of_decide_eq_true rfl : "~q~" ≠ 0)";
+										if(valueSort==Sort.real_) ne="(Rat.cast_ne_zero.mpr "~ne~")";
+										nz="(ne_of_eq_of_ne "~hcoef~" "~ne~")";
+										ops=addOp~" "~mulOp~" "~ha~" "~hm~" "~pow~" "~hpow~" "~inv~" ";
+									}
+									params=ops~bk~" "~co.value~" "~decide~" "~decide~" "~nz~" "~test;
+									extra~=" ("~coef~".eval ξ) "~co.proof;
 								}
 								code~="theorem solve"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ :=\n  Eq.trans (fixed"~id~dimArg~" γ ξ ρ) (congrArg some ("~theorem~" (rec"~id~dimArg~" γ ξ ρ) "~params~" "~(s.left?"true":"false")~" "~seed~" "~e~" "~hc~" "~hp~" "~sfn~" "~tfn~" "~hs~" "~ht~extra~"))\n";
 								continue;
@@ -50326,6 +50397,9 @@ final class Bindings{
 						stepPrefix~="set_option maxHeartbeats 2000000 in\n";
 						break;
 					}
+					// Definitional equality checks the full product tree of
+					// rational exponents and coefficients before each integral.
+					if(s.rayExpansion) stepPrefix~="set_option maxHeartbeats 2000000 in\n";
 					if(s.interval||s.gaussian||s.cauchy.sign!=uint.max||s.kernel!=uint.max||s.missingWeight!=uint.max){ proof=".ofEq (fun ξ ρ => let h := "~stepProofs[p.extra]~"; h)"; break; }
 					if(s.polynomial){ proof=".ofEq (fun ξ ρ => ("~stepProofs[p.extra]~").trans (Eq.symm "~stepOutputs[p.extra]~"))"; break; }
 					string rationalQ(Rational q){return q.denominator==1?"("~to!string(q.numerator)~" : ℚ)":"(("~to!string(q.numerator)~") / ("~to!string(q.denominator)~") : ℚ)";}

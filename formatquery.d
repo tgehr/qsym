@@ -22,8 +22,11 @@ FunctionResult project(Arena a, FunctionResult result, bool markers, Query kind,
     enforce(ty != TypeId.init, "expected a distribution for the requested projection");
     auto b = result.bindings, ctx = b.empty(), original = result.original;
     FunctionResult finish(BoundTerm query) {
-        auto reduction = b.normalize(query,4096,true);
-        b.finishScalarChoice(reduction,4096);
+        // The projection starts at the original input again, so it
+        // must have room to replay the source reduction as well.
+        uint budget = result.reduction.steps > 4096 ? 32768 : 4096;
+        auto reduction = b.normalize(query,budget,true);
+        b.finishScalarChoice(reduction,budget);
         if (!reduction.exhausted && b.integrateContinuous() && b.containsFixed(reduction.output.id))
             reduction = b.eliminatePaths(reduction);
         return FunctionResult(b,query,reduction);

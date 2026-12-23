@@ -13,6 +13,7 @@ import QSym.DistributionCounting
 import QSym.DistributionPolynomialGrid
 import QSym.DistributionInterval
 import QSym.GammaIntegral
+import QSym.RayExpansion
 import QSym.DistributionGaussian
 import QSym.DistributionCauchy
 import QSym.QuadraticKernel
@@ -359,6 +360,7 @@ import QSym.DistributionGraphTranslation
 import QSym.WeightedGraph
 import QSym.GaussianGraph
 import QSym.StrideToll
+import QSym.StrideField
 import QSym.RisingMoment
 import QSym.CountedSpline
 import QSym.SplineTree
@@ -424,6 +426,7 @@ import QSym.CubicImage
 import QSym.PowerWeight
 import QSym.ProductImage
 import QSym.ReciprocalQuadratic
+import QSym.ReciprocalInterval
 import QSym.SymbolicAtoms
 import QSym.DiscardedEvent
 import QSym.ArchIntegral
@@ -437,4 +440,5 @@ import QSym.DistributionGraphQuotient
 import QSym.ScoreException
 import QSym.PartitionMixture
 import QSym.JointCDF
+import QSym.JointFactors
 import QSym.UniformProductSpline

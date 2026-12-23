@@ -140,6 +140,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         return "\nnamespace " ~ name ~ "\n" ~ readableLean(arena,view).definition ~ "end " ~ name ~ "\n";
     }
     import qsym.binding : BoundTerm;
+    foreach (i,mass; report.factorMass)
+        code ~= endpointFor(text("Factor",i),result.bindings.at(result.bindings.node(mass.input).a));
     if (report.composition !is null) foreach (cell; report.composition.cells) {
         code ~= "\nnamespace " ~ cell.name ~ "\n" ~ endpointFor("Kernel",cell.marked) ~
             "noncomputable def draw (ξ : Env) : Option (Distribution.D (Distribution.D " ~ cell.carrier ~ ")) :=\n" ~
@@ -245,7 +247,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= endpointFor("RetainedMass",report.support.evidence.output) ~
             "\nnoncomputable def displayed" ~ args ~ " : Option (Distribution.D ℝ) :=\n  " ~
             "Distribution.scaleValue ((RetainedMass.answer γ).evalDirect ξ ρ) (" ~ law.literal ~ ")\n";
-    else if (report.relation == "JointDensity" || report.relation == "JointRegionConditional" ||
+    else if (report.relation == "JointDensity" || report.relation == "JointFactors.Marked" ||
+             report.relation == "JointRegionConditional" ||
              report.relation == "JointRegionDensity 1")
         code ~= "\nnoncomputable def displayed : (" ~ law.leanType ~ ") → ℝ :=\n  " ~ law.literal ~ "\n";
     else if(law.literal.length)
@@ -401,6 +404,12 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         }
     }
     string linear, densityMass, checkedMean;
+    foreach (i,mass; report.factorMass) {
+        auto proof = replay(text("FactorMass",i),mass);
+        linear ~= text("  have m",i," : Distribution.massValue ((Factor",i,
+            ".answer γ).evalDirect ξ ρ) = some 1 := by\n    qsym_stat ",proof,
+            "\n  unfold Factor",i,".answer at m",i,"\n");
+    }
     if (report.scalarParameters.length) {
         import qsym.domain : simplifyDomain;
         import qsym.ir : Sort;
@@ -780,7 +789,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                   linear ~ "  " ~ report.tactic ~ "\n";
         } else {
             auto shown=rawPoint?"(displayed γ ξ ρ)":report.symbolicLaw?"(displayed ξ)":"displayed";
-            auto outLaw=checked && !report.leanError.length ?"(Distribution.withFailure " ~ shown ~ " errorProbability)":shown;
+            auto outLaw=report.relation == "JointFactors.Marked" ? shown ~ " errorProbability" :
+                checked && !report.leanError.length ?"(Distribution.withFailure " ~ shown ~ " errorProbability)":shown;
             code~="Distribution." ~ report.relation ~ " " ~ input.run ~ " " ~ outLaw ~ " := by\n" ~
                   start ~ " displayed" ~ (checked?" errorProbability":"") ~
                   "\n" ~ linear ~ "  " ~ report.tactic ~ "\n";
