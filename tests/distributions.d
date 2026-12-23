@@ -3869,6 +3869,13 @@ private Case[] cases(){
 	Case("OpenedSlopeRatio","∫dx ∫dy [0≤x]*[x≤1]*[0<y]*[y≤1]*[x/y≤1/2]*λ[x]*λ[y]","ℝ","1/4"),
 	Case("OpenedKept","∫dx ∫dy [0≤x]*[x≤1]*[0≤y]*[y≤1]*[x*y^2≤1/2]*λ[x]*λ[y]","ℝ","∫dx (∫dy [0≤x∧(x≤1∧(0≤y∧(y≤1∧x·y^2≤1/2)))]·λ[y])·λ[x]"),
 	Case("OpenedDirect","∫dx ∫dy [0≤x]*[x≤1]*[x≤y]*[y≤2*x]*λ[x]*λ[y]","ℝ","1/2"),
+	Case("OpenedParts","λ(t:ℝ).∫dx [0≤x]*(x+t)*exp(-(x-m)^2/(2*s^2))*λ[x]","ℝ→ℝ","λ(t:{t:ℝ | s≠0}). m·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹))+s^2·exp(-(s^2)⁻¹·(1/2)·m^2)+[t≠0]·(t·(1/2)·abs(s)·sqrt(2·π)·erfc(-m·(1/2)·sqrt(2·(s^2)⁻¹)))"),
+	Case("OpenedPartsLogarithm","λ(a:ℝ).∫dx [0<x]*[x≤1]*[log(2*x)≤a]*λ[x]","ℝ→ℝ","λ(a:ℝ). [exp(a)<2]·(1/2·exp(a))+[2≤exp(a)]"),
+	Case("OpenedPartsRoot","λ(b:ℝ).∫dx [0≤x]*[x≤1]*[sqrt(a)*x≤b]*λ[x]","ℝ→ℝ","λ(b:{b:ℝ | 0≤a}). [0<a]·([b<sqrt(a)∧0≤b]·(b·sqrt(a)⁻¹)+[sqrt(a)≤b])+[a=0∧0≤b]"),
+	Case("OpenedPartsInverse","λ(a:ℝ).∫dx [0<x]*[x≤1]*[a≤1/(x+1)]*λ[x]","ℝ→ℝ","λ(a:ℝ). [0<a]·([1/2<a∧a<1]·((-a+1)·a⁻¹)+[a≤1/2])+[a=0]+[a<0]"),
+	Case("OpenedPartsFactor","λ(t:ℝ).exp(-t^2/2)*(∫dx [0≤x]*(x+t)*exp(-x^2/(2*s^2))*λ[x])","ℝ→ℝ","λ(t:ℝ). (guard(s≠0,t·(1/2)·abs(s)·sqrt(2·π)+s^2))·exp(-1/2·t^2)"),
+	Case("OpenedPartsNested","∫dt [0≤t]*[t≤1]*(∫dx [0<x]*[x≤1]*[log(2*x)≤t]*λ[x])*λ[t]","ℝ","[1<log(2)]·(1/2·e-1/2)+[log(2)≤1]·(-log(2)+3/2)"),
+	Case("OpenedPartsNestedGaussian","∫dt exp(-t^2/2)*(∫dx [0≤x]*(x+t)*exp(-x^2/(2*s^2))*λ[x])*λ[t]","ℝ","guard(s≠0,s^2·sqrt(2·π))"),
 	Case("PieceCasesDomain","∫dx [0≤x]*[x≤1]*([x≤a]*x*(1/c)+[a<x]*x^2)*λ[x]","ℝ","[0≤a∧a<1]·(-1/3·a^3+1/3)+[a<1]·([0≤a]·(guard(c≠0,c⁻¹·(1/2)·a^2)))+[1≤a]·(guard(c≠0,c⁻¹·(1/2)))+[a<0]·(1/3)"),
 	Case("Solved","∫dx [0≤x]*[2*x≤a]*λ[x]","ℝ","[0≤a]·(a·(1/2))"),
 	Case("SolvedStrict","∫dx [0<x]*[2*x<a]*λ[x]","ℝ","[0<a]·(a·(1/2))"),
@@ -11458,12 +11465,16 @@ private void run(string directory){
 		// the simplifier would have put it. A mask is not strict in what
 		// is under it: the guard stays under the mask there, and the
 		// step that raises the guards of a weight takes it past the mask.
+		// With a power, `e^(-(x-y)^2/(2·v))`, the guard is within a
+		// condition of the weight, and the function around the integral is
+		// opened as it came, `OpenedParts…`.
 		if(c.name.indexOf("NestedPart")==0){
 			bool among(string[] names...){ foreach(name;names) if(c.name=="NestedPart"~name) return true; return false; }
 			bool has(string evidence){ return certificate.indexOf(evidence)>=0; }
 			bool retained=among("Rate");
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
-			enforce(has(".lamPointwise (fun ξ ρ x => ")&&has("Binding.guard_map_strict "),c.name~" guard of a part out of the strict operations");
+			bool power=among("","Sum","Three");
+			enforce((has(".lamPointwise (fun ξ ρ x => ")&&has("Binding.guard_map_strict "))!=power,c.name~" guard of a part out of the strict operations");
 			enforce(!among("Mask")||has("Distribution.StepSource.mask_guard (α := ℝ) "),c.name~" guard past the mask of a weight");
 			enforce(text.indexOf("(guard(v≠0,v⁻¹·(1/2)))")<0,c.name~" guard in the middle of a weight");
 		}
@@ -11689,10 +11700,16 @@ private void run(string directory){
 		// outer variable, a bound of the inner variable with the outer one
 		// as its slope. Where the inner integral is kept either way, the
 		// function stays as it is written, and where the steps reach the
-		// outer variable as it is, nothing is opened.
+		// outer variable as it is, nothing is opened. A part of the weight
+		// that may be missing and does not mention the outer variable is
+		// read by itself before that, and is under a guard within the weight
+		// then, `[0<x∧(guard(0<x,log(x)))≤t]`. No step reads that, also not
+		// with the variable as a parameter. So there the function is opened
+		// as it came, `OpenedParts…`.
 		if(c.name.indexOf("Opened")==0){
 			bool retained=c.name=="OpenedKept";
 			enforce((text.indexOf("∫dy")>=0)==retained,c.name~": "~text);
+			if(c.name.indexOf("OpenedParts")==0) enforce(text.indexOf("∫")<0,c.name~": "~text);
 			bool simplex=c.name=="OpenedSimplex";
 			if(simplex) enforce(certificate.indexOf("StepSource.IntervalTerms.factor")>=0,c.name~" factor the outer parameter directly");
 			enforce((certificate.indexOf(".lamOpened ")>=0)==(!retained&&!simplex&&c.name!="OpenedDirect"),c.name~" variable of the function as a parameter");

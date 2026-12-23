@@ -14172,6 +14172,19 @@ final class Bindings{
 		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) count+=keptObservations(c,includeMass,includeSums,below,depth+1);
 		return count;
 	}
+	// Whether a guard stands below a mask or a conjunction or disjunction of
+	// conditions in a term, behind operations that are strict or not.
+	private bool guardWithin(uint id){
+		Table!(uint,uint) seen;
+		bool visit(uint i,bool below){
+			if(i==uint.max||seen.get(i,0)&(below?2:1)) return false;
+			auto q=nodes[i]; if(below&&q.op==BoundOp.guard) return true;
+			seen.set(i,seen.get(i,0)|(below?2:1));
+			below=q.op==BoundOp.primitive&&(below||primitiveOp(i,Op.mask)||primitiveOp(i,Op.and_)||primitiveOp(i,Op.or_));
+			return visit(q.a,below)||visit(q.b,below)||visit(q.c,below);
+		}
+		return visit(id,false);
+	}
 	// Count the guards whose tests read this binder, including each occurrence
 	// of a shared term.
 	private size_t guardsReading(uint id,uint index=0,uint depth=0){
@@ -34171,6 +34184,66 @@ final class Bindings{
 			auto g=nodes[id];
 			return summandScopes.get(g.context,false)&&nodes[g.a].op==BoundOp.member&&!depends(at(g.a),0);
 		}
+		// A function of a scalar with its variable opened: its body with a
+		// scalar variable, a term in the context around the function, is
+		// normalized there, and is the body of the function again; `proof`
+		// is that of the body, and `extra` the index of the variable. `kept` observations and recursions that read the variable
+		// are left without that, `recursive` of these recursions; with none
+		// the opening is for the arithmetic of a nested function. With `came`
+		// the function is as it came, and `kept` is of its body after the
+		// steps: then only fewer of them are progress.
+		BoundTerm openedBinder(BoundTerm binder,Sort sort,size_t kept,size_t recursive,bool came,uint depth,ref uint proof,ref uint extra){
+			auto ctx=context(binder),body=at(node(binder).a);
+			opened.set(body.id,true);
+			auto index=freshScalarIndex(body.id); auto argument=arena.variable(sort,index);
+			BoundTerm[] values=[scalar(ctx,argument)]; foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,i);
+			auto source=substitute(body,ctx,values);
+			// A body that an opening left, which another rule may write
+			// back, is not left again: the two would alternate.
+			uint left=uint.max;
+			BoundTerm improved(uint id){
+				if(id==source.id) return BoundTerm.init;
+				auto closed=closeOver(at(id),context(body),argument);
+				if(!kept){
+					if(closed.id==left) return closed;
+					if(opened.get(closed.id,false)||sameNestedBody(closed.id,body.id,sort)) return BoundTerm.init;
+					opened.set(closed.id,true); left=closed.id; return closed;
+				}
+				// A recursion solved with the parameter is progress, also where
+				// the sum that it leaves reads the parameter.
+				auto still=keptRecursions(closed.id),observations=keptObservations(closed.id,sort==Sort.real_)+still;
+				if(still<recursive||observations<kept) return closed;
+				if(came) return BoundTerm.init;
+				// So is a body that reads smaller with the parameter, keeping its
+				// observations and recursions, as the terms and bounds of its sums
+				// that read the parameter beside their index normalize there.
+				if(!massRows&&still<=recursive&&observations<=kept&&boundNodes(closed.id)<boundNodes(body.id)&&!sameNestedBody(closed.id,body.id,sort)) return closed;
+				// So is a guard that the parameter lets drop, as one of the terms of
+				// a sum that holds below its bound, which reads the parameter.
+				// In the rows of moments, whose terms cancel as they are written, not
+				// where the guards are only joined and it writes the differences of
+				// naturals anew.
+				auto guards_=guardsReading(closed.id);
+				return observations<=kept&&guards_<guardsReading(body.id)&&(!massRows||!guards_||readDifferences(closed.id)>=readDifferences(body.id))?closed:BoundTerm.init;
+			}
+			// A residual sum can use the whole search budget without eliminating
+			// any index. Only replay a successful trial in the binding proof.
+			bool replay=true;
+			if(!keptObservations(body.id,sort==Sort.real_,false)){
+				auto trial=this.normalize(source,budget-steps,domains);
+				replay=!trial.exhausted&&improved(trial.output.id)!=BoundTerm.init;
+			}
+			if(replay){
+				if(sort==Sort.real_) ++openReals;
+				scope(exit) if(sort==Sort.real_) --openReals;
+				auto inside=visit(source,depth+1),closed=improved(inside.output);
+				// Not back to a function under normalization, as where another
+				// rule wrote its body anew and the opening reads it as it was:
+				// the two would cycle.
+				if(closed!=BoundTerm.init&&!active.get(inheritHint(binder,lambda(closed)).id,false)){ proof=inside.proof; extra=index; return inheritHint(binder,lambda(closed)); }
+			}
+			return BoundTerm.init;
+		}
 		struct RewriteFrame { uint original,rebuilt,congruence,step; }
 		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
 			if(preservesIterate(t.id)||integration!=IntegrationLevel.full&&deferred(t.id))
@@ -35772,7 +35845,20 @@ final class Bindings{
 			bool written;
 			auto ctx=context(at(result.output));
 
-			if(current.op==BoundOp.lambda&&(!testedCases||result.output!=t.id)){
+			// The simplifier reads a weight that mentions the variable of a
+			// function around the integral part by part, and a part that may
+			// be missing is then under a guard within the weight. Out of an
+			// operation that is strict the guard leaves; it does not leave a
+			// condition, `[0≤x∧(guard(0<x,log(x)))≤t]` under `λ(t:ℝ)`, and no
+			// step reads that, also not with the variable opened. The
+			// function as it came has the parts together, and is opened so.
+			if(n.op==BoundOp.lambda&&t.id!=result.output&&steps<budget&&!opened.get(n.a,false)&&type(variable(context(at(n.a)),0))==scalarType(Sort.real_)&&
+				guardWithin(current.a)&&!guardWithin(n.a)&&!keptRecursions(current.a)){
+				auto kept=keptObservations(current.a,true,false);
+				if(kept) next=openedBinder(t,Sort.real_,kept,0,true,depth,predicateDomain,extra);
+				if(next!=BoundTerm.init){ rule=BindingRule.lambdaOpened; written=true; }
+			}
+			if(next==BoundTerm.init&&current.op==BoundOp.lambda&&(!testedCases||result.output!=t.id)){
 				auto split=splitCaptured(at(result.output),depth);
 				if(split.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,split.proof);
@@ -38251,55 +38337,8 @@ final class Bindings{
 						// where it changes more than the order of sums and products.
 						auto reads=openable&&!kept?nestedScalarReads(body.id,sort):0;
 						if(kept||reads){
-							opened.set(body.id,true);
-							auto index=freshScalarIndex(body.id); auto argument=arena.variable(sort,index);
-							BoundTerm[] values=[scalar(ctx,argument)]; foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,i);
-							auto source=substitute(body,ctx,values);
-							// A body that an opening left, which another rule may write
-							// back, is not left again: the two would alternate.
-							uint left=uint.max;
-							BoundTerm improved(uint id){
-								if(id==source.id) return BoundTerm.init;
-								auto closed=closeOver(at(id),context(body),argument);
-								if(!kept){
-									if(closed.id==left) return closed;
-									if(opened.get(closed.id,false)||sameNestedBody(closed.id,body.id,sort)) return BoundTerm.init;
-									opened.set(closed.id,true); left=closed.id; return closed;
-								}
-								// A recursion solved with the parameter is progress, also where
-								// the sum that it leaves reads the parameter.
-								auto still=keptRecursions(closed.id),observations=keptObservations(closed.id,sort==Sort.real_)+still;
-								if(still<recursive||observations<kept) return closed;
-								// So is a body that reads smaller with the parameter, keeping its
-								// observations and recursions, as the terms and bounds of its sums
-								// that read the parameter beside their index normalize there.
-								if(!massRows&&still<=recursive&&observations<=kept&&boundNodes(closed.id)<boundNodes(body.id)&&!sameNestedBody(closed.id,body.id,sort)) return closed;
-								// So is a guard that the parameter lets drop, as one of the terms of
-								// a sum that holds below its bound, which reads the parameter.
-								// In the rows of moments, whose terms cancel as they are written, not
-								// where the guards are only joined and it writes the differences of
-								// naturals anew.
-								auto guards_=guardsReading(closed.id);
-								return observations<=kept&&guards_<guardsReading(body.id)&&(!massRows||!guards_||readDifferences(closed.id)>=readDifferences(body.id))?closed:BoundTerm.init;
-							}
-							// A residual sum can use the whole search budget without eliminating
-							// any index. Only replay a successful trial in the binding proof.
-							bool replay=true;
-							if(!keptObservations(body.id,sort==Sort.real_,false)){
-								auto trial=this.normalize(source,budget-steps,domains);
-								replay=!trial.exhausted&&improved(trial.output.id)!=BoundTerm.init;
-							}
-							if(replay){
-								if(sort==Sort.real_) ++openReals;
-								scope(exit) if(sort==Sort.real_) --openReals;
-								auto inside=visit(source,depth+1),closed=improved(inside.output);
-								// Not back to a function under normalization, as where another
-								// rule wrote its body anew and the opening reads it as it was:
-								// the two would cycle.
-								if(closed!=BoundTerm.init&&!active.get(inheritHint(binder,lambda(closed)).id,false)){
-									next=inheritHint(binder,lambda(closed)); rule=BindingRule.lambdaOpened; predicateDomain=inside.proof; extra=index;
-								}
-							}
+							next=openedBinder(binder,sort,kept,recursive,false,depth,predicateDomain,extra);
+							if(next!=BoundTerm.init) rule=BindingRule.lambdaOpened;
 						}
 						// The components of a vector parameter that a recursion keeps,
 						// read through literal indices, are scalar variables in the same
