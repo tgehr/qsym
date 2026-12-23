@@ -54,7 +54,16 @@ private struct Moments {
         ar.budget.spend();
         auto n = a.view(t);
         if (n.op == Op.inv) {
+            // Several copies of the same evidence can be collected into
+            // one power. Prove positivity of its base, then restore the
+            // full exponent when replacing that base.
             auto denom = a.at(n.a);
+            auto d = a.view(denom);
+            uint exponent = 1;
+            if (d.op == Op.pow) {
+                exponent = cast(uint)d.value;
+                denom = a.at(d.a);
+            }
             Polynomial lhs, rhs;
             if (denom != gap && ar.parse(denom,lhs)) {
                 bool shifted = lower != 0 && evidence(lhs,count,false);
@@ -63,7 +72,7 @@ private struct Moments {
                 foreach (i; 1 .. cast(uint)count)
                     sum = a.add(sum,a.mul(p,i == 1 ? q : a.pow(q,i)));
                 if (shifted) sum = a.mul(a.pow(q,cast(uint)lower),sum);
-                return a.inv(sum);
+                return a.inv(exponent == 1 ? sum : a.pow(sum,exponent));
             }
         }
         if (n.op != Op.add && n.op != Op.mul && n.op != Op.pow && n.op != Op.inv) return t;
@@ -132,18 +141,23 @@ private struct Moments {
         return false;
     }
 
-    bool matches(Term expression, long lo, long count) {
+    // Translation changes the conditional mean but leaves the variance
+    // invariant. The two corrections are the first and second logarithmic
+    // derivatives of the finite geometric factor 1-q^count.
+    bool matches(Term expression, long lo, long count, bool variance = false) {
         if (count > uint.max) return false;
-        auto mean = a.add(a.real_(lo),a.div(q,p));
+        auto moment = variance ? a.div(q,a.pow(p,2)) : a.add(a.real_(lo),a.div(q,p));
         if (count) {
             auto power = a.pow(q,cast(uint)count);
             gap = a.sub(a.real_(1),power);
-            mean = a.sub(mean,a.div(a.mul(a.real_(count),power),gap));
+            auto coefficient = a.real_(count);
+            if (variance) coefficient = a.pow(coefficient,2);
+            moment = a.sub(moment,a.div(a.mul(coefficient,power),variance ? a.pow(gap,2) : gap));
         }
         ar = new Arithmetic(a);
         Fraction actual,expected;
         try {
-            return parse(expression,actual) && parse(mean,expected) &&
+            return parse(expression,actual) && parse(moment,expected) &&
                 ar.mul(actual.num,expected.den) == ar.mul(expected.num,actual.den);
         } catch (Limit e) { return false; }
     }
@@ -153,7 +167,7 @@ private struct Moments {
 // parameter-domain proof independent of the number and order of outputs.
 private struct Point {
     Term[] coordinates;
-    bool vector, conditionalMean;
+    bool vector, conditionalMean, conditionalVariance;
     enum Gate { unrestricted, closed, valid }
     Gate gate;
 
@@ -268,7 +282,12 @@ private struct Series {
                 id = n.b;
                 continue;
             }
-            if (n.op != BoundOp.conditional || !failure(n.b) || !primitive(n.a,Op.not_)) break;
+            if (n.op != BoundOp.conditional || !failure(n.b)) break;
+            if (implied(constant(n.a),true)) {
+                id = n.c;
+                continue;
+            }
+            if (!primitive(n.a,Op.not_)) break;
             auto nz = node(n.a).a;
             if (!primitive(nz,Op.nonzero)) return false;
             auto weight = node(nz).a;
@@ -308,6 +327,10 @@ private struct Series {
         }
         if (!point.vector && moments.matches(point.coordinates[0],lo,count)) {
             point.conditionalMean = true;
+            return true;
+        }
+        if (!point.vector && moments.matches(point.coordinates[0],lo,count,true)) {
+            point.conditionalVariance = true;
             return true;
         }
         // A common terminal point may retain any tuple of defined
@@ -350,7 +373,15 @@ Report geometricPoint(Arena a, FunctionResult result, string axis, FunctionSynta
     auto good = "0 < " ~ P ~ " ∧ " ~ P ~ (lo ? " < 1" : " ≤ 1");
     auto error = "[" ~ p ~ "≤0∨1" ~ (lo ? "≤" : "<") ~ p ~ "]";
     string[] values, terms, zeros;
-    if (!point.conditionalMean) {
+    if (point.conditionalVariance) {
+        x = q ~ "/" ~ p ~ "^2";
+        X = Q ~ " / " ~ P ~ "^2";
+        if (count) {
+            auto square = cast(ulong)count * count;
+            x ~= text("-",square,"·",q,"^",count,"/(1-",q,"^",count,")^2");
+            X ~= text(" - ",square," * ",Q,"^",count," / (1 - ",Q,"^",count,")^2");
+        }
+    } else if (!point.conditionalMean) {
         auto ratio = a.sub(a.real_(1),parameter);
         foreach (v; point.coordinates) {
             values ~= point.coordinate(a,v,parameter,ratio,p,false);
