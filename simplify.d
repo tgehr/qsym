@@ -138,6 +138,9 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 	// with a sum among its operands, read in ℝ as it stands; a product of a
 	// sum there keeps its form, but in a result, as (5·(n-1)+5:ℝ). There
 	// naturals are read so too, as 2·(n+1)+2.
+	// So is a product of rationals with literals on both sides of an embedding,
+	// as ½·(2·n) for a natural n, taken where it has fewer factors then.
+	bool literals=!options.expandScalarEmbeddings&&!budget.exhausted&&(a.sort(root)==Sort.rational||a.sort(root)==Sort.real_&&a.sort(result.output)==Sort.rational)&&discreteLiterals(a,result.output);
 	bool resultSpread(){
 		if(!options.compact||a.sort(root)!=Sort.natural&&a.sort(root)!=Sort.real_) return false;
 		auto s=a.sort(result.output); if(s!=Sort.natural&&s!=Sort.integer&&s!=Sort.rational) return false;
@@ -145,7 +148,7 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 	}
 	if(!options.expandScalarEmbeddings&&!budget.exhausted&&
 		((a.sort(root)==Sort.integer||a.sort(root)==Sort.rational)&&(discreteSpread(a,result.output,options.compact)||discreteNested(a,result.output,options.compact))||
-			a.sort(root)==Sort.real_&&(a.sort(result.output)==Sort.integer||a.sort(result.output)==Sort.rational)&&discreteNested(a,result.output)||resultSpread())){
+			a.sort(root)==Sort.real_&&(a.sort(result.output)==Sort.integer||a.sort(result.output)==Sort.rational)&&discreteNested(a,result.output)||literals||resultSpread())){
 		scope(exit) budget.exhausted=false;
 		try{
 			auto s=a.sort(root);
@@ -166,7 +169,8 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 			auto y=a.castTo(output,s);
 			// Taken where summands cancel, not where the sum is only rebuilt,
 			// whose summands then read in the order that the arena met them.
-			if(!budget.exhausted&&step.after==a.castTo(y,Sort.real_)&&nodes(a,y)<nodes(a,x)&&allSummands(a,y)<allSummands(a,x)){
+			if(!budget.exhausted&&step.after==a.castTo(y,Sort.real_)&&nodes(a,y)<nodes(a,x)&&(allSummands(a,y)<allSummands(a,x)||
+				literals&&allSummands(a,y)==allSummands(a,x)&&allFactors(a,y)<allFactors(a,x))){
 				result.certificate=d.trans(result.certificate,s==Sort.real_?step:d.unembed(step,x,y,context),context);
 				result.output=output;
 			}
@@ -649,6 +653,21 @@ private bool discreteNested(Arena a,Term t,bool naturals=false) @safe{
 			auto c=a.view(inner(a.viewChild(u,i)));
 			if(c.op==Op.builtin&&(c.value==Builtin.addN||c.value==Builtin.addZ||c.value==Builtin.addQ)) return true;
 		}
+	}
+	return false;
+}
+// A product of rationals with a literal among its factors, and another among
+// those of the embedding of a product of a lesser sort.
+private bool discreteLiterals(Arena a,Term t) @safe{
+	bool product(Term v){ auto n=a.view(v); return n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ); }
+	bool literal(Term v,bool embedded){
+		while(Embeddings.conversion(a.view(v))){ v=a.viewChild(v,0); embedded=true; if(a.isNumber(v)) return false; }
+		if(a.isNumber(v)) return embedded;
+		return product(v)&&(literal(a.viewChild(v,0),embedded)||literal(a.viewChild(v,1),embedded));
+	}
+	foreach(id;a.viewPostorder(t)){
+		auto u=a.at(id),n=a.view(u); if(n.op!=Op.builtin||n.value!=Builtin.mulQ) continue;
+		foreach(i;0..2) if(a.isNumber(a.viewChild(u,i))&&literal(a.viewChild(u,1-i),false)) return true;
 	}
 	return false;
 }

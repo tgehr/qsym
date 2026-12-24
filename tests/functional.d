@@ -693,6 +693,9 @@ private Case[] cases(){
 		// Products with embeddings multiplied out where summands cancel, and literals
 		// on both sides of an embedding.
 		Case("SpreadCastPower","λ(x:ℝ).(x-2*floorN(x))*floorN(x)+floorN(x)*(floorN(x)+1)","λ(x:ℝ). x·floorN(x)+floorN(x)-floorN(x)^2"),
+		Case("LiteralCastHalf","λ(n:ℕ).(1/2:ℚ)*((2*n:ℕ):ℚ)","λ(n:ℕ). (n:ℚ)"),
+		Case("LiteralCastPower","λ(n:ℕ).λ(m:ℕ).(1/2:ℚ)*((2*n*2^m:ℕ):ℚ)","λ(n:ℕ). λ(m:ℕ). (n·2^m:ℚ)"),
+		Case("LiteralCastThird","λ(n:ℕ).(1/3:ℚ)*((2*n:ℕ):ℚ)","λ(n:ℕ). 2/3·n"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
