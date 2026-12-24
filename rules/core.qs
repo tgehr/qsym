@@ -2067,7 +2067,10 @@ lemma sign_sum(w:ℝ,x:ℝ,y:ℝ):0≤w⇒true when 0≤x,0≤y,w=x+y,defined(x)
 
 # A term under a test needs no test where it has, wherever that fails, the value
 # that the sum has there without it: none, or the term under the negation. The
-# lemmas are only asked for by tests that fail at one point.
+# lemmas are only asked for by tests that fail at one point, or at the naturals
+# below a number, which are taken one after another.
+lemma natural_test_descend(n:ℕ,c:ℕ,d:ℕ,r:𝔹):d≤n∨r⇒c≤n∨r when d=c+1,¬(n=c)∨r,defined(c);
+lemma natural_upto_complement(n:ℕ,c:ℕ,d:ℕ):n≤c⇒¬(d≤n) when d=c+1,defined(d);
 lemma real_mask_removable(p:𝔹,x:ℝ):[p]*x⇒x when p∨x=0,defined(x);
 lemma real_mask_absorbed(p:𝔹,x:ℝ,y:ℝ):[p]*x+[¬p]*y⇒x when p∨x=y,defined(x);
 lemma complex_mask_removable(p:𝔹,x:ℂ):[p]*x⇒x when p∨x=0,defined(x);

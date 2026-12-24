@@ -14820,6 +14820,25 @@ theorem r_sign_sum (v_w : Option (Ty.denote .real)) (v_x : Option (Ty.denote .re
 
 #qsym_check_axioms r_sign_sum
 
+theorem r_natural_test_descend (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural)) (v_r : Option (Ty.denote .bool))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_d) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_c (some ((1) : ℕ)))))))) (some true))
+    (hp1 : Value.Refines (Value.or (Value.not (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_n) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_c)))))) v_r) (some true))
+    (hp2 : Value.Defined v_c) :
+    Value.Refines (Value.or (Functions.leN.apply v_d v_n) v_r) (Value.or (Functions.leN.apply v_c v_n) v_r) := qsym_cached% by
+  cases v_n <;> cases v_c <;> cases v_d <;> cases v_r
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_test_descend
+
+theorem r_natural_upto_complement (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural)) (v_d : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_d) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_c (some ((1) : ℕ)))))))) (some true))
+    (hp1 : Value.Defined v_d) :
+    Value.Refines (Functions.leN.apply v_n v_c) (Value.not (Functions.leN.apply v_d v_n)) := qsym_cached% by
+  cases v_n <;> cases v_c <;> cases v_d
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_upto_complement
+
 theorem r_real_mask_removable (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .real))
     (hp0 : Value.Refines (Value.or v_p (Value.not (Value.nonzero v_x))) (some true))
     (hp1 : Value.Defined v_x) :

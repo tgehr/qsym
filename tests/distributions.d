@@ -5155,7 +5155,7 @@ private Case[] cases(){
 	// A composition whose point mass reads its value through nested
 	// branches, or through a branch beside other addends, is strict in it.
 	Case("DiracSplitChoice","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ((if n≤1 then 2*v1 else 3*v1)+1))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0])"),
-	Case("DiracSplitNested","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ(if n≤1 then v1+1 else if n≤3 then v1+2 else v1+3))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(2·floorN(min(n-1,2))+[2≤n]·(3·floorN(n-3))+1)+1:ℝ)"),
+	Case("DiracSplitNested","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(v1:ℝ).δ(if n≤1 then v1+1 else if n≤3 then v1+2 else v1+3))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ(2·floorN(min(n-1,2))+3·floorN(n-3)+[n≠0]+1:ℝ)"),
 	Case("DiracSplitDensity","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else Λ(r:ℝ).∫(r₁:ℝ).f(n sub 1)[r₁]·δ((if n≤1 then 2*r₁ else 3*r₁)+1)[r]","ℕ→Distribution(ℝ)","λ(n:ℕ). δ([n≠0]·(7/2·3^(n sub 1)-1/2)+[n=0])"),
 	// A call that a branch of the value does not read is still drawn: a
 	// recursion on values that is defined everywhere reads it as defined.
@@ -7079,6 +7079,7 @@ private Case[] cases(){
 	Case("ThinnedGenerating","λ(z:ℕ).λ(p:ℝ).λ(t:ℝ).massD(weightD(λ(x:ℕ).t^x,sumD(λ(r:ℕ).if r≤z then scaleD(choose(z,r)*p^r*(1-p)^(z sub r),δ(r)) else zeroD(ℕ))))","ℕ→ℝ→ℝ→ℝ","λ(z:ℕ). λ(p:ℝ). λ(t:ℝ). (p·t-p+1)^z"),
 	Case("BinaryBranchingMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(z:ℕ).sumD(λ(r:ℕ).if r≤z then scaleD(choose(z,r)*(1/2)^z,δ(2*r)) else zeroD(ℕ))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("BinaryBranchingMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(z:ℕ).sumD(λ(r:ℕ).if r≤z then scaleD(choose(z,r)*(1/2)^z,δ(2*r)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("BinaryBranchingSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(z:ℕ).sumD(λ(r:ℕ).if r≤z then scaleD(choose(z,r)*(1/2)^z,δ(2*r)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1:ℝ)"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),

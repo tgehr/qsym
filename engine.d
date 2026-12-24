@@ -1403,19 +1403,53 @@ package final class Engine{
 	// it has there the value that the sum has without it: [x≠c]·E+[x=c]·F
 	// reads E where E and F agree at c, and [x≠c]·E where E is zero there.
 	// The premise is read under the equation of the point, by which the
-	// facts replace the variable.
+	// facts replace the variable. A test c≤n on the naturals fails at those
+	// below c, a small number, and the premise is read at each.
 	private bool removable(Term t,uint ctx,out Proof result){
 		auto n=a.view(t),s=n.sort; if(!numeric(s)) return false;
 		bool masked(Term u,out Term p,out Term x){
 			auto v=a.view(u); if(v.op!=Op.mask) return false; p=a.at(v.a); x=a.at(v.b); return true;
 		}
-		// Whether the test is x≠c, and the masked term reads a variable of it.
+		// Whether the test is c≤n, and the numbers below c.
+		bool below(Term p,out Term n,out uint c){
+			auto v=a.view(p); if(v.op!=Op.builtin||v.value!=Builtin.leN||a.view(a.at(v.b)).op!=Op.variable) return false;
+			n=a.at(v.b); foreach(k;2..9) if(a.at(v.a)==a.natural_(k)){ c=k; return true; }
+			return false;
+		}
+		// Whether the test is x≠c or c≤n, and the masked term reads a variable of it.
 		bool point(Term p,Term x){
-			auto v=a.view(p); if(v.op!=Op.nonzero&&!(v.op==Op.builtin&&(v.value==Builtin.nonzeroN||v.value==Builtin.nonzeroZ||v.value==Builtin.nonzeroQ))) return false;
+			Term m; uint c; auto v=a.view(p); if(!below(p,m,c)&&v.op!=Op.nonzero&&!(v.op==Op.builtin&&(v.value==Builtin.nonzeroN||v.value==Builtin.nonzeroZ||v.value==Builtin.nonzeroQ))) return false;
 			Table!(uint,bool) tested;
 			foreach(id;a.viewPostorder(p)){ budget.spend(); if(a.view(a.at(id)).op==Op.variable) tested.set(id,true); }
 			foreach(id;a.viewPostorder(x)){ budget.spend(); if(tested.get(id,false)) return true; }
 			return false;
+		}
+		// A premise c≤n∨r by r where n is each number below c, from the last on.
+		// Where the test is another, or r fails at one of them, what is read is
+		// no truth value.
+		bool descends(Term premise,out Proof result){
+			auto v=a.view(premise); Term m; uint c; if(v.op!=Op.or_||!below(a.at(v.a),m,c)) return false;
+			auto r=a.at(v.b); result=d.refl(premise,ctx);
+			foreach_reverse(k;0..c){
+				auto i=instantiate(a,Law.natural_test_descend,[m,a.natural_(k),a.natural_(k+1),r]);
+				if(i.before!=result.after) return false;
+				Proof[] premises;
+				foreach(e;i.conditions) if(!e.defined&&!e.literal){
+					auto one=go(e.term,ctx);
+					if(one.after!=a.boolean(true)){ auto wide=embeddings.expand(e.term,ctx); if(wide.after!=e.term) one=d.trans(wide,go(wide.after,ctx),ctx); }
+					if(one.after!=a.boolean(true)){ result=d.refl(premise,ctx); return true; }
+					premises~=one;
+				}
+				result=d.trans(result,d.rule(i,premises,ctx),ctx);
+			}
+			result=d.trans(result,go(result.after,ctx),ctx); return true;
+		}
+		Proof held(Term premise){
+			Proof one; if(descends(premise,one)) return one;
+			one=go(premise,ctx);
+			// Also with the embeddings spread, as of 2^n in ℝ.
+			if(one.after!=a.boolean(true)){ auto wide=embeddings.expand(premise,ctx); if(wide.after!=premise) one=d.trans(wide,go(wide.after,ctx),ctx); }
+			return one;
 		}
 		// The premise p∨x=y, its work given back where it does not hold.
 		bool agrees(Law law,Term[] bindings,out Proof q){
@@ -1424,22 +1458,33 @@ package final class Engine{
 			auto before=budget.remaining,rewrites=rewritesLeft; auto exhausted=budget.exhausted;
 			Proof[] premises; bool holds=true;
 			foreach(c;i.conditions) if(!c.defined&&!c.literal){
-				auto one=go(c.term,ctx);
-				// Also with the embeddings spread, as of 2^n in ℝ.
-				if(one.after!=a.boolean(true)){ auto wide=embeddings.expand(c.term,ctx); if(wide.after!=c.term) one=d.trans(wide,go(wide.after,ctx),ctx); }
+				auto one=held(c.term);
 				premises~=one; if(one.after!=a.boolean(true)){ holds=false; break; }
 			}
 			if(!holds||budget.exhausted&&!exhausted){ budget.remaining=before; rewritesLeft=rewrites; budget.exhausted=exhausted; return false; }
 			q=d.rule(i,premises,ctx); return true;
 		}
 		Law of(Law[5] laws){ return laws[s==Sort.real_?0:s==Sort.complex?1:s==Sort.natural?2:s==Sort.integer?3:4]; }
+		// The complement of a test c≤n is written n≤c-1, and read as ¬(c≤n).
+		bool complement(Term p,Term q){
+			Term m; uint c; if(q==a.not_(p)) return true;
+			return below(p,m,c)&&q==a.call(Builtin.leN,[m,a.natural_(c-1)]);
+		}
+		Proof complemented(Term p,Term q,Term y){
+			auto t=a.mask(q,y); if(q==a.not_(p)) return d.refl(t,ctx);
+			Term m; uint c; if(!below(p,m,c)) return d.refl(t,ctx);
+			auto i=instantiate(a,Law.natural_upto_complement,[m,a.natural_(c-1),a.natural_(c)]); Proof[] premises;
+			foreach(e;i.conditions) if(!e.defined&&!e.literal) premises~=go(e.term,ctx);
+			return d.congr(t,[d.rule(i,premises,ctx),d.refl(y,ctx)],ctx);
+		}
 		Term p,x,q,y;
 		if(masked(t,p,x)) return point(p,x)&&agrees(of([Law.real_mask_removable,Law.complex_mask_removable,Law.natural_mask_removable,Law.integer_mask_removable,Law.rational_mask_removable]),[p,x],result);
 		if(n.op==Op.add){
 			auto operands=d.regions.terms(t,Op.add,budget); if(operands.length<2) return false;
 			foreach(i,u;operands) if(u.count==1&&masked(u.term,p,x)&&point(p,x)) foreach(j,v;operands){
-				if(i==j||v.count!=1||!masked(v.term,q,y)||q!=a.not_(p)) continue;
+				if(i==j||v.count!=1||!masked(v.term,q,y)||!complement(p,q)) continue;
 				Proof one; if(!agrees(of([Law.real_mask_absorbed,Law.complex_mask_absorbed,Law.init,Law.init,Law.init]),[p,x,y],one)) continue;
+				if(q!=a.not_(p)){ auto pair=a.add(u.term,v.term); one=d.trans(d.congr(pair,[d.refl(u.term,ctx),complemented(p,q,y)],ctx),one,ctx); }
 				Operand[] rest; foreach(k,e;operands) if(k!=i&&k!=j) rest~=e;
 				if(!rest.length){ result=d.trans(d.ac(t,one.before,Op.add,ctx),one,ctx); return true; }
 				auto r=a.region(Op.add,s,rest),grouped=a.add(one.before,r);
@@ -1448,9 +1493,12 @@ package final class Engine{
 			return false;
 		}
 		if(n.op!=Op.builtin||n.value!=Builtin.addN&&n.value!=Builtin.addZ&&n.value!=Builtin.addQ||!masked(a.at(n.a),p,x)||!masked(a.at(n.b),q,y)) return false;
-		if(q==a.not_(p)&&point(p,x)) return agrees(of([Law.init,Law.init,Law.natural_mask_absorbed,Law.integer_mask_absorbed,Law.rational_mask_absorbed]),[p,x,y],result);
-		if(p==a.not_(q)&&point(q,y)) return agrees(of([Law.init,Law.init,Law.natural_mask_absorbed_reversed,Law.integer_mask_absorbed_reversed,Law.rational_mask_absorbed_reversed]),[q,y,x],result);
-		return false;
+		bool first=complement(p,q)&&point(p,x),second=!first&&complement(q,p)&&point(q,y);
+		if(first&&!agrees(of([Law.init,Law.init,Law.natural_mask_absorbed,Law.integer_mask_absorbed,Law.rational_mask_absorbed]),[p,x,y],result)) return false;
+		if(second&&!agrees(of([Law.init,Law.init,Law.natural_mask_absorbed_reversed,Law.integer_mask_absorbed_reversed,Law.rational_mask_absorbed_reversed]),[q,y,x],result)) return false;
+		if(!first&&!second) return false;
+		auto told=first?complemented(p,q,y):complemented(q,p,x),other=d.refl(a.at(first?n.a:n.b),ctx);
+		result=d.trans(d.congr(t,first?[other,told]:[told,other],ctx),result,ctx); return true;
 	}
 	// The comparison of a power of a literal base, whose exponent is none, with
 	// a literal: a bound of the exponent, by the two consecutive powers that the
