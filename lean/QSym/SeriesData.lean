@@ -6,8 +6,9 @@ import QSym.ReportedStatistics
 
 /-! Laws of points `x i` that a natural index selects, where the weights are
 those of a power series in a number `q`: a geometric, a Poisson or a negative
-binomial law, or the first terms of a geometric one. The sum of each series and that of its first moment are known,
-so that a program with a constant factor has a normalized law and a mean. No
+binomial law, the first terms of a geometric one, or others with a known sum
+and mean. The sum of each series and that of its first moment are known, so
+that a program with a constant factor has a normalized law and a mean. No
 summability is asked of a test, and the points can coincide. -/
 noncomputable section
 namespace QSym.Distribution.Series
@@ -21,8 +22,10 @@ inductive Weight where
   | pascal (k : ℕ)
   | rising (r : ℝ)
   | cut (n : ℕ)
+  | known (u : ℕ → ℝ) (m : ℝ)
 
-/-- Its term at the index `i`, where `z` is the power of the rate. -/
+/-- Its term at the index `i`, where `z` is the power of the rate. Weights that
+are given as they are do not depend on it. -/
 def Weight.term (z : ℝ) : Weight → ℕ → ℝ
   | geometric, _ => z
   | factorial, i => z / (i.factorial : ℝ)
@@ -30,12 +33,14 @@ def Weight.term (z : ℝ) : Weight → ℕ → ℝ
   | pascal k, i => ((i+k).choose k : ℝ) * z
   | rising r, i => Rising.coeff r i * z
   | cut n, i => if i < n then z else 0
+  | known u _, i => u i
 
 /-- Where the series converges, among the numbers that are not negative. -/
 def Weight.Converges (q : ℝ) : Weight → Prop
   | factorial => 0 ≤ q
   | rising r => 0 ≤ r ∧ 0 ≤ q ∧ q < 1
   | cut n => 0 < n ∧ 0 ≤ q ∧ q < 1
+  | known u m => HasSum u 1 ∧ HasSum (fun i => u i * i) m ∧ q ≠ 0
   | _ => 0 ≤ q ∧ q < 1
 
 def Weight.sum (q : ℝ) : Weight → ℝ
@@ -45,6 +50,7 @@ def Weight.sum (q : ℝ) : Weight → ℝ
   | pascal k => ((1 - q)^(k+1))⁻¹
   | rising r => ((1 - q)^r)⁻¹
   | cut n => (1 - q^n) / (1 - q)
+  | known _ _ => 1
 
 /-- The weights with sum one. -/
 def Weight.law (q : ℝ) : Weight → ℕ → ℝ
@@ -54,6 +60,7 @@ def Weight.law (q : ℝ) : Weight → ℕ → ℝ
   | pascal k, i => (1 - q)^(k+1) * ((i+k).choose k : ℝ) * q^i
   | rising r, i => (1 - q)^r * Rising.coeff r i * q^i
   | cut n, i => if i < n then (1 - q) / (1 - q^n) * q^i else 0
+  | known u _, i => u i
 
 /-- The mean of the index. -/
 def Weight.mean (q : ℝ) : Weight → ℝ
@@ -63,6 +70,7 @@ def Weight.mean (q : ℝ) : Weight → ℝ
   | pascal k => (k + 1) * q / (1 - q)
   | rising r => r * q / (1 - q)
   | cut n => q / (1 - q) - n * q^n * (1 - q^n)⁻¹
+  | known _ m => m
 
 variable {w : Weight} {q : ℝ}
 
@@ -70,6 +78,7 @@ private theorem cut_pos {n : ℕ} (h : 0 < n ∧ 0 ≤ q ∧ q < 1) : 0 < 1 - q^
 
 theorem Weight.sum_pos (h : w.Converges q) : 0 < w.sum q := by
   cases w with
+  | known u m => exact one_pos
   | cut n => exact div_pos (cut_pos h) (sub_pos.2 h.2.2)
   | factorial => exact Real.exp_pos q
   | rising r => exact inv_pos.2 (Real.rpow_pos_of_pos (sub_pos.2 h.2.2) r)
@@ -97,6 +106,7 @@ private theorem cut_first (n : ℕ) (hc : q < 1) : ∑ i ∈ Finset.range n, q^i
 
 theorem Weight.hasSum (h : w.Converges q) : HasSum (fun i => w.term (q^i) i) (w.sum q) := by
   cases w with
+  | known u m => exact h.1
   | cut n =>
     have s := cut_sum n (q ^ ·)
     rwa [cut_total n h.2.2] at s
@@ -119,6 +129,7 @@ theorem Weight.law_eq (h : w.Converges q) (i : ℕ) : (w.sum q)⁻¹ * (w.term (
   | pascal k => simp only [Weight.term, Weight.sum, Weight.law, inv_inv, mul_assoc]
   | rising r => simp only [Weight.term, Weight.sum, Weight.law, inv_inv, mul_assoc]
   | cut n => simp only [Weight.term, Weight.sum, Weight.law, inv_div, mul_ite, mul_zero]
+  | known u m => simp only [Weight.term, Weight.sum, Weight.law, inv_one, one_mul]
 
 theorem Weight.unit (h : w.Converges q) : HasSum (w.law q) 1 := by
   have s := (Weight.hasSum h).mul_left (w.sum q)⁻¹
@@ -159,6 +170,7 @@ theorem Weight.first (h : w.Converges q) : HasSum (fun i => w.law q i * i) (w.me
     simp only [Nat.choose_one_right, Nat.cast_add, Nat.cast_one, one_add_one_eq_two] at s
     exact s
   | pascal k => exact pascal_mean k h.1 h.2
+  | known u m => exact h.2.1
   | cut n =>
     have gap := (sub_pos.2 h.2.2).ne'
     have rest := (cut_pos h).ne'
@@ -229,6 +241,7 @@ theorem markedReport (hp : 0 < p) (hq : w.Converges q) (x : ℕ → α) :
 private theorem law_zero (h : w.Converges 0) : w.law 0 0 = 1 ∧ ∀ i, w.law 0 (i+1) = 0 := by
   cases w with
   | cut n => simp [Weight.law, h.1, zero_pow h.1.ne']
+  | known u m => exact (h.2.2 rfl).elim
   | _ => simp [Weight.law]
 
 /-- With the rate zero there is one point. -/
@@ -261,6 +274,64 @@ theorem markedMean (hp : 0 < p) (hq : w.Converges q) {x : ℕ → α} {f : α �
     (hv : a + s * w.mean q = v) : ConditionalMean (bindValue (rows w p q fun i => δᵐ (x i)) (some some)) f v := by
   rw [rows, success]
   exact mean hp hq a s hx hv
+
+/-! Constant factors and empty branches around a program. -/
+
+/-- All integrals of `d` are `c` times those of `e`, those of partial tests as well. -/
+def Around (c : ℝ) (d e : Option (D α)) : Prop := ∀ f : α → Option ℝ, probe d f = Value.mul (some c) (probe e f)
+
+def Empty (d : Option (D α)) : Prop := ∀ f : α → Option ℝ, probe d f = some 0
+
+theorem Empty.zero : Empty (zeroValue : Option (D α)) := fun _ => rfl
+theorem Empty.scale {d : Option (D α)} {y : Option ℝ} {k : ℝ} (hy : y = some k) (h : Empty d) : Empty (scaleValue y d) := fun f => by
+  rw [hy, probe_scale, h f]; exact congrArg some (mul_zero k)
+
+section
+variable {c k p' : ℝ} {d e z : Option (D α)}
+
+theorem Around.here (h : d = e) : Around 1 d e := fun f => by
+  rw [h]; cases probe e f with
+  | none => rfl
+  | some v => exact congrArg some (one_mul v).symm
+theorem Around.scale {y : Option ℝ} (hy : y = some k) (h : Around c d e) : Around (k * c) (scaleValue y d) e := fun f => by
+  rw [hy, probe_scale, h f]; cases probe e f with
+  | none => rfl
+  | some v => exact congrArg some (mul_assoc k c v).symm
+theorem Around.first (h : Around c d e) (hz : Empty z) : Around c (addValue d z) e := fun f => by
+  rw [probe_add, h f, hz f]; exact Value.add_zero_right _
+theorem Around.second (hz : Empty z) (h : Around c d e) : Around c (addValue z d) e := fun f => by
+  rw [probe_add, h f, hz f]; exact Value.add_zero_left _
+
+/-- The factor is one of the weights. -/
+theorem probe_rows (hc : c ≠ 0) (hp : c * p = p') (x : ℕ → α) (f : α → Option ℝ) :
+    probe (rows w p' q x) f = Value.mul (some c) (probe (rows w p q x) f) := by
+  subst hp
+  rw [rows, rows, seriesD, seriesD, probe_nat_sum, probe_nat_sum, ← SummationLinearity.scale_nonzero _ hc]
+  congr 2
+  funext i
+  show Value.mul (some (c * p * _)) (f (x i)) = Value.mul (some c) (Value.mul (some (p * _)) (f (x i)))
+  cases f (x i) with
+  | none => rfl
+  | some v => exact congrArg some (by simp only [mul_assoc])
+
+/-- All integrals are the same. -/
+def Same (d e : Option (D α)) : Prop := ∀ f : α → Option ℝ, probe d f = probe e f
+
+theorem Same.total (h : Same d e) : TotalEq d e := fun _ => h _
+theorem Same.successes {d e : Option (D (D α))} (h : Same d e) : TotalEq (bindValue d (some some)) (bindValue e (some some)) := fun f => by
+  have back (d : Option (D (D α))) : probe (bindValue d (some some)) (fun x => some (f x)) = probe d fun x => integrate x fun y => some (f y) := by
+    cases d with
+    | none => rfl
+    | some d => exact integrate_bind d some _
+  exact (back d).trans ((h _).trans (back e).symm)
+
+variable {x : ℕ → α}
+
+theorem Around.same (h : Around c d (rows w p q x)) (hc : c ≠ 0) (hp : c * p = p') : Same d (rows w p' q x) :=
+  fun f => (h f).trans (probe_rows hc hp x f).symm
+theorem Around.total (h : Around c d e) (hc : c ≠ 0) (g : TotalEq e (rows w p q x)) (hp : c * p = p') : TotalEq d (rows w p' q x) :=
+  fun f => (h _).trans ((congrArg (Value.mul (some c)) (g f)).trans (probe_rows hc hp x _).symm)
+end
 
 /-! Where every index gives the same point, that is the law. -/
 
@@ -330,18 +401,20 @@ theorem whole {d : Option (D α)} {x : ℕ → α} (h : TotalEq d (rows w p q x)
   have m := h.mass.trans (mass hq x)
   ⟨_, _, m, m, (mul_pos hp (Weight.sum_pos hq)).le, le_rfl, (sub_self _).symm⟩
 
-/-- The probability of the points up to a bound, for a geometric law on an ascending line. -/
-theorem lower (hp : 0 < p) (hq : Weight.geometric.Converges q) {x : ℕ → α} {f : α → ℝ} (a s t : ℝ) (hs : 0 < s) (hx : ∀ i, f (x i) = a + s*i) :
-    ConditionalMean (rows .geometric p q x) (fun y => if f y ≤ t then 1 else 0) (Counting.lowerRay a s (fun n => 1 - q^n) t) := by
-  refine (report hp hq x).mean _ _ ?_
-  have h := Counting.one (1-q) q x rfl hq.1 hq.2
-  exact h.lower a s _ t hs (by simp) (fun i => by rw [pow_succ]; ring) _ fun i => by rw [hx]
+/-- The probability of the points up to a bound, on an ascending line. -/
+theorem lower (hp : 0 < p) (hq : w.Converges q) {x : ℕ → α} {f : α → ℝ} (a s t : ℝ) {S : ℕ → ℝ} (h : Counting.Accumulates S (w.law q)) (hs : 0 < s)
+    (hx : ∀ i, f (x i) = a + s*i) : ConditionalMean (rows w p q x) (fun y => if f y ≤ t then 1 else 0) (Counting.lowerRay a s S t) := by
+  refine (report hp hq x).mean _ _ (probe_series _ x _ ?_)
+  simpa only [hx] using Counting.ray h a s t hs
 
-theorem markedLower (hp : 0 < p) (hq : Weight.geometric.Converges q) {x : ℕ → α} {f : α → ℝ} (a s t : ℝ) (hs : 0 < s) (hx : ∀ i, f (x i) = a + s*i) :
-    ConditionalMean (bindValue (rows .geometric p q fun i => δᵐ (x i)) (some some)) (fun y => if f y ≤ t then 1 else 0)
-      (Counting.lowerRay a s (fun n => 1 - q^n) t) := by
+theorem markedLower (hp : 0 < p) (hq : w.Converges q) {x : ℕ → α} {f : α → ℝ} (a s t : ℝ) {S : ℕ → ℝ} (h : Counting.Accumulates S (w.law q)) (hs : 0 < s)
+    (hx : ∀ i, f (x i) = a + s*i) : ConditionalMean (bindValue (rows w p q fun i => δᵐ (x i)) (some some)) (fun y => if f y ≤ t then 1 else 0)
+      (Counting.lowerRay a s S t) := by
   rw [rows, success]
-  exact lower hp hq a s t hs hx
+  exact lower hp hq a s t h hs hx
+
+theorem geometric_sums (q : ℝ) : Counting.Accumulates (fun n => 1 - q^n) (Weight.geometric.law q) :=
+  ⟨by simp, fun n => by simp only [Weight.law]; ring⟩
 
 /-! A program that checks its parameters before it draws an index. They can be
 symbolic. The check decides that the factor is positive and the series
@@ -535,6 +608,9 @@ theorem pairWhole {d : Option (D α)} {a b z : ℝ} {x y : α} (h : TotalEq d (s
 /-- Products of exponentials. -/
 theorem exp_join {a b s : ℝ} (h : a + b = s) : Real.exp a * Real.exp b = Real.exp s := by rw [← h, Real.exp_add]
 theorem exp_cancel {a b : ℝ} (h : a + b = 0) : Real.exp a * Real.exp b = 1 := by rw [← Real.exp_add, h, Real.exp_zero]
+theorem exp_after {a r s t : ℝ} (h : r = Real.exp s) (e : a + s = t) : Real.exp a * r = Real.exp t := by rw [h, ← Real.exp_add, e]
+theorem exp_behind {a r s t : ℝ} (h : r = Real.exp s) (e : s - a = t) : (Real.exp a)⁻¹ * r = Real.exp t := by
+  rw [h, ← Real.exp_neg, ← Real.exp_add, neg_add_eq_sub, e]
 
 #qsym_check_axioms resting
 #qsym_check_axioms alternating

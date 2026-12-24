@@ -362,7 +362,6 @@ import QSym.DistributionBinaryWeighted
 import QSym.ZeroDensity
 import QSym.FactorialLaw
 import QSym.RisingSeries
-import QSym.CountingConvolution
 import QSym.LinearObservation
 import QSym.ScoreDensity
 import QSym.CheckedScores
@@ -415,7 +414,6 @@ import QSym.CountedMellin
 import QSym.LatticeCDF
 import QSym.MixtureSpline
 import QSym.OrderedPath
-import QSym.CountingEvidence
 import QSym.ThresholdBind
 import QSym.PrefixSpline
 import QSym.BranchSpline
@@ -514,3 +512,4 @@ import QSym.SweepData
 import QSym.IndexValue
 import QSym.SeriesData
 import QSym.IndexData
+import QSym.CountData

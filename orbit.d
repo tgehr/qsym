@@ -190,25 +190,24 @@ struct LatticeLaw{
 		return result;
 	}
 
-	package string leanPartialSum() const{
-		return "(fun n : ℕ => (("~partialSum("",true,true)~") : ℝ))";
+	/// The sum of the first n weights, for a law of mass one.
+	package string leanSums() const{ return partialSum("",true,true); }
+	/// There are several rates. Each has coefficients of its own.
+	package bool several() const{ return factors.length!=0; }
+	/// Order the factors by their rates for the display.
+	package void order(){
+		import std.algorithm : sort;
+		factors.sort!((u,v)=>u.q>v.q);
 	}
-	package string leanCumulative(bool natural=false) const{
+	package string leanCumulative() const{
 		assert(!poisson&&!count&&stride>Rational(0));
-		auto asNat=natural?" : ℕ":"";
-		return "Distribution.Counting.lowerRay ("~origin.toString~asNat~") ("~stride.toString~asNat~
-			") "~leanPartialSum;
+		return "Distribution.Counting.lowerRay ("~origin.toString~") ("~stride.toString~") (fun n : ℕ => (("~leanSums~") : ℝ))";
 	}
 
 	// Expand the binomial as a polynomial so the geometric recurrence
 	// can be checked by ring normalization at an arbitrary index.
 	private string leanWeight(Rational q,string i) const{
 		auto term="("~q.toString~")";
-		if(poisson){
-			if(q.one) term="";
-			else term~=" * ";
-			return term~"Real.exp (-("~ratio.toString~")) * ("~ratio.toString~")^"~i~" / ("~i~".factorial : ℝ)";
-		}
 		foreach(j;1..shape){
 			auto k=to!string(j);
 			term~=" * (("~i~" : ℝ) + "~k~") / "~k;
@@ -217,10 +216,6 @@ struct LatticeLaw{
 	}
 	package string leanSeriesTerm() const{
 		return factors.length?partialFractions("i",false,false,true):leanWeight(initial,"i");
-	}
-	package string leanCoefficients() const{
-		auto w=leanSeriesTerm();
-		return "(fun i : ℕ => "~w~")";
 	}
 	private string scalarIndex(string axis,out string domain) const{
 		// In external scalar expressions divide whole numbers exactly.
@@ -244,6 +239,7 @@ struct LatticeLaw{
 			(step.one?"":step.toString~"·")~n;
 		return n;
 	}
+	private static string front(string coefficient){ return coefficient.length?coefficient~"·":""; }
 	string pmf(string axis,bool normalize=false,bool scalarSyntax=false,string coefficient=null) const{
 		auto i=index(axis);
 		if(ratio.zero||count==1) return (coefficient.length?coefficient~"·":normalize||initial.one?"":initial.toString~"·")~"["~axis~"="~origin.toString~"]";
@@ -257,7 +253,7 @@ struct LatticeLaw{
 			auto prefix=coefficient.length?coefficient=="1"?"":coefficient~"·":q.one?"":q.toString~"·";
 			return "["~domain~"]·"~prefix~factor~base~"^"~n~"/tgamma(1+"~n~")";
 		}
-		return "["~domain~"]·"~(factors.length?partialFractions(n,normalize):weight(q,n,false,coefficient));
+		return "["~domain~"]·"~(factors.length?front(coefficient)~partialFractions(n,normalize):weight(q,n,false,coefficient));
 	}
 	string measure(string axis,bool normalize=false,string[] parameters=null,string coefficient=null) const{
 		import std.algorithm : canFind;
@@ -269,7 +265,7 @@ struct LatticeLaw{
 		auto point=(origin.zero?"":origin.toString)~sign~(step.one?"":step.toString~"·")~i;
 		auto guard=count?"["~i~"<"~to!string(count)~"]·":"";
 		auto q=normalize?initial/mass:initial;
-		auto w=factors.length?partialFractions(i,normalize,true):weight(q,i,true,coefficient);
+		auto w=factors.length?front(coefficient)~partialFractions(i,normalize,true):weight(q,i,true,coefficient);
 		return "∑("~i~":ℕ). "~guard~w~"·δ("~point~")["~axis~"]";
 	}
 	string cdf(string axis,bool normalize=false,bool scalarSyntax=false) const{
@@ -327,14 +323,13 @@ bool latticeLaw(Arena a,Bindings b,BoundTerm root,out LatticeLaw law,uint wrappe
 	if(!r.read(root.id,law,wrappers,0)) return false;
 	if(law.factors.length){
 		// Bound both coefficient growth and the size of the printed law.
-		import std.algorithm : sort;
 		size_t words;
 		foreach(f;law.factors){
 			if(f.q<=Rational(0)||f.q>=Rational(1)) return false;
 			words+=f.q.words*f.s;
 		}
 		if(words>4096||law.count) return false;
-		law.factors.sort!((u,v)=>u.q>v.q);
+		law.order;
 	}
 	return (realStep?!law.stride.zero:law.stride.integral&&law.stride>Rational(0)&&law.origin.integral)&&
 		law.initial>Rational(0)&&law.ratio>=Rational(0)&&(law.poisson||law.ratio<Rational(1))&&
@@ -676,26 +671,6 @@ package struct Reader{
 		}
 		return exponent.zero&&law.ratio<Rational(1);
 	}
-	// A literal geometric row. Keep the exact syntax for certificate replay.
-	bool geometricStep(ref uint id, out Rational p, out Rational q) {
-		auto d = node(id);
-		if (d.op != BoundOp.distributionSum) return false;
-		auto k = node(d.a);
-		if (k.op != BoundOp.lambda) return false;
-		auto row = node(k.a);
-		if (row.op != BoundOp.distributionScale) return false;
-		auto w = node(row.a);
-		if (w.op != BoundOp.primitive || a.view(a.at(w.data)).op != Op.mul ||
-			!constant(w.a,p) || p <= Rational(0)) return false;
-		auto n = node(w.b);
-		if (n.op != BoundOp.primitive) return false;
-		auto op = a.view(a.at(n.data));
-		if (op.op != Op.builtin || op.value != Builtin.powRN || !local(n.b) || !constant(n.a,q) ||
-			q < Rational(0) || q >= Rational(1) || q.words > 16) return false;
-		id = row.b;
-		return true;
-	}
-
 	bool draw(uint id,out LatticeLaw component,out uint body){
 		auto n=node(id);
 		if(n.op!=BoundOp.distributionScale||!series(n.a,component)) return false;

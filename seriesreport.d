@@ -20,12 +20,13 @@ private RealForm numeral(Rational q) { return rationalForm(q); }
 
 /// The weights p·c(n)·qⁿ of a law, where the c(n) are the coefficients of a
 /// power series with a known sum, as in `Series.Weight`.
-private struct Weight {
-    enum Kind { geometric, factorial, next, pascal, rising, cut }
+package struct Weight {
+    enum Kind { geometric, factorial, next, pascal, rising, cut, mixture }
     Kind kind;
     uint column;       // of a binomial
     Rational order;    // of a rising factorial
     long count;        // of the first terms of a geometric series
+    Mixture* mixture;  // of the rates of several geometric draws
     RealForm p, q;     // over the constants
     RealTerms constants;
     // p is a number times the exponential of one and other constants.
@@ -42,13 +43,32 @@ private struct Weight {
             case Kind.pascal: return text("(",names,"Weight.pascal ",column,")");
             case Kind.rising: return "(" ~ names ~ "Weight.rising (" ~ order.toString ~ "))";
             case Kind.cut: return text("(",names,"Weight.cut ",count,")");
+            case Kind.mixture: return mixture.data;
         }
     }
     bool poisson() const { return kind == Kind.factorial; }
     /// The sum of the series is a power of 1-q with this negative exponent.
     Rational shape() const {
         return kind == Kind.geometric || kind == Kind.cut ? one : kind == Kind.next ? Rational(2) :
-            kind == Kind.pascal ? Rational(column+1) : order;
+            kind == Kind.pascal ? Rational(column+1) : kind == Kind.mixture ? Rational(mixture.rates.length) : order;
+    }
+    /// The mean of the index, unless large powers are left in it.
+    Rational average() const {
+        auto rate = q.value;
+        return kind == Kind.mixture ? mixture.average : poisson ? rate : kind == Kind.cut && moved.number ? moved.value : shape*rate/(one-rate);
+    }
+    /// The same weights with sum one in the display.
+    LatticeLaw lattice(Rational origin, Rational stride) {
+        if (kind == Kind.mixture) {
+            auto law = mixture.law;
+            law.origin = origin;
+            law.stride = stride;
+            return law;
+        }
+        auto k = shape;
+        bool whole = k.integral && k <= Rational(4096);
+        auto n = whole ? cast(uint)k.integer : 0;
+        return LatticeLaw(origin,stride,poisson ? one : power(one-q.value,n),q.value,count,n ? n : 1,poisson);
     }
     /// The term at n, where z is the power of the rate.
     RealForm term(ref RealTerms r, string n, RealForm z) {
@@ -58,6 +78,7 @@ private struct Weight {
             case Kind.next: return r.multiplied(r.added(r.index(n),numeral(one)),z);
             case Kind.pascal: return r.multiplied(r.choose(n,column),z);
             case Kind.rising: return r.multiplied(r.rising(n,order),z);
+            case Kind.mixture: assert(0);
         }
     }
     /// The mean of the index, as data.
@@ -70,6 +91,7 @@ private struct Weight {
             case Kind.pascal: return text("(.div (.mul (.add (.nat ",column,") .one) ",q.term,") ",stop,")");
             case Kind.rising: return "(.div (.mul " ~ numeral(order).term ~ " " ~ q.term ~ ") " ~ stop ~ ")";
             case Kind.cut: return moved.term;
+            case Kind.mixture: return mixture.mean;
         }
     }
     /// The weights with sum one, as the certificate shows them.
@@ -82,6 +104,7 @@ private struct Weight {
             case Kind.pascal: return text(stop,"^",column+1," * ((i+",column,").choose ",column," : ℝ) * ",r,"^i");
             case Kind.rising: return "(" ~ stop ~ " ^ (" ~ order.toString ~ " : ℝ)) * Distribution.Rising.coeff (" ~ order.toString ~ ") i * " ~ r ~ "^i";
             case Kind.cut: return text("if i < ",count," then ",stop," / (1 - ",r,"^",count,") * ",r,"^i else 0");
+            case Kind.mixture: return mixture.law.leanSeriesTerm;
         }
     }
     /// The weights as they are.
@@ -94,10 +117,58 @@ private struct Weight {
             case Kind.pascal: z = text("(((i+",column,").choose ",column," : ℝ) * ",z,")"); break;
             case Kind.rising: z = "(Distribution.Rising.coeff (" ~ order.toString ~ ") i * " ~ z ~ ")"; break;
             case Kind.cut: z = text("(if i < ",count," then ",z," else 0)"); break;
+            case Kind.mixture: z = "(" ~ mixture.law.leanSeriesTerm ~ ")"; break;
         }
         return p.expression ~ " * " ~ z;
     }
 
+    /// Take the factor p from a product of constants, over another one that is
+    /// a number. Exponentials are joined. Returns that the product is p times
+    /// this number, or nothing if this is no single product.
+    package string factored(RealForm product, RealForm over = RealForm.init) {
+        auto parts = product.poly.parts;
+        if (!product.poly.known || parts.length != 1 || parts[0].factor <= Rational(0)) return null;
+        factor = over.term.length ? parts[0].factor/over.value : parts[0].factor;
+        exponent = Rational(0);
+        exponential = others = RealForm.init;
+        printed = null;
+        unprinted = false;
+        size_t[2][] powers; // exponentials, with 1 for an inverse
+        foreach (f; parts[0].monomial) {
+            auto x = constants.atoms[f.variable/2];
+            if (x.name == "Real.exp" && x.argument.number && f.exponent <= 16) foreach (_; 0 .. f.exponent) powers ~= [f.variable/2,f.variable&1];
+            else constant(f.variable/2,f.variable&1,f.exponent);
+        }
+        string joined;
+        RealForm rest, together, both; // what stands beside the exponentials, these, and the one that they are
+        if (powers.length == 1 && !powers[0][1]) constant(powers[0][0],false,1);
+        else if (powers.length) {
+            rest = front.form;
+            together = numeral(one);
+            Rational sum;
+            joined = "Real.exp_zero.symm";
+            foreach_reverse (f; powers) {
+                auto x = constants.atomForm(f[0]);
+                auto e = constants.argument(x);
+                auto next = f[1] ? sum-e.value : sum+e.value;
+                together = RealTerms.multiplied(f[1] ? constants.inverted(x) : x,together);
+                joined = "(" ~ names ~ (f[1] ? "exp_behind " : "exp_after ") ~ joined ~ " (RealTerm.equal [] (" ~
+                    (f[1] ? ".sub " ~ numeral(sum).term ~ " " ~ e.term : ".add " ~ e.term ~ " " ~ numeral(sum).term) ~ ") " ~ numeral(next).term ~ " rfl))";
+                sum = next;
+            }
+            exponent = sum;
+            if (sum.zero) {
+                joined = "(" ~ joined ~ ".trans Real.exp_zero)";
+                both = numeral(one);
+            } else both = exponential = constants.apply_("Real.exp",numeral(sum));
+        }
+        p = front.form;
+        auto whole = over.term.length ? RealTerms.multiplied(p,over) : p;
+        if (!joined.length) return constants.equal(product,whole);
+        return "(" ~ constants.equal(product,over.term.length ? RealTerms.multiplied(RealTerms.multiplied(rest,over),together) : RealTerms.multiplied(rest,together)) ~
+            ".trans ((congrArg (fun z : ℝ => " ~ (over.term.length ? RealTerms.multiplied(rest,over) : rest).expression ~ " * z) " ~ joined ~ ").trans " ~
+            constants.equal(RealTerms.multiplied(over.term.length ? RealTerms.multiplied(rest,over) : rest,both),whole) ~ "))";
+    }
     /// Read the constants of p.
     private void constant(size_t i, bool inverse, uint exponent) {
         auto x = constants.atoms[i];
@@ -114,6 +185,7 @@ private struct Weight {
         string base;
         if (x.name == "Real.sqrt" && x.argument.number) base = "sqrt(" ~ x.argument.value.toString ~ ")";
         else if (x.name == "Real.exp" && x.argument.number) base = "exp(" ~ x.argument.value.toString ~ ")";
+        else if (x.expression == "Real.pi") base = "π";
         else if (x.name == "root") { base = "(" ~ x.argument.value.toString ~ ")"; e = e*x.exponent; }
         else unprinted = true;
         printed ~= (printed.length ? "·" : "") ~ base ~ (e.one ? "" : "^(" ~ e.toString ~ ")");
@@ -198,7 +270,8 @@ private struct Weight {
             return m;
         }
         auto f = front;
-        if (kind == Kind.cut) {
+        if (kind == Kind.mixture) sum = numeral(one);
+        else if (kind == Kind.cut) {
             sum = r.divided(rest,stop);
             f.number = f.number/stop.value;
             if (rest.number) f.number = f.number*rest.value;
@@ -227,6 +300,7 @@ private struct Weight {
         return "(w := " ~ lean ~ ") (q := " ~ q.expression ~ ")" ~ (factor ? " (p := " ~ p.expression ~ ") " ~ constants.positive(p) : "") ~ " " ~ converges;
     }
     private string converges() const {
+        if (kind == Kind.mixture) return "(Distribution.Count.mixture_converges rfl)";
         auto least = "(RealTerm.atMost [] .zero " ~ q.term ~ " rfl)";
         if (poisson) return least;
         auto unit = "(And.intro " ~ least ~ " (RealTerm.less [] " ~ q.term ~ " .one rfl))";
@@ -235,9 +309,71 @@ private struct Weight {
     }
 }
 
+/// The sum of several geometric draws with the given rates, the outermost one
+/// first. As expressions in the index and the powers of the rates there are the
+/// weights with sum one, for each draw and those behind it, and their first sums.
+package struct Mixture {
+    // An expression over the index and the powers of the rates, in this order.
+    package static string expression(string source, Rational[] rates, string i, string power) {
+        RealTerms r;
+        r.read("(" ~ i ~ " : ℝ)");
+        foreach (q; rates) r.read("(" ~ q.toString ~ ")^" ~ power);
+        auto x = r.read(source);
+        assert(r.atoms.length == 1+rates.length);
+        return x.term;
+    }
+
+    Rational[] rates;
+    LatticeLaw law;     // with mass one
+    Rational average;
+    enum data = "(Distribution.Count.mixture rates steps)";
+    string definitions; // of these names
+    string mean;        // that average as data
+    RealForm gap;       // the product of all 1-q
+    string accumulated; // the proof of the first sums
+
+    /// Nothing for rates that are not between zero and one, or too long ones.
+    static Mixture* of(Rational[] rates) {
+        import std.algorithm : canFind;
+        import std.array : join;
+        size_t words;
+        foreach (q; rates) {
+            if (q <= Rational(0) || q >= one) return null;
+            words += q.words;
+        }
+        if (!rates.length || rates.length > 32 || words > 256) return null;
+        auto m = new Mixture(rates);
+        Rational[] distinct;
+        foreach (q; rates) if (!distinct.canFind(q)) distinct ~= q;
+        string term(string source, string i, string power) { return expression(source,distinct,i,power); }
+        string[] steps, terms;
+        foreach (q; distinct) terms ~= numeral(q).term;
+        auto unit = numeral(one);
+        foreach_reverse (i, q; rates) {
+            auto draw = LatticeLaw(Rational(0),one,one-q,q);
+            auto stop = RealTerms.subtracted(unit,numeral(q));
+            auto each = "(.div " ~ numeral(q).term ~ " (.sub .one " ~ numeral(q).term ~ "))";
+            bool last = i+1 == rates.length;
+            if (last) m.law = draw;
+            else m.law.multiply(draw);
+            m.law.order;
+            m.mean = last ? each : "(.add " ~ each ~ " " ~ m.mean ~ ")";
+            m.gap = last ? stop : RealTerms.multiplied(stop,m.gap);
+            m.average = m.average+q/(one-q);
+            steps ~= "(" ~ numeral(q).term ~ ", " ~ term(m.law.leanSeriesTerm,"i","i") ~ ")";
+        }
+        string listed;
+        foreach_reverse (x; steps) listed ~= (listed.length ? ",\n   " : "") ~ x;
+        m.definitions = "\n/- The rates, and the weights of the sums from each draw on. -/\ndef rates : List RealTerm.Term := [" ~ terms.join(", ") ~
+            "]\ndef steps : List (RealTerm.Term × RealTerm.Term) :=\n  [" ~ listed ~ "]\n";
+        m.accumulated = "(Distribution.Count.accumulated (qs := rates) (S := " ~ term(m.law.leanSums,"n","(n)") ~ ") (v := Distribution.Count.top steps) rfl)";
+        return m;
+    }
+}
+
 /// The rows of a sum over the natural numbers: their weights, and points that
 /// are affine in the index.
-private struct Rows {
+package struct Rows {
     Arena a;
     Bindings b;
     OpenEvaluation e;
@@ -252,18 +388,27 @@ private struct Rows {
     }
 
     // The closed parts of a weight are atoms before the index is one.
-    private void prime(uint id, ref bool[uint] seen) {
+    package void prime(uint id, ref bool[uint] seen) {
         if (id in seen) return;
         seen[id] = true;
         auto n = b.node(b.at(id));
         if (n.op == BoundOp.scalar) e.scalar(a.at(n.data));
         else foreach (c; [n.a,n.b,n.c]) if (c != uint.max) prime(c,seen);
     }
-    void start(uint id) {
+    /// Start with the constants of these terms, which are closed or in the row.
+    void start(uint[] ids...) {
         bool[uint] seen;
-        prime(id,seen);
+        foreach (id; ids) prime(id,seen);
         constants = e.reals.atoms.length;
-        e.variables = [e.exactVariable("i",Sort.natural)];
+        begin(1);
+    }
+    /// Begin a row under so many variables, of which its weight has the last one.
+    void begin(size_t depth) {
+        e.reals.forget(constants);
+        e.variables = new OpenValue[depth-1] ~ e.exactVariable("i",Sort.natural);
+        e.budget = OpenEvaluation.init.budget;
+        weight = Weight.init;
+        proof = rate = null;
     }
 
     private static Polynomial.Power[] without(Polynomial.Power[] m, size_t v, out uint exponent) {
@@ -362,6 +507,12 @@ private struct Rows {
             weight.q = r.atoms[rates[0].atom].argument;
             z = r.atomForm(rates[0].atom);
             rate = "rfl";
+            // A number is written in one way, so that equal rates are the same.
+            auto q = weight.q.number ? numeral(weight.q.value) : weight.q;
+            if (q.term != weight.q.term) {
+                rate = "(congrArg (fun z : ℝ => z ^ i) (RealTerm.equal [] " ~ q.term ~ " " ~ weight.q.term ~ " rfl))";
+                weight.q = q;
+            }
         } else {
             RealForm q;
             foreach (t; rates) {
@@ -423,6 +574,8 @@ private struct Rows {
             embedding = sort == Sort.real_ ? equal : "(" ~ line.reading ~ ".trans " ~ equal ~ ")";
             return line;
         }
+        /// Take the line from its origin and stride.
+        package bool on(ref OpenEvaluation e) { return line(e).known; }
         /// The points from the index `start` on.
         Point from(ref OpenEvaluation e, long start) {
             auto z = this;
@@ -452,20 +605,85 @@ private struct Rows {
     }
 }
 
+/// Constant factors and empty branches around a program.
+package struct Around {
+    enum core = "@core@"; // stands for a proof that the program is as it is written
+    uint inside;
+    bool plain = true;    // there are none
+    RealForm factor;
+    string proof;
+
+    static bool read(ref OpenEvaluation e, uint id, out Around x) {
+        auto b = e.b;
+        string front, back;
+        RealForm[] factors;
+        x.inside = id;
+        for (;; x.plain = false) {
+            auto n = b.node(b.at(x.inside));
+            if (n.op == BoundOp.distributionScale) {
+                auto c = e.term(n.a);
+                if (c.kind != OpenValue.Kind.real_ || !c.plain || !c.form.positive) return false;
+                front ~= "(" ~ names ~ "Around.scale " ~ c.proof ~ " ";
+                back = ")" ~ back;
+                factors ~= c.form;
+                x.inside = n.b;
+            } else if (n.op == BoundOp.distributionAdd) {
+                auto z = empty(e,n.b);
+                bool first = z.length != 0;
+                if (!first) z = empty(e,n.a);
+                if (!z.length) break;
+                front ~= first ? "(" ~ names ~ "Around.first " : "(" ~ names ~ "Around.second " ~ z ~ " ";
+                back = (first ? " " ~ z : "") ~ ")" ~ back;
+                x.inside = first ? n.a : n.b;
+            } else break;
+        }
+        x.factor = numeral(one);
+        foreach_reverse (c; factors) x.factor = RealTerms.multiplied(c,x.factor);
+        x.proof = front ~ "(" ~ names ~ "Around.here " ~ core ~ ")" ~ back;
+        return true;
+    }
+    // A proof that all integrals are zero.
+    private static string empty(ref OpenEvaluation e, uint id) {
+        auto n = e.b.node(e.b.at(id));
+        if (n.op == BoundOp.distributionZero) return names ~ "Empty.zero";
+        if (n.op != BoundOp.distributionScale) return null;
+        auto z = empty(e,n.b);
+        if (!z.length) return null;
+        auto c = e.term(n.a);
+        return c.kind == OpenValue.Kind.real_ && c.plain ? "(" ~ names ~ "Empty.scale " ~ c.proof ~ " " ~ (z[0] == '(' ? z : "(" ~ z ~ ")") ~ ")" : null;
+    }
+    /// The proof about this program from that about the one inside. The
+    /// series there gets the factor.
+    string taken(string lemma, string proof, ref Weight w, string rest) {
+        auto c = factor;
+        auto old = w.p;
+        auto moved = w.factored(RealTerms.multiplied(c,old));
+        return !moved.length ? null : "(" ~ lemma ~ " " ~ this.proof.replace(core,proof) ~ " " ~ w.constants.positive(c) ~ ".ne' " ~ (rest.length ? rest ~ " " : "") ~ moved ~ ")";
+    }
+}
+
+/// The proofs that a program is related to a series, and its results behind
+/// marks to those of the series. This can be a relation that holds for the
+/// tests which the series integrates.
+package struct Transfer {
+    string own, results;
+    bool countable;
+    string opIndex(string lemma) const { return "(Distribution." ~ (countable ? "Count." : "") ~ lemma ~ " "; }
+}
+
 /// What a report on a series shows, for points on a line.
-private Report written(ref Weight w, Rational origin, Rational stride, string value, string embedding, TypeKind carrier, bool markers, bool normalize,
-                       string axis, ObservedTerms* terms, string transfer = null, string results = null) {
+package Report written(ref Weight w, Rational origin, Rational stride, string value, string embedding, TypeKind carrier, bool markers, bool normalize,
+                       string axis, ObservedTerms* terms, Transfer transfer = Transfer.init) {
     auto rate = w.q.value;
-    auto poisson = w.poisson;
+    auto poisson = w.poisson, mixed = w.kind == Weight.Kind.mixture;
     // The first terms of a series, whose powers of the rate can stay as they are.
-    bool cut = w.kind == Weight.Kind.cut, compact = cut && !w.moved.number;
+    bool compact = w.kind == Weight.Kind.cut && !w.moved.number;
     bool whole = w.shape.integral && w.shape <= Rational(4096);
     // Without normalization the factor stands in front of the printed weights.
     if (!normalize && (w.unprinted || rate.zero)) return Report.init;
-    auto shape = whole ? cast(uint)w.shape.integer : 0;
-    if (whole && rate.words*shape > 4096) return Report.init;
+    if (whole && rate.words*cast(uint)w.shape.integer > 4096) return Report.init;
     auto stop = one-rate;
-    auto mean = origin+stride*(poisson ? rate : cut && !compact ? w.moved.value : w.shape*rate/stop);
+    auto mean = origin+stride*w.average;
     RealTerms reals;
     string sum;
     auto mass = w.mass(reals,sum), integral = mass.times(mean);
@@ -485,29 +703,42 @@ private Report written(ref Weight w, Rational origin, Rational stride, string va
     auto law = Collected(null,type,null,evidence,"fun x => (x : ℝ)",normalize ? shown : total,"0",evidence);
     law.literal = "Distribution.seriesD (fun i => (" ~ (normalize ? w.law : w.raw) ~ ") •ᵐ δᵐ (" ~ value ~ "))";
     LatticeCDF cumulative;
+    string accumulated; // the proof of the first sums of the weights
     auto front = w.front;
     if (whole || poisson) {
-        auto lattice = LatticeLaw(origin,stride,normalize ? poisson ? one : power(stop,shape) : w.factor,rate,w.count,shape ? shape : 1,poisson);
-        auto factor = normalize || !front.rest.term.length && !poisson ? null : front.text;
+        auto lattice = w.lattice(origin,stride), unit_ = lattice;
+        if (!normalize) lattice.initial = mixed ? w.factor*lattice.initial : w.factor;
+        string factor;
+        if (!normalize && (front.rest.term.length || poisson)) {
+            front.number = lattice.initial;
+            // Several rates have factors of their own.
+            factor = lattice.several ? front.printed : front.text;
+        }
         if (normalize && compact) factor = text(stop.numerator,"/(",stop.denominator,"·(1-(",rate,")^",w.count,"))");
         bool unit = normalize && !compact;
         law.display = lattice.measure(axis,unit,null,factor);
         law.latticePMF = lattice.pmf(axis,unit,false,factor);
         law.scalarPMF = lattice.pmf(axis,unit,true,factor);
-        if (normalize && w.kind == Weight.Kind.geometric && stride > Rational(0) && !rate.zero)
-            cumulative = LatticeCDF(lattice.cdf(axis,true),lattice.leanCumulative,null,true,lattice.cdf(axis,true,true));
+        bool columns = w.kind == Weight.Kind.next || w.kind == Weight.Kind.pascal && w.column < 32;
+        if (mixed) accumulated = w.mixture.accumulated;
+        else if (columns && rate.words*(w.column+2) <= 256) accumulated = "(Distribution.Count.column_sums (w := " ~ w.lean ~ ") (q := " ~ w.q.term ~ ") (S := " ~
+            Mixture.expression(unit_.leanSums,[rate],"n","(n)") ~ ") trivial rfl)";
+        else if (w.kind == Weight.Kind.geometric) accumulated = "(" ~ names ~ "geometric_sums _)";
+        if (accumulated.length && stride > Rational(0) && !rate.zero && (normalize || !front.rest.term.length))
+            cumulative = LatticeCDF(lattice.cdf(axis,normalize),(normalize ? "" : "(" ~ evidence ~ ") * ") ~ unit_.leanCumulative,null,normalize,lattice.cdf(axis,normalize,true));
     } else rising(law,w,origin,stride,axis,normalize ? "(" ~ stop.toString ~ ")^(" ~ w.order.toString ~ ")" : front.text);
 
     auto point = "(fun i : ℕ => " ~ value ~ ")", x = markers ? "(fun i : ℕ => Distribution.Presentation.dirac (" ~ value ~ "))" : point;
-    if (terms.evaluation.length && !terms.claim.length) terms.value = "(" ~ names ~ "rows " ~ w.lean ~ " " ~ w.p.expression ~ " " ~ w.q.expression ~ " " ~ x ~ ")";
+    if (terms.evaluation.length && !terms.claim.length && !terms.value.length) terms.value = "(" ~ names ~ "rows " ~ w.lean ~ " " ~ w.p.expression ~ " " ~ w.q.expression ~ " " ~ x ~ ")";
     auto both = w.holds;
     string rule(string name) {
         import std.ascii : toUpper;
         return "(" ~ names ~ (markers ? "marked" ~ toUpper(name[0]) ~ name[1 .. $] : name) ~ " ";
     }
-    string carried(string lemma, string proof) { return transfer.length ? "(Distribution." ~ lemma ~ " " ~ transfer ~ " " ~ proof ~ ")" : proof; }
+    string carried(string lemma, string proof) { return transfer.own.length ? transfer[lemma] ~ transfer.own ~ " " ~ proof ~ ")" : proof; }
     // The same for the results behind marks.
-    string behind(string lemma, string proof) { return results.length ? "(Distribution." ~ lemma ~ " " ~ results ~ " " ~ proof ~ ")" : carried(lemma,proof); }
+    string behind(string lemma, string proof) { return transfer.results.length ? transfer[lemma] ~ transfer.results ~ " " ~ proof ~ ")" : carried(lemma,proof); }
+    auto massive = rule("mass") ~ "(p := " ~ w.p.expression ~ ") " ~ w.holds(false) ~ " _)";
     auto first = numeral(origin), step = numeral(stride);
     auto affine = first.expression ~ " " ~ step.expression ~ " (fun i : ℕ => " ~ embedding ~ ")";
     auto averaged = rule("mean") ~ both ~ " " ~ affine ~ " (RealTerm.equal " ~ w.constants.list ~ " (.add " ~ first.term ~ " (.mul " ~ step.term ~ " " ~ w.mean ~ ")) " ~ average.term ~ " rfl))";
@@ -522,15 +753,19 @@ private Report written(ref Weight w, Rational origin, Rational stride, string va
         } else terms.law = rule("report") ~ both ~ " " ~ point ~ ")";
         terms.law = carried("transfer_normalized",terms.law);
         terms.mean = behind("transfer_mean",averaged);
-        if (cumulative.display.length) cumulative.proof = behind("transfer_mean",rule("lower") ~ w.holds.replace("(w := " ~ w.lean ~ ") ","") ~ " " ~ first.expression ~ " " ~ step.expression ~
-            " t (RealTerm.less [] .zero " ~ step.term ~ " rfl) (fun i : ℕ => " ~ embedding ~ "))");
     } else {
-        terms.law = carried("transfer_raw",markers ? "(Distribution.series_marks _ " ~ point ~ ")" : "(fun _ => rfl)");
-        terms.mean = behind("transfer_integral","(" ~ names ~ "raw " ~ rule("mass") ~ "(p := " ~ w.p.expression ~ ") " ~ w.holds(false) ~ " _) " ~ sum ~ " " ~ averaged ~ " " ~
-            reals.equal(RealTerms.multiplied(mass.form,average),whole_) ~ ")");
-        terms.failure = "(" ~ names ~ "whole " ~ (transfer.length ? transfer : "(fun _ => rfl)") ~ " " ~ both ~ ")";
+        terms.law = markers ? "(Distribution.series_marks _ " ~ point ~ ")" : "(fun _ => rfl)";
+        // The relation says something only if the series has a mass.
+        terms.law = carried("transfer_raw",transfer.countable ? w.holds(false) ~ " " ~ terms.law : terms.law);
+        terms.mean = behind("transfer_integral","(" ~ names ~ "raw " ~ massive ~ " " ~ sum ~ " " ~ averaged ~ " " ~ reals.equal(RealTerms.multiplied(mass.form,average),whole_) ~ ")");
+        terms.failure = transfer.countable ? carried("whole",both) : "(" ~ names ~ "whole " ~ (transfer.own.length ? transfer.own : "(fun _ => rfl)") ~ " " ~ both ~ ")";
     }
-    auto report = Report(law,normalize ? "Normalized" : "TotalEq",null,null,!rate.zero);
+    if (cumulative.display.length) {
+        auto below = rule("lower") ~ both ~ " " ~ first.expression ~ " " ~ step.expression ~ " t " ~ accumulated ~ " (RealTerm.less [] .zero " ~ step.term ~ " rfl) (fun i : ℕ => " ~ embedding ~ "))";
+        cumulative.proof = normalize ? behind("transfer_mean",below) :
+            behind("transfer_integral","(" ~ names ~ "raw " ~ massive ~ " " ~ sum ~ " " ~ below ~ " rfl)");
+    }
+    auto report = Report(law,(transfer.countable ? "Countable" : "") ~ (normalize ? "Normalized" : transfer.countable ? "Eq" : "TotalEq"),null,null,!rate.zero);
     report.lowerRay = cumulative;
     report.terms = terms;
     if (compact || !normalize && integral.rest.term.length) report.leanMean = (normalize ? average : whole_).expression;
@@ -561,8 +796,11 @@ package Report seriesReport(Arena a, FunctionResult result, bool markers, bool n
     if (b is null || ty == TypeId.init || !b.integrateDiscrete()) return Report.init;
     auto carrier = b.typePool.view(ty).kind;
     bool numeric = carrier == TypeKind.natural || carrier == TypeKind.integer || carrier == TypeKind.rational || carrier == TypeKind.real_;
-    auto root = b.node(result.reduction.output), checked = root;
-    bool guarded = root.op == BoundOp.conditional;
+    auto rows = Rows(a,b);
+    Around around;
+    if (!Around.read(rows.e,result.reduction.output.id,around)) return Report.init;
+    auto root = b.node(b.at(around.inside)), checked = root;
+    bool guarded = root.op == BoundOp.conditional && around.plain;
     if (guarded) {
         if (!markers || !normalize || syntax is null || carrier != TypeKind.natural) return Report.init;
         root = b.node(b.at(root.b));
@@ -573,9 +811,8 @@ package Report seriesReport(Arena a, FunctionResult result, bool markers, bool n
     auto row = b.node(b.at(k.a));
     if (row.op != BoundOp.distributionScale) return Report.init;
     auto returned = b.node(b.at(row.b)).op;
-    if (returned == BoundOp.conditional && !guarded) return windowReport(a,b,ty,row,markers,normalize,axis);
+    if (returned == BoundOp.conditional && !guarded) return windowReport(rows,around,ty,row,markers,normalize,axis);
     if (returned != BoundOp.distributionDirac || !numeric) return Report.init;
-    auto rows = Rows(a,b);
     rows.start(row.a);
     if (!rows.read(row.a) || rows.weight.q.number == guarded) return Report.init;
     auto point = rows.point(row.b,markers ? 1 : 0);
@@ -584,15 +821,29 @@ package Report seriesReport(Arena a, FunctionResult result, bool markers, bool n
         " i\n      " ~ rows.proof ~ " " ~ rows.rate ~ "\n      " ~ point.proof ~ ")))";
     if (guarded) return checkedSeries(a,b,checked,rows.weight,point,evaluated,axis,*syntax);
     auto terms = new ObservedTerms;
-    terms.evaluation = "Known.same " ~ evaluated ~ " rfl";
-    return written(rows.weight,point.origin,point.stride,point.value,point.embedding,carrier,markers,normalize,axis,terms);
+    if (around.plain) {
+        terms.evaluation = "Known.same " ~ evaluated ~ " rfl";
+        return written(rows.weight,point.origin,point.stride,point.value,point.embedding,carrier,markers,normalize,axis,terms);
+    }
+    auto proof = around.taken(names ~ "Around.same",evaluated,rows.weight,null);
+    if (!proof.length) return Report.init;
+    string claim(string d) {
+        return names ~ "Same " ~ d ~ " (" ~ names ~ "rows " ~ rows.weight.lean ~ " " ~ rows.weight.p.expression ~ " " ~ rows.weight.q.expression ~
+            " (fun i : ℕ => " ~ (markers ? "Distribution.Presentation.dirac (" ~ point.value ~ ")" : point.value) ~ "))";
+    }
+    terms.claim = claim("@answer@");
+    terms.evaluation = "Known.reported (P := fun d => " ~ claim("d") ~ ")\n    " ~ proof ~ " rfl rfl";
+    enum known = "(evaluated γ ξ ρ)";
+    return written(rows.weight,point.origin,point.stride,point.value,point.embedding,carrier,markers,normalize,axis,terms,
+        Transfer(known ~ ".total",markers ? known ~ ".successes" : null));
 }
 
 /// Geometric laws of an index whose point is returned on an interval only. The
 /// work does not depend on the size of the interval.
-private Report windowReport(Arena a, Bindings b, TypeId type, BoundNode row, bool markers, bool normalize, string axis) {
+private Report windowReport(ref Rows rows, ref Around around, TypeId type, BoundNode row, bool markers, bool normalize, string axis) {
     import qsym.indexprogram : IndexWindow;
-    auto rows = Rows(a,b);
+    auto a = rows.a;
+    auto b = rows.b;
     rows.start(row.a);
     if (!rows.read(row.a) || rows.weight.kind != Weight.Kind.geometric || !rows.weight.q.positive || rows.weight.q.value.words > 16) return Report.init;
     auto window = IndexWindow.read(a,b,row.b);
@@ -614,11 +865,14 @@ private Report windowReport(Arena a, Bindings b, TypeId type, BoundNode row, boo
             ") rfl\n    (x := " ~ x ~ ") (y := " ~ y ~ ") (p := " ~ old ~ ") (q := " ~ w.q.expression ~ ") (p' := " ~ w.p.expression ~ ")\n    (fun i => " ~
             rows.proof ~ ") (fun i => " ~ rows.rate ~ ")\n    (fun i => " ~ window.proof.replace(IndexWindow.here,proof) ~ ")\n    " ~ moved ~ " (fun i => " ~ there ~ "))";
     }
-    void observed(string y, string proof) {
+    bool observed(string y, string proof) {
+        if (!around.plain) proof = around.taken(names ~ (markers ? "Around.agree" : "Around.total"),"rfl",w,proof);
+        if (!proof.length) return false;
         auto rest = " (" ~ names ~ "rows " ~ w.lean ~ " " ~ w.p.expression ~ " " ~ w.q.expression ~ " (" ~ y ~ "))";
         string claim(string d) { return (markers ? "Distribution.NullRows.Agree Distribution.NullRows.markers " : "Distribution.TotalEq ") ~ d ~ rest; }
         terms.claim = claim("@answer@");
         terms.evaluation = "Known.reported (P := fun d => " ~ claim("d") ~ ")\n    " ~ proof ~ " rfl rfl";
+        return true;
     }
     enum known = "(evaluated γ ξ ρ)";
     auto own = known ~ (markers ? ".total" : ""), results = known ~ (markers ? ".successes" : "");
@@ -633,8 +887,8 @@ private Report windowReport(Arena a, Bindings b, TypeId type, BoundNode row, boo
             point.embedding,") (fun i : ℕ => ",behind.embedding,") (RealTerm.equal [] (.add ",numeral(point.origin).term," (.mul ",numeral(point.stride).term," (.nat ",window.start,"))) ",numeral(behind.origin).term," rfl) i)");
     }
     if (!single) {
-        observed("fun i : ℕ => " ~ marked(behind.value),series("fun i : ℕ => " ~ point.value,"fun i : ℕ => " ~ behind.value,point.proof,there));
-        return written(w,behind.origin,behind.stride,behind.value,behind.embedding,b.typePool.view(type).kind,markers,normalize,axis,terms,own,results);
+        if (!observed("fun i : ℕ => " ~ marked(behind.value),series("fun i : ℕ => " ~ point.value,"fun i : ℕ => " ~ behind.value,point.proof,there))) return Report.init;
+        return written(w,behind.origin,behind.stride,behind.value,behind.embedding,b.typePool.view(type).kind,markers,normalize,axis,terms,Transfer(own,results));
     }
 
     import qsym.collected : Points;
@@ -670,7 +924,7 @@ private Report windowReport(Arena a, Bindings b, TypeId type, BoundNode row, boo
         proof = "(Distribution.Index." ~ (markers ? "markedAlone " : "alone ") ~ series("fun i : ℕ => " ~ point.value,"fun i : ℕ => " ~ behind.value,point.proof,there) ~
             "\n    (v := " ~ v ~ ") (Distribution.Index.starts " ~ line ~ " (fun i : ℕ => " ~ behind.embedding ~ ") (RealTerm.equal [] " ~ form ~ " " ~ numeral(behind.origin).term ~ " rfl)))";
     } else proof = series("fun _ : ℕ => " ~ v,"fun _ : ℕ => " ~ v,proof,"rfl");
-    observed("fun _ : ℕ => " ~ marked(v),proof);
+    if (!observed("fun _ : ℕ => " ~ marked(v),proof)) return Report.init;
 
     bool product = kind == TypeKind.tuple || kind == TypeKind.vector || kind == TypeKind.unit;
     Points points;
@@ -975,7 +1229,7 @@ package Report orbitReport(Arena a, FunctionResult result, bool normalize, strin
         auto claim(string d) { return "Distribution.TotalEq " ~ d ~ " (" ~ names ~ "rows " ~ program ~ " (fun i : ℕ => " ~ line.value ~ "))"; }
         terms.claim = claim("@answer@");
         terms.evaluation = known(claim("d"),proof);
-        return written(w,o.start,o.offset,line.value,embedding,o.carrier,false,normalize,axis,terms,own);
+        return written(w,o.start,o.offset,line.value,embedding,o.carrier,false,normalize,axis,terms,Transfer(own));
     }
     // The point at depth i is center + k·slopeⁱ.
     auto center = o.offset/(one-o.slope), k = o.start-center;

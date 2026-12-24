@@ -845,6 +845,12 @@ theorem starts {y : ℕ → α} {v : α} {embed : α → ℝ} (injective : Funct
     (hv : embed v = b) : y 0 = v := injective (by rw [hy, hv, Nat.cast_zero, mul_zero, add_zero])
 end
 
+/-- An interval in a program with a constant factor. -/
+theorem _root_.QSym.Distribution.Series.Around.agree {T : NullRows.Tests α} {c p q p' : ℝ} {w : Series.Weight} {d e : Option (D α)} {x : ℕ → α}
+    (h : Series.Around c d e) (hc : c ≠ 0) (g : NullRows.Agree T e (Series.rows w p q x)) (hp : c * p = p') :
+    NullRows.Agree T d (Series.rows w p' q x) :=
+  fun f hf => (h _).trans ((congrArg (Value.mul (some c)) (g f hf)).trans (Series.probe_rows hc hp x _).symm)
+
 #qsym_check_axioms window
 #qsym_check_axioms markedWindow
 #qsym_check_axioms markedAlone

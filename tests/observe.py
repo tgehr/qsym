@@ -365,6 +365,13 @@ with tempfile.TemporaryDirectory() as directory:
         (("--markers",), "sumD(λ(i:ℕ).scaleD(1/2*(1/2)^i,sumD(λ(j:ℕ).scaleD(1/3*(2/3)^j,"
                          "if i+j<4 then δ(δ((2*j<i,i=j))) else δ(zeroD(𝔹^2))))))",
          "97/324·δ(false,false)[x]+2/9·δ(false,true)[x]+7/48·δ(true,false)[x]", "(189/865,288/865)"),
+        # Sums of independent indices.
+        ((), "sumD(λ(i:ℕ).scaleD((1/2)^i,sumD(λ(j:ℕ).scaleD(3*(2/3)^j,δ(2+3*(j+i))))))",
+         "∑(i:ℕ). ((2/3)^(i+1)-(1/2)^(i+1))·δ(2+3·i)[x]", "11"),
+        ((), "scaleD(1/3,sumD(λ(i:ℕ).scaleD((i+1)*(1/2)^i,sumD(λ(j:ℕ).scaleD(3*(1/2)^j,δ(((i+j:ℕ):ℤ)-4))))))",
+         "∑(i:ℕ). 1/8·choose(i+2,i)·(1/2)^i·δ(-4+i)[x]", "-1"),
+        (("--markers", "--nonormalize"), "sumD(λ(i:ℕ).scaleD(exp(-1)*2^i/tgamma(1+i),sumD(λ(j:ℕ).scaleD(3^j/tgamma(1+j),δ(δ(i+j))))))",
+         "∑(i:ℕ). exp(-1)·5^i/i!·δ(i)[x]", "5·exp(4)"),
     ):
         assert observe(*flags, series) == result
         assert observe(*flags, "--lean", proof, "--expectation", series) == mean

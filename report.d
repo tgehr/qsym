@@ -1916,18 +1916,6 @@ private Report nestedReport(Arena a, FunctionResult result, bool markers, bool n
     return report;
 }
 
-private Report counting(Arena a, FunctionResult result, bool markers, string axis, bool normalize = true) {
-    import qsym.countingreport : countingReport;
-    auto counts = countingReport(a,result,markers,axis,normalize);
-    if (!counts.tactic.length) return Report.init;
-    auto report = counts.observed.length ?
-        Report(counts.law,counts.observed,counts.tactic,counts.meanTactic,true) :
-        Report(counts.law,"CountableEq",counts.tactic,counts.tactic,true,
-               "exact (reported γ ξ ρ).unit");
-    report.lowerRay = counts.cumulative;
-    return report;
-}
-
 /// Only a checked-outcome query may treat a distribution-valued point
 /// as a success or failure marker. In ordinary queries it is a value.
 Report terminalReport(Arena a, FunctionResult result, bool markers = false, string axis = "@axis@",
@@ -1949,7 +1937,8 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.seriesreport : orbitReport, seriesReport;
     auto series = seriesReport(a,result,markers,true,axis,syntax);
     if (series.available) return series;
-    auto counts = counting(a,result,markers,axis);
+    import qsym.countingreport : countingReport;
+    auto counts = countingReport(a,result,markers,true,axis);
     if (counts.available) return counts;
     auto layered = nestedReport(a,result,markers,true,syntax,nestedMarkers);
     if (layered.available) return layered;
@@ -2440,7 +2429,8 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         import qsym.seriesreport : orbitReport, seriesReport;
         auto series = seriesReport(a,result,markers,false,axis);
         if (series.available) return series;
-        auto counts = counting(a,result,markers,axis,false);
+        import qsym.countingreport : countingReport;
+        auto counts = countingReport(a,result,markers,false,axis);
         if (counts.available) return counts;
         auto layered = nestedReport(a,result,markers,false,syntax,nestedMarkers);
         if (layered.available) return layered;
