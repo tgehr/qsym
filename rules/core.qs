@@ -2071,6 +2071,17 @@ lemma sign_sum(w:ℝ,x:ℝ,y:ℝ):0≤w⇒true when 0≤x,0≤y,w=x+y,defined(x)
 # below a number, which are taken one after another.
 lemma natural_test_descend(n:ℕ,c:ℕ,d:ℕ,r:𝔹):d≤n∨r⇒c≤n∨r when d=c+1,¬(n=c)∨r,defined(c);
 lemma natural_upto_complement(n:ℕ,c:ℕ,d:ℕ):n≤c⇒¬(d≤n) when d=c+1,defined(d);
+# The test of a point and another one, the point first.
+lemma real_mask_joint(p:𝔹,q:𝔹,x:ℝ):[p∧q]·x⇒[p]·([q]·x);
+lemma real_mask_joint_right(p:𝔹,q:𝔹,x:ℝ):[p∧q]·x⇒[q]·([p]·x) when defined(q);
+lemma complex_mask_joint(p:𝔹,q:𝔹,x:ℂ):[p∧q]·x⇒[p]·([q]·x);
+lemma complex_mask_joint_right(p:𝔹,q:𝔹,x:ℂ):[p∧q]·x⇒[q]·([p]·x) when defined(q);
+lemma natural_mask_joint(p:𝔹,q:𝔹,x:ℕ):[p∧q]*x⇒[p]*([q]*x);
+lemma natural_mask_joint_right(p:𝔹,q:𝔹,x:ℕ):[p∧q]*x⇒[q]*([p]*x) when defined(q);
+lemma integer_mask_joint(p:𝔹,q:𝔹,x:ℤ):[p∧q]*x⇒[p]*([q]*x);
+lemma integer_mask_joint_right(p:𝔹,q:𝔹,x:ℤ):[p∧q]*x⇒[q]*([p]*x) when defined(q);
+lemma rational_mask_joint(p:𝔹,q:𝔹,x:ℚ):[p∧q]*x⇒[p]*([q]*x);
+lemma rational_mask_joint_right(p:𝔹,q:𝔹,x:ℚ):[p∧q]*x⇒[q]*([p]*x) when defined(q);
 lemma real_mask_removable(p:𝔹,x:ℝ):[p]*x⇒x when p∨x=0,defined(x);
 lemma real_mask_absorbed(p:𝔹,x:ℝ,y:ℝ):[p]*x+[¬p]*y⇒x when p∨x=y,defined(x);
 lemma complex_mask_removable(p:𝔹,x:ℂ):[p]*x⇒x when p∨x=0,defined(x);

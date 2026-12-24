@@ -378,7 +378,7 @@ private Case[] cases(){
 		Case("NonzeroFactorReciprocal","λ(M:ℕ→ℝ).λ(x:ℕ).[M(x)*(1/((x:ℝ)+1))≠0]*M(x)","λ(M:ℕ→ℝ). λ(x:ℕ). M(x)"),
 		Case("NonzeroFactorLiteral","λ(M:ℕ→ℝ).λ(x:ℕ).[-2*M(x)≠0]*(3*M(x))","λ(M:ℕ→ℝ). λ(x:ℕ). 3·M(x)"),
 		Case("NonzeroFactorSeries","λ(M:ℕ→ℝ).λ(x:ℕ).∑(i:ℕ). (1/((x:ℝ)+1))*((1-1/((x:ℝ)+1))^i*M(x))","λ(M:ℕ→ℝ). λ(x:ℕ). M(x)"),
-		Case("NonzeroFactorUnknown","λ(M:ℕ→ℝ).λ(x:ℕ).[M(x)*(x:ℝ)≠0]*M(x)","λ(M:ℕ→ℝ). λ(x:ℕ). [M(x)·x≠0]·M(x)"),
+		Case("NonzeroFactorUnknown","λ(M:ℕ→ℝ).λ(x:ℕ).[M(x)*(x:ℝ)≠0]*M(x)","λ(M:ℕ→ℝ). λ(x:{x:ℕ | (x∈domain(M))}). [x≠0]·M(x)"),
 		// The variable of a function of a scalar is there in the functions in
 		// its body too.
 		// A natural and what a difference took off.
@@ -675,6 +675,15 @@ private Case[] cases(){
 		Case("TruncatedPowerComplex","λ(z:ℂ).λ(n:ℕ).[2≤n]*(z*z^(n sub 2))","λ(z:ℂ). λ(n:ℕ). [2≤n]·z^(n sub 1)"),
 		Case("TruncatedPowerFactors","λ(m:ℕ).λ(n:ℕ).[n≠0]*(5*m*m^(n sub 1)+n)","λ(m:ℕ). λ(n:ℕ). [n≠0]·(n+5·m^n)"),
 		Case("TruncatedPowerFree","λ(m:ℕ).λ(n:ℕ).m*m^(n sub 1)","λ(m:ℕ). λ(n:ℕ). m·m^(n sub 1)"),
+		// A term under a test that fails at one point beside one whose test is that of
+		// the point and another, and under two tests of which one is not needed.
+		Case("JointTestPower","λ(m:ℕ).λ(n:ℕ).[m≠0]*m^n+[m=0]*[n=0]","λ(m:ℕ). λ(n:ℕ). m^n"),
+		Case("JointTestReversed","λ(m:ℕ).λ(n:ℕ).[m≠0]*m^n+[n=0]*[m=0]","λ(m:ℕ). λ(n:ℕ). m^n"),
+		Case("JointTestInteger","λ(m:ℤ).λ(n:ℕ).[m≠0]*m^n+[m=0]*[n=0]","λ(m:ℤ). λ(n:ℕ). m^n"),
+		Case("JointTestReal","λ(x:ℝ).λ(n:ℕ).[x≠0]*x^n+[x=0]*[n=0]+n","λ(x:ℝ). λ(n:ℕ). n+x^n"),
+		Case("JointTestBoth","λ(m:ℕ).λ(n:ℕ).[n≠0∧m≠0]*m^n","λ(m:ℕ). λ(n:ℕ). [n≠0]·m^n"),
+		Case("JointTestProduct","λ(x:ℝ).λ(y:ℝ).[x≠0∧y≠0]*(x*y)","λ(x:ℝ). λ(y:ℝ). x·y"),
+		Case("JointTestKept","λ(m:ℕ).λ(n:ℕ).[m≠0]*(m+n)+[m=0]*[n=0]","λ(m:ℕ). λ(n:ℕ). [m≠0]·(m+n)+[m=0∧n=0]"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

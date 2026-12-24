@@ -14840,6 +14840,81 @@ theorem r_natural_upto_complement (v_n : Option (Ty.denote .natural)) (v_c : Opt
 
 #qsym_check_axioms r_natural_upto_complement
 
+theorem r_real_mask_joint (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .real)) :
+    Value.Refines (Value.mask (Value.and v_p v_q) v_x) (Value.mask v_p (Value.mask v_q v_x)) := qsym_cached% by
+  cases v_p <;> cases v_q <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_mask_joint
+
+theorem r_real_mask_joint_right (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .real))
+    (hp0 : Value.Defined v_q) :
+    Value.Refines (Value.mask (Value.and v_p v_q) v_x) (Value.mask v_q (Value.mask v_p v_x)) := qsym_cached% by
+  cases v_p <;> cases v_q <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_mask_joint_right
+
+theorem r_complex_mask_joint (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .complex)) :
+    Value.Refines (Value.mask (Value.and v_p v_q) v_x) (Value.mask v_p (Value.mask v_q v_x)) := qsym_cached% by
+  cases v_p <;> cases v_q <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_complex_mask_joint
+
+theorem r_complex_mask_joint_right (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .complex))
+    (hp0 : Value.Defined v_q) :
+    Value.Refines (Value.mask (Value.and v_p v_q) v_x) (Value.mask v_q (Value.mask v_p v_x)) := qsym_cached% by
+  cases v_p <;> cases v_q <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_complex_mask_joint_right
+
+theorem r_natural_mask_joint (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .natural)) :
+    Value.Refines (Value.mask (Value.and v_p v_q) v_x) (Value.mask v_p (Value.mask v_q v_x)) := qsym_cached% by
+  cases v_p <;> cases v_q <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_mask_joint
+
+theorem r_natural_mask_joint_right (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .natural))
+    (hp0 : Value.Defined v_q) :
+    Value.Refines (Value.mask (Value.and v_p v_q) v_x) (Value.mask v_q (Value.mask v_p v_x)) := qsym_cached% by
+  cases v_p <;> cases v_q <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_mask_joint_right
+
+theorem r_integer_mask_joint (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .integer)) :
+    Value.Refines (Value.mask (Value.and v_p v_q) v_x) (Value.mask v_p (Value.mask v_q v_x)) := qsym_cached% by
+  cases v_p <;> cases v_q <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_mask_joint
+
+theorem r_integer_mask_joint_right (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .integer))
+    (hp0 : Value.Defined v_q) :
+    Value.Refines (Value.mask (Value.and v_p v_q) v_x) (Value.mask v_q (Value.mask v_p v_x)) := qsym_cached% by
+  cases v_p <;> cases v_q <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_mask_joint_right
+
+theorem r_rational_mask_joint (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .rational)) :
+    Value.Refines (Value.mask (Value.and v_p v_q) v_x) (Value.mask v_p (Value.mask v_q v_x)) := qsym_cached% by
+  cases v_p <;> cases v_q <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_mask_joint
+
+theorem r_rational_mask_joint_right (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .rational))
+    (hp0 : Value.Defined v_q) :
+    Value.Refines (Value.mask (Value.and v_p v_q) v_x) (Value.mask v_q (Value.mask v_p v_x)) := qsym_cached% by
+  cases v_p <;> cases v_q <;> cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_mask_joint_right
+
 theorem r_real_mask_removable (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .real))
     (hp0 : Value.Refines (Value.or v_p (Value.not (Value.nonzero v_x))) (some true))
     (hp1 : Value.Defined v_x) :

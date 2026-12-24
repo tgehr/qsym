@@ -9463,11 +9463,12 @@ private void run(string directory){
 		if(c.name=="OrderedPunctureCoordinate"||c.name=="OrderedPunctureLeft"||c.name=="OrderedPunctureRight"||
 			c.name=="OrderedPunctureHiddenPole"||c.name=="OrderedPunctureAfterPartial")
 			enforce(certificate.indexOf("Distribution.StepSource.affine_mask_of_zero ")>=0&&
-				certificate.indexOf("Distribution.StepSource.mask_mask ")>=0,c.name);
+				certificate.indexOf("Distribution.StepSource.mask_mask ")>=0||
+				certificate.indexOf("_mask_removable ")>=0&&certificate.indexOf("_mask_joint")>=0,c.name);
 		if(c.name=="MaskRootCoordinate"||c.name=="MaskRootFraction"||c.name=="MaskRootPolynomial"||
 			c.name=="MaskRootThree"||c.name=="MaskRootOneKept"||c.name=="MaskRootAfterPartial")
 			enforce(certificate.indexOf("Distribution.StepSource.affine_mask_of_zero ")>=0||certificate.indexOf("_mask_removable ")>=0,c.name);
-		if(c.name=="MaskRootThree") enforce(certificate.indexOf("Value.mask_and_congr_right ")>=0,c.name);
+		if(c.name=="MaskRootThree") enforce(certificate.indexOf("Value.mask_and_congr_right ")>=0||certificate.indexOf("_mask_joint")>=0,c.name);
 		if(c.name.indexOf("EraseMask")==0||c.name.indexOf("KeepMask")==0)
 			enforce((certificate.indexOf("Value.mask_nonzero_of_zero ")>=0||certificate.indexOf("_mask_removable ")>=0)==(c.name.indexOf("EraseMask")==0),c.name);
 		if(c.name.indexOf("UnitEmission")==0||c.name=="EmittingThousand"){

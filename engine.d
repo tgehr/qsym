@@ -1404,7 +1404,9 @@ package final class Engine{
 	// reads E where E and F agree at c, and [x≠c]·E where E is zero there.
 	// The premise is read under the equation of the point, by which the
 	// facts replace the variable. A test c≤n on the naturals fails at those
-	// below c, a small number, and the premise is read at each.
+	// below c, a small number, and the premise is read at each. The term beside
+	// it may have another test too, as [x=c∧q]·F, which reads [x=c]·([q]·F),
+	// and [q∧x≠c]·E reads [q]·E where E is zero at c where q holds.
 	private bool removable(Term t,uint ctx,out Proof result){
 		auto n=a.view(t),s=n.sort; if(!numeric(s)) return false;
 		bool masked(Term u,out Term p,out Term x){
@@ -1477,14 +1479,43 @@ package final class Engine{
 			foreach(e;i.conditions) if(!e.defined&&!e.literal) premises~=go(e.term,ctx);
 			return d.congr(t,[d.rule(i,premises,ctx),d.refl(y,ctx)],ctx);
 		}
+		// A term under two tests by the first alone, or by the second, with the other
+		// test beneath.
+		Proof jointly(Term u,bool right){
+			auto same=d.refl(u,ctx),v=a.view(u); if(v.op!=Op.mask) return same;
+			auto w=a.view(a.at(v.a)); if(w.op!=Op.and_) return same;
+			Law[5] laws=right?[Law.real_mask_joint_right,Law.complex_mask_joint_right,Law.natural_mask_joint_right,Law.integer_mask_joint_right,Law.rational_mask_joint_right]:
+				[Law.real_mask_joint,Law.complex_mask_joint,Law.natural_mask_joint,Law.integer_mask_joint,Law.rational_mask_joint];
+			auto i=instantiate(a,of(laws),[a.at(w.a),a.at(w.b),a.at(v.b)]); if(i.before!=u) return same;
+			foreach(c;i.conditions) if(!c.defined||!d.domain(i.before,c.term,ctx).found) return same;
+			return d.rule(i,[],ctx);
+		}
+		// A term under the test of the complement and another one, by that alone.
+		Proof parted(Term p,Term u){
+			auto same=d.refl(u,ctx),v=a.view(u); if(v.op!=Op.mask) return same;
+			auto w=a.view(a.at(v.a)); if(w.op!=Op.and_) return same;
+			foreach(right;0..2) if(complement(p,a.at(right?w.b:w.a))){ auto apart=jointly(u,right!=0); if(apart.after!=u) return apart; }
+			return same;
+		}
 		Term p,x,q,y;
-		if(masked(t,p,x)) return point(p,x)&&agrees(of([Law.real_mask_removable,Law.complex_mask_removable,Law.natural_mask_removable,Law.integer_mask_removable,Law.rational_mask_removable]),[p,x],result);
+		if(masked(t,p,x)){
+			if(point(p,x)&&agrees(of([Law.real_mask_removable,Law.complex_mask_removable,Law.natural_mask_removable,Law.integer_mask_removable,Law.rational_mask_removable]),[p,x],result)) return true;
+			// Of two tests one is read where the other holds.
+			auto w=a.view(p); if(w.op!=Op.and_) return false;
+			foreach(right;0..2) if(point(a.at(right?w.a:w.b),x)){
+				auto apart=jointly(t,right!=0); if(apart.after==t) continue;
+				Proof inner; if(!removable(a.viewChild(apart.after,1),enter(ctx,a.viewChild(apart.after,0),true),inner)) continue;
+				result=d.trans(apart,d.scoped(apart.after,inner,ctx),ctx); return true;
+			}
+			return false;
+		}
 		if(n.op==Op.add){
 			auto operands=d.regions.terms(t,Op.add,budget); if(operands.length<2) return false;
 			foreach(i,u;operands) if(u.count==1&&masked(u.term,p,x)&&point(p,x)) foreach(j,v;operands){
-				if(i==j||v.count!=1||!masked(v.term,q,y)||!complement(p,q)) continue;
+				if(i==j||v.count!=1) continue; auto apart=parted(p,v.term);
+				if(!masked(apart.after,q,y)||!complement(p,q)) continue;
 				Proof one; if(!agrees(of([Law.real_mask_absorbed,Law.complex_mask_absorbed,Law.init,Law.init,Law.init]),[p,x,y],one)) continue;
-				if(q!=a.not_(p)){ auto pair=a.add(u.term,v.term); one=d.trans(d.congr(pair,[d.refl(u.term,ctx),complemented(p,q,y)],ctx),one,ctx); }
+				if(q!=a.not_(p)||apart.after!=v.term){ auto pair=a.add(u.term,v.term); one=d.trans(d.congr(pair,[d.refl(u.term,ctx),d.trans(apart,complemented(p,q,y),ctx)],ctx),one,ctx); }
 				Operand[] rest; foreach(k,e;operands) if(k!=i&&k!=j) rest~=e;
 				if(!rest.length){ result=d.trans(d.ac(t,one.before,Op.add,ctx),one,ctx); return true; }
 				auto r=a.region(Op.add,s,rest),grouped=a.add(one.before,r);
@@ -1493,11 +1524,13 @@ package final class Engine{
 			return false;
 		}
 		if(n.op!=Op.builtin||n.value!=Builtin.addN&&n.value!=Builtin.addZ&&n.value!=Builtin.addQ||!masked(a.at(n.a),p,x)||!masked(a.at(n.b),q,y)) return false;
+		auto one=parted(p,a.at(n.b)),two=parted(q,a.at(n.a));
+		if(one.after!=a.at(n.b)){ masked(one.after,q,y); two=d.refl(a.at(n.a),ctx); } else masked(two.after,p,x);
 		bool first=complement(p,q)&&point(p,x),second=!first&&complement(q,p)&&point(q,y);
 		if(first&&!agrees(of([Law.init,Law.init,Law.natural_mask_absorbed,Law.integer_mask_absorbed,Law.rational_mask_absorbed]),[p,x,y],result)) return false;
 		if(second&&!agrees(of([Law.init,Law.init,Law.natural_mask_absorbed_reversed,Law.integer_mask_absorbed_reversed,Law.rational_mask_absorbed_reversed]),[q,y,x],result)) return false;
 		if(!first&&!second) return false;
-		auto told=first?complemented(p,q,y):complemented(q,p,x),other=d.refl(a.at(first?n.a:n.b),ctx);
+		auto told=first?d.trans(one,complemented(p,q,y),ctx):d.trans(two,complemented(q,p,x),ctx),other=d.refl(a.at(first?n.a:n.b),ctx);
 		result=d.trans(d.congr(t,first?[other,told]:[told,other],ctx),result,ctx); return true;
 	}
 	// The comparison of a power of a literal base, whose exponent is none, with
