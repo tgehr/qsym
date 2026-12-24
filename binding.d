@@ -14863,6 +14863,10 @@ final class Bindings{
 		}
 		return visit(rename(term,inner,shift),0);
 	}
+	private bool scalarTuple(TypeId t){
+		Sort sort; auto fields=stateFields(t); foreach(f;fields) if(!pool.scalarSort(f,sort)) return false;
+		return fields.length>0;
+	}
 	// Count the scalar recursions whose body depends on this binder: opened as
 	// a parameter, the binder becomes a constant of their recurrence.
 	private size_t keptRecursions(uint id,uint index=0,uint depth=0){
@@ -14870,6 +14874,8 @@ final class Bindings{
 		if(q.op==BoundOp.fixed&&!indexedProduct(q.a)){
 			auto v=pool.view(type(at(id))); Sort sort;
 			if(pool.scalarSort(v.fields[0],sort)&&pool.scalarSort(v.fields[1],sort)) return 1;
+			// So does one on tuples of scalars, whose components are recurrences.
+			if(pool.scalarSort(v.fields[0],sort)&&scalarTuple(v.fields[1])) return 1;
 			// So does a recursion on distributions of a scalar argument whose
 			// weights or points read the binder: opened, the binder is a scalar
 			// parameter there, as the probability of a coin that reads it is.

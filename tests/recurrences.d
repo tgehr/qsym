@@ -467,6 +467,10 @@ private Case[] cases(){
 		// Solutions that the rows at them agree with, though not in their normal form.
 		Case("RowDifferenceMean","λ(m:ℕ).μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else ∑(k:ℕ).[k<m]*(E(n sub 1)+k)","λ(m:ℕ). λ(n:ℕ). (-1/2·m+1/2·m·m^n:ℝ)"),
 		Case("RowDifferenceSymbolicOutcomes","λ(m:ℕ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(m+1,λ(k:ℕ).scaleD(1/((m:ℝ)+1),bindD(f(n sub 1),λ(a:ℕ).δ(a+k)))))(n)))","λ(m:ℕ). λ(n:ℕ). (1/2·m·n:ℝ)"),
+		// Recursions on tuples that read a parameter.
+		Case("OpenedTuplePower","λ(y:ℕ).μ(g:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (y,1) else (2*get(g(n sub 1),0),get(g(n sub 1),1)+1)","λ(y:ℕ). λ(n:ℕ). (y·2^n,n+1)"),
+		Case("OpenedTupleCoupled","λ(y:ℝ).μ(g:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (y,1) else (get(g(n sub 1),0)+get(g(n sub 1),1),2*get(g(n sub 1),1))","λ(y:ℝ). λ(n:ℕ). (y+2^n-1,(2^n:ℝ))"),
+		Case("OpenedTupleComponent","λ(y:ℕ).λ(n:ℕ).get((μ(g:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (y,1) else (2*get(g(n sub 1),0),get(g(n sub 1),1)+1))(n),0)","λ(y:ℕ). λ(n:ℕ). y·2^n"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
