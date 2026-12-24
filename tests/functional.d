@@ -606,7 +606,7 @@ private Case[] cases(){
 		Case("QuotientsBackwards","λ(n:ℕ).λ(x:ℝ).∑(k:ℕ).if k<n then x^k*tgamma(n sub k)⁻¹ else 0","λ(n:ℕ). λ(x:ℝ). ∑(k:ℕ). [k<n]·(tgamma(n sub k)⁻¹·x^k)"),
 		// Quotients under a mask by orders, whose sums over one another cancel nothing.
 		Case("MaskedQuotients","λ(n:ℕ).λ(q:ℝ).[-1<q∧q<1]·((1-q)⁻¹·q^(n+1)+(q^n-1)·(q-1)⁻¹)","λ(n:ℕ). λ(q:ℝ). [-1<q∧q<1]·(-q^n-(q-1)⁻¹)"),
-		Case("MaskedQuotientsFloor","λ(a:ℤ).λ(q:ℝ).[-1<q∧q<1]·((1-q)⁻¹·q^floorN(a+1)+(q^floorN(a)-1)·(q-1)⁻¹)","λ(a:ℤ). λ(q:ℝ). [-1<q∧q<1]·((-q+1)⁻¹·q^floorN(a+1)+(q^floorN(a)-1)·(q-1)⁻¹)"),
+		Case("MaskedQuotientsFloor","λ(a:ℤ).λ(q:ℝ).[-1<q∧q<1]·((1-q)⁻¹·q^floorN(a+1)+(q^floorN(a)-1)·(q-1)⁻¹)","λ(a:ℤ). λ(q:ℝ). [-1<q∧q<1]·((q^floorN(a)-q^floorN(a+1)-1)·(q-1)⁻¹)"),
 		// Logarithms of a quotient by their base.
 		Case("LogQuotient","λ(n:ℕ).[2≤n]*(logN(2,divN(n,2))+1)","λ(n:ℕ). logN(2,n)"),
 		Case("LogQuotientPower","λ(n:ℕ).[2≤n]*(2*2^logN(2,divN(n,2)))","λ(n:ℕ). [2≤n]·2^logN(2,n)"),
@@ -684,6 +684,12 @@ private Case[] cases(){
 		Case("JointTestBoth","λ(m:ℕ).λ(n:ℕ).[n≠0∧m≠0]*m^n","λ(m:ℕ). λ(n:ℕ). [n≠0]·m^n"),
 		Case("JointTestProduct","λ(x:ℝ).λ(y:ℝ).[x≠0∧y≠0]*(x*y)","λ(x:ℝ). λ(y:ℝ). x·y"),
 		Case("JointTestKept","λ(m:ℕ).λ(n:ℕ).[m≠0]*(m+n)+[m=0]*[n=0]","λ(m:ℕ). λ(n:ℕ). [m≠0]·(m+n)+[m=0∧n=0]"),
+		// The inverse of a sum against any factor that the sum divides.
+		Case("DivisionApart","λ(x:ℝ).λ(y:ℝ).[x≠1]*((x^2-1)*(y+1)*(x-1)⁻¹)","λ(x:ℝ). λ(y:ℝ). [x≠1]·((x+1)·(y+1))"),
+		Case("DivisionCubic","λ(x:ℝ).λ(y:ℝ).[x≠1]*((x-1)⁻¹*(y+1)*(x^3-1))","λ(x:ℝ). λ(y:ℝ). [x≠1]·((y+1)·(x^2+x+1))"),
+		Case("DivisionHalf","λ(m:ℕ).λ(n:ℕ).[m≠1]*(m*(1/2*m-1/2)*((m:ℝ)-1)⁻¹*((m:ℝ)^n-1))","λ(m:ℕ). λ(n:ℕ). (1/2·m·(m^n-1):ℝ)"),
+		Case("DivisionTwo","λ(x:ℝ).λ(y:ℝ).[x≠1∧y≠1]*((x-1)⁻¹*(y-1)⁻¹*(2*x-2)*(3*y-3)*(x+y))","λ(x:ℝ). λ(y:ℝ). [x≠1∧y≠1]·(6·x+6·y)"),
+		Case("DivisionKept","λ(x:ℝ).λ(y:ℝ).[x≠1]*((x-1)⁻¹*(y+1)*(x^2+1))","λ(x:ℝ). λ(y:ℝ). [x≠1]·((y+1)·(x^2+1)·(x-1)⁻¹)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

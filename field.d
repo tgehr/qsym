@@ -438,7 +438,7 @@ package final class Field{
 	private Proof multiply(Term t,uint ctx){
 		auto p=expandPowers?d.refl(t,ctx):product(t,ctx); t=p.after;
 		if(a.view(t).op!=Op.mul) return p;
-		if(!divisions){ auto q=divide(t,ctx); if(q.after!=t) return then(p,q,ctx); }
+		if(!divisions){ auto q=divide(t,ctx); if(q.after==t) q=divideFactor(t,ctx); if(q.after!=t) return then(p,q,ctx); }
 		auto fs=leaves(t,Op.mul); size_t at=fs.length;
 		foreach(i,f;fs) if(a.view(f).op==Op.add){ at=i; break; }
 		if(at==fs.length) return expandPowers?product(t,ctx):p;
@@ -639,6 +639,19 @@ package final class Field{
 		++divisions; scope(exit) --divisions;
 		auto previous=expandPowers; expandPowers=true; scope(exit) expandPowers=previous;
 		return then(result,norm(result.after,ctx),ctx);
+	}
+	// A product of more than two factors with the inverse of a sum that divides
+	// one of the other factors, as (x-1)⁻¹·y·(x/2-1/2): the quotient with the rest.
+	private Proof divideFactor(Term t,uint ctx){
+		auto fs=leaves(t,Op.mul); if(fs.length<3) return d.refl(t,ctx);
+		foreach(i,f;fs) if(a.view(f).op==Op.inv&&a.view(a.viewChild(f,0)).op==Op.add) foreach(j,g;fs) if(a.view(g).op==Op.add){
+			auto pair=a.mul(g,f),q=divide(pair,ctx); if(q.after==pair) continue;
+			Term[] others; foreach(k,h;fs) if(k!=i&&k!=j) others~=h;
+			auto rest=balanced(others,Op.mul,a.sort(t)),grouped=a.mul(pair,rest);
+			auto p=then(d.ac(t,grouped,Op.mul,ctx),d.congr(grouped,[q,d.refl(rest,ctx)],ctx),ctx);
+			return then(p,norm(p.after,ctx),ctx);
+		}
+		return d.refl(t,ctx);
 	}
 	bool clearDenominator(Term t,uint ctx,out Proof result){
 		auto n=a.view(t);

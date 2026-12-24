@@ -52,9 +52,9 @@ private Case[] cases(){
 	Case("CapturedStrict","λ(N:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n>N then 1 else 3*f(n+1)","ℕ",8,(n)=>constant(1),(n,v)=>mul(v,constant(3)),true,"7"),
 	Case("CapturedBelow","λ(N:ℕ).μ(f:ℕ→ℤ).λ(n:ℕ).if n≤N then f(n+1)+2 else 5","ℤ",8,(n)=>constant(5),(n,v)=>add(v,constant(2)),true,"7"),
 	Case("CapturedTerm","λ(N:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2*N then f(n+1)+3 else 4","ℕ",14,(n)=>constant(4),(n,v)=>add(v,constant(3)),true,"7"),
-	// Unsupported: a countdown whose rows read the distance. A climb by two is
-	// solved by the number of its steps.
-	Case("StateRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)*(n+1)/(n+2)","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,Fraction(cast(long)n+1,cast(long)n+2)),false),
+	// A countdown whose rows read the distance is guessed from its values. A
+	// climb by two is solved by the number of its steps.
+	Case("StateRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)*(n+1)/(n+2)","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,Fraction(cast(long)n+1,cast(long)n+2)),true,"",false),
 	Case("ClimbByTwo","μ(f:ℕ→ℕ).λ(n:ℕ).if n≥10 then 0 else f(n+2)+1","ℕ",10,(n)=>constant(0),(n,v)=>add(v,constant(1)),true,"",false,2),
 	// Tests of the state against literals are tests of the distance: phases
 	// of the countdown, its choices decided beyond the ceiling, and its
