@@ -110,6 +110,7 @@ struct Collected {
     string density;
     string scalarPMF;  // qsym scalar syntax for external language printers
     string[] componentMeans; // Leaf order of a numeric product, for Lean projections
+    string leanError;  // The failure probability as Lean writes it, unless it is a rational number
 }
 
 /// Collect at the very end of a query. The original binding result remains

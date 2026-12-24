@@ -310,6 +310,8 @@ with tempfile.TemporaryDirectory() as directory:
     observe("sumD(λ(i:ℕ).if i<3 then δ((1/(i-1):ℝ)) else zeroD(ℝ))",
             error="terminal observation")
 
+    prior = "weightD(λ(t:ℝ).exp(-(t-1)^2/4)/sqrt(4*π),lebesgueD())"
+    drift = "weightD(λ(t:ℝ).exp(-(t-x)^2/6)/sqrt(6*π),lebesgueD())"
     # The series normalize their evidence before applying an affine map.
     # With ratio zero only the n = 0 term survives, including in a marked law.
     for flags, series, result, mean in (
@@ -372,6 +374,19 @@ with tempfile.TemporaryDirectory() as directory:
          "∑(i:ℕ). 1/8·choose(i+2,i)·(1/2)^i·δ(-4+i)[x]", "-1"),
         (("--markers", "--nonormalize"), "sumD(λ(i:ℕ).scaleD(exp(-1)*2^i/tgamma(1+i),sumD(λ(j:ℕ).scaleD(3^j/tgamma(1+j),δ(δ(i+j))))))",
          "∑(i:ℕ). exp(-1)·5^i/i!·δ(i)[x]", "5·exp(4)"),
+        # Normal draws: conditional means, observations, branches and failures.
+        ((), f"bindD({prior},λ(x:ℝ).bindD({drift},λ(y:ℝ).δ(x+y)))",
+         "(sqrt(22·π)⁻¹·exp(-1/22·(x-2)^2))·λ[x]", "2"),
+        (("--nonormalize",), f"bindD({prior},λ(x:ℝ).bindD({drift},λ(y:ℝ).scaleD(exp(-(4-y)^2/6)/sqrt(6*π),δ(x+y))))",
+         "(1/78·sqrt(39)·π⁻¹·exp(-9/16)·exp(-4/39·(x-37/8)^2))·λ[x]", "37/32·sqrt(π)⁻¹·exp(-9/16)"),
+        ((), f"bindD({prior},λ(x:ℝ).addD(scaleD(1/3,δ((0:ℝ))),scaleD(2/3,bindD(bindD({drift},λ(y:ℝ).δ(2*y-x)),λ(z:ℝ).δ(z+1)))))",
+         "1/3·δ(0)[x]+(sqrt(7·π)⁻¹·(1/3)·exp(-1/28·(x-2)^2))·λ[x]", "4/3"),
+        (("--markers",), f"addD(scaleD(1/4,δ(zeroD(ℝ))),scaleD(3/4,bindD({prior},λ(x:ℝ).scaleD(3*exp(-(1-x)^2/2),δ(δ(sqrt(2)*x))))))",
+         "((3/26·sqrt(3)-1/26)·sqrt(6·π)⁻¹·(9/2)·sqrt(3)·exp(-3/8·(x-sqrt(2))^2))·λ[x]", "sqrt(2)"),
+        ((), f"addD(scaleD(1/2,bindD({prior},λ(x:ℝ).scaleD(exp(-x^2),δ(x)))),scaleD(1/2,δ((3:ℝ))))",
+         "(1/5·sqrt(5)·exp(-1/5)+1)⁻¹·δ(3)[x]+((1/5·sqrt(5)·exp(-1/5)+1)⁻¹·sqrt(5·π)⁻¹·(1/2)·sqrt(5)·exp(-5/4·(x-1/5)^2-1/5))·λ[x]", "(1/25·sqrt(5)·exp(-1/5)+3)/(1/5·sqrt(5)·exp(-1/5)+1)"),
+        ((), f"bindD({prior},λ(x:ℝ).scaleD(densityAtD(bindD({prior},λ(z:ℝ).δ(3*x-2*z)),(4:ℝ)),δ(π-x)))",
+         "(sqrt(13·π)⁻¹·(13/4)·exp(-13/16·(x-π+22/13)^2))·λ[x]", "-22/13+π"),
     ):
         assert observe(*flags, series) == result
         assert observe(*flags, "--lean", proof, "--expectation", series) == mean
@@ -605,6 +620,16 @@ with tempfile.TemporaryDirectory() as directory:
             ((), f"bindD({pair},λ(x:ℝ).δ(((x,):ℝ^1)))", "max(min(1,x)-max(0,x-1),0)·λ[x]"),
             (("--markers", "--nested"), returned, f"δ(Λ(x:ℝ). 1/3·{density}+2/3·δ(7)[x])[x]")):
         assert observe(*flags, "--lean", proof, source) == law
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+    # A returned law can have normal parts beside points and uniform draws.
+    for source, law in (
+            (f"addD(scaleD(1/3,bindD({prior},λ(x:ℝ).bindD({drift},λ(y:ℝ).δ(δ(x+y))))),scaleD(2/3,δ(δ((7:ℝ)))))",
+             "1/3·(sqrt(22·π)⁻¹·exp(-1/22·(x-2)^2))·λ[x]+2/3·δ(7)[x]"),
+            (f"addD(scaleD(1/3,bindD({prior},λ(x:ℝ).δ(δ(1-x)))),scaleD(2/3,bindD({unit},λ(x:ℝ).δ(δ(x)))))",
+             "1/3·(sqrt(4·π)⁻¹·exp(-1/4·x^2))·λ[x]+2/3·[0≤x∧x≤1]·λ[x]"),
+            (f"bindD({prior},λ(x:ℝ).scaleD(exp(-x^2),δ(δ(1-x))))",
+             "(1/2·sqrt(π)⁻¹·exp(-1/5)·exp(-5/4·(x-4/5)^2))·λ[x]")):
+        assert observe("--markers", "--nested", "--lean", proof, f"δ(δ({source}))") == f"δ(Λ(x:ℝ). {law})[x]"
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
     # The entries of a row that a loop writes, each of them a sum of draws.
     row, size, at = "(ℕ×(ℕ→ℝ))", "get(get(s,1),0)", "floorN((get(s,0):ℝ))"

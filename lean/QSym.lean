@@ -420,7 +420,6 @@ import QSym.BranchSpline
 import QSym.MixtureBind
 import QSym.AffinePrefix
 import QSym.CountdownWalk
-import QSym.GaussianMixture
 import QSym.IntervalProduct
 import QSym.GaussianWalk
 import QSym.SmoothEndpoints
@@ -513,3 +512,4 @@ import QSym.IndexValue
 import QSym.SeriesData
 import QSym.IndexData
 import QSym.CountData
+import QSym.NormalData

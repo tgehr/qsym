@@ -315,13 +315,11 @@ MixedReport smoothReport(Arena a, FunctionResult result, string axis = null) {
 package struct GaussianPlan {
     Gaussian image;
     string proof;
-    bool singleton;
     bool sampled;
     Rational slope;
 }
 
-package bool affineBranch(Arena a, FunctionResult result, uint id, bool checked,
-                          out GaussianPlan plan, bool state = false) {
+package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianPlan plan, bool state = false) {
     import qsym.randomwalkchecked : Walk;
     import std.string : replace;
     auto b = result.bindings;
@@ -335,8 +333,7 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, bool checked,
         string proof;
         bool sampled;
     }
-    bool singleton;
-    bool visit(uint current, uint depth, bool output, out Row row) {
+    bool visit(uint current, uint depth, out Row row) {
         // The state is an extra affine coordinate outside the local draws.
         // Its counter and recursive function are never affine coordinates.
         uint coordinate(uint i, uint live) {
@@ -348,7 +345,7 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, bool checked,
         uint scoreSlot(uint i) { return coordinate(i,depth+1); }
         auto dimensions = depth + state;
         auto n = node(current);
-        if (n.op == BoundOp.distributionWeight && !(output && checked)) {
+        if (n.op == BoundOp.distributionWeight) {
             if (node(n.a).op != BoundOp.lambda || node(n.b).op != BoundOp.distributionLebesgue)
                 return false;
             Gaussian g;
@@ -359,29 +356,18 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, bool checked,
             return true;
         }
         if (n.op == BoundOp.distributionDirac) {
-            uint value = n.a;
-            auto returned = node(value);
-            if (output && checked) {
-                if (returned.op != BoundOp.distributionDirac) return false;
-                value = returned.a;
-            } else if (output && returned.op == BoundOp.vectorCons && node(returned.b).op == BoundOp.vectorNil) {
-                singleton = true;
-                value = returned.a;
-            }
-            if (b.typePool.view(b.type(b.at(value))).kind != TypeKind.real_ ||
-                !reader.affine(value,dimensions,row.center,false,&valueSlot)) return false;
+            if (b.typePool.view(b.type(b.at(n.a))).kind != TypeKind.real_ ||
+                !reader.affine(n.a,dimensions,row.center,false,&valueSlot)) return false;
             row.proof = "apply " ~ ns ~ "point\n" ~
-                "norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply," ~
-                " Tensor.consValue, Tensor.nilValue, Distribution.ImageEq.singleton, Option.map] <;> ring_nf <;> rfl";
+                "norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply] <;> ring_nf <;> rfl";
             return true;
         }
         if (n.op != BoundOp.distributionBind || node(n.b).op != BoundOp.lambda) return false;
         Row draw, body;
-        if (!visit(n.a,depth,false,draw) || !visit(node(n.b).a,depth+1,output,body)) return false;
+        if (!visit(n.a,depth,draw) || !visit(node(n.b).a,depth+1,body)) return false;
         auto c = body.center.slope[0];
         auto offset = drop(body.center);
-        auto rule = output && (checked || singleton) ? "compose " : "realCompose ";
-        row.proof = "refine " ~ ns ~ rule ~ formula(draw.center,dimensions) ~ " " ~ literal(draw.variance) ~
+        row.proof = "refine " ~ ns ~ "realCompose " ~ formula(draw.center,dimensions) ~ " " ~ literal(draw.variance) ~
             " " ~ literal(c) ~ " " ~ formula(offset,dimensions) ~ " " ~ literal(body.variance) ~
             " (by norm_num) (by norm_num) (by ring) (by ring) ?_ ?_\n" ~
             "· " ~ draw.proof.replace("\n","\n  ") ~
@@ -392,18 +378,13 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, bool checked,
         return true;
     }
     Row row;
-    if (!visit(id,0,true,row)) return false;
-    plan = GaussianPlan(Gaussian(row.center.offset,row.variance),row.proof,singleton,row.sampled);
+    if (!visit(id,0,row)) return false;
+    plan = GaussianPlan(Gaussian(row.center.offset,row.variance),row.proof,row.sampled);
     if (state) {
         plan.slope = row.center.slope[0];
         plan.proof = row.proof.replace(variable(0),"x");
     }
     return true;
-}
-
-private string gaussianLiteral(Gaussian image) {
-    return "Distribution.Convolution.law (Distribution.Gaussian.pdf " ~
-        literal(image.mean) ~ " " ~ literal(image.variance) ~ ")";
 }
 
 private auto gaussianBell(Arena s, Gaussian image) {
@@ -417,101 +398,6 @@ private auto gaussianRoot(Arena s, Rational variance) {
     import qsym.ir : Builtin;
     auto width = s.real_(Rational(2)*variance);
     return s.call(Builtin.sqrtR,[s.mul(width,s.call(Builtin.pi,[]))]);
-}
-
-/// Keep the proof in the original order, but collect equal components and
-/// common density factors for display. A zero coefficient in the affine map
-/// produces an atom, not a zero-variance Gaussian density.
-private MixedReport gaussianMixture(Arena a, FunctionResult result) {
-    import qsym.ir : Session, Sort, Term;
-    import qsym.realchoice : splitRealChoice;
-    import qsym.simplify : simplify;
-    import qsym.spec : Parameter;
-    import qsym.text : Syntax;
-    import std.string : replace;
-
-    auto b = result.bindings;
-    auto root = result.reduction.output;
-    auto ty = b.typePool.view(b.type(root));
-    if (ty.kind != TypeKind.distribution || b.typePool.view(ty.fields[0]).kind != TypeKind.real_)
-        return MixedReport.init;
-    struct Component { Gaussian image; Rational weight; }
-    Component[] pieces;
-    string proof;
-    Rational mass;
-    bool sampled;
-    enum ns = "Distribution.BoundedModel.";
-    string visit(uint id, Rational factor) {
-        uint left, right;
-        Rational c;
-        if (splitRealChoice(a,b,id,left,right,c)) {
-            if (right == uint.max) {
-                proof ~= "\n  qsym_bounded_factor";
-                auto law = visit(left,c*factor);
-                if (!law.length) return null;
-                return "(Distribution.scaleValue (some " ~ literal(c) ~ ") " ~ law ~ ")";
-            }
-            proof ~= "\n  qsym_bounded_join";
-            auto l = visit(left,factor);
-            if (!l.length) return null;
-            auto r = visit(right,factor);
-            if (!r.length) return null;
-            return "(Distribution.addValue " ~ l ~ " " ~ r ~ ")";
-        }
-        GaussianPlan plan;
-        if (!affineBranch(a,result,id,false,plan) || plan.singleton) return null;
-        auto image = plan.image;
-        sampled |= plan.sampled;
-        proof ~= "\n  apply " ~ ns ~ (image.variance.zero ? "point" : "normal (by norm_num)") ~
-            "\n  " ~ plan.proof.replace("\n","\n  ");
-        mass = mass + factor;
-        foreach (ref piece; pieces) if (piece.image == image) {
-            piece.weight = piece.weight + factor;
-            factor = Rational(0);
-            break;
-        }
-        if (!factor.zero) pieces ~= Component(image,factor);
-        if (image.variance.zero) return "(Distribution.diracValue (some " ~ literal(image.mean) ~ "))";
-        return "(" ~ gaussianLiteral(image) ~ ")";
-    }
-    auto law = visit(root.id,Rational(1));
-    if (!law.length || !sampled || !mass.one) return MixedReport.init;
-    auto session = Session.open(), s = session.arena;
-    struct Group { Rational variance; Term sum; }
-    Group[] groups;
-    string atoms, pdf;
-    foreach (piece; pieces) {
-        if (piece.image.variance.zero) {
-            if (atoms.length) atoms ~= "+";
-            if (!piece.weight.one) atoms ~= piece.weight.toString ~ "·";
-            atoms ~= "δ" ~ literal(piece.image.mean) ~ "[@axis@]";
-            continue;
-        }
-        auto term = s.mul(s.real_(piece.weight),gaussianBell(s,piece.image));
-        bool found;
-        foreach (ref group; groups) if (group.variance == piece.image.variance) {
-            group.sum = s.add(group.sum,term);
-            found = true;
-            break;
-        }
-        if (!found) groups ~= Group(piece.image.variance,term);
-    }
-    auto display = atoms;
-    if (groups.length) {
-        auto value = s.real_(0);
-        foreach (group; groups)
-            value = s.add(value,s.div(group.sum,gaussianRoot(s,group.variance)));
-        auto simplified = simplify(s,value);
-        if (simplified.exhausted) return MixedReport.init;
-        auto syntax = Syntax([Parameter("@axis@",Sort.real_)]);
-        pdf = "(" ~ syntax.format(s,simplified.output) ~ ")";
-        if (atoms.length) display ~= "+";
-        display ~= pdf ~ "·λ[@axis@]";
-    }
-    auto output = Collected(display,"ℝ",law,"1",null,null,"0","1");
-    if (!atoms.length) output.density = pdf;
-    return MixedReport(output,"qsym_uniform_eval\n  apply " ~ ns ~ "sound" ~ proof,
-                       "qsym_gaussian_mixture_mass");
 }
 
 /// Constant Gaussian parameters have the same presentation after
@@ -528,35 +414,6 @@ package string gaussianDensity(Rational mean, Rational variance) {
     if (simplified.exhausted) return density(mean,variance);
     auto syntax = Syntax([Parameter("@axis@",Sort.real_)]);
     return "(" ~ syntax.format(s,simplified.output) ~ ")";
-}
-
-package MixedReport affineGaussian(Arena a, FunctionResult result, bool checked, out bool singleton) {
-    import std.string : replace;
-    auto b = result.bindings;
-    if (b is null || result.scalarOnly || result.lowered || result.exhausted ||
-        b.context(result.reduction.output) != b.empty()) return MixedReport.init;
-    GaussianPlan plan;
-    if (!affineBranch(a,result,result.reduction.output.id,checked,plan)) {
-        if (checked) return MixedReport.init;
-        return gaussianMixture(a,result);
-    }
-    if (plan.image.variance.zero) {
-        if (checked || plan.singleton || !plan.sampled) return MixedReport.init;
-        return gaussianMixture(a,result);
-    }
-    singleton = plan.singleton;
-    enum ns = "Distribution.Gaussian.Affine.";
-    auto mode = checked ? "marked" : singleton ? "singleton" : "scalar";
-    auto proof = (singleton ? "simp only [Readable.vector]\n  " : "") ~ "qsym_uniform_eval\n  apply " ~
-        ns ~ mode ~ " (by norm_num)\n  " ~ plan.proof.replace("\n","\n  ");
-
-    auto pdf = gaussianDensity(plan.image.mean,plan.image.variance);
-    auto density = gaussianLiteral(plan.image);
-    if (singleton) density = "Distribution.ImageEq.image Distribution.ImageEq.singleton (" ~ density ~ ")";
-    auto law = Collected(pdf ~ "·λ[@axis@]",singleton ? "(Fin 1 → ℝ)" : "ℝ",
-        density,"1",null,null,"0","1");
-    if (!singleton) law.density = pdf;
-    return MixedReport(law,proof);
 }
 
 unittest {
@@ -622,58 +479,4 @@ unittest {
     assert(shifted.tactic.length && shifted.law.mass == "1");
     assert(!smooth("x*y").tactic.length);
     assert(!smooth("x+y", "sqrt(2*π)").tactic.length);
-}
-
-unittest {
-    import qsym.functional : FunctionSyntax;
-    import qsym.ir : Session;
-    import std.conv : text;
-    auto session = Session.open(), a = session.arena;
-    MixedReport regression(string phase) {
-        // Both the oldest and newest coordinates enter the conditional
-        // mean. The covariance from using x0 twice must be retained.
-        auto body = "δ(x0+x9)";
-        foreach_reverse (i; 0..10) {
-            auto mean = i == 9 ? phase : "1";
-            body = text("bindD(weightD(λ(t:ℝ).exp(-(t-(",mean,"))^2/4)/sqrt(4*π),",
-                "lebesgueD()),λ(x",i,":ℝ).",body,")");
-        }
-        FunctionSyntax syntax;
-        syntax.unfinished = true;
-        bool singleton;
-        return affineGaussian(a,syntax.run(a,body),false,singleton);
-    }
-    auto law = regression("2*x0-x8+3");
-    assert(law.law.literal == "Distribution.Convolution.law (Distribution.Gaussian.pdf (5) (22))");
-    assert(!regression("x0*x8").tactic.length);
-}
-
-unittest {
-    import qsym.functional : FunctionSyntax;
-    import qsym.ir : Session;
-    import std.algorithm : canFind;
-    auto session = Session.open(), a = session.arena;
-    enum prior = "weightD(λ(t:ℝ).exp(-(t-1)^2/4)/sqrt(4*π),lebesgueD())";
-    MixedReport check(string branch, string factor = "1/3") {
-        FunctionSyntax syntax;
-        syntax.unfinished = true;
-        bool singleton;
-        auto term = "bindD(" ~ prior ~ ",λ(x:ℝ).addD(scaleD(" ~ factor ~ "," ~ branch ~
-            "),scaleD(2/3,δ(x))))";
-        return affineGaussian(a,syntax.run(a,term),false,singleton);
-    }
-    auto atom = check("δ((0:ℝ))");
-    assert(atom.law.display.canFind("1/3·δ(0)[@axis@]") && !atom.law.density.length);
-    auto conditional = check("weightD(λ(t:ℝ).exp(-(t-(2*x+1))^2/2)/sqrt(2*π),lebesgueD())");
-    assert(conditional.law.literal.canFind("Distribution.Gaussian.pdf (3) (9)"));
-    assert(conditional.law.density.length && conditional.massTactic.length);
-    // An integrated source can itself be an affine image. The source's
-    // variance and its dependence on earlier draws are both retained.
-    auto nested = check("bindD(bindD(" ~ prior ~ ",λ(y:ℝ).δ(2*y+x)),λ(z:ℝ).δ(z-x))");
-    assert(nested.law.literal.canFind("Distribution.Gaussian.pdf (2) (8)"));
-    // A nonlinear return, missing mass or misnormalized draw cannot be
-    // certified by the affine unit-mass rule.
-    assert(!check("δ(x*x)").tactic.length);
-    assert(!check("δ(2*x)","1/2").tactic.length);
-    assert(!check("weightD(λ(t:ℝ).exp(-(t-x)^2/2)/sqrt(4*π),lebesgueD())").tactic.length);
 }

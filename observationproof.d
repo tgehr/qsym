@@ -365,7 +365,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
        law.literal.length && report.relation != "Factored" && (checked || failureQuery || !unnormalized && law.mass=="0"))
         code ~= report.leanError.length ?
             "noncomputable def errorProbability (ξ : Env) : ℝ := " ~ report.leanError ~ "\n" :
-            "noncomputable def errorProbability : ℝ := " ~ law.error ~ "\n";
+            "noncomputable def errorProbability : ℝ := " ~ (law.leanError.length ? law.leanError : law.error) ~ "\n";
     bool symbolic = expectation && report.readings !is null && report.readings.symbolic;
     if (symbolic) {
         code ~= endpointFor("Average",report.readings.division.output);

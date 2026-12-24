@@ -34,8 +34,7 @@ private struct Marginal {
             return true;
         }
         GaussianPlan plan;
-        if (!affineBranch(reader.a,result,id,false,plan) || plan.singleton ||
-            !plan.sampled || plan.image.variance <= Rational(0)) return false;
+        if (!affineBranch(reader.a,result,id,plan) || !plan.sampled || plan.image.variance <= Rational(0)) return false;
         bell = plan.image;
         proof = "apply Distribution.Gaussian.Affine.scalar (m := " ~ bell.mean.toString ~
             ") (v := " ~ bell.variance.toString ~ ") (by norm_num)\n" ~ plan.proof;

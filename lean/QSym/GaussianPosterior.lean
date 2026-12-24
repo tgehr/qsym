@@ -191,22 +191,6 @@ theorem lineMean {d : Option (D α)} {g : α → ℝ} {m v : ℝ} (h : Line d g 
   have hm : pair (image d g) (fun x => 1*x+0) = some (1*m+0) := h.2 1 0
   simpa [image_pair, Function.comp_def] using hm
 
-def Scalar (m : ℝ) (p r : Option (D (D ℝ))) :=
-  (∃ z, 0 < z ∧ massValue p = some z ∧ MarkedBoundedEq (scaleValue (some z⁻¹) p) r) ∧
-    ConditionalMean (bindValue p (some some)) id m
-
-theorem scalar {p : Option (D (D ℝ))} {m v : ℝ} (q : Option (D ℝ))
-    (hp : Matches p q) (hv : 0 < v) (hl : Line q id m v) :
-    Scalar m p (withFailure (Convolution.law (pdf m v)) 0) := by
-  refine ⟨?_, hp.2.mean _ _ (lineMean hl)⟩
-  obtain ⟨z,hz,hm,he⟩ := hp.1
-  refine ⟨z,hz,hm,fun f hf hb => (he f).trans ?_⟩
-  change pair _ _ = pair _ _
-  rw [mark, mark]
-  refine (image_pair q id (f ∘ Presentation.dirac)).symm.trans ?_
-  exact Affine.scalar hv hl.1 _ hf hb
-
 #qsym_check_axioms matchLaw
 #qsym_check_axioms lineStep
-#qsym_check_axioms scalar
 end QSym.Distribution.Gaussian.Posterior
