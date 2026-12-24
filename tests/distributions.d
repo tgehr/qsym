@@ -7102,6 +7102,10 @@ private Case[] cases(){
 	Case("SummedCallsTested","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else sumD(λ(k:ℕ).if k≠1 then scaleD((1/2)^k,bindD(f(n sub 1),λ(x:ℕ).δ(x+k))) else zeroD(ℕ)))(n))","ℕ→ℝ","λ(n:ℕ). ((3/2)^n:ℝ)"),
 	Case("SummedCallsIntegers","λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℤ).if 0≤k then scaleD((1/2:ℝ)^(k+1),bindD(f(n sub 1),λ(x:ℤ).δ(x-k))) else zeroD(ℤ)))(n)))","ℕ→ℝ","λ(n:ℕ). (-n:ℝ)"),
 	Case("GeometricStepsZero","λ(n:ℕ).massD(weightD(λ(x:ℕ).[x=0],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).sumD(λ(k:ℕ).scaleD((1/2)^(k+1),δ(x+k)))))(n)))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
+	Case("ReservoirThird","λ(n:ℕ).massD(weightD(λ(x:ℕ).[x=3],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/(n:ℝ),δ(n)),scaleD(1-1/(n:ℝ),δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). ([3≤n]·n⁻¹:ℝ)"),
+	Case("ReservoirAtMost","λ(n:ℕ).massD(weightD(λ(x:ℕ).[x≤5],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/(n:ℝ),δ(n)),scaleD(1-1/(n:ℝ),δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). ([5≤n]·(5·n⁻¹)+[n≤4]:ℝ)"),
+	Case("JumpAtMost","λ(c:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℝ).[x≤c],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(1/2,δ(7:ℝ)),scaleD(1/2,δ(x)))))(n)))","ℝ→ℕ→ℝ","λ(c:ℝ). λ(n:ℕ). [0≤c]·(1/2)^n+[7≤c]·(-(1/2)^n+1)"),
+	Case("JumpFraction","λ(n:ℕ).massD(weightD(λ(x:ℝ).[x=-3/2],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(1/3,δ(-3/2:ℝ)),scaleD(2/3,δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-(2/3)^n+1:ℝ)"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -9387,6 +9391,7 @@ private void run(string directory){
 		if(c.name=="RecordsGenerating") enforce(certificate.indexOf("Recursion.fixed_pickC_linear ")>=0,c.name~" missing multiplied weight");
 		if(c.name.indexOf("SummedCalls")==0) enforce(certificate.indexOf(c.name=="SummedCallsDensity"?"Distribution.sum_test_bind ":c.name=="SummedCallsIntegers"?"Distribution.sum_scaled_bindZ ":"Distribution.sum_scaled_bind ")>=0,c.name~" missing draw of the number summed");
 		if(c.name=="GeometricStepsZero") enforce(certificate.indexOf("SummationOffset.invariant_mask ")>=0,c.name~" missing test outside of the sum");
+		if(c.name.indexOf("Reservoir")==0||c.name=="JumpAtMost"||c.name=="JumpFraction") enforce(certificate.indexOf("Recursion.")>=0,c.name);
 		if(c.name.indexOf("RepeatedIverson")==0){
 			bool repeated=c.name!="RepeatedIversonDistinct"&&c.name!="RepeatedIversonMissing"&&c.name!="RepeatedIversonHidden";
 			enforce((certificate.indexOf("Value.UnderMask.sound ")>=0)==repeated,c.name);

@@ -2478,6 +2478,34 @@ final class Bindings{
 		auto inner=primitive(arena.at(body.data),[primitive(arena.at(test.data),below?[left,index]:[index,left]),at(body.b)]);
 		return below?conditional(dropIndex(beside),summation(inheritHint(fn,lambda(at(body.b)))),summation(inheritHint(fn,lambda(inner)))):inheritHint(fn,lambda(primitive(arena.at(body.data),[beside,inner])));
 	}
+	// Points of a sort at which the value of a weight may change: the literals
+	// that it reads its variable against, as 3 in x=3 and in x≤3, and the next
+	// numbers, and among the reals also variables, as c in x≤c.
+	private Term[] comparedPoints(uint weight,Sort sort){
+		Term[] points; Table!(uint,bool) seen;
+		void add(Term x){
+			if(points.length>=12) return;
+			auto next=arena.isNumber(x)?arena.number(arena.number(x)+Number(1),sort):arena.add(x,arena.number(Number(1),sort));
+			foreach(p;[x,next]){ bool old; foreach(o;points) old|=o==p; if(!old) points~=p; }
+		}
+		void visit(uint id){
+			if(seen.get(id,false)||points.length>=12) return; seen.set(id,true); auto q=nodes[id];
+			if(q.op==BoundOp.scalar){
+				foreach(k;arena.viewPostorder(arena.at(q.data))){
+					auto u=arena.at(k),s=arena.sort(u); if(arena.isNumber(u)){
+						// A comparison can hold the number with the other sign.
+						auto c=arena.number(u); if(!c.im.zero||sort!=Sort.real_&&!c.re.integral) continue;
+						if(c.re<Rational(0)) c=c*Number(-1); add(arena.number(c,sort));
+						if(sort!=Sort.natural) add(arena.number(c*Number(-1),sort)); continue;
+					}
+					if(arena.view(u).op==Op.variable&&s==Sort.real_&&sort==Sort.real_) add(u);
+				}
+				return;
+			}
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) visit(c);
+		}
+		visit(weight); return points;
+	}
 	// A bound c≤a by a positive literal c makes a nonzero, as the guards of
 	// the calls at the predecessor are above the base cases of a recursion.
 	private bool positiveBound(uint condition,uint wanted,out GuardFact fact){
@@ -31004,8 +31032,10 @@ final class Bindings{
 						if(!back.exhausted&&arena.castTo(back.output,arena.sort(source))==source) return BoundTerm.init;
 					}
 					// So is a value whose closed scalar parts, read back alone, are as
-					// they were.
-					if(mode==BoundOp.scalar&&!d.exhausted&&d.output!=arena.boolean(true)&&domainCovered(d.output,path,true)&&refolded(simplified)==t) return BoundTerm.init;
+					// they were, and with the embeddings expanded one with a test that
+					// always exists, too: the two readings would alternate.
+					bool tested(Term x){ foreach(k;arena.viewPostorder(x)) if(arena.view(arena.at(k)).op==Op.mask) return true; return false; }
+					if(mode==BoundOp.scalar&&!d.exhausted&&(d.output==arena.boolean(true)?expandedEmbeddings>0&&tested(value.output):domainCovered(d.output,path,true))&&refolded(simplified)==t) return BoundTerm.init;
 					if(commit){ exhausted|=d.exhausted; extra=cast(uint)scalarDomains.length; scalarDomains~=ScalarDomain(source,d,value,index,sort,path,mode); }
 					else if(d.exhausted) return BoundTerm.init;
 					if(mode==BoundOp.defined) return restoreBody(d.output,ctx,argument);
@@ -33850,9 +33880,10 @@ final class Bindings{
 					if(nodes[weighted.a].op!=BoundOp.lambda||quadraticWeight(nodes[weighted.a].a,square,linear,constant)) return miss;
 					Term[] points;
 					if(sort==Sort.boolean) points=[arena.boolean(false),arena.boolean(true)];
-					else foreach(k;sort==Sort.natural?[0L,1,2]:[0L,1,-1]) points~=arena.number(Number(k),sort);
+					else{ foreach(k;sort==Sort.natural?[0L,1,2]:[0L,1,-1]) points~=arena.number(Number(k),sort); points~=comparedPoints(weighted.a,sort); }
 					bool zero,one;
 					foreach(p;points){
+						if(zero&&one) break;
 						auto value=tryForward(apply(at(weighted.a),scalar(outer,p))); Number v;
 						if(value==uint.max||nodes[value].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[value].data),v)||!v.im.zero) continue;
 						if(!zero&&v.re.zero){ ends[0]=p; zero=true; }
@@ -52945,7 +52976,18 @@ final class Bindings{
 						string literal(uint id){
 							auto value=arena.at(nodes[id].data);
 							if(sort==Sort.boolean) return value==arena.boolean(true)?"true":"false";
-							Number v; enforce(literalNumber(value,v)&&v.re.integral,"missing point of a weight");
+							Number v;
+							if(sort==Sort.real_&&!(literalNumber(value,v)&&v.re.integral)){
+								// A real variable, or the number after it, or a fraction.
+								string number(Term u){
+									auto w=arena.view(u); Number c; if(w.op==Op.variable&&arena.sort(u)==Sort.real_) return "(ξ.real "~to!string(w.value)~")";
+									if(w.op==Op.add) return "("~number(arena.viewChild(u,0))~" + "~number(arena.viewChild(u,1))~")";
+									enforce(literalNumber(u,c)&&c.im.zero,"missing point of a weight");
+									return c.re.integral?"((("~to!string(c.re.integer)~" : ℤ)) : ℝ)":"((("~to!string(c.re.numerator)~") / ("~to!string(c.re.denominator)~") : ℚ) : ℝ)";
+								}
+								return number(value);
+							}
+							enforce(literalNumber(value,v)&&v.re.integral,"missing point of a weight");
 							auto k=to!string(v.re.integer);
 							return sort==Sort.natural?"("~k~" : ℕ)":sort==Sort.integer?"(("~k~" : ℤ))":"((("~k~" : ℤ)) : ℝ)";
 						}
