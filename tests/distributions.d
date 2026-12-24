@@ -7080,6 +7080,16 @@ private Case[] cases(){
 	Case("BinaryBranchingMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(z:ℕ).sumD(λ(r:ℕ).if r≤z then scaleD(choose(z,r)*(1/2)^z,δ(2*r)) else zeroD(ℕ))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("BinaryBranchingMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(z:ℕ).sumD(λ(r:ℕ).if r≤z then scaleD(choose(z,r)*(1/2)^z,δ(2*r)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("BinaryBranchingSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(z:ℕ).sumD(λ(r:ℕ).if r≤z then scaleD(choose(z,r)*(1/2)^z,δ(2*r)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (n+1:ℝ)"),
+	Case("LoopParameterSeeds","λ(p:ℝ).μ₀(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<2 then δ(p) else bindD(f(n sub 1),λ(a:ℝ).bindD(f(n sub 2),λ(b:ℝ).δ(a+2*b)))","ℝ→ℕ→Distribution(ℝ)","λ(p:ℝ). λ(n:ℕ). δ(p·(1/3·(-1)^n)+p·(2/3·2^n))"),
+	Case("LoopDecidedBranch","μ₀(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n<2 then δ(1) else bindD(f(n sub 1),λ(a:ℝ).bindD(f(n sub 2),λ(b:ℝ).δ(if n≤1 then a else 3*b)))","ℕ→Distribution(ℝ)","λ(n:ℕ). δ(3^divN(n,2):ℝ)"),
+	Case("LoopIntegerLags","μ₀(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n<3 then δ(n^2) else bindD(f(n-1),λ(a:ℝ).bindD(f(n-3),λ(b:ℝ).δ(a+2*b)))","ℤ→Distribution(ℝ)","λ(n:ℤ). δ([3≤n]·(get((((((0:ℝ),(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)),((2:ℝ),(0:ℝ),(1:ℝ)))^(floorN(n)))@((0:ℝ),(1:ℝ),(4:ℝ))),0))+[n≤2]·n^2)"),
+	Case("LoopMissingSeed","μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=1 then δ(1) else if n=2 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b)))","ℕ→Distribution(ℕ)","λ(n:{n:ℕ | n≠0}). δ(floorN((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^(n sub 1)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^(n sub 1)))"),
+	Case("LoopEndless","μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=5 then δ(7) else bindD(f(n+1),λ(x:ℕ).δ(x+n))","ℕ→Distribution(ℕ)","λ(n:ℕ). Λ(x:ℕ). if n≤5 then δ(floorN([5≤n]·7+[n≤4]·(1/2·n-1/2·n^2+17)))[x] else 0"),
+	Case("LoopEndlessMass","λ(n:ℕ).massD((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=5 then δ(7) else bindD(f(n+1),λ(x:ℕ).δ(x+n)))(n))","ℕ→ℝ","λ(n:ℕ). [n≤5]"),
+	Case("LoopEndlessAt","(μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else if n<10 then bindD(f(n sub 1),λ(x:ℕ).δ(x*x+1)) else f(n+1))(15)","Distribution(ℕ)","Λ(x:ℕ). 0"),
+	Case("LoopDescending","μ₀(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n=0 then δ(1) else bindD(f(n-1),λ(x:ℝ).δ(2*x))","ℤ→Distribution(ℝ)","λ(n:ℤ). Λ(x:ℝ). if 0≤n then δ([n≤0]+[1≤n]·2^floorN(n))[x] else 0"),
+	Case("LoopRefined","μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ|n<10).if n<2 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b)))","ℕ→Distribution(ℕ)","λ(n:{n:ℕ | n≤9}). δ(floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)))"),
+	Case("LoopOnItself","(μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).bindD(f(n),λ(x:ℕ).δ(x+1)))(3)","Distribution(ℕ)","Λ(x:ℕ). 0"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -8867,8 +8877,9 @@ private void run(string directory){
 			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")>=0,c.name~" checked idempotence");
 		if(c.name=="KernelRetractSquareControl"||c.name=="KernelRetractNegativeControl")
 			enforce(certificate.indexOf("Distribution.Atomic.retract_checked ")<0,c.name);
-		if(c.name=="KernelCycleTwo"||c.name=="KernelCycleThree"||c.name=="KernelCyclePrefix")
+		if(c.name=="KernelCycleThree"||c.name=="KernelCyclePrefix")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_cycle ")>=0,c.name~" closed forwarding cycle");
+		if(c.name=="KernelCycleTwo") enforce(certificate.indexOf("Recursion.function_dirac_partial ")>=0,c.name~" point masses where the recursion on values ends");
 		if(c.name=="KernelCycleMissing"||c.name=="KernelCycleExit"||c.name=="KernelCycleGrowth")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_cycle ")<0,c.name);
 		if(c.name=="KernelDownCaptured"||c.name=="KernelDownDiffuseHole"||
@@ -9354,10 +9365,11 @@ private void run(string directory){
 		}
 		if(c.name.indexOf("DetLoop")==0) enforce(certificate.indexOf(c.name=="DetLoopRealMean"?"Recursion.fixed_dirac ":"Recursion.function_dirac ")>=0,c.name~" missing recursion on values");
 		if(c.name=="ProductSquaresMass"||c.name=="ProductSinesMass"||c.name=="ProductMissingMass") enforce(certificate.indexOf("Recursion.product_domain")>=0,c.name~" missing domain of the product");
-		if(c.name.indexOf("Handed")==0) enforce(certificate.indexOf(c.name=="HandedChoice"||c.name=="HandedTwice"?"Recursion.fixed_exit ":"Distribution.Atomic.functionValue_exit_")>=0,c.name~" missing end of the calls");
+		if(c.name.indexOf("Handed")==0) enforce(certificate.indexOf(c.name=="HandedChoice"||c.name=="HandedTwice"?"Recursion.fixed_exit ":c.name=="HandedPoint"||c.name=="HandedPointMass"?"Recursion.function_dirac_partial ":"Distribution.Atomic.functionValue_exit_")>=0,c.name~" missing end of the calls");
 		if(c.name.indexOf("Stepped")==0) enforce(certificate.indexOf("Recursion.fixed_orbit ")>=0,c.name~" missing number of the calls");
 		if(c.name.indexOf("Poisson")==0) enforce(certificate.indexOf("GeometricMoments.Newton.factorial_reads")>=0,c.name~" missing series over factorials");
 		if(c.name.indexOf("Thinned")==0||c.name.indexOf("BinaryBranching")==0) enforce(certificate.indexOf("GeometricMoments.Newton.binomial_reads")>=0,c.name~" missing sum with binomial weights");
+		if(c.name=="LoopEndless"||c.name=="LoopEndlessMass"||c.name=="LoopDescending"||c.name=="LoopRefined") enforce(certificate.indexOf(c.name=="LoopRefined"?"Recursion.function_dirac_missing ":"Recursion.function_dirac_partial ")>=0,c.name~" missing loop that ends in part");
 		if(c.name.indexOf("RepeatedIverson")==0){
 			bool repeated=c.name!="RepeatedIversonDistinct"&&c.name!="RepeatedIversonMissing"&&c.name!="RepeatedIversonHidden";
 			enforce((certificate.indexOf("Value.UnderMask.sound ")>=0)==repeated,c.name);

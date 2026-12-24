@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -32898,6 +32898,36 @@ final class Bindings{
 			yes=lambda(scalar(push(outer,fv.fields[0]),arena.boolean(true)));
 			return apply(lambda(inheritHint(at(node(t).a),lambda(defined(value)))),t);
 		}
+		// Such a kernel, whose recursion on values is defined where a test of its
+		// argument holds: the point mass at its value there, and elsewhere zero,
+		// where its rows are for all kernels that vanish there, as in a loop that
+		// never ends, or missing, as outside of the numbers that it is for.
+		Result pointMassPartialKernel(BoundTerm t,BoundTerm there,BoundTerm rows,BoundTerm everywhere,BoundTerm recursion,uint depth){
+			auto miss=Result(uint.max,uint.max),l=node(there); if(l.op!=BoundOp.lambda||containsOpen(there.id)||containsFixed(there.id)||type(at(l.a))!=scalarType(Sort.boolean)) return miss;
+			auto source=at(node(t).a),fn=at(node(source).a),fv=pool.view(type(fn)),outer=context(t),element=pool.view(fv.fields[1]).fields[0],arg=fv.fields[0];
+			// The test in a scope below its own, with its argument innermost.
+			BoundTerm test(Scope c){
+				uint[] shift=[0]; auto levels=contexts[c.index].length-contexts[outer.index].length; foreach(i;0..contexts[outer.index].length) shift~=cast(uint)(i+levels);
+				return rename(at(l.a),c,shift);
+			}
+			BoundTerm zero(Scope c){ return distribution(c,BoundOp.distributionZero,[],element); }
+			auto cF=push(outer,type(source)),cK=push(cF,type(t)),cx=push(cK,arg),cy=push(cx,arg);
+			auto kept=lambda(conditional(test(cy),apply(variable(cy,2),variable(cy,0)),zero(cy))),row=apply(apply(variable(cx,2),kept),variable(cx,0));
+			auto query=apply(lambda(lambda(lambda(conditional(test(cx),zero(cx),row)))),source),wanted=lambda(lambda(zero(push(push(outer,type(t)),arg))));
+			bool missing=tryForward(query)!=wanted.id;
+			// Or missing, where its rows are, for any kernel.
+			if(missing){
+				auto absent=bottom(cx,type(row)); row=apply(apply(variable(cx,2),variable(cx,1)),variable(cx,0));
+				query=apply(lambda(lambda(lambda(conditional(test(cx),absent,row)))),source); wanted=lambda(lambda(bottom(push(push(outer,type(t)),arg),type(row)))); if(tryForward(query)!=wanted.id) return miss;
+			}
+			auto vanishes=visit(query,depth+1); if(vanishes.output!=wanted.id) return miss;
+			auto checked=visitFully(everywhere,depth+1); if(checked.output!=there.id) return miss;
+			uint reduced; pointMassRows(source,rows,reduced);
+			auto cH=push(outer,pool.function_(arg,element)),cv=push(cH,arg);
+			auto value=distribution(cv,BoundOp.distributionDirac,[apply(variable(cv,1),variable(cv,0))]),ended=lambda(inheritHint(fn,lambda(missing?value:conditional(test(cv),value,zero(cv))))),target=apply(ended,recursion);
+			massReadings~=[there.id,vanishes.proof,missing];
+			return Result(target.id,emit(BindingRule.kernelDiracPartial,t.id,target.id,reduced,checked.proof,cast(uint)(massReadings.length-1)));
+		}
 		// A recursive kernel whose results are point masses, whose recursion on
 		// values is solved and defined everywhere: the point masses at its
 		// values. The limit of the kernel is never consulted then.
@@ -32912,8 +32942,15 @@ final class Bindings{
 				// (λ H. λ x. defined(H(x)))(μ g. λ x. V) is λ x. true: tried apart first.
 				auto everywhere=apply(lambda(inheritHint(fn,lambda(defined(value)))),recursion);
 				auto yes=lambda(scalar(push(outer,fv.fields[0]),arena.boolean(true)));
-				if(tryForward(everywhere)!=yes.id) return Result(uint.max,uint.max);
-				auto checked=visit(everywhere,depth+1); if(checked.output!=yes.id) return Result(uint.max,uint.max);
+				// Also as the last stage reads it, for a test of the argument.
+				uint there=tryForward(everywhere); bool fully=there!=yes.id;
+				if(fully&&forwardSearch){
+					auto full=searchedFully(everywhere,forwardSearch,domains); forwardSearch=full.steps>=forwardSearch?0:forwardSearch-full.steps-1;
+					there=full.exhausted?uint.max:full.output;
+				}
+				if(there==uint.max) return Result(uint.max,uint.max);
+				if(there!=yes.id) return pointMassPartialKernel(t,at(there),rows,everywhere,recursion,depth);
+				auto checked=fully?visitFully(everywhere,depth+1):visit(everywhere,depth+1); if(checked.output!=yes.id) return Result(uint.max,uint.max);
 				pointMassRows(source,rows,reduced);
 				auto masses=lambda(inheritHint(fn,lambda(distribution(cx,BoundOp.distributionDirac,[value]))));
 				auto target=apply(masses,recursion),step=emit(BindingRule.kernelDirac,t.id,target.id,reduced,checked.proof);
@@ -35973,9 +36010,15 @@ final class Bindings{
 						!rankedBranches(fn)&&rankedCalls(node(fn).a)&&drawShaped(node(fn).a,1)){
 						auto fixedFn=inheritHint(t,functionFixed(fn,false));
 						if(node(fixedFn).op==BoundOp.fixed){
-							auto certificate=emit(BindingRule.kernelRankedFunction,t.id,fixedFn.id);
+							auto certificate=emit(BindingRule.kernelRankedFunction,t.id,fixedFn.id); auto next=fixedFn;
+							// Where its results are point masses, through its recursion on
+							// values, as those are read that are written so.
+							if(pointMassBody(fixedFn.id)){
+								auto values=pointMassRecursion(fixedFn);
+								if(values.output!=uint.max){ next=at(values.output); certificate=emit(BindingRule.trans,t.id,next.id,certificate,values.proof); }
+							}
 							++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),certificate);
-							return Result(fixedFn.id,uint.max);
+							return Result(next.id,uint.max);
 						}
 					}
 					// Or one whose body, unfolded twice, reads no call any more, as
@@ -37414,6 +37457,16 @@ final class Bindings{
 						++steps; auto proof=emit(BindingRule.distributionTransportInvariant,result.output,next.id,stable);
 						chain~=RewriteFrame(t.id,result.output,result.proof,proof);
 						return Result(next.id,uint.max);
+					}
+				}
+			}
+			// One whose body is zero at zero emits nothing.
+			if(next==BoundTerm.init&&steps<budget&&forwardSearch&&current.op==BoundOp.distributionFixed&&nodes[current.a].op==BoundOp.lambda){
+				auto zero=distribution(ctx,BoundOp.distributionZero,[],pool.view(type(at(result.output))).fields[0]),once=apply(at(current.a),zero);
+				if(tryForward(once)==zero.id){
+					auto checked=visit(once,depth+1);
+					if(checked.output==zero.id&&steps<budget){
+						++steps; chain~=RewriteFrame(t.id,result.output,result.proof,emit(BindingRule.distributionFixedVanishes,result.output,zero.id,checked.proof)); return Result(zero.id,uint.max);
 					}
 				}
 			}
@@ -52218,6 +52271,17 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Recursion.fixed_dirac (fun f => "~name(n.a)~".eval ξ (Binding.Env.cons (a := "~leanType(fnType)~") (some f) ρ)) (fun k x => "~
 						name(value)~".eval ξ (Binding.Env.cons (a := "~leanType(fv.fields[0])~") (some x) (Binding.Env.cons (a := "~leanType(valueType)~") (some k) ρ))) "~
 						"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ))";
+					break;
+				}
+				case BindingRule.distributionFixedVanishes:
+					proof=".ofEq (fun ξ ρ => Recursion.fixed_vanishes _ (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ))"; break;
+				case BindingRule.kernelDiracPartial:{
+					// The kernel where its recursion on values is defined in part.
+					auto fn=nodes[n.a].a,fnType=types[nodes[fn].type],fv=pool.view(fnType),reading=result.massReadings[p.extra];
+					auto rows=nodes[nodes[nodes[p.to].b].a].a,valueType=pool.function_(fv.fields[0],pool.view(fv.fields[1]).fields[0]); auto N=leanType(fv.fields[0]);
+					proof=".ofEq (fun ξ ρ => Recursion.function_dirac_"~(reading[2]?"missing":"partial")~" (fun f => "~name(fn)~".eval ξ (Binding.Env.cons (a := "~leanType(fnType)~") (some f) ρ)) (fun k x => "~
+						name(rows)~".eval ξ (Binding.Env.cons (a := "~N~") (some x) (Binding.Env.cons (a := "~leanType(valueType)~") (some k) ρ))) (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)\n    (fun x => "~
+						name(nodes[reading[0]].a)~".eval ξ (Binding.Env.cons (a := "~N~") (some x) ρ)) (Binding.Reduction.sound "~proofName(p.right)~" ξ ρ) (Binding.Reduction.sound "~proofName(reading[1])~" ξ ρ))";
 					break;
 				}
 				case BindingRule.kernelDirac:{
