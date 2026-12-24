@@ -1,9 +1,8 @@
 module qsym.gaussiancomparison;
 
 import qsym.binding : BoundOp;
-import qsym.collected : outcomeType;
+import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
-import qsym.gaussianchain : Information, shape, present;
 import qsym.gaussianreport : Gaussian, kernel;
 import qsym.ir : Arena, Builtin, Op, Rational, Session, Sort, Term;
 import qsym.orbit : Reader;
@@ -20,6 +19,89 @@ private string affine(ref Form row, size_t n) {
     auto s = text("(",row.offset,")");
     foreach (i,u; row.slope[0..n]) if (!u.zero) s ~= text(" + (",u,")*z",i);
     return s;
+}
+
+/// A triangular Gaussian density: the means of the draws with the coefficients
+/// of earlier ones, and on the diagonal the variances.
+private struct Information {
+    Reader r;
+    Rational[][] precision;
+    Rational[] linear;
+
+    Term density(Arena s, uint[] order) {
+        auto scale = s.real_(1), exponent = s.real_(0), pi = s.call(Builtin.pi,[]);
+        foreach (i,j0; order) {
+            auto residual = s.variable(Sort.real_,j0);
+            foreach (j; 0..i) if (!precision[i][j].zero)
+                residual = s.sub(residual,s.mul(s.real_(precision[i][j]),s.variable(Sort.real_,order[j])));
+            residual = s.sub(residual,s.real_(linear[i]));
+            auto width = s.real_(Rational(2)*precision[i][i]);
+            scale = s.div(scale,s.call(Builtin.sqrtR,[s.mul(width,pi)]));
+            exponent = s.sub(exponent,s.div(s.pow(residual,2),width));
+        }
+        return s.mul(scale,s.call(Builtin.expR,[exponent]));
+    }
+
+    string mean(uint i) {
+        auto center = linear[i].toString;
+        foreach (j; 0..i) if (!precision[i][j].zero)
+            center ~= text(" + (",precision[i][j],")*z",j);
+        return center;
+    }
+
+    string draw(uint i, string body) {
+        return text("Distribution.bindValue (Distribution.Convolution.law (Distribution.Gaussian.pdf (",
+            mean(i),") (",precision[i][i],"))) (some fun z",i," => ",body,")");
+    }
+
+    // The return value must contain all coordinates exactly once.
+    string point(uint id, out uint[] order) {
+        auto row = r.node(id);
+        auto n = cast(uint)linear.length;
+        order = new uint[n];
+        order[] = uint.max;
+        string[] points;
+        foreach (uint i; 0..n) {
+            if (row.op != BoundOp.vectorCons) return null;
+            auto x = r.node(row.a);
+            if (x.op != BoundOp.variable || x.data >= n) return null;
+            auto j = n-1-x.data;
+            if (order[j] != uint.max) return null;
+            order[j] = i;
+            points ~= text("z",j);
+            row = r.node(row.b);
+        }
+        if (row.op != BoundOp.vectorNil) return null;
+        return text("some (Distribution.Presentation.dirac ![",points.join(", "),"])");
+    }
+}
+
+/// A joint density over named coordinates.
+package Report present(Arena s, Term pdf, string[] names, string literal, string proof) {
+    import qsym.simplify : simplify;
+    import qsym.spec : Parameter;
+    import qsym.text : Syntax;
+    Parameter[] params;
+    string[] measures;
+    foreach (name; names) {
+        params ~= Parameter(name,Sort.real_);
+        measures ~= "λ[" ~ name ~ "]";
+    }
+    auto simplified = simplify(s,pdf);
+    if (simplified.exhausted) return Report.init;
+    Collected law;
+    law.leanType = text("(Fin ",names.length," → ℝ)");
+    law.literal = literal;
+    law.display = "(" ~ Syntax(params).format(s,simplified.output) ~ ")·" ~ measures.join("·");
+    return Report(law,"Normalized",proof);
+}
+
+private Information shape(Arena a, FunctionResult result, uint count) {
+    Information info;
+    info.r = Reader(a,result.bindings);
+    info.linear = new Rational[count];
+    info.precision = new Rational[][](count,count);
+    return info;
 }
 
 /// Parameterize each Gaussian by all earlier coordinates. Only the

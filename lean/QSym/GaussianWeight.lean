@@ -1,4 +1,5 @@
-import QSym.GaussianGraph
+import QSym.DistributionWeightedAffine
+import QSym.GaussianConvolution
 import QSym.UniformPartition
 
 /-! Completion of the square in a raw weighted row. The two normalizers
@@ -7,6 +8,19 @@ import QSym.UniformPartition
 noncomputable section
 namespace QSym.Distribution.Gaussian.Raw
 open MeasureTheory
+variable {α : Type}
+
+def row (q : ℝ → Option ℝ) (k : ℝ → Option (D α)) (x : ℝ) (f : α → ℝ) :=
+  integrate ((scaleValue (Value.mul (some 1) (q x)) (k x)).getD .invalid) (fun z => some (f z))
+
+def factored (x a : ℝ) := Real.exp x * a
+theorem factor_exp (x : ℝ) : Real.exp x = factored x 1 := by simp [factored]
+theorem factor_left (x a b : ℝ) : factored x a * b = factored x (a*b) := by simp [factored, mul_assoc]
+theorem factor_right (x a b : ℝ) : a * factored x b = factored x (a*b) := by simp [factored, mul_left_comm]
+theorem factor_flat (x y a : ℝ) : factored x (factored y a) = factored (x+y) a := by
+  simp [factored, Real.exp_add, mul_assoc]
+theorem factor_pair (x y a b : ℝ) : factored x a * factored y b = factored (x+y) (a*b) := by
+  simp [factored, Real.exp_add, mul_mul_mul_comm]
 
 def density (v m c k d x : ℝ) :=
   (Real.sqrt (2*v*Real.pi))⁻¹ * (Real.sqrt d)⁻¹ * Real.exp (-(k)*(x-m)^2+c)

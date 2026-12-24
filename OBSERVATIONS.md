@@ -189,6 +189,21 @@ statement holds for every total test. Two such draws are one normal law only
 for tests that do not depend on the order of the integrals. The statement is
 then about bounded measurable tests, with a theorem of its own for the mean.
 
+Rows have such reports, too. The entries are drawn one after the other, and
+those that depend on the others are points:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).exp(-(t-x)^2/2),lebesgueD()),λ(y:ℝ).δ((x,y,x+y))))'
+# (1/2·π⁻¹·exp(-1/2·x₁^2-1/2·(-x₁+x₂)^2))·λ[x₁]·λ[x₂]·δ(x₁+x₂)[x₃]
+```
+
+The certificate has the law that is shown as a second program, and Lean
+computes the centres of the entries and the slopes of the draws for both. In
+other rows, such as (x+y,x-y), no entry belongs to a single draw. The laws
+are then compared by their covariances, which give a normal law of rows for
+bounded measurable tests: a finite measure is determined by its projections
+on lines.
+
 ## Differentiating an observation
 
 Use `derivR(f)` for the signed derivative of a function `f : ℝ → ℝ`.

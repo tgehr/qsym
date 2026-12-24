@@ -387,6 +387,21 @@ with tempfile.TemporaryDirectory() as directory:
          "(1/5·sqrt(5)·exp(-1/5)+1)⁻¹·δ(3)[x]+((1/5·sqrt(5)·exp(-1/5)+1)⁻¹·sqrt(5·π)⁻¹·(1/2)·sqrt(5)·exp(-5/4·(x-1/5)^2-1/5))·λ[x]", "(1/25·sqrt(5)·exp(-1/5)+3)/(1/5·sqrt(5)·exp(-1/5)+1)"),
         ((), f"bindD({prior},λ(x:ℝ).scaleD(densityAtD(bindD({prior},λ(z:ℝ).δ(3*x-2*z)),(4:ℝ)),δ(π-x)))",
          "(sqrt(13·π)⁻¹·(13/4)·exp(-13/16·(x-π+22/13)^2))·λ[x]", "-22/13+π"),
+        # A width that only bounds of its roots show to be positive.
+        ((), f"bindD({prior},λ(x:ℝ).δ(sqrt(2)*x-sqrt(3)*x+x))",
+         "(sqrt((8·sqrt(2)-8·sqrt(3)-8·sqrt(6)+24)·π)⁻¹·exp(-(1/16·sqrt(2)+1/16·sqrt(3)+1/16·sqrt(6)+3/16)·(x-sqrt(2)+sqrt(3)-1)^2))·λ[x]", "1+sqrt(2)-sqrt(3)"),
+        # Branches of one law, whose weights are not rational.
+        ((), f"bindD({prior},λ(x:ℝ).addD(scaleD(2/5,bindD(weightD(λ(t:ℝ).exp(-(t-x)^2),lebesgueD()),λ(y:ℝ).δ(x))),scaleD(3/5,δ(x))))",
+         "(sqrt(4·π)⁻¹·exp(-1/4·(x-1)^2))·λ[x]", "1"),
+        # Rows of them: entries that are drawn, points, branches and failures.
+        (("--nonormalize",), f"bindD({prior},λ(x:ℝ).bindD({drift},λ(y:ℝ).scaleD(exp(-(4-y)^2/6),δ((y,x)))))",
+         "(1/12·sqrt(6)·π⁻¹·exp(-9/16)·exp(-1/3·(x₂-7/4)^2-1/3·(x₁-x₂·(1/2)-2)^2))·λ[x₁]·λ[x₂]", "(23/32·sqrt(6)·exp(-9/16),7/16·sqrt(6)·exp(-9/16))"),
+        ((), f"bindD({prior},λ(x:ℝ).bindD({drift},λ(y:ℝ).δ((x+y,x-y,3-x))))",
+         "(1/12·sqrt(6)·π⁻¹·exp(-1/4·(x₃-2)^2-1/6·(x₁+2·x₃-6)^2))·λ[x₁]·δ(-x₁-2·x₃+6)[x₂]·λ[x₃]", "(2,0,2)"),
+        (("--markers",), f"bindD({prior},λ(x:ℝ).addD(scaleD(1/4,δ(zeroD(ℝ×ℝ))),scaleD(3/4,bindD({drift},λ(y:ℝ).addD(scaleD(1/3,δ(δ((x,(0:ℝ))))),scaleD(2/3,δ(δ((x,y)))))))))",
+         "(1/8·sqrt(π)⁻¹·exp(-1/4·(x₁-1)^2))·λ[x₁]·δ(0)[x₂]+(1/24·sqrt(6)·π⁻¹·exp(-1/4·(x₁-1)^2-1/6·(-x₁+x₂)^2))·λ[x₁]·λ[x₂]", "(1,2/3)"),
+        ((), f"bindD({prior},λ(x:ℝ).addD(scaleD(1/2,scaleD(exp(-x^2),δ((x,sqrt(2)*x)))),scaleD(1/2,δ(((3:ℝ),(4:ℝ))))))",
+         "((1/5·sqrt(5)·exp(-1/5)+1)⁻¹·sqrt(5·π)⁻¹·(1/2)·sqrt(5)·exp(-5/4·(x₁-1/5)^2-1/5))·λ[x₁]·δ(x₁·sqrt(2))[x₂]+(1/5·sqrt(5)·exp(-1/5)+1)⁻¹·δ(3)[x₁]·δ(4)[x₂]", "((1/25·sqrt(5)·exp(-1/5)+3)/(1/5·sqrt(5)·exp(-1/5)+1),(1/25·sqrt(10)·exp(-1/5)+4)/(1/5·sqrt(5)·exp(-1/5)+1))"),
     ):
         assert observe(*flags, series) == result
         assert observe(*flags, "--lean", proof, "--expectation", series) == mean

@@ -192,8 +192,9 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
         if (unnormalized && unit.length) {
             // The integral over a law of mass one is its mean.
             auto conditional = claim("ConditionalMean");
-            code ~= "\ntheorem expected" ~ args ~ " :\n    " ~ claim("RawIntegral")(input.run) ~ " :=\n  Distribution.ConditionalMean.unit (show " ~
-                conditional(input.run) ~ " from\n  " ~ proved("expected",conditional,embedding,mean) ~ ") (conserved γ ξ ρ)\n#qsym_check_axioms expected\n";
+            code ~= "\ntheorem expected" ~ args ~ " :\n    " ~ claim("RawIntegral")(input.run) ~ " :=\n  " ~ (rows ? "fun i => " : "") ~
+                "Distribution.ConditionalMean.unit (" ~ (rows ? "(" : "") ~ "show " ~ conditional(input.run) ~ " from\n  " ~
+                proved("expected",conditional,embedding,mean) ~ (rows ? ") i" : "") ~ ") (conserved γ ξ ρ)\n#qsym_check_axioms expected\n";
         } else code ~= theorem("expected",claim(unnormalized ? "RawIntegral" : "ConditionalMean"),embedding,mean);
     }
     return code;

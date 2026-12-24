@@ -3,7 +3,7 @@ module qsym.conditionalvariance;
 import qsym.binding : BoundOp;
 import qsym.collected : outcomeType;
 import qsym.functional : FunctionResult;
-import qsym.gaussianchain : present;
+import qsym.gaussiancomparison : present;
 import qsym.gaussianreport : Gaussian, kernel, square, weight;
 import qsym.ir : Arena, Builtin, Op, Rational, Session, Sort, Term;
 import qsym.jointaffine : invert;
