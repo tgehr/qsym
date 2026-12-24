@@ -7090,6 +7090,8 @@ private Case[] cases(){
 	Case("LoopDescending","μ₀(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n=0 then δ(1) else bindD(f(n-1),λ(x:ℝ).δ(2*x))","ℤ→Distribution(ℝ)","λ(n:ℤ). Λ(x:ℝ). if 0≤n then δ([n≤0]+[1≤n]·2^floorN(n))[x] else 0"),
 	Case("LoopRefined","μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ|n<10).if n<2 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).δ(a+b)))","ℕ→Distribution(ℕ)","λ(n:{n:ℕ | n≤9}). δ(floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)))"),
 	Case("LoopOnItself","(μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).bindD(f(n),λ(x:ℕ).δ(x+1)))(3)","Distribution(ℕ)","Λ(x:ℕ). 0"),
+	Case("PoissonStepsGenerating","λ(n:ℕ).λ(t:ℝ).massD(weightD(λ(x:ℕ).t^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).sumD(λ(k:ℕ).scaleD(exp(-1)/tgamma(k+1),δ(x+k)))))(n)))","ℕ→ℝ→ℝ","λ(n:ℕ). λ(t:ℝ). exp((t-1)·n)"),
+	Case("PoissonStepsRate","λ(n:ℕ).λ(l:ℝ).λ(t:ℝ).massD(weightD(λ(x:ℕ).t^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).sumD(λ(k:ℕ).scaleD(exp(-l)*l^k/tgamma(k+1),δ(x+k)))))(n)))","ℕ→ℝ→ℝ→ℝ","λ(n:ℕ). λ(l:ℝ). λ(t:ℝ). exp((l·t-l)·n)"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -9370,6 +9372,7 @@ private void run(string directory){
 		if(c.name.indexOf("Poisson")==0) enforce(certificate.indexOf("GeometricMoments.Newton.factorial_reads")>=0,c.name~" missing series over factorials");
 		if(c.name.indexOf("Thinned")==0||c.name.indexOf("BinaryBranching")==0) enforce(certificate.indexOf("GeometricMoments.Newton.binomial_reads")>=0,c.name~" missing sum with binomial weights");
 		if(c.name=="LoopEndless"||c.name=="LoopEndlessMass"||c.name=="LoopDescending"||c.name=="LoopRefined") enforce(certificate.indexOf(c.name=="LoopRefined"?"Recursion.function_dirac_missing ":"Recursion.function_dirac_partial ")>=0,c.name~" missing loop that ends in part");
+		if(c.name=="PoissonStepsGenerating"||c.name=="PoissonStepsRate") enforce(certificate.indexOf("Recursion.fixed_pickC_linear ")>=0,c.name~" missing multiplied weight");
 		if(c.name.indexOf("RepeatedIverson")==0){
 			bool repeated=c.name!="RepeatedIversonDistinct"&&c.name!="RepeatedIversonMissing"&&c.name!="RepeatedIversonHidden";
 			enforce((certificate.indexOf("Value.UnderMask.sound ")>=0)==repeated,c.name);

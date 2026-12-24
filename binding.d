@@ -33744,7 +33744,8 @@ final class Bindings{
 				// affine functions of it are read at these two points. Or one that is
 				// 1 at a point, as z^x is at 0, where the kernels of the calls multiply
 				// it by a factor that does not read their point: `multiplied`, read at
-				// this point alone.
+				// this point alone. Also where the draws are of any support, and where
+				// those are naturals below the argument, read as such draws.
 				bool given,multiplied; Term[2] ends;
 				BoundTerm weightIn(Scope c){
 					if(given){
@@ -33776,7 +33777,7 @@ final class Bindings{
 						if(!one&&v.re.one){ ends[1]=p; one=true; }
 					}
 					auto inside=at(nodes[weighted.a].a);
-					if(!one||!zero&&(picks||closedPicks)||tryForward(lambda(defined(inside)))!=lambda(scalar(context(inside),arena.boolean(true))).id) return miss;
+					if(!one||!zero&&picks&&!closedPickRecursion(fn.id)||tryForward(lambda(defined(inside)))!=lambda(scalar(context(inside),arena.boolean(true))).id) return miss;
 					given=true; multiplied=!zero; if(multiplied) ends[0]=ends[1];
 					// At a small number the unfolding ends, and gives the value.
 					if(smallArgument(call.b)) return miss;
@@ -34292,7 +34293,8 @@ final class Bindings{
 					auto closed=pc.output;
 					if(closed==uint.max||nodes[closed].op!=BoundOp.lambda||containsOpen(closed)) return miss;
 					auto inner=at(nodes[closed].a),everywhere=lambda(defined(inner)),yes=lambda(scalar(context(inner),arena.boolean(true)));
-					auto pd=visit(everywhere,depth+1);
+					// Also as the last stage reads it, for a test of the argument.
+					auto pd=visit(everywhere,depth+1); if(pd.output!=yes.id) pd=visitFully(everywhere,depth+1);
 					if(pd.output!=yes.id) return miss;
 					reading~=[pc.proof,pd.proof];
 				}
@@ -46297,7 +46299,9 @@ final class Bindings{
 			recursionParts~=RecursionPart(node,equation,begin,code.length-reifiedAt);
 		}
 		auto unrolled=new bool[nodes.length],firstStep=new bool[nodes.length],rankedStep=new bool[nodes.length],returnAt=new bool[nodes.length];
-		auto closedMass=new bool[nodes.length];
+		// Those that draw naturals below their argument, for a weight that their
+		// kernels multiply, are read as programs with closed draws too.
+		auto closedMass=new bool[nodes.length],closedPowers=new bool[nodes.length];
 		auto drawStep=new bool[nodes.length];
 		foreach(p;result.proofs){
 			// The masses of a recursion whose kernels call it read it as a draw.
@@ -46311,6 +46315,7 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedDrawMoment){
 				// One with closed draws reads them through its program, as its masses.
 				auto r=nodes[nodes[nodes[p.from].a].b].a;
+				if(p.left!=uint.max&&result.massReadings[p.left][5]==2&&pickRecursion(nodes[r].a)) closedPowers[r]=true;
 				if(closedMomentFixed(nodes[r].a)) closedMass[r]=true; else drawStep[r]=true;
 			}
 			if(p.rule==BindingRule.fixedDrawSpan||p.rule==BindingRule.fixedDrawPoints) drawStep[nodes[nodes[nodes[p.from].a].b].a]=true;
@@ -46369,11 +46374,11 @@ final class Bindings{
 			// A program whose moments are read is a draw too, or one that draws
 			// naturals below its argument.
 			if(source.op==BoundOp.fixed&&drawStep[i]&&programBody(at(source.a)))
-				code~=pickRecursion(source.a)?pickDeclarations(cast(uint)i):drawDeclarations(cast(uint)i);
+				code~=(pickRecursion(source.a)?pickDeclarations(cast(uint)i):drawDeclarations(cast(uint)i))~(closedPowers[i]?pickCDeclarations(cast(uint)i):null);
 			// A recursion that draws naturals below its argument reads as its
 			// program, and is the unfolding of its value.
 			if(source.op==BoundOp.fixed&&(drawStep[i]||unrolled[i])&&!programBody(at(source.a))&&pickRecursion(source.a)){
-				code~=pickDeclarations(cast(uint)i);
+				code~=pickDeclarations(cast(uint)i); if(closedPowers[i]) code~=pickCDeclarations(cast(uint)i);
 				if(unrolled[i]){
 					auto id=to!string(i),args=dimDecl~" (γ : Binding.Globals) (ξ : Env) (ρ : Binding.Env "~ctxName(source.context)~")";
 					code~="theorem fixed"~id~args~" : "~name(cast(uint)i)~".eval ξ ρ = some (fun x => Recursion.settle (fun n => Recursion.iterate (fun g => "~
@@ -52875,34 +52880,36 @@ final class Bindings{
 						// A recursion that draws naturals below its argument: its draws read
 						// no calls, and its compositions whose sources call it are calls.
 						// Or one with closed draws: its parts that read no call are closed.
-						bool closed=!pickRecursion(nodes[recursion].a);
-						auto pk=closed?"Recursion.PickC.":"Recursion.Pick.";
+						// With kernels that multiply the weight of their point, either.
+						bool closed=linear||!pickRecursion(nodes[recursion].a);
+						auto pk=(closed?"Recursion.PickC.":"Recursion.Pick.")~kind~"_";
 						string pickAffine(uint id,string[] points,string[] pointTypes){
 							auto q=nodes[id];
 							if(closed&&!depends(at(id),1+cast(uint)points.length)) return "trivial";
 							switch(q.op){
 								case BoundOp.distributionDirac,BoundOp.bottom,BoundOp.distributionZero:return "trivial";
 								case BoundOp.apply:return "rfl";
-								case BoundOp.distributionAdd:return "("~pk~"affine_add "~pickAffine(q.a,points,pointTypes)~" "~pickAffine(q.b,points,pointTypes)~")";
-								case BoundOp.distributionScale:return "("~pk~"affine_scale "~pickAffine(q.b,points,pointTypes)~")";
-								case BoundOp.conditional:return "("~pk~"affine_branch "~pickAffine(q.b,points,pointTypes)~" "~pickAffine(q.c,points,pointTypes)~")";
+								case BoundOp.distributionAdd:return "("~pk~"add "~pickAffine(q.a,points,pointTypes)~" "~pickAffine(q.b,points,pointTypes)~")";
+								case BoundOp.distributionScale:return "("~pk~"scale "~pickAffine(q.b,points,pointTypes)~")";
+								case BoundOp.conditional:return "("~pk~"branch "~pickAffine(q.b,points,pointTypes)~" "~pickAffine(q.c,points,pointTypes)~")";
 								case BoundOp.distributionSum:{
 									auto v="a"~to!string(points.length);
-									return "("~pk~"affine_sum (fun ("~v~" : ℕ) => "~pickAffine(nodes[nodes[q.a].a].b,points~v,pointTypes~leanType(scalarType(Sort.natural)))~"))";
+									return "("~pk~"sum (fun ("~v~" : ℕ) => "~pickAffine(nodes[nodes[q.a].a].b,points~v,pointTypes~leanType(scalarType(Sort.natural)))~"))";
 								}
 								case BoundOp.distributionBind:{
 									auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickAffine(nodes[q.b].a,points~v,pointTypes~leanType(point))~")";
-									if(drawSum(q.a)) return "("~pk~(closed&&realComposed(id)?"affine_rdraw ":"affine_draw ")~kernel~")";
+									if(drawSum(q.a)) return "("~pk~(closed&&realComposed(id)?"rdraw ":"draw ")~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
-										return closed&&realComposed(id)?"("~pk~"affine_rbind_fixed "~hw~" "~kernel~" (fun _ _ _ => rfl))":"("~pk~"affine_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
+										return closed&&realComposed(id)?"("~pk~"rbind_fixed "~hw~" "~kernel~" (fun _ _ _ => rfl))":"("~pk~"bind_fixed "~kernel~" (fun _ _ _ => rfl))";
 									enforce(nodes[q.a].op==BoundOp.apply&&(closed||!realComposition(nodes[q.b].a)),"a source that reads the recursion but is not a call");
 									size_t found=size_t.max;
 									for(size_t j=4;j+stride-1<reading.length-2-expandedTail;j+=stride) if(reading[j]==q.b) found=j;
 									enforce(found!=size_t.max,"missing moments of a kernel of a draw");
 									auto t=reading[found+1..found+stride];
+									if(linear) return "("~pk~(realComposed(id)?"rbind_call ":"bind_call ")~hw~" _ "~kernel~" (fun P x a => "~at_(agree(t[0],t[1]),["P","x"]~points~["a"])~"))";
 									auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=momentsAt(t,["P","x"]~points~["a"]);
-									return "("~pk~(closed&&realComposed(id)?"affine_rbind_call":"affine_bind_call")~" (p0 := "~p0~") (p1 := "~p1~") "~hw~" "~hp0~" "~hp1~" _ "~kernel~" (fun P x a b => "~masses~") (fun P x a => "~moments~"))";
+									return "("~pk~(closed&&realComposed(id)?"rbind_call":"bind_call")~" (p0 := "~p0~") (p1 := "~p1~") "~hw~" "~hp0~" "~hp1~" _ "~kernel~" (fun P x a b => "~masses~") (fun P x a => "~moments~"))";
 								}
 								default:enforce(false,"missing program of a recursion that draws"); assert(0);
 							}
@@ -52910,9 +52917,9 @@ final class Bindings{
 						auto pickAffinity=pickAffine(nodes[nodes[recursion].a].a,[],[]);
 						auto total="(Recursion.total_of_closed "~sound(reading[$-2-expandedTail])~" "~sound(reading[$-1-expandedTail])~")";
 						stepPrefix~="set_option maxHeartbeats "~(strict?"4000000":"1000000")~" in\n";
-						auto program=closed?"Recursion.fixed_pickC_moment (pickC"~rec~") _ (pickCBody"~rec~") (pickCReads"~rec~") ":
+						auto program=linear?"Recursion.fixed_pickC_linear (pickC"~rec~") _ (pickCBody"~rec~") (pickCReads"~rec~") ":closed?"Recursion.fixed_pickC_moment (pickC"~rec~") _ (pickCBody"~rec~") (pickCReads"~rec~") ":
 							"Recursion.fixed_pick_moment (pick"~rec~") _ (pickBody"~rec~") (pickBelow"~rec~") ";
-						proof=".ofEq (fun ξ ρ => "~program~weight~" "~hw~" "~p0~" "~p1~" "~hp0~" "~hp1~" "~
+						proof=".ofEq (fun ξ ρ => "~program~weight~" "~hw~" "~(linear?p1~" "~hp1:p0~" "~p1~" "~hp0~" "~hp1)~" "~
 							pickAffinity~" (fun E x => "~
 							name(body)~".eval ξ (Binding.Env.cons (a := "~argTy~") (some x) (Binding.Env.cons (a := "~leanType(momentType)~") (some E) ρ))) "~
 							rows~" "~total~" ("~name(callNode.b)~".eval ξ ρ))";

@@ -204,6 +204,7 @@ import QSym.RecursionPickClosed
 import QSym.SummationShift
 import QSym.SummationStrict
 import QSym.RecursionPickClosedMoment
+import QSym.RecursionPickClosedLinear
 import QSym.RecursionPickClosedSecond
 import QSym.RecursionPickClosedMass
 import QSym.SummationStrictNested
