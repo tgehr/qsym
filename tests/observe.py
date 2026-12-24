@@ -547,6 +547,31 @@ with tempfile.TemporaryDirectory() as directory:
     assert "Draws.component" in code and not FORBIDDEN.search(code)
     assert observe(three).startswith("8/27·δ(0)[x]+(4/9·[0≤x∧x≤1]+")
 
+    # Reports that contain the report of a part take its terms: a law with
+    # a factor, a row with one entry, and a law that is returned.
+    pair = f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(x+y)))"
+    marked = f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(δ(x+y))))"
+    returned = f"δ(δ(addD(scaleD(1/3,{marked}),scaleD(2/3,δ(δ((7:ℝ)))))))"
+    density = "([0≤x∧x≤2]·x+[1≤x∧x≤2]·(-2·(x-1)))·λ[x]"
+    for flags, source, law in (
+            ((), f"scaleD(1/3,{pair})", "max(min(1,x)-max(0,x-1),0)·λ[x]"),
+            ((), f"scaleD(1/3,{unit})", "[0≤x∧x≤1]·λ[x]"),
+            ((), f"bindD({pair},λ(x:ℝ).δ(((x,):ℝ^1)))", "max(min(1,x)-max(0,x-1),0)·λ[x]"),
+            (("--markers", "--nested"), returned, f"δ(Λ(x:ℝ). 1/3·{density}+2/3·δ(7)[x])[x]")):
+        assert observe(*flags, "--lean", proof, source) == law
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+    # The entries of a row that a loop writes, each of them a sum of draws.
+    row, size, at = "(ℕ×(ℕ→ℝ))", "get(get(s,1),0)", "floorN((get(s,0):ℝ))"
+    store = (f"k(((get(s,0)+1,({size},λ(j:ℕ).guard(j<{size},if j={at} then u+v "
+             f"else get(get(s,1),1)(j)))):(ℤ×{row})))")
+    rows = (f"λ(n:ℕ).(μ₀(k:(ℤ×{row})→Distribution(Distribution({row}))).λ(s:(ℤ×{row}))."
+            f"if get(s,0)<((n:ℕ):ℤ) then bindD({unit},λ(u:ℝ).bindD({unit},λ(v:ℝ)."
+            f"if {at}<{size} then {store} else δ(zeroD({row})))) else δ(δ(get(s,1))))"
+            "((((0:ℕ):ℤ),(n,λ(j:ℕ).guard(j<n,(0:ℝ)))))")
+    assert observe("--markers", "--lean", proof, rows) == (
+        "λ(n:ℕ). ∏(i<n). (" + density.replace("x", "x[i]") + ")")
+    assert "theorem observed" in proof.read_text(encoding="utf-8")
+
     # The normalizer has a negative coefficient, 1 - exp(-1)/2.
     laplace = "weightD(λ(x:ℝ).exp(-abs(x))/2,lebesgueD())"
     restricted = f"bindD({laplace},λ(x:ℝ).if x<1 then δ(x) else zeroD(ℝ))"
@@ -556,5 +581,5 @@ with tempfile.TemporaryDirectory() as directory:
 
 # Every certificate shall be a term. Those of the continuous and the counting
 # families are not yet.
-assert len(tactics) <= 15, tactics
+assert len(tactics) <= 16, tactics
 print("Terminal observation checks passed.")

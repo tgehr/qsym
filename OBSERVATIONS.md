@@ -1,6 +1,6 @@
 # Observing a closed distribution
 
-Use `qsym observe [--markers] [--nonormalize] [--expectation | --error] [--lean FILE] EXPRESSION` to query a closed qsym distribution. For example, the two atoms below have total mass 3/4. Normalizing gives probabilities 1/3 and 2/3 and an expectation of 2.
+Use `qsym observe [--markers [--nested]] [--nonormalize] [--expectation | --error] [--lean FILE] EXPRESSION` to query a closed qsym distribution. For example, the two atoms below have total mass 3/4. Normalizing gives probabilities 1/3 and 2/3 and an expectation of 2.
 
 ```sh
 law='addD(scaleD(1/4,δ(0)),scaleD(1/2,δ(3)))'
@@ -107,7 +107,8 @@ collecting equal atoms in the terminal result without substituting a
 different presentation into a higher-order function.
 
 `--markers` decodes just the outer computation. A frontend that encodes
-every returned law using markers can request `nestedMarkers` explicitly.
+every returned law using markers can request `nestedMarkers` explicitly, as
+`--markers --nested` does on the command line.
 The displayed law omits success markers at a level only when all its
 positive-weight branches succeed. The Lean display restores those markers
 with `Distribution.successes`. A failure in a returned law stays in that law.

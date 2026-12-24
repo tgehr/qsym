@@ -428,7 +428,12 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         if (cell.observer !is null && report.relation != "Factored") {
             auto obs = cell.observer;
             auto bounded = obs.relation == "BoundedEq";
-            code ~= "theorem marginal (ξ : Env) : Distribution." ~ obs.relation ~ " (live ξ) factor := by\n" ~
+            if (obs.terms !is null) {
+                code ~= "\nattribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n" ~ obs.terms.definitions ~ "\ntheorem observed" ~ args ~ " : Distribution." ~ obs.relation ~ " ((Marginal.answer γ).evalDirect ξ ρ) factor :=\n  " ~
+                    obs.terms.own(obs.relation,"factor") ~ "\n#qsym_check_axioms observed\n" ~
+                    "theorem marginal (ξ : Env) : Distribution." ~ obs.relation ~ " (live ξ) factor := fun f hf hb =>\n" ~
+                    "  (projected Binding.Globals.choose ξ (fun {_} _ => none) f).trans (observed Binding.Globals.choose ξ (fun {_} _ => none) f hf hb)\n#qsym_check_axioms marginal\n";
+            } else code ~= "theorem marginal (ξ : Env) : Distribution." ~ obs.relation ~ " (live ξ) factor := by\n" ~
                 "  let γ := Binding.Globals.choose\n  let ρ : Binding.Env [] := fun {_} _ => none\n" ~
                 "  have h : Distribution." ~ obs.relation ~ " ((Marginal.answer γ).evalDirect ξ ρ) factor := by\n" ~
                 "    unfold Marginal.answer factor\n    " ~ obs.tactic.replace("\n","\n  ") ~ "\n" ~
@@ -857,6 +862,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         auto start = report.probe !is null && report.probe.flatInput
             ? "  rw [translation γ ξ ρ]" ~ (emptyResult ? "" : "\n  unfold")
             : "  rw [sourceSound γ ξ ρ]\n  unfold answer";
+        code ~= report.definitions;
         if(input.probes) start="  apply (sourceSound γ ξ ρ)." ~ (unnormalized ? "total" : "normalized") ~
             "\n  unfold answer";
         code~="\ntheorem reported" ~ args ~ " :\n    ";

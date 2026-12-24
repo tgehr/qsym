@@ -64,6 +64,48 @@ struct ObservedTerms {
     /// about, or the claim on `@answer@`. The proof, and definitions for it.
     string value, claim, evaluation, definitions;
     enum reported = "(reported γ ξ ρ"; // applied to the environments, and perhaps to a score
+
+    /// The law as a statement about the answer itself, for a report on a
+    /// program that contains it. `shown` is the law, `relation` one of
+    /// `BoundedEq`, `MarkedBoundedEq`, `BoundedNormalized` and `Normalized`.
+    string own(string relation, string shown) const {
+        if (value.length) return "(Distribution." ~ relation ~ ".of_eq (b := " ~ value ~ ") (" ~ evaluation ~ ")\n      " ~ law ~ ")";
+        if (claim.length) return claimed(law);
+        return program ? "(Known.reported (P := fun d => Distribution." ~ relation ~ " d (" ~ shown ~ "))\n      " ~ law ~ " rfl rfl)" : null;
+    }
+    /// A proof that uses the claim, with its proof in this place.
+    string claimed(string proof) const {
+        import std.string : replace;
+        return proof.replace("(evaluated γ ξ ρ)","(" ~ evaluation ~ " : " ~ claim.replace("@answer@","_") ~ ")");
+    }
+    /// The same with other names for its definitions.
+    ObservedTerms renamed(string suffix) const {
+        import std.algorithm.searching : startsWith;
+        import std.string : splitLines;
+        ObservedTerms x = this;
+        foreach (line; definitions.splitLines) if (line.startsWith("def ")) {
+            import std.string : indexOf;
+            auto name = line["def ".length .. line.indexOf(" :")];
+            foreach (field; [&x.law,&x.mean,&x.failure,&x.unit,&x.value,&x.claim,&x.evaluation,&x.definitions])
+                *field = renameWord(*field,name,name ~ suffix);
+        }
+        return x;
+    }
+}
+
+// Replace a name of Lean where it stands on its own.
+private string renameWord(string text, string name, string with_) {
+    import std.string : indexOf;
+    static bool part(char c) { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '\'' || c >= 0x80; }
+    string result;
+    for (;;) {
+        auto i = text.indexOf(name);
+        if (i < 0) return result ~ text;
+        auto end = i+name.length;
+        bool whole = !(i && part(text[i-1])) && !(end < text.length && part(text[end]) && text[end] != '.');
+        result ~= text[0 .. i] ~ (whole ? with_ : name);
+        text = text[end .. $];
+    }
 }
 
 /// A terminal observation is deliberately separate from an exact reduction.
@@ -110,6 +152,7 @@ struct Report {
     import qsym.finiteproof : FiniteEvidence;
     FiniteEvidence* finite; // a closed finite law as data, with terms for the proofs
     ObservedTerms* terms;   // proofs of what is reported, about the answer itself
+    string definitions;     // those of terms in a tactic
     @safe void indexedMean(string n, string N, string index, string value, string probability) {
         rowLength = N;
         leanMean = probability;
@@ -220,7 +263,7 @@ package bool hasNegativeScale(Arena a, FunctionResult result) {
 }
 
 /// A constant likelihood disappears on normalization. Keep the original
-/// evidence and require the inner report to certify unit mass.
+/// evidence. The inner report has to certify the mass of its law.
 private Report normalizedScale(Arena a, FunctionResult result, string axis) {
     import qsym.ir : Rational;
     import qsym.orbit : Reader;
@@ -235,11 +278,36 @@ private Report normalizedScale(Arena a, FunctionResult result, string axis) {
         return Report.init;
     result.reduction.output = b.at(n.b);
     auto inner = terminalReport(a,result,false,axis);
-    if (inner.relation != "BoundedEq" || !inner.massTactic.length ||
-        !inner.law.literal.length || inner.probe !is null) return Report.init;
+    bool conditioned = inner.relation == "Normalized" || inner.relation == "BoundedNormalized";
+    if (inner.relation != "BoundedEq" && !conditioned || !inner.law.literal.length || inner.probe !is null) return Report.init;
+    if (conditioned) {
+        import std.string : isNumeric, split;
+        auto parts = inner.law.mass.split("/");
+        if (inner.terms is null || !parts.length || parts.length > 2 || !parts[0].isNumeric || !parts[$-1].isNumeric) return Report.init;
+        q = q*(parts.length == 1 ? Rational(parts[0]) : Rational(parts[0])/Rational(parts[1]));
+    }
     auto evidence = q.toString;
     auto law = inner.law;
     law.mass = law.successMass = evidence;
+    if (auto t = inner.terms) {
+        import qsym.openvalue : OpenEvaluation;
+        import qsym.realterm : RealTerms, rationalForm;
+        auto e = OpenEvaluation(a,b,new RealTerms,null);
+        auto weight = e.term(n.a);
+        auto own = t.own(inner.relation,law.literal);
+        if (!own.length || !conditioned && !t.unit.length || !weight.form.number) return Report.init;
+        auto form = rationalForm(weight.form.value);
+        auto factor = e.shown(weight,form) ~ " " ~ e.reals.positive(form);
+        auto report = inner;
+        report.law = law;
+        report.law.mean = report.leanMean = null;
+        if (!conditioned) report.relation = "BoundedNormalized";
+        report.terms = new ObservedTerms(conditioned ? "(Distribution." ~ inner.relation ~ ".scaled " ~ factor ~ "\n      " ~ own ~ ")" :
+            "(Distribution.BoundedEq.normalize_scale_expr " ~ form.expression ~ " " ~ factor ~ "\n      " ~ own ~ "\n      " ~ t.unit ~ ")");
+        report.terms.definitions = t.definitions;
+        return report;
+    }
+    if (!inner.massTactic.length) return Report.init;
     law.mean = null;
     auto tactic = "apply Distribution.BoundedEq.normalize_scale_expr (" ~ evidence ~ ")" ~
         "\n  · qsym_collect_casts <;> norm_num\n  · norm_num" ~
@@ -263,7 +331,7 @@ private Report presentMarginals(Arena a, FunctionResult r, Report rows) {
         auto view = FunctionResult(r.bindings,c.marginal.input,c.marginal);
         auto obs = unnormalizedReport(a,view,false,null,false,c.axis);
         if ((obs.relation != "BoundedEq" && obs.relation != "TotalEq") ||
-            !obs.law.literal.length || !obs.tactic.length || obs.symbolicLaw ||
+            !obs.law.literal.length || !obs.tactic.length && (obs.terms is null || !obs.terms.own(obs.relation,"factor").length) || obs.symbolicLaw ||
             obs.probe || obs.readings || obs.support || obs.guarded || obs.constant ||
             obs.scalarParameters.length || obs.law.coordinates.length) continue;
         auto shown = obs.measure(c.axis,true);
@@ -1718,15 +1786,26 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
     import qsym.intervalsweep : IntervalSweep;
     IntervalSweep sweep;
     enum ns = "Distribution.IntervalSweep.";
-    uint budget = 128, intervals;
+    uint budget = 128, intervals, leaves;
     string shown;
-    bool visit(uint id, Rational weight, out string literal, out string proof, out string boxes) {
+    // The proof for a part is a tactic. It is also a term where the reports
+    // on all leaves have terms.
+    static struct Terms { string value, evaluation, law; }
+    string definitions;
+    bool visit(uint id, Rational weight, out string literal, out string proof, out string boxes, out Terms terms) {
+        import qsym.evaluation : Evaluation;
+        import qsym.realterm : RealTerms;
+        import std.conv : text;
+        auto closed = Evaluation(a,b,new RealTerms);
         if (!budget || weight.words > 64) return false;
         --budget;
         auto n = b.node(b.at(id));
         if (n.op == BoundOp.distributionAdd) {
             string left,right,p,q,u,v;
-            if (!visit(n.a,weight,left,p,u) || !visit(n.b,weight,right,q,v)) return false;
+            Terms s,t;
+            if (!visit(n.a,weight,left,p,u,s) || !visit(n.b,weight,right,q,v,t)) return false;
+            if (s.law.length && t.law.length) terms = Terms("(Distribution.addValue " ~ s.value ~ " " ~ t.value ~ ")",
+                "(congrArg₂ Distribution.addValue " ~ s.evaluation ~ " " ~ t.evaluation ~ ")","(Distribution.MarkedBoundedEq.add " ~ s.law ~ " " ~ t.law ~ ")");
             if (u.length && v.length) boxes = "(" ~ ns ~ "add " ~ u ~ " " ~ v ~ ")";
             literal = "Distribution.addValue (" ~ left ~ ") (" ~ right ~ ")";
             proof = "apply Distribution.MarkedBoundedEq.add\n  · " ~ p.replace("\n","\n  ") ~
@@ -1739,7 +1818,11 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
             if (w.op != BoundOp.scalar || !b.literalNumber(a.at(w.data),q) ||
                 !q.im.zero || q.words > 64 || q.re < Rational(0)) return false;
             string inner,step,child;
-            if (!visit(n.b,weight*q.re,inner,step,child)) return false;
+            Terms t;
+            if (!visit(n.b,weight*q.re,inner,step,child,t)) return false;
+            auto factor = closed.scalar(a.at(w.data));
+            if (t.law.length) terms = Terms("(Distribution.scaleValue (some (" ~ q.re.toString ~ ")) " ~ t.value ~ ")",
+                "(congrArg₂ Distribution.scaleValue " ~ factor.proof ~ " " ~ t.evaluation ~ ")","(Distribution.MarkedBoundedEq.scale rfl " ~ t.law ~ ")");
             if (child.length) boxes = "(" ~ ns ~ "scale (" ~ q.re.toString ~ ") " ~ child ~ ")";
             literal = "Distribution.scaleValue (some (" ~ q.re.toString ~ ")) (" ~ inner ~ ")";
             proof = "apply Distribution.MarkedBoundedEq.scale\n  · qsym_collect_casts\n    norm_num\n  " ~ step;
@@ -1756,6 +1839,8 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
             item = "δ(" ~ q.re.toString ~ ")[x]";
             literal = "some (δᵐ (" ~ q.re.toString ~ "))";
             proof = "qsym_marked_point";
+            terms = Terms("(some (.dirac (.dirac (" ~ q.re.toString ~ "))))","(Known.dirac (Known.dirac " ~ closed.scalar(a.at(v.data)).proof ~ "))",
+                "(Distribution.MarkedBoundedEq.point rfl)");
         } else {
             auto component = result;
             component.reduction.output = b.at(id);
@@ -1773,6 +1858,13 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
             item = leaf.measure("x");
             literal = leaf.law.literal;
             proof = leaf.tactic;
+            if (leaf.terms !is null) {
+                auto t = leaf.terms.renamed(text("_",leaves++));
+                if (!t.value.length) return false;
+                terms = Terms("(" ~ t.value ~ ")","(" ~ t.evaluation ~ ")",t.law);
+                definitions ~= t.definitions;
+                proof = "exact " ~ t.own(leaf.relation,literal);
+            }
         }
         if (shown.length) shown ~= "+";
         if (!weight.one) shown ~= weight.toString ~ "·";
@@ -1780,7 +1872,8 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
         return true;
     }
     string literal,proof,boxes;
-    if (!visit(result.reduction.output.id,Rational(1),literal,proof,boxes)) return Report.init;
+    Terms terms;
+    if (!visit(result.reduction.output.id,Rational(1),literal,proof,boxes,terms)) return Report.init;
     if (intervals > 1 && boxes.length) if (auto density = sweep.density("x")) {
         // Replace a sum of densities only after proving the scalar identity
         // at all points, including endpoints shared by adjacent boxes.
@@ -1788,6 +1881,7 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
         literal = "Distribution.Convolution.law " ~ sweep.literal();
         proof = "refine " ~ ns ~ "marked " ~ boxes ~ " ?_ ?_\n  · " ~
             sweep.proof().replace("\n","\n  ") ~ "\n  " ~ proof;
+        terms = Terms.init;
     }
     auto value = "(Λ(x:ℝ). " ~ shown ~ ")";
     auto law = Collected("δ" ~ value,"(Distribution.D (Distribution.D ℝ))",
@@ -1799,7 +1893,15 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
         "(Distribution.lawView Distribution.markedView)";
     auto tactic = "rw [Binding.Expr.evalDirect_eq]\n  refine (Distribution.checkedBoundedPoint ?_ ?_ ?_)." ~
         (normalize ? "1" : "2") ~ "\n  · first | rfl | (qsym_collect_casts; rfl)\n  · rfl\n  " ~ proof;
-    return Report(law,relation,tactic);
+    if (terms.law.length) {
+        auto report = Report(law,relation);
+        report.terms = new ObservedTerms("(Distribution.returnedLaw (k := " ~ terms.value ~ ") " ~ terms.evaluation ~ " rfl rfl\n      " ~ terms.law ~ ")." ~ (normalize ? "1" : "2"));
+        report.terms.definitions = definitions;
+        return report;
+    }
+    auto report = Report(law,relation,tactic);
+    report.definitions = definitions;
+    return report;
 }
 
 private Report nestedReport(Arena a, FunctionResult result, bool markers, bool normalize,
@@ -2062,7 +2164,17 @@ private Report rowReport(Arena a, FunctionResult result, bool normalized = false
     if (normalized) {
         if (scalar.relation != "Normalized" || !scalar.law.literal.length ||
             scalar.probe !is null || scalar.symbolicLaw || scalar.readableLaw) return Report.init;
-    } else if (scalar.relation != "BoundedEq" || !scalar.massTactic.length) return Report.init;
+    } else if (scalar.relation != "BoundedEq") return Report.init;
+    string entry = scalar.tactic, unit = scalar.massTactic, own, mass;
+    if (scalar.terms !is null) {
+        own = scalar.terms.own(scalar.relation,scalar.law.literal);
+        mass = scalar.terms.unit;
+        if (!own.length) return Report.init;
+        entry = "exact " ~ own;
+        unit = mass.length ? "exact " ~ mass : null;
+        if (!normalized) own = "(Distribution.ImageEq.ofReal " ~ own ~ ")";
+    }
+    if (!normalized && !unit.length) return Report.init;
     auto law = Collected(scalar.law.display,"ℝ",scalar.law.literal,"1",null,null,"0","1");
     string tactic;
     foreach_reverse (i, depth; layers) {
@@ -2072,11 +2184,14 @@ private Report rowReport(Arena a, FunctionResult result, bool normalized = false
         if (normalized) {
             auto rule = markers && !i ? "checked_eval" : "normalized_eval";
             tactic = "apply Distribution.ImageEq." ~ rule ~ "\n  · rfl\n  " ~ tactic;
+            own = "(Distribution.ImageEq." ~ rule ~ " rfl " ~ own ~ ")";
             map = "x";
             foreach (j; 0..depth) map = "Distribution.ImageEq.singleton (" ~ map ~ ")";
             map = "(fun x : " ~ domain ~ " => " ~ map ~ ")";
         } else {
             tactic ~= "apply Distribution.ImageEq.row_eval\n  ";
+            own = "(Distribution.ImageEq.row_eval " ~ own ~ ")";
+            mass = "(Distribution.ImageEq.image_unit _ " ~ mass ~ ")";
         }
         law.literal = "Distribution.ImageEq.image " ~ map ~ " (" ~ law.literal ~ ")";
     }
@@ -2084,10 +2199,19 @@ private Report rowReport(Arena a, FunctionResult result, bool normalized = false
         foreach_reverse (cut; cuts)
             tactic = "apply Distribution.Normalized.add_null_" ~ cut.side ~ "\n  · qsym_collect\n  " ~ tactic;
         law.mass = law.successMass = scalar.law.mass;
-        return Report(law,"Normalized",tactic ~ scalar.tactic,null,true);
     }
-    return Report(law,"ImageEq",tactic ~ "apply Distribution.ImageEq.ofReal\n  " ~ scalar.tactic,null,true,
-                  "simp only [Distribution.ImageEq.image_mass]\n  " ~ scalar.massTactic);
+    if (scalar.terms !is null && !cuts.length) {
+        auto report = Report(law,normalized ? "Normalized" : "ImageEq",null,null,true);
+        report.terms = new ObservedTerms(own);
+        if (!normalized) report.terms.unit = mass;
+        report.terms.definitions = scalar.terms.definitions;
+        return report;
+    }
+    auto report = normalized ? Report(law,"Normalized",tactic ~ entry,null,true) :
+        Report(law,"ImageEq",tactic ~ "apply Distribution.ImageEq.ofReal\n  " ~ entry,null,true,
+                  "simp only [Distribution.ImageEq.image_mass]\n  " ~ unit);
+    if (scalar.terms !is null) report.definitions = scalar.terms.definitions;
+    return report;
 }
 
 private Report smoothLaw(Arena a, FunctionResult result, string axis) {
@@ -2556,6 +2680,9 @@ unittest {
     auto draws = "bindD(" ~ unit ~ ",λ(x:ℝ).bindD(" ~ unit ~ ",λ(y:ℝ).δ(δ(x+y))))";
     assert(returned("scaleD(1/2," ~ draws ~ ")").measure("r") ==
         "δ(Λ(x:ℝ). 1/2·([0≤x∧x≤2]·x+[1≤x∧x≤2]·(-2·(x-1)))·λ[x])[r]");
+    // The leaves of a sum have proofs of their own.
+    auto both = returned("addD(scaleD(1/2," ~ draws ~ "),scaleD(1/2," ~ draws ~ "))");
+    assert(both.terms !is null && both.terms.law.length);
     assert(!returned("addD(" ~ shifted ~ ",δ(zeroD(ℝ)))").available);
     assert(!returned("scaleD(-1," ~ shifted ~ ")").available);
     assert(!returned(mixture,true,false).available);
@@ -2693,6 +2820,18 @@ unittest {
     assert(half.relation == "BoundedNormalized" && half.law.mass == "1/2");
     assert(half.measure("x") == "(sqrt(2·π)⁻¹·exp(-1/2·x^2))·λ[x]");
     assert(!scaled("0").available && !scaled("-1").available);
+    // The parts of a program with terms for their proofs.
+    Report factor(string body) {
+        FunctionSyntax syntax;
+        return normalizedScale(a,syntax.run(a,"scaleD(1/3," ~ body ~ ")"),"x");
+    }
+    auto unit = "weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD())";
+    auto draw = factor(unit);
+    assert(draw.relation == "Normalized" && draw.law.mass == "1/3" && draw.terms !is null);
+    auto sum = factor("bindD(" ~ unit ~ ",λ(x:ℝ).bindD(" ~ unit ~ ",λ(y:ℝ).δ(x+y)))");
+    assert(sum.relation == "BoundedNormalized" && sum.law.mass == "1/3" && sum.terms !is null);
+    auto mixed = factor("bindD(" ~ unit ~ ",λ(x:ℝ).addD(scaleD(1/3,δ(x)),scaleD(2/3,δ((3:ℝ)))))");
+    assert(mixed.measure("x") == "2/3·δ(3)[x]+1/3·[0≤x∧x≤1]·λ[x]" && mixed.terms !is null,mixed.measure("x"));
     assert(!scaled("1/2","sqrt(π)").available);
 }
 

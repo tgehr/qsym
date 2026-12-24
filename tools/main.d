@@ -9,7 +9,7 @@ import std.exception:enforce;
 import qsym.tools.repl:repl;
 import qsym.tools.machine:machineMain,machineUsage;
 
-private enum observeUsage="qsym observe [--markers] [--nonormalize] [--expectation | --error] [--lean FILE] EXPRESSION";
+private enum observeUsage="qsym observe [--markers [--nested]] [--nonormalize] [--expectation | --error] [--lean FILE] EXPRESSION";
 
 // A mass deficit only counts failures when every emitted value is zeroD
 // or a Dirac. A full marked law checks this itself. For statistics alone,
@@ -99,7 +99,7 @@ private int observe(string[] args){
 	import qsym.observationproof:observationCertificate;
 	import qsym.report:queryReport,observeFinite;
 	import std.string:startsWith,strip;
-	bool expectation,markers,raw,errorOnly;
+	bool expectation,markers,nested,raw,errorOnly;
 	string path,source;
 	for(size_t i=0;i<args.length;++i){
 		auto arg=args[i];
@@ -109,6 +109,9 @@ private int observe(string[] args){
 		}else if(arg=="--markers"){
 			enforce(!markers,"duplicate --markers");
 			markers=true;
+		}else if(arg=="--nested"){
+			enforce(!nested,"duplicate --nested");
+			nested=true;
 		}else if(arg=="--nonormalize"){
 			enforce(!raw,"duplicate --nonormalize");
 			raw=true;
@@ -136,6 +139,7 @@ private int observe(string[] args){
 		"observe requires a distribution expression");
 	enforce(!result.exhausted,"simplification budget exhausted before observation");
 	enforce(!errorOnly||markers&&!expectation,"--error requires --markers and excludes --expectation");
+	enforce(!nested||markers,"--nested requires --markers");
 	if(markers){
 		auto ty=syntax.pool.view(result.bindings.type(result.original));
 		enforce(syntax.pool.view(ty.fields[0]).kind==TypeKind.distribution,
@@ -144,7 +148,7 @@ private int observe(string[] args){
 	// Try the compact law first. As in PSI, keep a finite expansion
 	// only if the requested observation succeeds on that trace.
 	auto report=observeFinite(result,(ref FunctionResult candidate){
-		return queryReport(a,candidate,markers,"x",expectation,errorOnly,!raw,&syntax);
+		return queryReport(a,candidate,markers,"x",expectation,errorOnly,!raw,&syntax,nested);
 	});
 	enforce(report.available,"no supported terminal observation for this distribution");
 	enforce(!markers||report.readings is null||emitsMarkers(result),

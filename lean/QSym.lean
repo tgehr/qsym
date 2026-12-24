@@ -484,3 +484,4 @@ import QSym.SplineData
 import QSym.DrawData
 import QSym.DrawLoops
 import QSym.MixtureData
+import QSym.ReportedParts
