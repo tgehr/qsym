@@ -48927,8 +48927,9 @@ final class Bindings{
 				}
 			}
 			// The final definitional comparison includes every coefficient
-			// and every row of the polynomial intertwining equations.
-			if(s.polynomial) code~="set_option maxHeartbeats 2000000 in\n";
+			// and every row of the polynomial intertwining equations, or of the
+			// chains of a larger matrix.
+			if(s.polynomial||s.chains&&s.size>6) code~="set_option maxHeartbeats 2000000 in\n";
 			code~="theorem spectral"~tag~spectralArgs~" : "~name(s.source)~".eval ξ ρ = "~name(s.target)~".eval ξ ρ := "~proof~"\n";
 			if(s.cubeZero||s.zeroRoot||s.jordan||s.triple||s.chains) code~="attribute [local semireducible] Value.add Value.mul\n";
 		}

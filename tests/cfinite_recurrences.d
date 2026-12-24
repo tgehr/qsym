@@ -315,6 +315,7 @@ int main(string[] args){
   if(c.name=="LagDelayed") enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
   if(c.name.indexOf("LagRegister")==0)
    enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" certified delay");
+  if(c.name=="LagRegisterGuarded") enforce(proof.indexOf("set_option maxHeartbeats 2000000 in\ntheorem spectral0 ")>=0,c.name~" budget");
   if(c.name=="LagRegisterGuarded")
    enforce(proof.indexOf("Ascent.guard_and_defined_")>=0&&proof.indexOf("Ascent.guard_defined ")>=0,c.name~" both checks");
   if(c.name=="LagNested") enforce(proof.indexOf("NaturalArguments.sub_sub ")>=0,c.name~" nested subtraction");
