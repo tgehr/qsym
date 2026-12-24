@@ -438,6 +438,19 @@ private Case[] cases(){
 		Case("SeveralScaledSteps","λ(p:ℝ).λ(q:ℝ).λ(r:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then p else 2*f(n sub 1)+(q-r)","λ(p:ℝ). λ(q:ℝ). λ(r:ℝ). λ(n:ℕ). (p+q-r)·2^n-q+r"),
 		Case("HarmonicFromOne","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)+(n+1)⁻¹","λ(n:ℕ). ∑(x:ℕ). [x<n+1]·(((x+1)⁻¹:ℝ))"),
 		Case("RunningSumFromFirst","λ(x:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then x(0) else f(n sub 1)+x(n)","λ(x:ℕ→ℝ). λ(n:ℕ). ∑(x1:ℕ). [x1<n+1]·(x(x1))"),
+		// Random recursions whose rows choose among finitely many calls with
+		// rangeD, also as a draw written with it that is composed with them.
+		Case("RangeChoiceQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1)))))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
+		Case("RangeChoiceQuicksortDrawn","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),δ(k))),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
+		Case("RangeChoiceBelowMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).δ(a+1)))))(n))","λ(n:ℕ). (1:ℝ)"),
+		Case("RangeChoiceBelowMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).δ(a+1)))))(n)))","λ(n:ℕ). [n≠0]·(∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))"),
+		Case("RangeChoiceBelowDrawn","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),δ(k))),λ(k:ℕ).bindD(f(k),λ(a:ℕ).δ(a+1))))(n)))","λ(n:ℕ). [n≠0]·(∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))"),
+		Case("RangeChoiceBeforeMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else rangeD(n sub 1,λ(k:ℕ).scaleD(1/((n:ℝ)-1),bindD(f(k),λ(a:ℕ).δ(a+1)))))(n))","λ(n:ℕ). (1:ℝ)"),
+		Case("RangeChoiceLiteralMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(3,λ(k:ℕ).scaleD(1/3,bindD(f(n sub 1),λ(a:ℕ).δ(a+k)))))(n)))","λ(n:ℕ). (n:ℝ)"),
+		Case("RangeChoiceLiteralDrawn","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(rangeD(3,λ(k:ℕ).scaleD(1/3,δ(k))),λ(k:ℕ).bindD(f(n sub 1),λ(a:ℕ).δ(a+k))))(n)))","λ(n:ℕ). (n:ℝ)"),
+		Case("RangeChoiceParameterMass","λ(m:ℕ).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(m+1,λ(k:ℕ).scaleD(1/((m:ℝ)+1),bindD(f(n sub 1),λ(a:ℕ).δ(a+k)))))(n))","λ(m:ℕ). λ(n:ℕ). (1:ℝ)"),
+		Case("RangeChoiceRealMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℝ).δ(a/2)))))(n))","λ(n:ℕ). (1:ℝ)"),
+		Case("RangeChoiceRealMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℝ).δ(a/2)))))(n)))","λ(n:ℕ). [n≠0]·((∏(x<n sub 1). (1/2·(x+1)⁻¹+1:ℝ))·(1/2·n⁻¹))+[n=0]",false),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -911,6 +924,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Returned")==0&&c.name!="ReturnedKept"&&c.name!="ReturnedThree") enforce(proof.indexOf("Recursion.fixed_exit ")>=0,c.name~" missing end of the calls");
 		if(c.name.indexOf("Stepped")==0&&c.name!="SteppedKept") enforce(proof.indexOf(c.name.indexOf("SteppedDown")==0?"Recursion.fixed_orbit_down ":"Recursion.fixed_orbit ")>=0,c.name~" missing number of the calls");
 		if(c.name.indexOf("ProductOf")==0&&c.name.indexOf("Sums")>0) enforce(proof.indexOf("Recursion.join_same (")>=0&&proof.indexOf(" = Value.add)")>=0,c.name~" missing sum of two multiples");
+		if(c.name.indexOf("RangeChoice")==0) enforce(proof.indexOf(".range ")>=0&&proof.indexOf(".eval_range")>=0,c.name~" missing program of a bounded choice");
 		if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("Recursion.PascalRows ")>=0,c.name~" missing rows of the triangle");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");
 		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");

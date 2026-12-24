@@ -201,6 +201,7 @@ import QSym.RecursionTensor
 import QSym.RecursionTuple
 import QSym.RecursionVariance
 import QSym.RecursionPickVariance
+import QSym.RecursionPickRange
 import QSym.RecursionPickClosed
 import QSym.SummationShift
 import QSym.SummationStrict

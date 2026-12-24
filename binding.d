@@ -4477,6 +4477,21 @@ final class Bindings{
 		if(c.op==BoundOp.distributionScale&&!depends(at(c.a),index+1)){ weight=c.a; values=c.b; }
 		return depends(at(values),index+1);
 	}
+	/// Whether the bound of a choice is the argument, the variable at
+	/// `argument`, or the argument less a number.
+	private bool argumentBound(uint id,uint argument){
+		auto q=nodes[id]; if(primitiveOp(id,Op.builtin)&&arena.view(arena.at(q.data)).value==Builtin.subN) q=nodes[q.a];
+		return q.op==BoundOp.variable&&q.data==argument;
+	}
+	/// A draw of a natural below the argument written as a bounded choice:
+	/// rangeD(n,λ(k). scaleD(w,δ(k))), with weights that do not read the
+	/// recursion. Composed with calls there it is normalized to the bounded
+	/// choice of these.
+	private bool rangePick(uint id,uint argument,uint index){
+		auto q=nodes[id]; if(q.op!=BoundOp.distributionRange||nodes[q.b].op!=BoundOp.lambda||!argumentBound(q.a,argument)) return false;
+		auto d=nodes[nodes[q.b].a]; if(d.op==BoundOp.distributionScale){ if(depends(at(d.a),index+1)) return false; d=nodes[d.b]; }
+		return d.op==BoundOp.distributionDirac&&nodes[d.a].op==BoundOp.variable&&nodes[d.a].data==0;
+	}
 	/// While a recursion is admitted, or read, whose rows sum such terms.
 	private bool pickSums;
 	/// A recursion with closed draws, or with sums over all naturals or integers
@@ -4520,10 +4535,17 @@ final class Bindings{
 				uint test,weight,values;
 				return pickSums&&summedCalls(id,index,test,weight,values)&&pickShaped(values,index+1,argument+1,shifted,depth_+1,weights);
 			}
+			// A bounded choice between programs, which may call the recursion at the
+			// natural that numbers them where its bound is the argument or below it.
+			case BoundOp.distributionRange:{
+				if(!free(q.a)||nodes[q.b].op!=BoundOp.lambda) return false;
+				uint[] shifted; foreach(i;picked) shifted~=i+1;
+				return pickShaped(nodes[q.b].a,index+1,argument+1,argumentBound(q.a,argument)?shifted~0:shifted,depth_+1,weights);
+			}
 			case BoundOp.distributionBind:{
 				if(nodes[q.b].op!=BoundOp.lambda) return false;
 				uint[] shifted; foreach(i;picked) shifted~=i+1;
-				if(drawPick(q.a,argument,index)) return pickShaped(nodes[q.b].a,index+1,argument+1,shifted~0,depth_+1,weights);
+				if(drawPick(q.a,argument,index)||rangePick(q.a,argument,index)) return pickShaped(nodes[q.b].a,index+1,argument+1,shifted~0,depth_+1,weights);
 				return pickShaped(q.a,index,argument,picked,depth_+1,weights)&&pickShaped(nodes[q.b].a,index+1,argument+1,shifted,depth_+1,weights);
 			}
 			// With `weights`, a weighting by a function that does not read the
@@ -33317,6 +33339,7 @@ final class Bindings{
 							if(depends(at(q.a),index)) kernels~=q.b;
 							nestedKernels(q.a,index); nestedKernels(nodes[q.b].a,index+1); break;
 						case BoundOp.distributionSum:if(nodes[q.a].op==BoundOp.lambda) nestedKernels(nodes[q.a].a,index+1); break;
+						case BoundOp.distributionRange:if(nodes[q.b].op==BoundOp.lambda) nestedKernels(nodes[q.b].a,index+1); break;
 						default:break;
 					}
 				}
@@ -33383,6 +33406,18 @@ final class Bindings{
 							}
 							case BoundOp.bottom:return bottom(sf.ctx,scalarType(Sort.real_));
 							case BoundOp.distributionZero:return scalar(sf.ctx,z);
+							// A bounded choice: the finite sum of the masses at the points of
+							// its terms, in a frame with the number of the term.
+							case BoundOp.distributionRange:{
+								enforce(picks&&nodes[s.b].op==BoundOp.lambda,"a choice whose points are not read");
+								auto ck=push(sf.ctx,scalarType(Sort.natural));
+								uint[] shift; foreach(i;0..contexts[sf.ctx.index].length) shift~=cast(uint)i+1;
+								BoundTerm[] sumEnv=[variable(ck,0)],kernelEnv;
+								foreach(e;sf.env) sumEnv~=rename(e,ck,shift);
+								foreach(e;kf.env) kernelEnv~=rename(e,ck,shift);
+								auto inner=Frame(ck,sumEnv,sf.call+1,sf.masses+1),kernelFrame=Frame(ck,kernelEnv,kf.call,kf.masses+1);
+								return finiteSum(lambda(massAtPoints(nodes[s.b].a,kernelBody,inner,kernelFrame)),moved(s.a,sf));
+							}
 							case BoundOp.distributionSum:{
 								// A draw of a natural: the sum over the naturals of the masses
 								// at the points of its terms, in a frame with the natural.
@@ -33438,6 +33473,16 @@ final class Bindings{
 						}
 						case BoundOp.guard: return guard(moved(q.a,fr),massOf(q.b,fr));
 						case BoundOp.sequence: return sequence(moved(q.a,fr),massOf(q.b,fr));
+						// A bounded choice: the finite sum of the masses of its terms.
+						case BoundOp.distributionRange:{
+							enforce(picks&&nodes[q.b].op==BoundOp.lambda,"a choice whose terms are not read");
+							auto ck=push(fr.ctx,scalarType(Sort.natural));
+							uint[] shift; foreach(i;0..contexts[fr.ctx.index].length) shift~=cast(uint)i+1;
+							BoundTerm[] sumEnv=[variable(ck,0)];
+							foreach(e;fr.env) sumEnv~=rename(e,ck,shift);
+							auto inner=Frame(ck,sumEnv,fr.call+1,fr.masses+1);
+							return finiteSum(lambda(massOf(nodes[q.b].a,inner)),moved(q.a,fr));
+						}
 						case BoundOp.distributionSum:{
 							// A sum of programs at the naturals below the argument: the sum
 							// of their masses there, in a frame with the natural, a term
@@ -33947,6 +33992,7 @@ final class Bindings{
 							}
 							collect(nodes[q.b].a,index+1); break;
 						case BoundOp.distributionSum:if(nodes[q.a].op==BoundOp.lambda) collect(nodes[q.a].a,index+1); break;
+						case BoundOp.distributionRange:if(nodes[q.b].op==BoundOp.lambda) collect(nodes[q.b].a,index+1); break;
 						default:break;
 					}
 				}
@@ -35494,6 +35540,14 @@ final class Bindings{
 						p=emit(BindingRule.congr,t.id,next.id,parts[0],parts.length>1?parts[1]:uint.max,parts.length>2?parts[2]:uint.max);
 						return next;
 					}
+					case BoundOp.distributionRange:{
+						if(nodes[q.b].op!=BoundOp.lambda) return t;
+						uint pt; auto summand=split(at(nodes[q.b].a),index+1,pt,depth_+1);
+						if(pt==uint.max) return t;
+						auto l2=inheritHint(at(q.b),lambda(summand)),next=distribution(ctx,BoundOp.distributionRange,[at(q.a),l2]);
+						p=emit(BindingRule.congr,t.id,next.id,refl(q.a),emit(BindingRule.congr,q.b,l2.id,pt));
+						return next;
+					}
 					// The terms of a sum of programs at the naturals below the argument.
 					case BoundOp.distributionSum:{
 						if(nodes[q.a].op!=BoundOp.lambda) return t;
@@ -35577,6 +35631,12 @@ final class Bindings{
 						return distribution(ctx,BoundOp.distributionBind,[source,k]);
 					}
 					case BoundOp.distributionZero:return t;
+					case BoundOp.distributionRange:{
+						if(nodes[q.b].op!=BoundOp.lambda||!free(q.a)) return BoundTerm.init;
+						auto summand=walk(at(nodes[q.b].a),index+1,depth_+1); if(summand==BoundTerm.init) return BoundTerm.init;
+						if(summand.id==nodes[q.b].a) return t;
+						return distribution(ctx,BoundOp.distributionRange,[at(q.a),inheritHint(at(q.b),lambda(summand))]);
+					}
 					// The sums of the programs at the naturals below the argument of a
 					// recursion that draws there.
 					case BoundOp.distributionSum:{
@@ -46362,6 +46422,11 @@ final class Bindings{
 				case BoundOp.distributionAdd:return "(.add "~pickTerm(q.a,depth_,env)~" "~pickTerm(q.b,depth_,env)~")";
 				case BoundOp.distributionScale:return "(.scale "~at_(q.a)~" "~pickTerm(q.b,depth_,env)~")";
 				case BoundOp.conditional:return "(.branch "~at_(q.a)~" "~pickTerm(q.b,depth_,env)~" "~pickTerm(q.c,depth_,env)~")";
+				case BoundOp.distributionRange:{
+					// The terms below the bound.
+					auto v="a"~to!string(depth_),inner="(Binding.Env.cons (a := "~leanType(scalarType(Sort.natural))~") (some "~v~") "~env~")";
+					return "(Recursion.Pick"~(closedPick?"C":"")~".range "~at_(q.a)~" (fun ("~v~" : ℕ) => "~pickTerm(nodes[q.b].a,depth_+1,inner)~"))";
+				}
 				case BoundOp.distributionSum:{
 					// The terms at the naturals that pass the test, as `.sum`.
 					auto v="a"~to!string(depth_),c=nodes[nodes[q.a].a];
@@ -46373,6 +46438,12 @@ final class Bindings{
 					auto inner="(Binding.Env.cons (a := "~leanType(point_)~") (some "~v~") "~env~")";
 					auto kernel=pickTerm(nodes[q.b].a,depth_+1,inner);
 					auto source=nodes[q.a];
+					// A draw written as a bounded choice: the choice between the kernels
+					// with the weights.
+					if(rangePick(q.a,depth_,depth_+1)){
+						auto c=nodes[nodes[source.b].a];
+						return "(Recursion.Pick"~(closedPick?"C":"")~".range "~at_(source.a)~" (fun ("~v~" : ℕ) => "~(c.op==BoundOp.distributionScale?"(.scale (fun x => "~name(c.a)~".eval ξ "~inner~") "~kernel~")":kernel)~"))";
+					}
 					if(drawSum(q.a)){
 						auto c=nodes[nodes[source.a].a],weight=nodes[c.b].a;
 						return "("~(closedPick&&realComposed(id)?".rdraw":".draw")~" (fun ("~v~" : ℕ) x => "~name(c.a)~".eval ξ "~inner~") (fun ("~v~" : ℕ) x => "~name(weight)~".eval ξ "~inner~
@@ -46383,6 +46454,46 @@ final class Bindings{
 				}
 				default:enforce(false,"missing program of a recursion that draws"); assert(0);
 			}
+		}
+		// Whether a part has a bounded choice that the program reads.
+		bool rangeWithin(uint id,uint depth_){
+			auto q=nodes[id]; if(closedPick&&!depends(at(id),depth_+1)) return false;
+			switch(q.op){
+				case BoundOp.distributionRange:return true;
+				case BoundOp.distributionAdd:return rangeWithin(q.a,depth_)||rangeWithin(q.b,depth_);
+				case BoundOp.distributionScale:return rangeWithin(q.b,depth_);
+				case BoundOp.conditional:return rangeWithin(q.b,depth_)||rangeWithin(q.c,depth_);
+				case BoundOp.distributionSum:return rangeWithin(nodes[nodes[q.a].a].b,depth_+1);
+				case BoundOp.distributionBind:return rangePick(q.a,depth_,depth_+1)||!drawSum(q.a)&&rangeWithin(q.a,depth_)||rangeWithin(nodes[q.b].a,depth_+1);
+				default:return false;
+			}
+		}
+		// That a part has the value of its program: by computation, but for the
+		// bounded choices, which their lemma reads.
+		string pickEquation(uint id,uint depth_){
+			if(!rangeWithin(id,depth_)) return "rfl";
+			auto q=nodes[id]; auto v="a"~to!string(depth_);
+			switch(q.op){
+				case BoundOp.distributionAdd:return "(congrArg₂ Distribution.addValue "~pickEquation(q.a,depth_)~" "~pickEquation(q.b,depth_)~")";
+				case BoundOp.distributionScale:return "(congrArg (Distribution.scaleValue _) "~pickEquation(q.b,depth_)~")";
+				case BoundOp.conditional:return "(Binding.conditional_congr rfl "~pickEquation(q.b,depth_)~" "~pickEquation(q.c,depth_)~")";
+				case BoundOp.distributionSum:return "(congrArg Distribution.sumNatValue (congrArg some (funext (fun ("~v~" : ℕ) => (Binding.conditional_congr rfl "~pickEquation(nodes[nodes[q.a].a].b,depth_+1)~" rfl)))))";
+				case BoundOp.distributionRange:return "(Recursion.Pick"~(closedPick?"C":"")~".eval_range_of rfl (fun ("~v~" : ℕ) => "~pickEquation(nodes[q.b].a,depth_+1)~"))";
+				case BoundOp.distributionBind:{
+					auto point_=leanType(pool.view(types[nodes[q.b].type]).fields[0]); bool reals=closedPick&&realComposed(id);
+					if(rangePick(q.a,depth_,depth_+1)) return "(Recursion.Pick"~(closedPick?"C":"")~".eval_range_"~(reals?"r":"")~
+						(nodes[nodes[nodes[q.a].b].a].op==BoundOp.distributionScale?"draw_of rfl (fun _ => rfl)":"point_of rfl")~" (fun ("~v~" : ℕ) => "~pickEquation(nodes[q.b].a,depth_+1)~"))";
+					return "(congrArg₂ "~(reals?"Distribution.GraphFibre.realBindValue ":"Distribution.bindValue ")~(drawSum(q.a)?"rfl":pickEquation(q.a,depth_))~" (congrArg some (funext (fun ("~v~" : ("~point_~" : Binding.Ty).denote) => "~pickEquation(nodes[q.b].a,depth_+1)~"))))";
+				}
+				default:enforce(false,"missing program of a recursion that draws"); assert(0);
+			}
+		}
+		// Where the rest of a program after a call has a bounded choice, premises
+		// on its masses or moments follow from those on the term that it evaluates
+		// to: `law` names how, and `over` what they are for.
+		string afterCall(uint rest,uint depth_,bool closed,string law,string over,string premise){
+			auto before=closedPick; closedPick=closed; scope(exit) closedPick=before;
+			return rangeWithin(rest,depth_)?"(Recursion."~law~" (fun "~over~" => "~pickEquation(rest,depth_)~") "~premise~")":premise;
 		}
 		// The bound of a sum below a literal or a variable, in the summand,
 		// where the naturals that the program binds before it, at the depth
@@ -46423,6 +46534,13 @@ final class Bindings{
 				case BoundOp.apply:return "(Recursion.Pick.below_call "~argumentBelow(q.b,argument,picked,hyps)~")";
 				case BoundOp.distributionAdd:return "(Recursion.Pick.below_add "~pickBelow(q.a,index,argument,picked,hyps,depth_)~" "~pickBelow(q.b,index,argument,picked,hyps,depth_)~")";
 				case BoundOp.distributionScale:return "(Recursion.Pick.below_scale "~pickBelow(q.b,index,argument,picked,hyps,depth_)~")";
+				case BoundOp.distributionRange:{
+					uint[] shifted; foreach(i;picked) shifted~=i+1;
+					auto v="a"~to!string(depth_),h="h"~to!string(depth_),b="b"~to!string(depth_),e="e"~to!string(depth_); bool bounded=argumentBound(q.a,argument);
+					auto below="(Nat.lt_of_lt_of_le "~h~" (Recursion.range_bound"~(nodes[q.a].op==BoundOp.variable?"":"_less")~" rfl "~e~"))";
+					return "(Recursion.Pick.below_range (fun ("~b~" : ℕ) "~e~" ("~v~" : ℕ) ("~h~" : "~v~" < "~b~") => "~
+						pickBelow(nodes[q.b].a,index+1,argument+1,bounded?shifted~0:shifted,bounded?hyps~below:hyps,depth_+1)~"))";
+				}
 				case BoundOp.conditional:return "(Recursion.Pick.below_branch "~pickBelow(q.b,index,argument,picked,hyps,depth_)~" "~pickBelow(q.c,index,argument,picked,hyps,depth_)~")";
 				case BoundOp.distributionSum:{
 					uint[] shifted; foreach(i;picked) shifted~=i+1;
@@ -46439,6 +46557,12 @@ final class Bindings{
 				case BoundOp.distributionBind:{
 					uint[] shifted; foreach(i;picked) shifted~=i+1;
 					auto v="a"~to!string(depth_),h="h"~to!string(depth_),kernel=nodes[q.b].a;
+					if(rangePick(q.a,argument,index)){
+						auto b="b"~to!string(depth_),e="e"~to!string(depth_); auto r=nodes[q.a];
+						auto below="(Nat.lt_of_lt_of_le "~h~" (Recursion.range_bound"~(nodes[r.a].op==BoundOp.variable?"":"_less")~" rfl "~e~"))",inner=pickBelow(kernel,index+1,argument+1,shifted~0,hyps~below,depth_+1);
+						if(nodes[nodes[r.b].a].op==BoundOp.distributionScale) inner="(Recursion.Pick.below_scale "~inner~")";
+						return "(Recursion.Pick.below_range (fun ("~b~" : ℕ) "~e~" ("~v~" : ℕ) ("~h~" : "~v~" < "~b~") => "~inner~"))";
+					}
 					if(drawPick(q.a,argument,index))
 						return "(Recursion.Pick.below_"~(closedPick&&realComposed(id)?"rdraw":"draw")~"_lt _ (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~" < x) => "~
 							pickBelow(kernel,index+1,argument+1,shifted~0,hyps~h,depth_+1)~"))";
@@ -46467,7 +46591,7 @@ final class Bindings{
 			import std.array:replace;
 			return "noncomputable def pickC"~id~args~" : Recursion.PickC "~e~" "~e~" := "~pickTerm(body,0,env)~"\n"~
 				"theorem pickCBody"~id~args~" (g : "~a~" → Option "~b~") : "~name(n.a)~".eval ξ (ρ.cons (some g))"~
-				" = some (fun x => (pickC"~id~dimArg~" γ ξ ρ).eval g x) := congrArg some (funext (fun x => rfl))\n"~
+				" = some (fun x => (pickC"~id~dimArg~" γ ξ ρ).eval g x) := congrArg some (funext (fun x => "~pickEquation(body,0)~"))\n"~
 				"theorem pickCReads"~id~args~" : ∀ x, (pickC"~id~dimArg~" γ ξ ρ).Reads x := fun x => "~
 				pickBelow(body,1,0,[],[],0).replace("Recursion.Pick.below_","Recursion.PickC.reads_")~"\n";
 		}
@@ -46480,7 +46604,7 @@ final class Bindings{
 			auto body=nodes[n.a].a;
 			return "noncomputable def pick"~id~args~" : Recursion.Pick "~e~" "~e~" := "~pickTerm(body,0,env)~"\n"~
 				"theorem pickBody"~id~args~" (g : "~a~" → Option "~b~") : "~name(n.a)~".eval ξ (ρ.cons (some g))"~
-				" = some (fun x => (pick"~id~dimArg~" γ ξ ρ).eval g x) := congrArg some (funext (fun x => rfl))\n"~
+				" = some (fun x => (pick"~id~dimArg~" γ ξ ρ).eval g x) := congrArg some (funext (fun x => "~pickEquation(body,0)~"))\n"~
 				"theorem pickBelow"~id~args~" : ∀ x, (pick"~id~dimArg~" γ ξ ρ).Below x := fun x => "~pickBelow(body,1,0,[],[],0)~"\n";
 		}
 		// A proof that a part of the body of a recursion that weighs its draws
@@ -46507,6 +46631,12 @@ final class Bindings{
 				case BoundOp.distributionAdd:return "(congrArg₂ Distribution.addValue "~at_(q.a,r.a)~" "~at_(q.b,r.b)~")";
 				case BoundOp.distributionScale:return "(congrArg (Distribution.scaleValue ("~name(q.a)~".eval ξ "~env~")) "~at_(q.b,r.b)~")";
 				case BoundOp.conditional:return "(Binding.conditional_congr rfl "~at_(q.b,r.b)~" "~at_(q.c,r.c)~")";
+				case BoundOp.distributionRange:{
+					auto v="a"~to!string(depth_),natTy=leanType(scalarType(Sort.natural));
+					string cons(string e) @safe{ return "(Binding.Env.cons (a := "~natTy~") (some "~v~") "~e~")"; }
+					auto inner=weightEquation(nodes[q.b].a,nodes[r.b].a,depth_+1,cons(env),cons(drawEnv),pick);
+					return "(congrArg (Distribution.rangeValue _) (congrArg some (funext (fun ("~v~" : ℕ) => "~inner~"))))";
+				}
 				case BoundOp.distributionSum:{
 					// The terms at each natural summed.
 					auto v="a"~to!string(depth_),natTy=leanType(scalarType(Sort.natural));
@@ -52694,7 +52824,11 @@ final class Bindings{
 						// A program with closed draws reads its calls below its argument.
 						auto callback=leanType(types[n.type]),pick=to!string(p.to)~dimArg~" γ ξ ρ";
 						auto step="(fun (g : ("~callback~" : Binding.Ty).denote) (x : ℕ) => "~name(nodes[fn].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some x) (Binding.Env.cons (a := "~callback~") (some g) ρ)))";
-						proof=".ofEq (fun ξ ρ => let h : Distribution.Atomic.ReadsLower id "~step~" := fun x f g ih => Recursion.PickC.eval_reads (fun y hy => ih y hy) (pickC"~pick~") (pickCReads"~pick~" x); "~
+						// With a bounded choice, the rows are the program by its equation.
+						auto before=closedPick; closedPick=true; bool ranged=rangeWithin(nodes[fn].a,0); closedPick=before;
+						auto reads="(Recursion.PickC.eval_reads (fun y hy => ih y hy) (pickC"~pick~") (pickCReads"~pick~" x))",row="(congrFun (Option.some.inj (pickCBody"~pick~" ";
+						if(ranged) reads=row~"f)) x).trans ("~reads~".trans "~row~"g)) x).symm)";
+						proof=".ofEq (fun ξ ρ => let h : Distribution.Atomic.ReadsLower id "~step~" := fun x f g ih => "~reads~"; "~
 							"(Distribution.Atomic.ranked_functionValue h).trans (Distribution.Atomic.ranked_fixedValue h).symm)";
 						break;
 					}
@@ -52938,6 +53072,10 @@ final class Bindings{
 								case BoundOp.distributionAdd:return "("~pk~"uniform_add "~pickUniform(q.a,points,pointTypes)~" "~pickUniform(q.b,points,pointTypes)~")";
 								case BoundOp.distributionScale:return "("~pk~"uniform_scale "~pickUniform(q.b,points,pointTypes)~")";
 								case BoundOp.conditional:return "("~pk~"uniform_branch "~pickUniform(q.b,points,pointTypes)~" "~pickUniform(q.c,points,pointTypes)~")";
+								case BoundOp.distributionRange:{
+									auto v="a"~to!string(points.length),natural=scalarType(Sort.natural);
+									return "("~pk~"uniform_range (fun ("~v~" : ℕ) => "~pickUniform(nodes[q.b].a,points~v,pointTypes~natural)~"))";
+								}
 								case BoundOp.distributionSum:{
 									auto v="a"~to!string(points.length),natural=scalarType(Sort.natural);
 									return "("~pk~"uniform_sum (fun ("~v~" : ℕ) => "~pickUniform(nodes[nodes[q.a].a].b,points~v,pointTypes~natural)~"))";
@@ -52945,6 +53083,10 @@ final class Bindings{
 								case BoundOp.distributionBind:{
 									auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickUniform(nodes[q.b].a,points~v,pointTypes~point)~")";
+									if(rangePick(q.a,cast(uint)points.length,1+cast(uint)points.length)){
+										bool scaled=nodes[nodes[nodes[q.a].b].a].op==BoundOp.distributionScale;
+										return "("~pk~"uniform_range (fun ("~v~" : ℕ) => "~(scaled?"("~pk~"uniform_scale ":"")~pickUniform(nodes[q.b].a,points~v,pointTypes~point)~(scaled?")":"")~"))";
+									}
 									if(drawSum(q.a)) return "("~pk~(closed&&realComposed(id)?"uniform_rdraw ":"uniform_draw ")~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
 										return "("~pk~(closed&&realComposed(id)?"uniform_rbind_fixed ":"uniform_bind_fixed ")~pickUniform(q.a,points,pointTypes)~" "~kernel~" (fun _ _ _ => rfl))";
@@ -53191,6 +53333,10 @@ final class Bindings{
 								case BoundOp.distributionAdd:return "("~pk~"add "~pickAffine(q.a,points,pointTypes)~" "~pickAffine(q.b,points,pointTypes)~")";
 								case BoundOp.distributionScale:return "("~pk~"scale "~pickAffine(q.b,points,pointTypes)~")";
 								case BoundOp.conditional:return "("~pk~"branch "~pickAffine(q.b,points,pointTypes)~" "~pickAffine(q.c,points,pointTypes)~")";
+								case BoundOp.distributionRange:{
+									auto v="a"~to!string(points.length);
+									return "("~pk~"range (fun ("~v~" : ℕ) => "~pickAffine(nodes[q.b].a,points~v,pointTypes~leanType(scalarType(Sort.natural)))~"))";
+								}
 								case BoundOp.distributionSum:{
 									auto v="a"~to!string(points.length);
 									return "("~pk~"sum (fun ("~v~" : ℕ) => "~pickAffine(nodes[nodes[q.a].a].b,points~v,pointTypes~leanType(scalarType(Sort.natural)))~"))";
@@ -53198,6 +53344,10 @@ final class Bindings{
 								case BoundOp.distributionBind:{
 									auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickAffine(nodes[q.b].a,points~v,pointTypes~leanType(point))~")";
+									if(rangePick(q.a,cast(uint)points.length,1+cast(uint)points.length)){
+										bool scaled=nodes[nodes[nodes[q.a].b].a].op==BoundOp.distributionScale;
+										return "("~pk~"range (fun ("~v~" : ℕ) => "~(scaled?"("~pk~"scale ":"")~pickAffine(nodes[q.b].a,points~v,pointTypes~leanType(point))~(scaled?")":"")~"))";
+									}
 									if(drawSum(q.a)) return "("~pk~(closed&&realComposed(id)?"rdraw ":"draw ")~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
 										return closed&&realComposed(id)?"("~pk~"rbind_fixed "~hw~" "~kernel~" (fun _ _ _ => rfl))":"("~pk~"bind_fixed "~kernel~" (fun _ _ _ => rfl))";
@@ -53206,9 +53356,11 @@ final class Bindings{
 									for(size_t j=4;j+stride-1<reading.length-2-expandedTail;j+=stride) if(reading[j]==q.b) found=j;
 									enforce(found!=size_t.max,"missing moments of a kernel of a draw");
 									auto t=reading[found+1..found+stride];
-									if(linear) return "("~pk~(realComposed(id)?"rbind_call ":"bind_call ")~hw~" _ "~kernel~" (fun P x a => "~at_(agree(t[0],t[1]),["P","x"]~points~["a"])~"))";
+									auto rest=nodes[q.b].a; auto beneath=1+cast(uint)points.length;
+									if(linear) return "("~pk~(realComposed(id)?"rbind_call ":"bind_call ")~hw~" _ "~kernel~" "~afterCall(rest,beneath,closed,"multiples_as","P x a","(fun P x a => "~at_(agree(t[0],t[1]),["P","x"]~points~["a"])~")")~")";
 									auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=momentsAt(t,["P","x"]~points~["a"]);
-									return "("~pk~(closed&&realComposed(id)?"rbind_call":"bind_call")~" (p0 := "~p0~") (p1 := "~p1~") "~hw~" "~hp0~" "~hp1~" _ "~kernel~" (fun P x a b => "~masses~") (fun P x a => "~moments~"))";
+									return "("~pk~(closed&&realComposed(id)?"rbind_call":"bind_call")~" (p0 := "~p0~") (p1 := "~p1~") "~hw~" "~hp0~" "~hp1~" _ "~kernel~" "~
+										afterCall(rest,beneath,closed,"masses_as","P x a","(fun P x a b => "~masses~")")~" "~afterCall(rest,beneath,closed,"moments_as","P x a","(fun P x a => "~moments~")")~")";
 								}
 								default:enforce(false,"missing program of a recursion that draws"); assert(0);
 							}
@@ -53362,6 +53514,10 @@ final class Bindings{
 								case BoundOp.distributionAdd:return "("~pk~"quadratic_add "~pickQuadratic(q.a,points,pointTypes)~" "~pickQuadratic(q.b,points,pointTypes)~")";
 								case BoundOp.distributionScale:return "("~pk~"quadratic_scale "~pickQuadratic(q.b,points,pointTypes)~")";
 								case BoundOp.conditional:return "("~pk~"quadratic_branch "~pickQuadratic(q.b,points,pointTypes)~" "~pickQuadratic(q.c,points,pointTypes)~")";
+								case BoundOp.distributionRange:{
+									auto v="a"~to!string(points.length);
+									return "("~pk~"quadratic_range (fun ("~v~" : ℕ) => "~pickQuadratic(nodes[q.b].a,points~v,pointTypes~leanType(scalarType(Sort.natural)))~"))";
+								}
 								case BoundOp.distributionSum:{
 									auto v="a"~to!string(points.length);
 									return "("~pk~"quadratic_sum (fun ("~v~" : ℕ) => "~pickQuadratic(nodes[nodes[q.a].a].b,points~v,pointTypes~leanType(scalarType(Sort.natural)))~"))";
@@ -53369,6 +53525,10 @@ final class Bindings{
 								case BoundOp.distributionBind:{
 									auto point=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
 									auto kernel="(fun ("~v~" : ("~leanType(point)~" : Binding.Ty).denote) => "~pickQuadratic(nodes[q.b].a,points~v,pointTypes~leanType(point))~")";
+									if(rangePick(q.a,cast(uint)points.length,1+cast(uint)points.length)){
+										bool scaled=nodes[nodes[nodes[q.a].b].a].op==BoundOp.distributionScale;
+										return "("~pk~"quadratic_range (fun ("~v~" : ℕ) => "~(scaled?"("~pk~"quadratic_scale ":"")~pickQuadratic(nodes[q.b].a,points~v,pointTypes~leanType(point))~(scaled?")":"")~"))";
+									}
 									if(drawSum(q.a)) return "("~pk~(closed&&realComposed(id)?"quadratic_rdraw ":"quadratic_draw ")~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
 										return closed&&realComposed(id)?"("~pk~"quadratic_rbind_fixed "~hw~" "~kernel~" (fun _ _ _ => rfl))":"("~pk~"quadratic_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
@@ -53379,7 +53539,9 @@ final class Bindings{
 									auto t=reading[found+1..found+7];
 									auto masses=at_(agree(t[0],t[1]),["P","x"]~points~["a","b"]),moments=at_(agree(t[2],t[3]),["P","x"]~points~["a"]);
 									auto seconds=at_(agree(t[4],t[5]),["P","x"]~points~["a"]);
-									return "("~pk~(closed&&realComposed(id)?"quadratic_rbind_call ":"quadratic_bind_call ")~hw~" "~hh~" _ "~kernel~" (fun P x a b => "~masses~") (fun P x a => "~moments~") (fun P x a => "~seconds~"))";
+									auto rest=nodes[q.b].a; auto beneath=1+cast(uint)points.length;
+									return "("~pk~(closed&&realComposed(id)?"quadratic_rbind_call ":"quadratic_bind_call ")~hw~" "~hh~" _ "~kernel~" "~afterCall(rest,beneath,closed,"masses_as","P x a","(fun P x a b => "~masses~")")~" "~
+										afterCall(rest,beneath,closed,"moments_as","P x a","(fun P x a => "~moments~")")~" "~afterCall(rest,beneath,closed,"seconds_as","P x a","(fun P x a => "~seconds~")")~")";
 								}
 								default:enforce(false,"missing program of a recursion that draws"); assert(0);
 							}
