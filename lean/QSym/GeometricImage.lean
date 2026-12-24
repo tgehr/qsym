@@ -100,25 +100,6 @@ theorem geometric_kernel_image {α ι : Type} (v : OrbitView α) (x : ℕ → �
     rw [decode]
     exact exactOn i
 
-variable {α : Type} {v : OrbitView α} {d : Option (D α)} {x : ℕ → ℝ} {p q : ℝ}
-
-theorem GeometricImage.conditioned (h : GeometricImage d v x p q)
-    (hp : 0 < p) (hq : 0 ≤ q) (contract : q < 1) {out : ℕ → D α}
-    (row : ∀ i, ((1-q) * q^i) •ᵐ δᵐ (v.read (x i)) = out i) :
-    Normalized d (seriesD out) :=
-  geometric_conditioned h.law hp hq contract row
-
-theorem GeometricImage.raw (h : GeometricImage d v x p q) {out : ℕ → D α}
-    (row : ∀ i, (p * q^i) •ᵐ δᵐ (v.read (x i)) = out i) :
-    TotalEq d (seriesD out) :=
-  geometric_raw h.law row
-
-theorem GeometricImage.line_mean (a k : ℝ)
-    (h : GeometricImage d v (fun i => a + k*i) p q)
-    (hp : 0 < p) (hq : 0 ≤ q) (contract : q < 1) {value : ℝ}
-    (computed : a + k*q/(1-q) = value) : ConditionalMean d v.embed value :=
-  geometric_mean h.law hp hq contract a k h.exactOn computed
-
 /-- Convergence of the score requires a second contraction, independent
 of convergence of the mass. Negative multipliers are allowed. -/
 theorem geometric_power_mean {d : Option (D α)} {p q : ℝ} {x : ℕ → α}
@@ -145,94 +126,12 @@ theorem geometric_power_mean {d : Option (D α)} {p q : ℝ} {x : ℕ → α}
   congr 1
   ring
 
-theorem GeometricImage.power_mean (a k t : ℝ)
-    (h : GeometricImage d v (fun i => a + k*t^i) p q)
-    (hp : 0 < p) (hq : 0 ≤ q) (contract : q < 1)
-    (finite : |q*t| < 1) {value : ℝ}
-    (computed : a + (1-q)*k/(1-q*t) = value) : ConditionalMean d v.embed value :=
-  geometric_power_mean h.law hp hq contract a k t finite h.exactOn computed
-
 #qsym_check_axioms geometric_image
 #qsym_check_axioms geometric_kernel_image
 #qsym_check_axioms geometric_power_mean
 
-theorem bind_point (x : α) (g : α → Option (D β)) :
-    bindValue (some (.dirac x)) (some g) = g x := rfl
 theorem real_bind_point (x : α) (g : α → Option (D ℝ)) :
     GraphFibre.realBindValue (some (.dirac x)) (some g) = g x := by
   exact GraphFibre.realBind_diracValue (some x) (some g)
-
-macro "qsym_transport_image" : tactic => `(tactic| (
-  repeat' first | exact transport_return | apply transport_real_bind | apply transport_bind
-))
-
-macro "qsym_image_step" : tactic => `(tactic| (
-  intro i y hy
-  simp only [real_bind_point, bind_point, Function1.apply, Function2.apply, Functions.castQR,
-    Functions.castZQ, Functions.castNZ, Value.mul, Value.add, Functions.addN, Functions.mulN,
-    Functions.addZ, Functions.mulZ, Option.map_some, Option.some_bind, if_true, diracValue]
-  refine ⟨_, rfl, ?_⟩
-  norm_num [OrbitView.real, OrbitView.nat, OrbitView.int, pow_succ] at hy ⊢
-  first | rw [hy] <;> ring | ring
-))
-
-macro "qsym_orbit_law " mode:ident v:term:arg x:term:arg p:term:arg q:term:arg t:term:arg : term =>
-  if mode.getId == `qsym_forward_law then
-    `(geometric_kernel_image $v $x $p $q (by norm_num) (by norm_num) (by
-      intro k
-      norm_num [Function1.apply, Function2.apply, Functions.castQR, Functions.castZQ,
-        Functions.castNZ, Functions.addN, Functions.mulN, Functions.addZ, Functions.mulZ,
-        Value.add, Value.mul, scaleValue]
-      try rfl)
-      (by norm_num [OrbitView.real, OrbitView.nat, OrbitView.int])
-      (by
-        intro i y hy
-        norm_num [OrbitView.real, OrbitView.nat, OrbitView.int, pow_succ] at hy ⊢
-        first
-        | linear_combination ($t : ℝ) * hy
-        | rw [hy] <;> norm_num <;> ring))
-  else
-    `(geometric_image $v $x $p $q (by norm_num) (by norm_num) (by
-      intro d
-      norm_num [Function1.apply, Functions.castQR, Functions.castZQ, Functions.castNZ, scaleValue]
-      try rfl) (by qsym_transport_image)
-      (by norm_num [OrbitView.real, OrbitView.nat, OrbitView.int]) (by qsym_image_step))
-
-macro "qsym_image_checked " h:term:arg : tactic => `(tactic| (
-  first
-  | refine GeometricImage.conditioned $h (by norm_num) (by norm_num) (by norm_num) ?_
-  | refine GeometricImage.raw $h ?_
-  intro i
-  norm_num [OrbitView.real, OrbitView.nat, OrbitView.int, pow_succ] <;>
-    (try apply And.intro) <;> ring
-))
-
-macro "qsym_orbit_eval " mode:ident : tactic => do
-  let input ← if mode.getId == `qsym_forward_law then
-    `(tactic| norm_num [Function1.apply, Functions.castQR, Functions.castZQ, Functions.castNZ])
-  else `(tactic| skip)
-  `(tactic| (
-    qsym_uniform_eval
-    try simp only [eval_addN, eval_mulN, eval_addZ, eval_mulZ, Binding.Expr.eval, Binding.Env.cons]
-    $input:tactic
-  ))
-
-macro "qsym_geometric_power " mode:ident v:term:arg p:term:arg q:term:arg a:term:arg k:term:arg t:term:arg : tactic => `(tactic| (
-  qsym_orbit_eval $mode
-  first
-  | qsym_image_checked (qsym_orbit_law $mode $v (fun i : ℕ => ($a : ℝ)+$k*$t^i) $p $q $t)
-  | exact GeometricImage.power_mean $a $k $t
-      (qsym_orbit_law $mode $v (fun i : ℕ => ($a : ℝ)+$k*$t^i) $p $q $t)
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num [abs_lt]) (by norm_num)
-))
-
-macro "qsym_geometric_line " mode:ident v:term:arg p:term:arg q:term:arg a:term:arg k:term:arg : tactic => `(tactic| (
-  qsym_orbit_eval $mode
-  first
-  | qsym_image_checked (qsym_orbit_law $mode $v (fun i : ℕ => ($a : ℝ)+$k*i) $p $q (1))
-  | exact GeometricImage.line_mean $a $k
-      (qsym_orbit_law $mode $v (fun i : ℕ => ($a : ℝ)+$k*i) $p $q (1))
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-))
 
 end QSym.Distribution

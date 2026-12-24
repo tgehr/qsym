@@ -118,6 +118,12 @@ struct Evaluation {
                     if (value != Builtin.expR && !shown.positive) return Evaluated.init;
                     auto domain = value == Builtin.expR ? "True.intro" : r.positive(shown) ~ (value == Builtin.sqrtR ? ".le" : "");
                     return Evaluated(atom,"(Known.apply " ~ f ~ " " ~ convert(x[0],shown) ~ " " ~ domain ~ ")");
+                case Builtin.powerR:
+                    // A power of a positive number with a rational exponent.
+                    if (!x[0].real_.number || !x[0].real_.positive || !x[1].real_.number) return Evaluated.init;
+                    auto root = r.root(x[0].real_.value,x[1].real_.value);
+                    return Evaluated(root,"(Known.apply₂ " ~ f ~ " " ~ convert(x[0],rationalForm(x[0].real_.value)) ~ " " ~
+                        convert(x[1],rationalForm(x[1].real_.value)) ~ " (Or.inl " ~ r.positive(rationalForm(x[0].real_.value)) ~ "))");
                 case Builtin.addN, Builtin.addZ, Builtin.addQ, Builtin.mulN, Builtin.mulZ, Builtin.mulQ:
                     bool sum = value == Builtin.addN || value == Builtin.addZ || value == Builtin.addQ;
                     return Evaluated("(" ~ grouped(x[0].value) ~ (sum ? " + " : " * ") ~ grouped(x[1].value) ~ ")",
@@ -132,9 +138,12 @@ struct Evaluation {
             case Op.pow: return Evaluated(r.raised(x[0].real_,value),text("(Known.pow ",x[0].proof," ",value,")"));
             case Op.inv:
                 auto y = x[0].real_;
-                if (y.number && y.value.zero || !y.number && !y.positive) return Evaluated.init;
-                auto away = y.positive ? r.positive(y) ~ ".ne'" : "(RealTerm.differ [] " ~ y.term ~ " .zero rfl)";
-                return Evaluated(r.inverted(y),"(Known.inv " ~ x[0].proof ~ " " ~ away ~ ")");
+                if (y.number && y.value.zero || !y.number && !r.above(y).length) return Evaluated.init;
+                auto z = r.inverted(y);
+                // The inverse of a sum is an atom, for the sum as it was met with first.
+                if (!y.monomial) y = r.argument(z);
+                auto away = y.number && !y.positive ? "(RealTerm.differ [] " ~ y.term ~ " .zero rfl)" : r.above(y) ~ ".ne'";
+                return Evaluated(z,"(Known.inv " ~ convert(x[0],y) ~ " " ~ away ~ ")");
             default: return Evaluated.init;
         }
     }

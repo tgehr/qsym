@@ -42,12 +42,6 @@ theorem geometric_orbit (step : ι → ι) (point : ι → α) (start : ι)
   cases massValue (weightValue (some test) (some (.dirac (point (step^[i] start))))) <;>
     simp [Value.mul, mul_assoc, mul_left_comm, mul_comm]
 
-private theorem counter_iterate (a stride i : ℕ) :
-    (fun x => x+stride)^[i] a = a+i*stride := by
-  induction i with
-  | zero => simp
-  | succ i ih => simp [Function.iterate_succ_apply', ih, Nat.add_mul, Nat.add_assoc]
-
 /-- A single recursive outcome is transformed on return. For every
 visit, the transformer only needs to agree on that visit's atom. -/
 theorem geometric_return {push : Option (D α) → Option (D α)} (tr : Transport push)
@@ -69,40 +63,6 @@ theorem geometric_return {push : Option (D α) → Option (D α)} (tr : Transpor
     | succ i ih => rw [Function.iterate_succ_apply', ih]
   simpa only [index] using geometric_orbit Nat.succ x 0 hp hq
 
-/-- A recursive call that shifts the output on its way back. -/
-theorem geometric_fixed (p q : ℚ) (a stride : ℕ) (left : Bool)
-    (hp : 0 ≤ p) (hq : 0 ≤ q) :
-    TotalEq (fixedValue (some (shiftBody true left (some p) (some q) (some a) stride)))
-      (seriesD fun i => ((p:ℝ) * (q:ℝ)^i) •ᵐ δᵐ (a+i*stride)) := by
-  apply geometric_return (Transport.bind (shiftKernel left stride)) (fun i => a+i*stride)
-    (by exact_mod_cast hp) (by exact_mod_cast hq)
-  · intro i
-    change diracValue (shiftInput left stride (a+i*stride)) = _
-    rw [shiftInput_add, Nat.add_mul, Nat.one_mul, ← Nat.add_assoc]
-    rfl
-  · intro d
-    simp only [Nat.zero_mul, Nat.add_zero]
-    rfl
-
-/-- The real carrier uses graph-aware binding. It agrees with a point
-shift on atoms even though it need not have the same presentation on a
-density. Negative and fractional steps work without a rounding operation. -/
-theorem geometric_real (p q a k : ℝ) (hp : 0 ≤ p) (hq : 0 ≤ q)
-    {f : D ℝ → Option (D ℝ)}
-    (body : ∀ d, f d = addValue (some (p •ᵐ δᵐ a))
-      (scaleValue (some q) (GraphFibre.realBindValue (some d)
-        (some fun x => some (.dirac (x+k)))))) :
-    TotalEq (fixedValue (some f)) (seriesD fun i => (p * q^i) •ᵐ δᵐ (a+k*i)) := by
-  apply geometric_return (Transport.realBind (fun x => some (.dirac (x+k)))) (fun i => a+k*i) hp hq
-  · intro i
-    change some (.dirac (a+k*(i:ℝ)+k) : D ℝ) = some (.dirac (a+k*↑(i+1)))
-    congr 2
-    push_cast
-    ring
-  · simpa only [Nat.cast_zero, mul_zero, add_zero] using body
-
-#qsym_check_axioms geometric_real
-
 /-- One strict recursive call at each step, emitting a point before that call. -/
 theorem geometric_kernel (step : ι → ι) (point : ι → α) (start : ι)
     {p q : ℝ} (hp : 0 ≤ p) (hq : 0 ≤ q)
@@ -116,23 +76,6 @@ theorem geometric_kernel (step : ι → ι) (point : ι → α) (start : ι)
       (.unary (scaleValue (some q)) (scale_none_right _) (.call (.constant (fun x => some (step x)))))
   rw [functionValue_strict prog f row (fun _ => rfl)]
   exact geometric_orbit step point start hp hq
-
-/-- A natural counter observed as a real. Keep the strict conversion operations
-of the scalar language in the input and use ordinary coercions in the law. -/
-theorem geometric_while_real (p q : ℚ) (a stride : ℕ) (left : Bool)
-    (hp : 0 ≤ p) (hq : 0 ≤ q) :
-    TotalEq ((functionValue (some fun k : ℕ → Option (D ℝ) => some fun x =>
-      addValue (scaleValue (some p) (diracValue (Functions.castQR.apply
-        (Functions.castZQ.apply (Functions.castNZ.apply (some x))))))
-        (scaleValue (some q) ((shiftInput left stride x).bind k)))).bind (· a))
-      (seriesD fun i => ((p:ℝ) * (q:ℝ)^i) •ᵐ δᵐ ((a+i*stride:ℕ):ℝ)) := by
-  let next := fun i : ℕ => i+stride
-  have shift (i : ℕ) : next^[i] a = a+i*stride := counter_iterate a stride i
-  simp_rw [← shift]
-  apply geometric_kernel next (fun i => (i:ℝ)) a (by exact_mod_cast hp) (by exact_mod_cast hq)
-  intro k
-  simp [shiftInput_add, Functions.castNZ, Functions.castZQ, Functions.castQR, Function1.apply,
-    next, diracValue, scaleValue]
 
 /-- Nonzero survival mass suffices to cancel the overall scale. -/
 theorem geometric_normalize {d : Option (D α)} {p q : ℝ} {x : ℕ → α}
@@ -160,71 +103,5 @@ theorem geometric_normalize {d : Option (D α)} {p q : ℝ} {x : ℕ → α}
     dsimp [z]
     field_simp
     ring
-
-/-- Check a proposed simplification of every summand before replacing the series. -/
-theorem geometric_raw {d : Option (D α)} {p q : ℝ} {x : ℕ → α}
-    (law : TotalEq d (seriesD fun i => (p * q^i) •ᵐ δᵐ (x i)))
-    {out : ℕ → D α} (row : ∀ i, (p * q^i) •ᵐ δᵐ (x i) = out i) :
-    TotalEq d (seriesD out) :=
-  (funext row) ▸ law
-
-theorem geometric_conditioned {d : Option (D α)} {p q : ℝ} {x : ℕ → α}
-    (law : TotalEq d (seriesD fun i => (p * q^i) •ᵐ δᵐ (x i)))
-    (hp : 0 < p) (hq : 0 ≤ q) (contract : q < 1)
-    {out : ℕ → D α} (row : ∀ i, ((1-q) * q^i) •ᵐ δᵐ (x i) = out i) :
-    Normalized d (seriesD out) :=
-  (funext row) ▸ geometric_normalize law hp hq contract
-
-/-- The expected score of a geometric orbit is closed when the score is affine
-in the visit number. The initial weight cancels on normalization. -/
-theorem geometric_mean {d : Option (D α)} {p q : ℝ} {x : ℕ → α}
-    (law : TotalEq d (seriesD fun i => (p * q^i) •ᵐ δᵐ (x i)))
-    (hp : 0 < p) (hq : 0 ≤ q) (contract : q < 1) (a k : ℝ)
-    {score : α → ℝ} {value : ℝ} (row : ∀ i, score (x i) = a + k*i)
-    (computed : a + k*q/(1-q) = value) : ConditionalMean d score value := by
-  apply (geometric_normalize law hp hq contract).mean
-  have normLt : ‖q‖ < 1 := by rwa [Real.norm_eq_abs, abs_of_nonneg hq]
-  have series := ((hasSum_geometric_of_norm_lt_one normLt).mul_left ((1-q)*a)).add
-    ((hasSum_coe_mul_geometric_of_norm_lt_one normLt).mul_left ((1-q)*k))
-  change probe _ _ = _
-  rw [seriesD, probe_nat_sum]
-  have gap := sub_pos.mpr contract
-  rw [← computed, show a + k*q/(1-q) =
-    (1-q)*a*(1-q)⁻¹ + (1-q)*k*(q/(1-q)^2) by field_simp; ring]
-  refine Summation.of_hasSum _ _ _ _ ?_ series.summable.norm series
-  intro i
-  change some ((1-q)*q^i * score (x i)) = some ((1-q)*a*q^i + (1-q)*k*(i*q^i))
-  rw [row]
-  congr 1
-  ring
-
-macro "qsym_geometric_law " a:term:arg k:term:arg term:term : tactic => `(tactic| (
-  first
-  | refine geometric_conditioned $term (by norm_num) (by norm_num) (by norm_num) ?_
-  | refine geometric_raw $term ?_
-  | refine geometric_mean $term (by norm_num) (by norm_num) (by norm_num) $a $k ?_ (by norm_num)
-  intro i
-  norm_num [pow_succ] <;> (try apply And.intro) <;> ring
-))
-
-/-- Check the seed, ratio, origin and stride against the evaluated binder.
-Both orders of adding the stride are supported. The requested relation
-determines whether the reported weights must be normalized. -/
-macro "qsym_geometric " p:term:arg q:term:arg a:term:arg k:term:arg : tactic => `(tactic| (
-  first
-  | qsym_geometric_law $a $k (geometric_fixed $p $q $a $k false (by decide) (by decide))
-  | qsym_geometric_law $a $k (geometric_fixed $p $q $a $k true (by decide) (by decide))
-  | qsym_geometric_law $a $k (geometric_while_real $p $q $a $k false (by decide) (by decide))
-  | qsym_geometric_law $a $k (geometric_while_real $p $q $a $k true (by decide) (by decide))
-))
-
-
-macro "qsym_geometric_real " p:term:arg q:term:arg a:term:arg k:term:arg : tactic => `(tactic| (
-  qsym_uniform_eval
-  qsym_geometric_law $a $k (geometric_real $p $q $a $k (by norm_num) (by norm_num) (by
-    intro d
-    norm_num [Function1.apply, Functions.castQR, Functions.castZQ, Functions.castNZ,
-      scaleValue, Value.add, add_comm]))
-))
 
 end QSym.Distribution

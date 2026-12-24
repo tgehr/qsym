@@ -178,60 +178,6 @@ theorem first (hr : 0 ≤ r) (hq : 0 ≤ q) (hc : q < 1) :
     _ = r * coeff (r+1) n * (q^n * q) := by ring
     _ = _ := by rw [shift, ← coeff_step]; ring
 
-def law (r p q : ℝ) (x : ℕ → α) : Option (D α) :=
-  seriesD fun i => (p * coeff r i * q^i) •ᵐ δᵐ (x i)
-
-theorem normalize {d b : Option (D α)} (r p q : ℝ) (x : ℕ → α)
-    (hr : 0 ≤ r) (hp : 0 < p) (hq : 0 ≤ q) (hc : q < 1)
-    (src : d = law r p q x)
-    (out : TotalEq (law r ((1-q)^r) q x) b) : Normalized d b := by
-  subst d
-  have ht := Real.rpow_pos_of_pos (sub_pos.mpr hc) r
-  let z := p * ((1-q)^r)⁻¹
-  have hz : 0 < z := by unfold z; positivity
-  refine ⟨z, hz, ?_, ?_⟩
-  · rw [law, seriesD, mass_sumNatValue]
-    have h := (total hr hq hc).mul_left p
-    refine Summation.of_hasSum _ _ _ _ ?_ h.summable.norm h
-    intro i
-    change some (p * coeff r i * q^i * 1) = _
-    rw [mul_one, mul_assoc]
-  · intro f
-    refine Eq.trans ?_ (out f)
-    change probe (scaleValue (some z⁻¹) _) _ = probe _ _
-    rw [probe_scale, law, law, seriesD, seriesD,
-      probe_nat_sum, probe_nat_sum, ← SummationLinearity.scale_nonzero _ (inv_ne_zero hz.ne')]
-    congr 2
-    funext i
-    change some (z⁻¹ * (p * coeff r i * q^i * f (x i))) =
-      some ((1-q)^r * coeff r i * q^i * f (x i))
-    apply congrArg some
-    dsimp [z]
-    field_simp
-    ring
-
-theorem mean {d : Option (D ℕ)} (r p q : ℝ) (x : ℕ → ℕ)
-    (a s : ℕ) (v : ℝ) (hr : 0 ≤ r) (hp : 0 < p) (hq : 0 ≤ q) (hc : q < 1)
-    (hx : ∀ i, x i = a + s*i) (hv : (a:ℝ) + s*r*q/(1-q) = v)
-    (src : d = law r p q x) : ConditionalMean d (fun n => (n : ℝ)) v := by
-  apply (normalize r p q x hr hp hq hc src (fun _ => rfl)).mean
-  change probe _ _ = _
-  rw [law, seriesD, probe_nat_sum]
-  have h := (((total hr hq hc).mul_left (a : ℝ)).add
-    ((first hr hq hc).mul_left (s : ℝ))).mul_left ((1-q)^r)
-  have ht := sub_pos.mpr hc
-  have hz := Real.rpow_pos_of_pos ht r
-  rw [show (1-q)^r * ((a:ℝ) * ((1-q)^r)⁻¹ +
-      (s:ℝ) * (r*q * ((1-q)^(r+1))⁻¹)) = v by
-    rw [← hv, Real.rpow_add ht, Real.rpow_one]; field_simp; ring] at h
-  refine Summation.of_hasSum _ _ _ _ ?_ h.summable.norm h
-  intro i
-  change some ((1-q)^r * coeff r i * q^i * x i) = _
-  rw [hx]
-  simp only [Nat.cast_add, Nat.cast_mul]
-  congr 1
-  ring
-
 theorem product (r : ℝ) {g : ℕ → Option ℝ}
     (hg : ∀ j, g j = some ((r + j) / (j+1 : ℝ))) :
     realProduct g = some (fun n => some (coeff r n)) := by
@@ -239,36 +185,5 @@ theorem product (r : ℝ) {g : ℕ → Option ℝ}
   rw [strictProduct_eq (fun _ _ => rfl) hg]
   rfl
 
-#qsym_check_axioms normalize
-#qsym_check_axioms mean
-
-macro "qsym_rising_rows " r:term:arg : tactic => `(tactic| (
-  try unfold law
-  qsym_begin_series i
-  rw [product $r]
-  · norm_num [Function1.apply, Function2.apply, Value.mul, Functions.sqrtR, Functions.powerR, Functions.expR,
-      Expr.eval_productR, Region.fold, Positive.repeat, Expr.eval, Presentation.dirac]
-    all_goals try apply And.intro
-    all_goals ring
-  · intro j
-    have hj : (1 : ℝ) + j ≠ 0 := by positivity
-    have hj' : (j : ℝ) + 1 ≠ 0 := by positivity
-    norm_num [Tensor.getValue, Tensor.consValue, Tensor.nilValue, Function1.apply, Value.add,
-      Value.inv, hj, hj', div_eq_mul_inv] <;> ring_nf <;> simp
-))
-
-macro "qsym_rising " r:term:arg p:term:arg q:term:arg x:term:arg : tactic => `(tactic| (
-  first
-  | refine normalize $r $p $q $x (by norm_num) (by positivity) (by norm_num) (by norm_num)
-      (by qsym_rising_rows $r) (by unfold law; qsym_series_result $x)
-  | refine normalize $r $p $q (fun i => Presentation.dirac ($x i))
-      (by norm_num) (by positivity) (by norm_num) (by norm_num)
-      (by qsym_rising_rows $r) (by unfold law; qsym_series_result $x)
-))
-
-macro "qsym_rising_mean " r:term:arg p:term:arg q:term:arg x:term:arg a:term:arg s:term:arg : tactic => `(tactic| (
-  refine mean $r $p $q $x $a $s _ (by norm_num) (by positivity) (by norm_num) (by norm_num)
-    (by intro i; norm_num) (by norm_num) ?_
-  first | qsym_rising_rows $r | apply series_success <;> qsym_rising_rows $r
-))
+#qsym_check_axioms product
 end QSym.Distribution.Rising

@@ -11,7 +11,7 @@ import qsym.report;
 import qsym.formatquery;
 import qsym.factorreport;
 import qsym.productmean;
-import qsym.geometricreport;
+import qsym.seriesreport;
 import qsym.gaussianreport;
 import qsym.uniformreport;
 import qsym.sampling;

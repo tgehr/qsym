@@ -326,6 +326,28 @@ with tempfile.TemporaryDirectory() as directory:
         (("--markers",), "sumD(λ(n:ℕ).scaleD(exp(-4)*4^n/tgamma(1+n),δ(δ(3*n+5))))",
          "∑(i:ℕ). exp(-4)·4^i/i!·δ(5+3·i)[x]", "17"),
         ((), "sumD(λ(n:ℕ).scaleD(0^n/tgamma(1+n),δ(n)))", "δ(0)[x]", "0"),
+        # Several rates, exponents that are affine in the index, and points
+        # in other carriers.
+        ((), "sumD(λ(n:ℕ).scaleD(3*(1/2)^n*(1/3)^(2*n+1),δ(n)))",
+         "∑(i:ℕ). 17/18·(1/18)^i·δ(i)[x]", "1/17"),
+        ((), "sumD(λ(n:ℕ).scaleD((n+1)*(1/2)^n,δ(3-2*(n:ℤ))))",
+         "∑(i:ℕ). 1/4·(i+1)·(1/2)^i·δ(3-2·i)[x]", "-1"),
+        ((), "sumD(λ(n:ℕ).scaleD((1/2)^n*(choose(n+3,n):ℝ),δ((n:ℝ)/2-1)))",
+         "∑(i:ℕ). 1/16·choose(i+3,i)·(1/2)^i·δ(-1+1/2·i)[x]", "1"),
+        ((), "sumD(λ(n:ℕ).scaleD((1/2)^n*prodN(n,λ(j:ℕ).((3/2:ℝ)+j)/((1+j):ℝ)),δ(n)))",
+         "∑(i:ℕ). (1/2)^(3/2)·(1/2)^i·(∏(j<i). (3/2+j)/(1+j))·δ(i)[x]", "3/2"),
+        (("--nonormalize",), "sumD(λ(n:ℕ).scaleD(sqrt(2)*exp(-1)*(1/2)^n/tgamma(1+n),δ(n)))",
+         "∑(i:ℕ). sqrt(2)·exp(-1)·(1/2)^i/i!·δ(i)[x]", "1/2·sqrt(2)·exp(-1/2)"),
+        # A check of a symbolic rate is the only failure.
+        (("--markers",), "λ(l:ℝ).if 0≤l then sumD(λ(n:ℕ).scaleD(exp(-l)*l^n/(prodN(n,λ(j:ℕ).j+1):ℝ),δ(δ(3+2*n)))) else δ(zeroD(ℕ))",
+         "λ(l:ℝ). [0≤l]·∑(i:ℕ). exp(-l)·l^i/i!·δ(3+2·i)[x]", "λ(l:ℝ). if 0≤l then 3+2·l else ⊥"),
+        # Fixed points: maps on the way back, and arguments on the way down.
+        ((), "μ₀(d:Distribution(ℝ)). 1/2·δ(7:ℝ)+1/2·bindD(bindD(d,λ(x:ℝ).δ(x/2)),λ(x:ℝ).δ(x-3))",
+         "∑(i:ℕ). (1/2)^(i+1)·δ(13·(1/2)^i-6)[x]", "8/3"),
+        (("--nonormalize",), "(μ₀(k:ℕ→Distribution(ℝ)).λ(x:ℕ).1/6·δ(x:ℝ)+2/3·k(x+2))(4)",
+         "∑(i:ℕ). 1/6·(2/3)^i·δ(4+2·i)[x]", "4"),
+        ((), "μ(d:Distribution(ℤ)). 1/2·δ((1:ℤ))+1/2·bindD(d,λ(x:ℤ).δ(-x))",
+         "2/3·δ(1)[x]+1/3·δ(-1)[x]", "1/3"),
     ):
         assert observe(*flags, series) == result
         assert observe(*flags, "--lean", proof, "--expectation", series) == mean
@@ -607,7 +629,7 @@ with tempfile.TemporaryDirectory() as directory:
     code = proof.read_text(encoding="utf-8")
     assert "RealTerm.positive_of_equal" in code and not FORBIDDEN.search(code)
 
-# Every certificate shall be a term. Those of the continuous and the counting
-# families are not yet.
-assert len(tactics) <= 12, tactics
+# Every certificate shall be a term. Those of some continuous families and of
+# independent cells are not yet.
+assert len(tactics) <= 3, tactics
 print("Terminal observation checks passed.")

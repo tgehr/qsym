@@ -110,7 +110,7 @@ struct ProjectedObservation {
 /// finite law is evaluated once, and every observation is a computation on
 /// its data. Elsewhere `probe` is the reduction that the terms refer to.
 private string lawTheorems(ref Report report, string args, ref SourceEmbedding input, bool checked,
-                           bool unnormalized, bool expectation, bool failureQuery, string probe = null, string coefficients = null) {
+                           bool unnormalized, bool expectation, bool failureQuery, bool cumulative, string probe = null, string coefficients = null) {
     import std.string : replace;
     auto law = report.law, finite = report.finite;
     bool evaluated = finite !is null, empty = !unnormalized && law.mass == "0";
@@ -139,8 +139,11 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
             (rest.length ? rest ~ " :=\n  ⟨" ~ term ~ ", rfl, rfl⟩" : " :=\n  " ~ term) ~
             "\n#qsym_check_axioms " ~ name ~ "\n";
     }
+    // The failure share can depend on parameters of the program.
+    bool symbolic = report.leanError.length != 0;
+    auto failure = symbolic ? "(errorProbability ξ)" : "errorProbability";
     auto shown = empty ? "Distribution.zeroValue" :
-        checked ? "(Distribution.withFailure " ~ displayed ~ " errorProbability)" : displayed;
+        checked ? "(Distribution.withFailure " ~ displayed ~ " " ~ failure ~ ")" : displayed;
     auto code = evaluated ? finite.declarations : report.terms.definitions;
     if (!evaluated && report.terms.evaluation.length) {
         enum answer = "((answer γ).evalDirect ξ ρ)";
@@ -155,6 +158,8 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
         code ~= "\ntheorem conserved" ~ args ~ " : Distribution.massValue " ~ input.run ~ " = some 1 :=\n" ~
             "  (reported γ ξ ρ).mass.trans " ~ unit ~ "\n#qsym_check_axioms conserved\n";
     }
+    if (symbolic) code ~= theorem("reportedError",(d) => "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~ d ~
+        " (Distribution.bindValue " ~ d ~ " (some some)) " ~ failure,null,report.terms.failure);
     // Without markers the whole mass succeeds.
     if (failureQuery && !checked)
         code ~= theorem("reportedError",(d) => "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~
@@ -162,14 +167,23 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
             unit.length ? "(Distribution.Reported." ~ (unnormalized ? "wholeMass (conserved γ ξ ρ) zero_le_one)" : "wholeShare (conserved γ ξ ρ))") :
             empty ? "(Distribution.Reported.allFailure (reported γ ξ ρ).1)" :
             unnormalized ? null : "(Distribution.Reported.noFailure (reported γ ξ ρ))");
+    if (cumulative && report.lowerRay.proof.length) {
+        auto ray = report.lowerRay;
+        auto relation = "Distribution." ~ (ray.conditioned ? "ConditionalMean " : "RawIntegral ");
+        code ~= "\ntheorem cumulative" ~ args ~ " (t : ℝ) :\n    " ~ relation ~ (checked ? "(Distribution.bindValue " ~ input.run ~ " (some some))" : input.run) ~
+            " (fun x => if (x:ℝ) ≤ t then 1 else 0)\n      (" ~ ray.lean ~ " t) :=\n  " ~
+            proved("cumulative",(d) => relation ~ (checked ? "(Distribution.bindValue " ~ d ~ " (some some))" : d) ~ " (fun x => if (x:ℝ) ≤ t then 1 else 0) (" ~ ray.lean ~ " t)",
+                "((sourceSound γ ξ ρ).sample some)." ~ (ray.conditioned ? "expect" : "raw"),ray.proof) ~ "\n#qsym_check_axioms cumulative\n";
+    }
     if (expectation) {
         auto rows = law.componentMeans.length != 0;
         auto success = (string d) => checked ? "(Distribution.bindValue " ~ d ~ " (some some))" : d;
         auto average = report.leanMean.length ? "(average ξ)" : "average";
         auto claim(string relation) {
-            return (string d) => rows ?
+            // The mean is that of the results, where the parameters are valid.
+            return (string d) => (symbolic && !unnormalized ? failure ~ " = 0 →\n    " : "") ~ (rows ?
                 text("∀ i : Fin ",law.componentMeans.length,", Distribution.",relation," ",success(d)," (fun x => scores x i) (",average," i)") :
-                "Distribution." ~ relation ~ " " ~ success(d) ~ " (" ~ law.score ~ ") " ~ average;
+                "Distribution." ~ relation ~ " " ~ success(d) ~ " (" ~ law.score ~ ") " ~ average);
         }
         auto embedding = "((sourceSound γ ξ ρ).sample some)." ~ (unnormalized ? "raw" : "expect"), mean = evaluated ? finite.mean : report.terms.mean;
         if (unnormalized && unit.length) {
@@ -853,9 +867,9 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                 "  rw [success]\n  " ~ c.proof ~ "\n#qsym_check_axioms expected\n";
         }
     } else if (report.finite !is null) {
-        code ~= lawTheorems(report,args,input,checked,unnormalized,expectation,failureQuery);
+        code ~= lawTheorems(report,args,input,checked,unnormalized,expectation,failureQuery,cumulative);
     } else if (report.terms !is null) {
-        code ~= lawTheorems(report,args,input,checked,unnormalized,expectation,failureQuery,probeSound,coefficientSound);
+        code ~= lawTheorems(report,args,input,checked,unnormalized,expectation,failureQuery,cumulative,probeSound,coefficientSound);
     } else if(law.literal.length && report.relation != "ZeroEvidence" && !massProjection) {
         enforce(report.tactic.length,"no proof of an observation");
         bool emptyResult = !unnormalized && law.mass=="0";

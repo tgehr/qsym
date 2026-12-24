@@ -113,8 +113,7 @@ struct OpenEvaluation {
     /// A number of an exact sort. A natural number is not negative.
     OpenValue exactVariable(string name, Sort s) {
         auto type = typeOf(s), e = "((" ~ name ~ " : " ~ type ~ ") : ℝ)";
-        auto x = OpenValue.number(Kind.exact,reals.atom(e,e,null,s == Sort.natural ? "(Nat.cast_nonneg " ~ name ~ ")" : null),
-            "⟨" ~ name ~ ", rfl, rfl⟩");
+        auto x = OpenValue.number(Kind.exact,s == Sort.natural ? reals.index(name) : reals.atom(e,e,null),"⟨" ~ name ~ ", rfl, rfl⟩");
         x.value = name;
         x.reading = "rfl";
         return x;
@@ -369,10 +368,151 @@ struct OpenEvaluation {
             case Builtin.nonzeroN: return vanishes("nonzeroN","zeroN");
             case Builtin.nonzeroZ: return vanishes("nonzeroZ","zeroZ");
             case Builtin.nonzeroQ: return vanishes("nonzeroQ","zeroQ");
-            case Builtin.expR, Builtin.sqrtR, Builtin.logR:
-                return x[0].plain ? closed(op,value,sort,x) : OpenValue.init;
+            case Builtin.expR, Builtin.sqrtR, Builtin.logR, Builtin.powerR:
+                foreach (ref y; x) if (!y.plain) return OpenValue.init;
+                return closed(op,value,sort,x);
+            case Builtin.powRN: return raised(x[0],x[1]);
+            case Builtin.powNN, Builtin.powZN, Builtin.powQN:
+                auto y = raised(x[0],x[1],"reads_" ~ builtinInfo(f).code);
+                y.kind = Kind.exact;
+                return y.plain ? y : OpenValue.init;
+            case Builtin.invQ:
+                if (!x[0].plain) return OpenValue.init;
+                auto z = inverted(x[0].form);
+                if (!z.away.length) return OpenValue.init;
+                return OpenValue.number(Kind.exact,z.form,"(Known.reads_invQ " ~ reads(x[0],z.operand) ~ " " ~ z.away ~ ")");
+            case Builtin.gammaR: return gamma(x[0]);
             default: return OpenValue.init;
         }
+    }
+
+    // A natural variable, times a natural number, plus another one.
+    private static struct Line { string index; RealForm atom; uint from, step; bool closed() const { return !step; } }
+    private bool line(OpenValue x, out Line l, uint most) {
+        if (!x.plain || !x.form.poly.known) return false;
+        foreach (p; x.form.poly.parts) {
+            if (!p.factor.integral || p.factor < Rational(0) || p.factor > Rational(most)) return false;
+            auto n = cast(uint)p.factor.integer;
+            if (!p.monomial.length) { l.from = n; continue; }
+            if (p.monomial.length > 1 || p.monomial[0].exponent != 1 || p.monomial[0].variable & 1 || l.step) return false;
+            l.atom = reals.atomForm(p.monomial[0].variable/2);
+            l.index = reals.at(l.atom).name == "index" ? reals.at(l.atom).index : null;
+            l.step = n;
+            if (!l.index.length) return false;
+        }
+        return true;
+    }
+    private static RealForm natural(uint n) { return RealForm.numeral(text("((",n," : ℕ) : ℝ)"),text("(.nat ",n,")"),Rational(n)); }
+
+    // A power whose exponent is affine in a natural variable. That of the
+    // variable is an atom, for the base as it was met with first.
+    private OpenValue raised(OpenValue x, OpenValue n, string lemma = "power") {
+        Line l;
+        if (!x.plain || !line(n,l,4096)) return OpenValue.init;
+        if (l.closed) return OpenValue.number(Kind.real_,reals.raised(x.form,l.from),
+            text("(Known.",lemma,"_number ",l.from," ",x.proof," ",n.proof," ",reals.equal(n.form,natural(l.from)),")"));
+        auto power = reals.power(x.form,l.index), base = reals.argument(power);
+        auto hx = x.kind == Kind.real_ ? shown(x,base) : reads(x,base);
+        if (!l.from && l.step == 1) return OpenValue.number(Kind.real_,power,
+            text("(Known.",lemma,"_index ",l.index," ",hx," ",n.proof," ",reals.equal(n.form,l.atom),")"));
+        auto exponent = reals.added(natural(l.from),reals.multiplied(natural(l.step),l.atom));
+        return OpenValue.number(Kind.real_,reals.multiplied(reals.raised(base,l.from),reals.raised(power,l.step)),
+            text("(Known.",lemma,"_affine ",l.from," ",l.step," ",l.index," ",hx," ",n.proof," ",reals.equal(n.form,exponent),")"));
+    }
+    // The inverse of a number that is not zero, for the operand as it stands
+    // in the form.
+    private static struct Inverse { RealForm form, operand; string away; }
+    private Inverse inverted(RealForm x) {
+        auto z = Inverse(x,x);
+        if (x.number ? x.value.zero : !reals.above(x).length) return z;
+        z.form = reals.inverted(x);
+        if (!x.monomial) z.operand = reals.argument(z.form);
+        z.away = x.number && !x.positive ? "(RealTerm.differ [] " ~ x.term ~ " .zero rfl)" : reals.above(z.operand) ~ ".ne'";
+        return z;
+    }
+    // An exact number in another form.
+    private string reads(OpenValue x, RealForm form) {
+        return x.form.term == form.term ? x.proof : "(Known.reads_shown " ~ reals.list ~ " " ~ x.form.term ~ " " ~ form.term ~ " " ~ x.proof ~ " rfl)";
+    }
+
+    // Γ(i+1) is a factorial, and Γ(i+k+1) one times a binomial.
+    private OpenValue gamma(OpenValue x) {
+        Line l;
+        if (!line(x,l,64) || l.step != 1 || !l.from) return OpenValue.init;
+        auto one = rationalForm(Rational(1)), factorial = reals.factorial(l.index);
+        if (l.from == 1) return OpenValue.number(Kind.real_,factorial,
+            text("(Known.gamma_index ",l.index," ",x.proof," ",reals.equal(x.form,reals.added(l.atom,one)),")"));
+        auto k = l.from-1, constant = Rational(1);
+        foreach (j; 2 .. k+1) constant = constant*Rational(j);
+        auto c = RealForm.numeral("((" ~ constant.toString ~ " : ℕ) : ℝ)","(.nat " ~ constant.toString ~ ")",constant);
+        return OpenValue.number(Kind.real_,reals.multiplied(reals.multiplied(reals.choose(l.index,k),factorial),c),
+            text("(Known.gamma_behind ",l.index," ",k," ",constant," ",x.proof," rfl ",reals.equal(x.form,reals.added(l.atom,reals.added(natural(k),one))),")"));
+    }
+
+    // A binomial in the column k, by either of its lower indices.
+    private OpenValue choose(OpenValue x, OpenValue y) {
+        Line top, low;
+        if (x.kind != Kind.exact || y.kind != Kind.exact || !line(x,top,4096) || !line(y,low,4096) || top.step != 1) return OpenValue.init;
+        bool column = low.closed && low.from == top.from;
+        if (!column && (low.from || low.step != 1 || low.index != top.index)) return OpenValue.init;
+        auto k = natural(top.from);
+        return OpenValue.number(Kind.exact,reals.choose(top.index,top.from),
+            text("(Known.choose_index ",top.index," ",top.from," ",x.proof," ",y.proof," ",reals.equal(x.form,reals.added(top.atom,k)),
+                column ? " (Or.inl " ~ reals.equal(y.form,k) : " (Or.inr " ~ reals.equal(y.form,top.atom),"))"));
+    }
+
+    // The products over all numbers below a natural variable that spell out a
+    // factorial, or a rising factorial over a factorial.
+    private OpenValue product(uint id) {
+        import qsym.binding : BoundTerm;
+        import qsym.functional : FunctionSyntax;
+        BoundTerm count, family;
+        if (!FunctionSyntax.numericFactors(a,b,b.at(id),count,family)) return OpenValue.init;
+        auto f = b.node(family);
+        auto n = term(count.id);
+        Line l;
+        if (f.op != BoundOp.lambda || n.kind != Kind.exact || !line(n,l,1) || l.from || l.step != 1) return OpenValue.init;
+        auto at = "(Known.exactly Nat.cast_injective " ~ n.proof ~ " rfl " ~ reals.equal(n.form,l.atom) ~ ")";
+        bool whole = b.type(b.at(id)) == b.scalarType(Sort.natural);
+        Rational r;
+        auto each = eachFactor(f.a,whole,r);
+        if (!each.length) return OpenValue.init;
+        if (whole) return OpenValue.number(Kind.exact,reals.factorial(l.index),"(Known.reads_value (Known.call (Known.factorial_product " ~ each ~ ") " ~ at ~ " rfl) rfl)");
+        // The value of the empty product.
+        auto fixed = b.node(b.at(b.node(b.at(id)).a)), function_ = b.node(b.at(fixed.a));
+        auto empty = term(b.node(b.at(function_.a)).c);
+        if (empty.kind != Kind.real_ || !empty.plain || !empty.form.number || !empty.form.value.one) return OpenValue.init;
+        auto rest = shown(empty,rationalForm(Rational(1))) ~ " " ~ each ~ ") " ~ at ~ " rfl)";
+        if (r.integral && r <= Rational(4096)) {
+            auto k = cast(uint)r.integer-1;
+            auto order = "(RealTerm.equal [] " ~ rationalForm(r).term ~ " " ~ reals.added(natural(k),rationalForm(Rational(1))).term ~ " rfl)";
+            return OpenValue.number(Kind.real_,reals.choose(l.index,k),text("(Known.call (Known.rising_column (",r.toString,") ",k," ",order," ",rest));
+        }
+        return OpenValue.number(Kind.real_,reals.rising(l.index,r),"(Known.call (Known.rising_product (" ~ r.toString ~ ") " ~ rest);
+    }
+    // That every factor is j+1, or (r+j)/(j+1).
+    private string eachFactor(uint id, bool whole, out Rational r) {
+        auto j = text("j",variables.length), scoped = reals.atoms.length;
+        variables ~= exactVariable(j,Sort.natural);
+        scope (exit) {
+            variables.length--;
+            reals.forget(scoped);
+        }
+        auto atom = reals.index(j), next = reals.added(atom,rationalForm(Rational(1)));
+        auto inverse = reals.inverted(next); // in this form
+        auto x = term(id);
+        if (x.kind != (whole ? Kind.exact : Kind.real_) || !x.plain || !x.form.poly.known) return null;
+        string proof;
+        if (whole) {
+            if (x.form.poly.key != next.poly.key) return null;
+            proof = reads(x,next);
+        } else {
+            foreach (p; x.form.poly.parts) if (p.monomial == inverse.poly.parts[0].monomial) r = p.factor;
+            auto form = reals.multiplied(reals.added(rationalForm(r),atom),inverse);
+            if (r <= Rational(0) || x.form.poly.key != form.poly.key) return null;
+            proof = shown(x,form);
+        }
+        return "(fun " ~ j ~ " => " ~ proof ~ ")";
     }
 
     private OpenValue embedded(OpenValue[] x, string proof) {
@@ -381,7 +521,9 @@ struct OpenEvaluation {
 
     // An operation that the evaluation of closed terms has.
     private OpenValue closed(Op op, uint value, Sort sort, OpenValue[] x) {
-        auto y = Evaluation(a,b,reals).apply(op,value,sort,[Evaluated(x[0].form,x[0].proof)]);
+        Evaluated[] operands;
+        foreach (ref z; x) operands ~= Evaluated(z.form,z.proof);
+        auto y = Evaluation(a,b,reals).apply(op,value,sort,operands);
         return y.known ? OpenValue.number(Kind.real_,y.real_,y.proof) : OpenValue.init;
     }
 
@@ -415,6 +557,10 @@ struct OpenEvaluation {
         switch (n.op) {
             case BoundOp.scalar: return scalar(a.at(n.data));
             case BoundOp.variable: return n.data < variables.length ? variables[$-1-n.data] : OpenValue.init;
+            case BoundOp.chooseN:
+                auto x = term(n.a);
+                return x.known ? choose(x,term(n.b)) : x;
+            case BoundOp.apply: return product(id);
             case BoundOp.primitive:
                 auto op = a.view(a.at(n.data));
                 return apply(op.op,cast(uint)op.value,op.sort,n.b == uint.max ? 1 : 2,(uint i) => term(i ? n.b : n.a));
@@ -445,6 +591,39 @@ struct OpenEvaluation {
                 return x.parts[cast(size_t)q.re.integer].at("(Known.entry " ~ x.proof ~ " " ~ i.proof ~ " (of_decide_eq_true rfl) rfl)");
             default: return OpenValue.init;
         }
+    }
+
+    /// The number `origin + stride·i` as it is shown, for a natural variable.
+    OpenValue line(Rational origin, Rational stride, string i, Sort s) {
+        auto index = reals.index(i);
+        OpenValue x;
+        if (s == Sort.real_) {
+            auto y = stride.one ? index : reals.multiplied(rationalForm(stride),index);
+            if (!origin.zero) y = reals.added(rationalForm(origin),y);
+            x = OpenValue.number(Kind.real_,y,"-");
+            x.value = y.expression;
+            return x;
+        }
+        if (!exact(s) || s != Sort.rational && !(origin.integral && stride.integral)) return x;
+        if (s == Sort.natural && (origin < Rational(0) || stride < Rational(0))) return x;
+        OpenValue whole(Rational q) {
+            auto y = OpenValue.number(Kind.exact,RealForm.numeral("((" ~ q.toString ~ " : " ~ typeOf(s) ~ ") : ℝ)",
+                (s == Sort.natural ? "(.nat " ~ q.toString : (s == Sort.integer ? "(.int (" : "(.rat (") ~ q.toString ~ ")") ~ ")",q),"-");
+            y.value = q < Rational(0) || !q.integral ? "(" ~ q.toString ~ ")" : q.toString;
+            y.reading = "rfl";
+            return y;
+        }
+        OpenValue combined(bool sum, OpenValue y, OpenValue z) {
+            auto w = OpenValue.number(Kind.exact,sum ? reals.added(y.form,z.form) : reals.multiplied(y.form,z.form),"-");
+            w.value = y.value ~ (sum ? " + " : " * ") ~ z.value;
+            w.reading = "((" ~ castOf(s) ~ (sum ? "_add" : "_mul") ~ " _ _).trans (congrArg₂ (fun p q : ℝ => p " ~ (sum ? "+" : "*") ~ " q) " ~ y.reading ~ " " ~ z.reading ~ "))";
+            return w;
+        }
+        x = OpenValue.number(Kind.exact,index,"-");
+        x.value = s == Sort.natural ? i : "(" ~ i ~ " : " ~ typeOf(s) ~ ")";
+        x.reading = s == Sort.natural ? "rfl" : (s == Sort.integer ? "(Int" : "(Rat") ~ ".cast_natCast " ~ i ~ ")";
+        if (!stride.one) x = combined(false,whole(stride),x);
+        return origin.zero ? x : combined(true,whole(origin),x);
     }
 
     /// The proof for another form of a number without conditions.

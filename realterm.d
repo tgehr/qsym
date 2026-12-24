@@ -164,6 +164,8 @@ struct RealTerms {
         string least;            // or a proof that it is not negative
         string name;             // of a function, with its argument
         RealForm argument;
+        string index;            // the natural variable that it depends on
+        Rational exponent;       // of a root
     }
     Atom[] atoms;
     private size_t[string] indices;
@@ -251,6 +253,64 @@ struct RealTerms {
         return at(indices[key]);
     }
 
+    private RealForm named(string key, string expression, string sign, string least, string name, RealForm argument, string index = null) {
+        auto known = key in indices;
+        auto x = atom(key,expression,sign,least);
+        if (!known) {
+            atoms[$-1].name = name;
+            atoms[$-1].argument = argument;
+            atoms[$-1].index = index;
+        }
+        return x;
+    }
+
+    /// Functions of a natural variable: the number that it embeds into, a
+    /// power with it as the exponent, its factorial, a binomial of the column
+    /// k, and a rising factorial of r over its factorial.
+    RealForm index(string i) {
+        auto e = "((" ~ i ~ " : ℕ) : ℝ)";
+        return named(e,e,null,"(Nat.cast_nonneg " ~ i ~ ")","index",RealForm.init,i);
+    }
+    RealForm power(RealForm q, string i) {
+        auto least = q.positive ? null : ordered(rationalForm(Rational(0)),q,false);
+        return named("power" ~ written(q) ~ " " ~ i,"(" ~ grouped(q.expression) ~ " ^ " ~ i ~ ")",q.positive ? "(pow_pos " ~ positive(q) ~ " " ~ i ~ ")" : null,
+            least.length ? "(pow_nonneg " ~ least ~ " " ~ i ~ ")" : null,"power",q,i);
+    }
+    RealForm factorial(string i) {
+        auto e = "((" ~ i ~ ".factorial : ℕ) : ℝ)";
+        return named(e,e,"(Nat.cast_pos.2 (Nat.factorial_pos " ~ i ~ "))",null,"factorial",RealForm.init,i);
+    }
+    RealForm choose(string i, uint k) {
+        auto e = text("(((",i,"+",k,").choose ",k," : ℕ) : ℝ)");
+        return named(e,e,text("(Nat.cast_pos.2 (Nat.choose_pos (Nat.le_add_left ",k," ",i,")))"),null,"choose",rationalForm(Rational(k)),i);
+    }
+    RealForm rising(string i, Rational r) {
+        auto e = "(Distribution.Rising.coeff (" ~ r.toString ~ ") " ~ i ~ ")";
+        return named(e,e,null,null,"rising",rationalForm(r),i);
+    }
+    /// A power of a positive number with a rational exponent.
+    RealForm root(Rational x, Rational e) {
+        auto base = rationalForm(x);
+        auto y = named("root " ~ x.toString ~ " " ~ e.toString,"((" ~ x.toString ~ " : ℝ) ^ (" ~ e.toString ~ " : ℝ))",
+            "(Real.rpow_pos_of_pos " ~ positive(base) ~ " _)",null,"root",base);
+        at(y).exponent = e;
+        return y;
+    }
+    /// The atom that a form is.
+    ref Atom at(RealForm atom) { return atoms[place(atom)]; }
+    private size_t place(RealForm atom) const {
+        assert(atom.poly.parts.length == 1 && atom.poly.parts[0].monomial.length == 1);
+        return atom.poly.parts[0].monomial[0].variable/2;
+    }
+
+    /// The same atoms, to add others to them.
+    RealTerms dup() {
+        auto x = this;
+        x.atoms = atoms.dup;
+        x.indices = indices.dup;
+        return x;
+    }
+
     /// Forget the atoms behind the first ones, which were met under a variable
     /// that is not in scope any more.
     void forget(size_t first) {
@@ -260,10 +320,7 @@ struct RealTerms {
     }
 
     /// The argument of an atom that is a function of one.
-    RealForm argument(RealForm atom) {
-        foreach (i, ref x; atoms) if (atom.term == text("(.atom ",i,")")) return x.argument;
-        assert(0);
-    }
+    RealForm argument(RealForm atom) { return atoms[place(atom)].argument; }
 
     RealForm atomForm(size_t i) { return at(i); }
     private RealForm at(size_t i) {
@@ -322,7 +379,10 @@ struct RealTerms {
         // atoms. Treat a shared inverse of another expression as one atom.
         // Its evaluator still proves the operand nonzero before using
         // Known.inv.
-        if (!x.monomial) return atom("inv" ~ written(x),inverse,x.positive ? "(inv_pos.mpr " ~ positive(x) ~ ")" : null);
+        if (!x.monomial) {
+            auto sign = above(x);
+            return named("inv" ~ written(x),inverse,sign.length ? "(inv_pos.mpr " ~ sign ~ ")" : null,null,"inverse",x);
+        }
         return RealForm(inverse,"(.inv " ~ x.term ~ ")",x.number,x.number ? x.value.inverse : Rational.init,x.positive,x.poly.inverse,x.constant);
     }
     static RealForm raised(RealForm x, uint n) {
@@ -347,6 +407,9 @@ struct RealTerms {
         foreach_reverse (ref a; atoms) if (a.sign.length) proof = "⟨" ~ a.sign ~ ", " ~ proof ~ "⟩";
         return "(RealTerm.positive " ~ list() ~ " [" ~ known.join(", ") ~ "] " ~ proof ~ " " ~ x.term ~ " rfl)";
     }
+
+    /// The same where the signs of the atoms show it, or nothing.
+    string above(RealForm x) const { return x.positive ? positive(x) : ordered(rationalForm(Rational(0)),x,true); }
 
     string positiveIfKnown(RealForm x) const {
         bool zero;

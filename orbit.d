@@ -11,6 +11,8 @@ struct LatticeCDF{
 	string display, lean, tactic;
 	bool conditioned;
 	string scalar; // Typed input for external printers.
+	string proof;  // A term about the program, in place of the tactic.
+	bool available() const{ return tactic.length||proof.length; }
 }
 
 /// The coefficients of a generating function on origin + stride*n.
@@ -75,7 +77,7 @@ struct LatticeLaw{
 	private string displacement(string x) const{
 		return origin.zero?x:origin<Rational(0)?x~"+"~(-origin).toString:x~"-"~origin.toString;
 	}
-	private string index(string x) const{
+	package string index(string x) const{
 		auto offset=displacement(x);
 		if(stride.one) return offset;
 		auto divisor=stride.integral&&stride>Rational(0)?stride.toString:"("~stride.toString~")";
@@ -83,11 +85,13 @@ struct LatticeLaw{
 	}
 	private string weight(Rational q,string exponent,bool single=false,string coefficient=null) const{
 		auto base="("~ratio.toString~")";
-		auto prefix=coefficient.length?coefficient~"·":q.one?"":q.toString~"·";
+		// An explicit coefficient is all that stands before the power.
+		auto prefix=coefficient.length?coefficient=="1"?"":coefficient~"·":q.one?"":q.toString~"·";
 		bool simple=single||stride.one&&origin.zero;
 		auto n=simple?exponent:"("~exponent~")";
 		if(poisson){
 			if(ratio.integral) base=ratio.toString;
+			if(coefficient.length) return prefix~(ratio.one?"1":base~"^"~n)~"/"~n~"!";
 			return prefix~"exp(-"~ratio.toString~")"~(ratio.one?"":"·"~base~"^"~n)~"/"~n~"!";
 		}
 		if(shape>1){
@@ -249,8 +253,9 @@ struct LatticeLaw{
 		auto q=normalize?initial/mass:initial;
 		if(scalarSyntax&&!factors.length&&(poisson||shape>1)){
 			auto base=ratio.integral?ratio.toString:"("~ratio.toString~")";
-			auto factor=poisson?"exp(-"~ratio.toString~")":"tgamma("~n~"+"~shape.to!string~")/tgamma("~shape.to!string~")";
-			return "["~domain~"]·"~(q.one?"":q.toString~"·")~factor~"·"~base~"^"~n~"/tgamma(1+"~n~")";
+			auto factor=poisson?coefficient.length?"":"exp(-"~ratio.toString~")·":"tgamma("~n~"+"~shape.to!string~")/tgamma("~shape.to!string~")·";
+			auto prefix=coefficient.length?coefficient=="1"?"":coefficient~"·":q.one?"":q.toString~"·";
+			return "["~domain~"]·"~prefix~factor~base~"^"~n~"/tgamma(1+"~n~")";
 		}
 		return "["~domain~"]·"~(factors.length?partialFractions(n,normalize):weight(q,n,false,coefficient));
 	}

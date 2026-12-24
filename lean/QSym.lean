@@ -362,7 +362,6 @@ import QSym.ImageDensity
 import QSym.MixtureObservation
 import QSym.ErrorFunctionBasis
 import QSym.BinaryWalk
-import QSym.MarkedSeries
 import QSym.DegenerateWalk
 import QSym.ReverseProduct
 import QSym.AutomatonSearch
@@ -492,3 +491,5 @@ import QSym.MixtureData
 import QSym.ReportedParts
 import QSym.CutData
 import QSym.SweepData
+import QSym.IndexValue
+import QSym.SeriesData

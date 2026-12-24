@@ -1,5 +1,4 @@
 import QSym.CountingConvolution
-import QSym.GeometricImage
 
 /-! Cumulative probabilities on arithmetic progressions. Only the initial
 value and first difference of a candidate prefix are trusted after checking.
@@ -81,28 +80,7 @@ macro "qsym_count_lower " a:term:arg k:term:arg w:term:arg m:term:arg
 
 end Counting
 
-theorem GeometricImage.line_lower {α : Type} {v : OrbitView α}
-    {d : Option (D α)} {p q : ℝ} (a k t : ℝ)
-    (h : GeometricImage d v (fun i => a + k*i) p q)
-    (hp : 0 < p) (hq : 0 ≤ q) (hc : q < 1) (hk : 0 < k) :
-    ConditionalMean d (fun x => if v.embed x ≤ t then 1 else 0)
-      (Counting.lowerRay a k (fun n => 1-q^n) t) := by
-  apply (geometric_normalize h.law hp hq hc).mean
-  have law := Counting.one (1-q) q (fun i => v.read (a+k*i)) rfl hq hc
-  refine law.lower a k _ t hk (by simp) (fun i => by rw [pow_succ]; ring) _ ?_
-  intro i
-  simp [h.exactOn i]
-
-macro "qsym_geometric_lower " mode:ident v:term:arg p:term:arg q:term:arg
-    a:term:arg k:term:arg t:term:arg : tactic => `(tactic| (
-  qsym_orbit_eval $mode
-  exact GeometricImage.line_lower $a $k $t
-    (qsym_orbit_law $mode $v (fun i : ℕ => ($a : ℝ)+$k*i) $p $q (1))
-    (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-))
-
 #qsym_check_axioms Counting.natural_lower
 #qsym_check_axioms Counting.marked_lower
-#qsym_check_axioms GeometricImage.line_lower
 
 end QSym.Distribution

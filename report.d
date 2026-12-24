@@ -1934,13 +1934,6 @@ private Report counting(Arena a, FunctionResult result, bool markers, string axi
         Report(counts.law,counts.observed,counts.tactic,counts.meanTactic,true) :
         Report(counts.law,"CountableEq",counts.tactic,counts.tactic,true,
                "exact (reported γ ξ ρ).unit");
-    // With no convolution, retain the stronger proof on all total
-    // scores when available. The lower-ray proof applies in either case.
-    if (normalize && counts.single && !counts.observed.length) {
-        import qsym.powerseriesreport : powerSeriesReport;
-        auto row = powerSeriesReport(a,result,markers,axis);
-        if (row.tactic.length) report = Report(row.law,"Normalized",row.tactic,row.meanTactic,row.indexed);
-    }
     report.lowerRay = counts.cumulative;
     return report;
 }
@@ -1963,6 +1956,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         auto walk = walkReport(a,result,markers,axis,*syntax);
         if (walk.available) return walk;
     }
+    import qsym.seriesreport : orbitReport, seriesReport;
+    auto series = seriesReport(a,result,markers,true,axis,syntax);
+    if (series.available) return series;
     auto band = window(a,result,markers,true,axis);
     if (band.available) return band;
     auto counts = counting(a,result,markers,axis);
@@ -1972,17 +1968,6 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (grid.tactic.length) return Report(grid.law,"Normalized",grid.tactic,grid.meanTactic);
     auto layered = nestedReport(a,result,markers,true,syntax,nestedMarkers);
     if (layered.available) return layered;
-    import qsym.powerseriesreport : powerSeriesReport;
-    auto powers = powerSeriesReport(a,result,markers,axis,syntax);
-    if (powers.leanError.length) {
-        auto report = Report(powers.law,"BinaryWalk.Marked (errorProbability ξ)",powers.tactic,powers.meanTactic,true);
-        report.symbolicLaw = report.meanFromLaw = true;
-        report.leanError = powers.leanError;
-        report.leanMean = powers.leanMean;
-        return report;
-    }
-    if (powers.tactic.length)
-        return Report(powers.law,"Normalized",powers.tactic,powers.meanTactic,powers.indexed);
     import qsym.quadraticdensity : quadraticDensity;
     auto quadraticLaw = quadraticDensity(a,result,markers);
     if (quadraticLaw.available) return quadraticLaw;
@@ -2016,13 +2001,8 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         }
         return probeReport(a,result,true);
     }
-    import qsym.geometricreport : geometricReport;
-    auto series = geometricReport(a,result,axis);
-    if (series.tactic.length) {
-        auto report = Report(series.law,"Normalized",series.tactic,series.law.mean.length ? series.tactic : null,true);
-        report.lowerRay = series.cumulative;
-        return report;
-    }
+    auto orbit = orbitReport(a,result,true,axis);
+    if (orbit.available) return orbit;
     if (!result.bindings.integrateContinuous()) return probeReport(a,result,false,true,syntax);
     import qsym.sweepreport : sweepReport;
     auto sweep = sweepReport(a,result,false,true);
@@ -2472,6 +2452,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto product = productDensity(a,result,syntax,false);
             if (product.available) return product;
         }
+        import qsym.seriesreport : orbitReport, seriesReport;
+        auto series = seriesReport(a,result,markers,false,axis);
+        if (series.available) return series;
         auto band = window(a,result,markers,false,axis);
         if (band.available) return band;
         auto counts = counting(a,result,markers,axis,false);
@@ -2491,6 +2474,10 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         if (markers && result.bindings !is null && result.bindings.integrateContinuous()) {
             auto marked = markedDensity(a,result,false);
             if (marked.available) return marked;
+        }
+        if (!markers) {
+            auto orbit = orbitReport(a,result,false,axis);
+            if (orbit.available) return orbit;
         }
         if (!markers && result.bindings !is null && result.bindings.integrateContinuous()) {
             import qsym.sweepreport : sweepReport;
