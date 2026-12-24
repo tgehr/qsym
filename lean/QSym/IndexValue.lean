@@ -168,6 +168,9 @@ theorem column {x : Option ℝ} (k i : ℕ) {a p z : ℝ} (h : x = some (a * (af
   rw [h, after_choose, ← hp]
   exact congrArg some (by ring)
 
+theorem summed {α : Type} {k l : ℕ → Option (Distribution.D α)} (h : ∀ i, k i = l i) :
+    Distribution.sumNatValue (some k) = Distribution.sumNatValue (some l) := congrArg _ (congrArg some (funext h))
+
 /-- A sum over the natural numbers, term by term. -/
 theorem series {α : Type} {k : ℕ → Option (Distribution.D α)} {e : ℕ → Distribution.D α} (h : ∀ i, k i = some (e i)) :
     Distribution.sumNatValue (some k) = Distribution.seriesD e := congrArg _ (congrArg some (funext h))

@@ -298,15 +298,16 @@ struct OpenEvaluation {
             cut(s,t);
             return OpenValue.condition((strict ? "(.lt " : "(.le ") ~ s.term ~ " " ~ t.term ~ ")",call(lemma));
         }
-        // Whether a number is zero, by its sign or by its form.
-        OpenValue vanishes(string yes, string no) {
+        // Whether a number is not zero, by its sign or by its form, or as a condition.
+        OpenValue vanishes(string yes, string no, string open) {
             if (!x[0].plain) return OpenValue.init;
             auto s = x[0].form, zero = RealForm.numeral("0",".zero",Rational(0));
             if (s.poly.zero) return OpenValue.decided(false,"(Known." ~ no ~ " " ~ x[0].proof ~ " " ~ r.equal(s,zero) ~ ")");
             auto above = r.ordered(zero,s,true), below = above.length ? null : r.ordered(s,zero,true);
             if (above.length || below.length)
                 return OpenValue.decided(true,"(Known." ~ yes ~ " " ~ x[0].proof ~ " " ~ (above.length ? above ~ ".ne'" : below ~ ".ne") ~ ")");
-            return OpenValue.init;
+            cut(s,zero);
+            return OpenValue.condition("(.not (.and (.le " ~ s.term ~ " .zero) (.le .zero " ~ s.term ~ ")))",call(open));
         }
         switch (op) {
             case Op.le: return compared(false,"le");
@@ -321,11 +322,7 @@ struct OpenEvaluation {
                 if (x[0].value.length) return OpenValue.decided(x[0].fails,call("fails"));
                 return OpenValue.condition("(.not " ~ x[0].data ~ ")",call("fails"));
             case Op.nonzero:
-                if (x[0].kind != Kind.real_ || !x[0].plain) return OpenValue.init;
-                auto known = vanishes("nonzero_true","nonzero_false");
-                if (known.known) return known;
-                cut(x[0].form,RealForm.numeral("0",".zero",Rational(0)));
-                return OpenValue.condition(text("(.not (.and (.le ",x[0].form.term," .zero) (.le .zero ",x[0].form.term,")))"),call("nonzero"));
+                return x[0].kind == Kind.real_ ? vanishes("nonzero_true","nonzero_false","nonzero") : OpenValue.init;
             case Op.mask: return masked(x[0],x[1],sort);
             case Op.add, Op.mul:
                 if (sort != Sort.real_) return OpenValue.init;
@@ -370,9 +367,9 @@ struct OpenEvaluation {
                     "(Known.reads_subN " ~ x[0].proof ~ " " ~ x[1].proof ~ " " ~ least ~ ")");
             case Builtin.leN, Builtin.leZ, Builtin.leQ: return compared(false,builtinInfo(f).code);
             case Builtin.ltN, Builtin.ltZ, Builtin.ltQ: return compared(true,builtinInfo(f).code);
-            case Builtin.nonzeroN: return vanishes("nonzeroN","zeroN");
-            case Builtin.nonzeroZ: return vanishes("nonzeroZ","zeroZ");
-            case Builtin.nonzeroQ: return vanishes("nonzeroQ","zeroQ");
+            case Builtin.nonzeroN: return vanishes("nonzeroN","zeroN","apartN");
+            case Builtin.nonzeroZ: return vanishes("nonzeroZ","zeroZ","apartZ");
+            case Builtin.nonzeroQ: return vanishes("nonzeroQ","zeroQ","apartQ");
             case Builtin.expR, Builtin.sqrtR, Builtin.logR, Builtin.powerR:
                 foreach (ref y; x) if (!y.plain) return OpenValue.init;
                 return closed(op,value,sort,x);

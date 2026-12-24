@@ -362,8 +362,6 @@ import QSym.DistributionBinaryWeighted
 import QSym.ZeroDensity
 import QSym.FactorialLaw
 import QSym.RisingSeries
-import QSym.GeometricGrid
-import QSym.GeometricWindow
 import QSym.CountingConvolution
 import QSym.LinearObservation
 import QSym.ScoreDensity
@@ -515,3 +513,4 @@ import QSym.CutData
 import QSym.SweepData
 import QSym.IndexValue
 import QSym.SeriesData
+import QSym.IndexData

@@ -210,6 +210,14 @@ point masses. For instance, stopping at 7 with probability 1/2 and adding
 one after each retry gives `∑(i:ℕ). (1/2)^(i+1)·δ(7+i)[r]`. Real lattice
 membership also checks the direction and spacing of the progression.
 
+A program can test a geometric index before it returns a point. With the
+test `1000≤i∧i<1500` one part of the series is left, and neither the work
+nor the certificate grows with the bounds. If a program returns finitely
+many points its law is finite, also for two indices, as in `δ(2*j<i)`. There
+the first index has finitely many rows of its own. Behind them each of its
+remainders modulo a small number is one case, in which lines such as
+j = 3·t+1 divide the second index. A certificate lists these lines.
+
 ## Searching an independent row
 
 A Boolean append loop or recursive countdown can describe a product

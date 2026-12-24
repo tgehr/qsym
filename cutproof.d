@@ -186,8 +186,10 @@ struct FiniteImage {
 
     void reject() { entries ~= "none"; }
     /// A point of a certain mass. With marks a failure has none.
-    void add(Rational mass, BoundTerm point) {
-        auto x = point == BoundTerm.init ? "none" : (marks ? "some " : "") ~ "[" ~ readings(point).join(", ") ~ "]";
+    void add(Rational mass, BoundTerm point) { add(mass,point,point == BoundTerm.init ? null : readings(point)); }
+    /// The same with the readings of its coordinates.
+    void add(Rational mass, BoundTerm point, string[] values) {
+        auto x = point == BoundTerm.init ? "none" : (marks ? "some " : "") ~ "[" ~ values.join(", ") ~ "]";
         entries ~= "some (" ~ rationalForm(mass).term ~ ", " ~ x ~ ")";
         points ~= point;
         masses ~= mass;

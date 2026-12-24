@@ -1,6 +1,7 @@
 import QSym.DistributionSum
 import QSym.UniformLaw
-import QSym.GeometricWindow
+import QSym.FactorialLaw
+import QSym.SummationTails
 import QSym.DistributionBindObservation
 import QSym.RawObservation
 
@@ -9,7 +10,113 @@ return a constant computed from a conditional moment.  Verify both the
 marked law and its projection, including the empty window at p = 1. -/
 noncomputable section
 namespace QSym.Distribution.GeoPoint
-open Atomic GeometricWindow
+open Atomic
+
+/-! A geometric series of points, restricted to an interval of indices. A lower
+bound shifts the origin and the first weight. An upper bound takes a shifted
+tail away from the mass and the first moment. -/
+
+/-- As in LatticeLaw, n = 0 denotes an unbounded interval. -/
+def selected (p q : ℝ) (lo n : ℕ) (x : ℕ → α) : Option (D α) :=
+  sumNatValue (some fun i => scaleValue (some (p*q^i))
+    (if lo ≤ i ∧ (n = 0 ∨ i < lo+n) then some (δᵐ (x i)) else some .zero))
+
+def weight (n : ℕ) (p q : ℝ) (i : ℕ) :=
+  if n = 0 ∨ i < n then p*q^i else 0
+
+def affine (p q : ℝ) (n : ℕ) (a b : ℝ) :=
+  p / (1-q) * (a + b * (q / (1-q))) -
+    if n = 0 then 0 else p*q^n / (1-q) * (a + b*n + b * (q / (1-q)))
+
+private theorem all_terms (p q a b : ℝ) (hq : 0 ≤ q) (hc : q < 1) :
+    HasSum (fun i : ℕ => p*q^i * (a + b*i)) (p/(1-q) * (a+b*(q/(1-q)))) := by
+  have lt : ‖q‖ < 1 := by rwa [Real.norm_eq_abs, abs_of_nonneg hq]
+  have h := ((hasSum_geometric_of_norm_lt_one lt).mul_left (p*a)).add
+    ((hasSum_coe_mul_geometric_of_norm_lt_one lt).mul_left (p*b))
+  have gap := sub_pos.mpr hc
+  rw [show p/(1-q) * (a+b*(q/(1-q))) =
+    p*a*(1-q)⁻¹ + p*b*(q/(1-q)^2) by field_simp; ring]
+  refine h.congr_fun ?_
+  intro i
+  ring
+
+theorem moments (p q : ℝ) (n : ℕ) (a b : ℝ) (hq : 0 ≤ q) (hc : q < 1) :
+    HasSum (fun i => weight n p q i * (a+b*i)) (affine p q n a b) := by
+  have h := all_terms p q a b hq hc
+  by_cases hz : n = 0
+  · simpa [weight, affine, hz] using h
+  have tail : HasSum (fun i : ℕ => if i < n then 0 else p*q^i * (a+b*i))
+      (p*q^n / (1-q) * (a + b*n + b * (q / (1-q)))) := by
+    rw [← hasSum_nat_add_iff' n, Finset.sum_eq_zero (by
+      intro i hi
+      simp [Finset.mem_range.mp hi]), sub_zero]
+    refine (all_terms (p*q^n) q (a+b*n) b hq hc).congr_fun ?_
+    intro i
+    rw [if_neg (Nat.not_lt.mpr (Nat.le_add_left n i)), pow_add, Nat.cast_add]
+    ring
+  unfold affine
+  rw [if_neg hz]
+  refine (h.sub tail).congr_fun ?_
+  intro i
+  by_cases hi : i < n <;> simp [weight,hz,hi]
+
+/-- Reindex without any summability assumption on the arbitrary test.
+All discarded terms are explicit zeros in the original presentation. -/
+theorem pairing (p q : ℝ) (lo n : ℕ) (x : ℕ → α)
+    (f : α → Option ℝ) (g : ℕ → ℝ) (hg : ∀ i, f (x (lo+i)) = some (g i)) :
+    probe (selected p q lo n x) f = Summation.value norm
+      (some fun i => some (weight n (p*q^lo) q i * g i)) := by
+  rw [selected, probe_nat_sum]
+  let e : ℕ ↪ ℕ := ⟨fun i => lo+i, fun _ _ h => Nat.add_left_cancel h⟩
+  rw [SummationTails.reindex norm (norm_zero) e _ (by
+    intro i hi
+    have hl : ¬lo ≤ i := fun h => hi ⟨i-lo, Nat.add_sub_of_le h⟩
+    simp [hl, scaleValue, probe, integrate, Value.mul])]
+  congr 2
+  funext i
+  simp only [e, Function.Embedding.coeFn_mk, Nat.le_add_right, true_and,
+    Nat.add_lt_add_iff_left, probe_scale]
+  by_cases hi : n = 0 ∨ i < n
+  · rw [if_pos hi]
+    change Value.mul _ (f (x (lo+i))) = _
+    rw [hg, weight, if_pos hi, pow_add, ← mul_assoc]
+    rfl
+  · rw [if_neg hi, weight, if_neg hi]
+    simp [probe, integrate, Value.mul]
+
+theorem integral (p q : ℝ) (lo n : ℕ) (x : ℕ → α)
+    (f : α → Option ℝ) (a b : ℝ) (hq : 0 ≤ q) (hc : q < 1)
+    (hf : ∀ i, f (x (lo+i)) = some (a+b*i)) :
+    probe (selected p q lo n x) f = some (affine (p*q^lo) q n a b) := by
+  rw [pairing p q lo n x f _ hf]
+  have h := moments (p*q^lo) q n a b hq hc
+  exact Summation.of_hasSum _ _ _ _ (fun i => rfl) h.summable.norm h
+
+theorem compute {d : Option (D α)} {f : α → Option ℝ} {z : ℝ}
+    (p q : ℝ) (lo n : ℕ) (x : ℕ → α) (a b : ℝ)
+    (hq : 0 ≤ q) (hc : q < 1) (hv : affine (p*q^lo) q n a b = z)
+    (hf : ∀ i, f (x (lo+i)) = some (a+b*i))
+    (src : d = selected p q lo n x) : probe d f = some z := by
+  subst d
+  rw [← hv]
+  exact integral p q lo n x f a b hq hc hf
+
+theorem constant {d : Option (D α)} {f : α → Option ℝ} {z : ℝ}
+    (p q : ℝ) (lo n : ℕ) (x : α) (hq : 0 ≤ q) (hc : q < 1)
+    (hv : Value.mul (some (affine (p*q^lo) q n 1 0)) (f x) = some z)
+    (src : d = selected p q lo n (fun _ => x)) : probe d f = some z := by
+  cases he : f x with
+  | none => simp [he, Value.mul] at hv
+  | some y =>
+    refine compute p q lo n (fun _ => x) y 0 hq hc ?_ (by simp [he]) src
+    rw [he] at hv
+    change some (affine (p*q^lo) q n 1 0 * y) = some z at hv
+    rw [← Option.some.inj hv]
+    unfold affine
+    split_ifs <;> ring
+
+/-- The part of the mass behind an upper bound. -/
+def tail (q : ℝ) (n : ℕ) : ℝ := if n = 0 then 0 else q^n
 
 def Observed {α : Type} (e : ℝ) (a : Option (D (D α))) (out : Option (D α)) :=
   (Normalized a (withFailure out e) ∨ TotalEq a zeroValue ∧ out = zeroValue ∧ e = 1) ∧
@@ -166,6 +273,34 @@ theorem bindSum {β : Type} (k : ℕ → Option (D α)) (g : α → Option (D β
     sumNatValue (some (fun i => bindValue (k i) (some g))) :=
   bind_sumNatValue k (some g) (fun _ => some g) (fun _ => rfl)
 
+theorem and_some (p q : Bool) : Value.and (some p) (some q) = some (p && q) := by cases p <;> rfl
+theorem or_some (p q : Bool) : Value.or (some p) (some q) = some (p || q) := by cases p <;> rfl
+open QSym.Readable in
+theorem evalIntAdd {Γ} (ξ : Env) (ρ : Binding.Env Γ)
+    (x y : Binding.Expr Γ (.scalar .integer)) :
+    (x + y).eval ξ ρ = Functions.addZ.apply (x.eval ξ ρ) (y.eval ξ ρ) := rfl
+
+open QSym.Readable in
+theorem evalIntMul {Γ} (ξ : Env) (ρ : Binding.Env Γ)
+    (x y : Binding.Expr Γ (.scalar .integer)) :
+    (x * y).eval ξ ρ = Functions.mulZ.apply (x.eval ξ ρ) (y.eval ξ ρ) := rfl
+
+macro "qsym_geo_syntax" : tactic =>
+  `(tactic| (
+    simp only [Binding.Expr.evalDirect_eq, Readable.sumNatD,
+      Readable.lam, Readable.useVar, Readable.δ, Readable.scaleD, Readable.scaleRatD,
+      Readable.unary, Readable.binary, Readable.scalar, Readable.natR, Readable.intR,
+      Readable.fracR, Readable.ratR, Readable.real, Readable.nat, Readable.int, Readable.bool,
+      Readable.castNZ, Readable.negated, Readable.both, Readable.either, Readable.choose,
+      Readable.zeroD, evalProbeMul, evalIntAdd, evalIntMul, factorial_nat_add, factorial_nat_mul,
+      Binding.Expr.eval, Binding.Env.cons, Expr.eval, Functions.castQR, Functions.castNZ,
+      Functions.castZQ, Functions.addN, Functions.mulN, Functions.addZ, Functions.mulZ,
+      Functions.powRN, Functions.nonzeroZ, Functions.nonzeroN, Functions.ltN, Functions.leN,
+      Functions.ltZ, Functions.leZ, Function2.apply, Function1.apply, if_true,
+      Option.some_bind, Option.bind_some, Rat.cast_div, Rat.cast_ofNat, Rat.cast_one,
+      Value.mul, Option.map, Bind.bind, Pure.pure]
+  ))
+
 macro "qsym_geo_rows " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| (
   unfold selected
   try rw [bindSum]
@@ -200,9 +335,9 @@ macro "qsym_geo_rows " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| (
 macro "qsym_geo_point " p:term:arg lo:term:arg n:term:arg : tactic => `(tactic| (
   try simp only [Readable.bindD, Readable.massD]
   try simp only [Readable.vector, Readable.consV, Readable.nilV]
-  qsym_grid_syntax
+  qsym_geo_syntax
   try qsym_uniform_eval
-  simp only [Value.lt, Value.le, GeometricGrid.and_some, GeometricGrid.or_some,
+  simp only [Value.lt, Value.le, and_some, or_some,
     Rat.cast_zero, Rat.cast_one, Rat.cast_neg, Rat.cast_ofNat, neg_mul, one_mul,
     Option.some_bind, Bind.bind, Pure.pure, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq,
     Binding.conditionalValue, ← sub_eq_add_neg]
