@@ -15,6 +15,19 @@ theorem reduce_checked (σ : ℕ → ℂ) {p e t r : Polynomial}
   have hv := h.equation σ
   simpa only [add_value, mul_value, he, zero_mul, add_zero] using hv
 
+/-- Powers of a number and of its inverse with one exponent have the product one. -/
+theorem dual_powers (σ : ℕ → ℂ) {σ₁ σ₂ : ℕ → ℂ} (i j n : ℕ) {a b : Coefficient} {e : Polynomial}
+    (hi : σ i = (value σ₁ [([], a)] / value σ₁ [([], (1, 0))])^n) (hj : σ j = (value σ₂ [([], b)] / value σ₂ [([], (1, 0))])^n)
+    (hab : ArithmeticEquality (mul [([], a)] [([], b)]) [([], (1, 0))])
+    (he : ArithmeticEquality (add (mul [([(i, 1)], (1, 0))] [([(j, 1)], (1, 0))]) [([], (-1, 0))]) e) : value σ e = 0 := by
+  have one (τ : ℕ → ℂ) : value τ [([], (1, 0))] = 1 := by simp [value, monomialValue, Numeric.complex]
+  have number (τ : ℕ → ℂ) (c : Coefficient) : value τ [([], c)] = Numeric.complex c := by simp [value, monomialValue]
+  have atom (k : ℕ) : value σ [([(k, 1)], (1, 0))] = σ k := by simp [value, monomialValue, Numeric.complex]
+  have product := hab.equation σ
+  rw [mul_value, one, number, number] at product
+  rw [← he.equation σ, add_value, mul_value, atom, atom, hi, hj, one, one, number, number, div_one, div_one, ← mul_pow, product, one_pow]
+  simp [value, monomialValue, Numeric.complex]
+
 theorem equal_reduced (σ : ℕ → ℂ) {p q d : Polynomial}
     (hd : value σ d = 0) (h : ArithmeticEquality (add p (multiplyTerm [] (-1, 0) q)) d) : value σ p = value σ q := by
   have he := (h.equation σ).trans hd

@@ -58,6 +58,9 @@ private class Branch {
  Naturals naturals;
  GuardProofs guards;
  Fraction[uint] parsed;
+ // Polynomials that vanish as two of the power atoms have the product one.
+ private static struct Dual { Polynomial value; string proof; }
+ Dual[] duals;
  string[uint] conditions;
  this(AlgebraExporter out_,Naturals naturalValues,Term source,uint branch,GuardProofs knownGuards=null){
   guards=knownGuards;
@@ -143,6 +146,15 @@ private class Branch {
    previous=name;
   }
   valuation="("~previous~" ρ)";
+  bool number(Fraction f){return !f.denominator.length&&f.numerator.length==1&&!f.numerator.keys[0].length;}
+  foreach(j,y;checker.atoms)foreach(x;checker.atoms[0..j]){
+   if(x.exponent!=y.exponent||!number(x.base)||!number(y.base)||!checker.same(checker.ring.mul(x.base.numerator,y.base.numerator),one()))continue;
+   Polynomial atom(uint id){Polynomial p;checker.ring.put(p,[id,1].idup,Number(1));return p;}
+   auto less=checker.ring.constant(Number(-1)),both=checker.ring.mul(atom(x.id),atom(y.id)),e=checker.ring.add(both,less);
+   auto hab=calculate("AlgebraCertificate.mul "~poly(x.base.numerator)~" "~poly(y.base.numerator),one());
+   auto he=calculate("AlgebraCertificate.add (AlgebraCertificate.mul "~poly(atom(x.id))~" "~poly(atom(y.id))~") "~poly(less),e);
+   duals~=Dual(e,save(val(e)~" = 0","(dual_powers "~valuation~" "~to!string(x.id)~" "~to!string(y.id)~" (ρ.natural "~to!string(a.view(x.exponent).value)~") rfl rfl "~hab~" "~he~")"));
+  }
  }
  string condition(size_t i){
   if(auto old=cast(uint)i in conditions)return *old;
@@ -156,8 +168,9 @@ private class Branch {
   auto p=source.dup;string proof="rfl";bool changed=true;
   while(changed){
    changed=false;
-   foreach(i,e;checker.predicates){
-    if(bits&(1u<<i)||!e.length)continue;
+   foreach(i;0..checker.predicates.length+duals.length){
+    bool predicate=i<checker.predicates.length;auto e=predicate?checker.predicates[i]:duals[i-checker.predicates.length].value;
+    if(predicate&&bits&(1u<<i)||!e.length)continue;
     auto lead=checker.lead(e);if(!lead.length)continue;
     Powers hit,quotient;bool found;
     foreach(k,c;p)if(checker.divides(lead,k,quotient)){hit=k;found=true;break;}
@@ -165,7 +178,7 @@ private class Branch {
     Polynomial term;checker.ring.put(term,quotient,checker.ring.budget.calc!"/"(-p[hit],e[lead]));
     auto next=checker.ring.add(p,checker.ring.mul(e,term));
     auto calculation=calculate("AlgebraCertificate.add "~poly(p)~" (AlgebraCertificate.mul "~poly(e)~" "~poly(term)~")",next);
-    auto step="(reduce_checked "~valuation~" (p := "~poly(p)~") (e := "~poly(e)~") (t := "~poly(term)~") "~condition(i)~" "~calculation~")";
+    auto step="(reduce_checked "~valuation~" (p := "~poly(p)~") (e := "~poly(e)~") (t := "~poly(term)~") "~(predicate?condition(cast(uint)i):duals[i-checker.predicates.length].proof)~" "~calculation~")";
     proof=save(val(source)~" = "~val(next),"(Eq.trans "~proof~" "~step~")");p=next;changed=true;break;
    }
   }
