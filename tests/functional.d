@@ -658,6 +658,15 @@ private Case[] cases(){
 		Case("SumBoundBelow","λ(m:ℕ).λ(x:ℕ).∑(k:ℕ).[m≤x+k]*(1/2:ℝ)^(k+1)","λ(m:ℕ). λ(x:ℕ). [m≤x]+[x<m]·(1/2)^(m sub x)"),
 		Case("SumBoundAbove","λ(m:ℕ).λ(x:ℕ).∑(k:ℕ).[m<k+x]*(1/2:ℝ)^(k+1)","λ(m:ℕ). λ(x:ℕ). [m<x]+[x≤m]·(1/2·(1/2)^(m sub x))"),
 		Case("SumPowerBehind","λ(h:ℕ→ℕ).λ(q:ℝ).∑(k:ℕ).[-1<q∧q<1]*q^(h(0)+k)","λ(h:ℕ→ℕ). λ(q:ℝ). [-1<q]·([q<1]·((-q+1)⁻¹·q^h(0)))"),
+		// A term beside a finite sum that is the next at one end of it.
+		Case("SumExtendedFirst","λ(x:ℕ→ℝ).λ(n:ℕ).x(0)+(∑(i:ℕ).[i<n]*x(i+1))","λ(x:ℕ→ℝ). λ(n:ℕ). ∑(i:ℕ). [i<n+1]·(x(i))"),
+		Case("SumExtendedLast","λ(x:ℕ→ℝ).λ(n:ℕ).2*x(n)+(∑(i:ℕ).[i<n]*(2*x(i)))","λ(x:ℕ→ℝ). λ(n:ℕ). ∑(i:ℕ). [i<n+1]·(2·x(i))"),
+		Case("SumExtendedBeside","λ(x:ℕ→ℝ).λ(n:ℕ).x(n)+(∑(i:ℕ).[i<n]*x(i))+1","λ(x:ℕ→ℝ). λ(n:ℕ). (∑(i:ℕ). [i<n+1]·(x(i)))+1"),
+		Case("SumExtendedComplex","λ(x:ℕ→ℂ).λ(n:ℕ).2*x(0)+(∑(i:ℕ).[i<n]*(2*x(i+1)))","λ(x:ℕ→ℂ). λ(n:ℕ). ∑(i:ℕ). [i<n+1]·(2·x(i))"),
+		Case("SumExtendedTwoReads","λ(x:ℕ→ℝ).λ(n:ℕ).(∑(i:ℕ).[i<n]*(x(i)*x(i+1)))+x(n)*x(n+1)","λ(x:ℕ→ℝ). λ(n:ℕ). ∑(i:ℕ). [i<n+1]·(x(i)·x(i+1))"),
+		Case("SumExtendedUnder","λ(x:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else x(1)+(∑(i:ℕ).[i<n sub 1]*x(i+2))","λ(x:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(i:ℕ). [i<n]·(x(i+1)))"),
+		Case("SumNotExtended","λ(x:ℕ→ℝ).λ(n:ℕ).(∑(i:ℕ).[i<n]*(x(i)*(n-i)))+x(n)","λ(x:ℕ→ℝ). λ(n:ℕ). x(n)+(∑(i:ℕ). [i<n]·(x(i)·(n-i)))"),
+		Case("SumNotExtendedOther","λ(x:ℕ→ℝ).λ(n:ℕ).x(1)+(∑(i:ℕ).[i<n]*x(i+1))","λ(x:ℕ→ℝ). λ(n:ℕ). x(1)+(∑(i:ℕ). [i<n]·(x(i+1)))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

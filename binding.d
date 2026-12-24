@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,indexInFront,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -8500,6 +8500,41 @@ final class Bindings{
 			return sequence(shifted?dropIndex(at(power)):r,primitive(arena.mask(arena.boolean(true),z),[nonzero,product]));
 		}
 		return BoundTerm.init;
+	}
+	// The term that reads at i+1 what a term, under the index i of a sum over
+	// the naturals, reads at i: i+c is read as i+(c-1), and i among integers as
+	// i-1. None where the term reads i otherwise.
+	private uint readBefore(uint id){
+		auto q=nodes[id]; if(!depends(at(id),0)) return id;
+		if(q.op!=BoundOp.primitive) return q.op==BoundOp.apply?readParts(id):uint.max;
+		auto ctx=context(at(id)),op=arena.view(arena.at(q.data)); bool index(uint x){ return nodes[x].op==BoundOp.variable&&nodes[x].data==0; }
+		if(op.op==Op.builtin&&op.value==Builtin.castNZ&&index(q.a)){
+			auto z=arena.number(Number(0),Sort.integer);
+			return primitive(arena.call(Builtin.addZ,[z,z]),[at(id),scalar(ctx,arena.number(Number(-1),Sort.integer))]).id;
+		}
+		if(op.op==Op.builtin&&op.value==Builtin.addN) foreach(second;[false,true]){
+			auto c=second?q.a:q.b,i=second?q.b:q.a; ulong k;
+			if(!index(i)||!naturalLiteral(c,k)||!k) continue;
+			if(k==1) return i; auto less=scalar(ctx,arena.natural_(k-1));
+			return rebuild(at(id),ctx,second?[less,at(i)]:[at(i),less]).id;
+		}
+		return readParts(id);
+	}
+	private uint readParts(uint id){
+		auto q=nodes[id]; BoundTerm[] children;
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto r=readBefore(c); if(r==uint.max) return uint.max; children~=at(r); }
+		return rebuild(at(id),context(at(id)),children).id;
+	}
+	// Whether a term adds two of one sort.
+	private bool added(uint id){
+		if(primitiveOp(id,Op.add)) return true; if(!primitiveOp(id,Op.builtin)) return false;
+		auto f=arena.view(arena.at(nodes[id].data)).value; return f==Builtin.addN||f==Builtin.addZ||f==Builtin.addQ;
+	}
+	// Whether two terms are one, or two scalars that are the same real number.
+	private bool sameNumber(uint x,uint y){
+		if(x==y) return true; Number a,b;
+		return x!=uint.max&&y!=uint.max&&nodes[x].op==BoundOp.scalar&&nodes[y].op==BoundOp.scalar&&nodes[x].type==nodes[y].type&&types[nodes[x].type]==scalarType(Sort.real_)&&
+			literalNumber(arena.at(nodes[x].data),a)&&literalNumber(arena.at(nodes[y].data),b)&&a==b;
 	}
 	private BoundTerm dropIndex(BoundTerm t){
 		auto inner=context(t),parent=Scope(this,contexts[inner.index].parent);
@@ -41268,6 +41303,29 @@ final class Bindings{
 				bool right=!guarded(current.a); auto g=nodes[right?current.b:current.a];
 				auto next=guard(at(g.a),distribution(ctx,current.op,right?[at(current.a),at(g.b)]:[at(g.b),at(current.b)])); step=emit(BindingRule.distributionGuard,t.id,next.id,uint.max,uint.max,right?1:0); return next;
 			}
+			// A term beside a finite sum that continues it at one end is one more
+			// term of it, as x(0) beside the sum of x(i+1) over i<n, and x(n)
+			// beside that of x(i).
+			if(added(t.id)&&!massRows) foreach(first;[false,true]){
+				auto other=first?current.b:current.a,s=nodes[first?current.a:current.b]; if(s.op!=BoundOp.finiteSum||nodes[s.a].op!=BoundOp.lambda) continue;
+				auto terms=at(s.a),bound=at(s.b),inside=context(at(nodes[s.a].a)),one=arena.natural_(1),plus=arena.call(Builtin.addN,[one,one]);
+				auto rule=first?BindingRule.sumExtendedFirst:BindingRule.sumExtended; BoundTerm extended(BoundTerm f){ return finiteSum(f,primitive(plus,[bound,scalar(ctx,one)])); }
+				// The value of a term at an end, without the test that this is there.
+				uint value(uint x){ BoundTerm inner; return x!=uint.max&&nodes[x].op==BoundOp.guard&&strictGuardAt(x,inner,true)?inner.id:x; }
+				bool ends(BoundTerm x,out uint proof){
+					if(!sameNumber(value(tryForward(x)),other)) return false; auto r=visit(x,1); auto y=value(r.output); proof=r.proof;
+					if(y!=r.output) proof=emit(BindingRule.trans,x.id,y,proof,emit(BindingRule.guardStrict,r.output,y,uint.max,uint.max,1)); return sameNumber(y,other);
+				}
+				auto last=apply(terms,bound); uint at_;
+				if(ends(last,at_)){ auto next=extended(terms); step=emit(rule,t.id,next.id,at_); return next; }
+				auto before=readBefore(nodes[s.a].a); if(before==uint.max) continue;
+				auto form=tryForward(inheritHint(terms,lambda(at(before)))); if(form==uint.max||nodes[form].op!=BoundOp.lambda) continue;
+				auto zeroth=apply(at(form),scalar(ctx,arena.natural_(0))); if(!sameNumber(value(tryForward(zeroth)),other)) continue;
+				uint[] shift; foreach(i;0..contexts[ctx.index].length) shift~=cast(uint)(i+1);
+				auto shifted=inheritHint(terms,lambda(apply(rename(at(form),inside,shift),primitive(plus,[variable(inside,0),scalar(inside,one)])))); if(tryForward(shifted)!=terms.id) continue;
+				if(!ends(zeroth,at_)) continue; auto again=visit(shifted,1); if(again.output!=terms.id) continue;
+				auto next=extended(at(form)); step=emit(rule,t.id,next.id,at_,again.proof); return next;
+			}
 			// Whether a literal is in the domain of a function is there.
 			if(current.op==BoundOp.holds&&nodes[current.a].op==BoundOp.member){
 				auto m=nodes[current.a]; Number x;
@@ -49936,6 +49994,22 @@ final class Bindings{
 					string shape; string value(uint id) @safe{ return "("~name(id)~".eval ξ ρ)"; }
 					enforce(besideIndex(p.from,&value,shape)!=uint.max,"an exponent with the index in it");
 					proof=".ofEq (fun ξ ρ => SummationOffset.Index.first "~shape~" ("~name(nodes[p.to].a)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.sumExtended,BindingRule.sumExtendedFirst:{
+					bool first=p.rule==BindingRule.sumExtendedFirst; auto sum=nodes[first?n.a:n.b];
+					string term(uint id){ return "(fun (i : ℕ) => "~name(nodes[id].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ))"; }
+					string sound(uint q){ return "(Binding.Reduction.sound "~proofName(q)~" ξ ρ)"; }
+					auto b="(b := "~term(sum.a)~")",bound="("~name(sum.b)~".eval ξ ρ)";
+					// The value at that end, a number that may be written otherwise.
+					auto last=sound(p.left),x=result.proofs[p.left].to,y=first?n.b:n.a; Number v;
+					if(x!=y){
+						enforce(sameNumber(x,y)&&literalNumber(arena.at(nodes[x].data),v),"a term at the end of a sum"); auto q=SourceCertificates.q(v.re);
+						last="("~last~".trans ((Numeric.calculate_sound ξ n"~to!string(nodes[x].data)~" "~q~" rfl).trans (Numeric.calculate_sound ξ n"~to!string(nodes[y].data)~" "~q~" rfl).symm))";
+					}
+					auto sort=elementSort(types[n.type]),ha=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl";
+					auto law=p.right==uint.max?"SummationExtend.sum_end "~ha~" "~b~" (n := "~bound~") "~last:
+						"SummationExtend.sum_front "~ha~" "~b~" (b' := "~term(nodes[p.to].a)~") "~last~" (fun i => congrFun (Option.some.inj "~sound(p.right)~") i) "~bound;
+					proof=".ofEq (fun ξ ρ => "~(first?"(SummationExtend.flipped "~ha~" _ _).trans ("~law~")":law)~")"; break;
 				}
 				case BindingRule.sumOffsetBound:{
 					auto body=nodes[n.a],test=nodes[body.a]; auto env="(Binding.Env.cons (a := .scalar .natural) (some x) ρ)"; string shape; string value(uint id) @safe{ return "("~name(id)~".eval ξ "~env~")"; }
