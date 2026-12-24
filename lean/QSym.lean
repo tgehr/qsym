@@ -266,6 +266,7 @@ import QSym.PowerOrder
 import QSym.SummationComplement
 import QSym.SummationPoint
 import QSym.SummationFactorial
+import QSym.SummationBinomial
 import QSym.SummationRangeWeight
 import QSym.SummationShiftedTail
 import QSym.SummationNaturalParameterTail

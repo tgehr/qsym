@@ -600,9 +600,9 @@ private Case[] cases(){
 		Case("SmallerSumTest","λ(x:ℝ).[(x+1)*exp(x)+exp(x)≤2]","λ(x:ℝ). [(x+2)·exp(x)≤2]"),
 		Case("SmallerSumKept","λ(x:ℝ).λ(y:ℝ).x*y+y","λ(x:ℝ). λ(y:ℝ). x·y+y"),
 		// Sums whose terms read the index and what it leaves of the bound.
-		Case("BinomialWeights","λ(n:ℕ).λ(p:ℝ).∑(k:ℕ).if k≤n then choose(n,k)*p^k*(1-p)^(n sub k) else 0","λ(n:ℕ). λ(p:ℝ). ∑(k:ℕ). [k<n+1]·(choose(n,k)·p^k·(-p+1)^(n sub k))"),
-		Case("BinomialMean","λ(n:ℕ).λ(p:ℝ).∑(k:ℕ).if k≤n then (k:ℝ)*choose(n,k)*p^k*(1-p)^(n sub k) else 0","λ(n:ℕ). λ(p:ℝ). ∑(k:ℕ). [k<n+1]·(k·choose(n,k)·p^k·(-p+1)^(n sub k))"),
-		Case("BinomialTwoVariables","λ(n:ℕ).λ(x:ℝ).λ(y:ℝ).∑(k:ℕ).if k≤n then choose(n,k)*x^k*y^(n sub k) else 0","λ(n:ℕ). λ(x:ℝ). λ(y:ℝ). ∑(k:ℕ). [k<n+1]·(choose(n,k)·x^k·y^(n sub k))"),
+		Case("BinomialWeights","λ(n:ℕ).λ(p:ℝ).∑(k:ℕ).if k≤n then choose(n,k)*p^k*(1-p)^(n sub k) else 0","λ(n:ℕ). λ(p:ℝ). (1:ℝ)"),
+		Case("BinomialMean","λ(n:ℕ).λ(p:ℝ).∑(k:ℕ).if k≤n then (k:ℝ)*choose(n,k)*p^k*(1-p)^(n sub k) else 0","λ(n:ℕ). λ(p:ℝ). p·n"),
+		Case("BinomialTwoVariables","λ(n:ℕ).λ(x:ℝ).λ(y:ℝ).∑(k:ℕ).if k≤n then choose(n,k)*x^k*y^(n sub k) else 0","λ(n:ℕ). λ(x:ℝ). λ(y:ℝ). (x+y)^n"),
 		Case("QuotientsBackwards","λ(n:ℕ).λ(x:ℝ).∑(k:ℕ).if k<n then x^k*tgamma(n sub k)⁻¹ else 0","λ(n:ℕ). λ(x:ℝ). ∑(k:ℕ). [k<n]·(tgamma(n sub k)⁻¹·x^k)"),
 		// Quotients under a mask by orders, whose sums over one another cancel nothing.
 		Case("MaskedQuotients","λ(n:ℕ).λ(q:ℝ).[-1<q∧q<1]·((1-q)⁻¹·q^(n+1)+(q^n-1)·(q-1)⁻¹)","λ(n:ℕ). λ(q:ℝ). [-1<q∧q<1]·((-q+1)⁻¹·q^(n+1)+(q^n-1)·(q-1)⁻¹)"),
@@ -627,6 +627,10 @@ private Case[] cases(){
 		Case("SeriesOfSquaresOverFactorials","λ(x:ℝ).∑(k:ℕ).(k:ℝ)^2*x^k*tgamma(k+1)⁻¹","λ(x:ℝ). x·(x+1)·exp(x)"),
 		Case("SeriesWithParameter","λ(x:ℝ).∑(k:ℕ).(tgamma(k+1)⁻¹*(x+k)^2)","λ(x:ℝ). x^2·e+2·x·e+2·e"),
 		Case("SeriesOfTwoPowers","λ(x:ℝ).∑(k:ℕ).(2:ℝ)^k*x^k*tgamma(k+1)⁻¹","λ(x:ℝ). exp(2·x)"),
+		// Sums with binomial weights.
+		Case("BinomialRow","λ(n:ℕ).∑(k:ℕ).if k≤n then (choose(n,k):ℝ) else 0","λ(n:ℕ). (2^n:ℝ)"),
+		Case("BinomialRowWhole","λ(n:ℕ).∑(k:ℕ).(choose(n,k):ℝ)","λ(n:ℕ). (2^n:ℝ)"),
+		Case("BinomialShifted","λ(n:ℕ).λ(a:ℝ).∑(k:ℕ).if k≤n then (a+k)*choose(n,k) else 0","λ(n:ℕ). λ(a:ℝ). a·2^n+[n≠0]·(n·2^(n sub 1))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -704,6 +708,7 @@ private string[] run(string directory=""){
 		if(c.name=="LogQuotient"||c.name=="LogQuotientPower") enforce(code.indexOf("natural_log_quotient")>=0,c.name);
 		if(c.name=="SharedAcrossChoice"||c.name=="SharedFactorAcrossChoice") enforce(code.indexOf("Binding.ChoiceShared.")>=0,c.name);
 		if(c.name.indexOf("SeriesOf")==0||c.name=="SeriesWithParameter") enforce(code.indexOf("GeometricMoments.Newton.factorial_reads")>=0,c.name);
+		if(c.name.indexOf("Binomial")==0) enforce(code.indexOf("GeometricMoments.Newton.binomial_")>=0,c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;

@@ -7075,6 +7075,10 @@ private Case[] cases(){
 	Case("PoissonGenerating","λ(l:ℝ).λ(t:ℝ).massD(weightD(λ(x:ℕ).t^x,sumD(λ(k:ℕ).scaleD(exp(-l)*l^k/tgamma(k+1),δ(k)))))","ℝ→ℝ→ℝ","λ(l:ℝ). λ(t:ℝ). exp(l·t-l)"),
 	Case("PoissonStepsMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).sumD(λ(k:ℕ).scaleD(exp(-1)/tgamma(k+1),δ(x+k)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
 	Case("PoissonStepsSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).sumD(λ(k:ℕ).scaleD(exp(-1)/tgamma(k+1),δ(x+k)))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(n+1):ℝ)"),
+	Case("ThinnedMass","λ(z:ℕ).massD(sumD(λ(r:ℕ).if r≤z then scaleD(choose(z,r)*(1/2)^z,δ(2*r)) else zeroD(ℕ)))","ℕ→ℝ","λ(z:ℕ). (1:ℝ)"),
+	Case("ThinnedGenerating","λ(z:ℕ).λ(p:ℝ).λ(t:ℝ).massD(weightD(λ(x:ℕ).t^x,sumD(λ(r:ℕ).if r≤z then scaleD(choose(z,r)*p^r*(1-p)^(z sub r),δ(r)) else zeroD(ℕ))))","ℕ→ℝ→ℝ→ℝ","λ(z:ℕ). λ(p:ℝ). λ(t:ℝ). (p·t-p+1)^z"),
+	Case("BinaryBranchingMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(z:ℕ).sumD(λ(r:ℕ).if r≤z then scaleD(choose(z,r)*(1/2)^z,δ(2*r)) else zeroD(ℕ))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
+	Case("BinaryBranchingMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(z:ℕ).sumD(λ(r:ℕ).if r≤z then scaleD(choose(z,r)*(1/2)^z,δ(2*r)) else zeroD(ℕ))))(n)))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -9352,6 +9356,7 @@ private void run(string directory){
 		if(c.name.indexOf("Handed")==0) enforce(certificate.indexOf(c.name=="HandedChoice"||c.name=="HandedTwice"?"Recursion.fixed_exit ":"Distribution.Atomic.functionValue_exit_")>=0,c.name~" missing end of the calls");
 		if(c.name.indexOf("Stepped")==0) enforce(certificate.indexOf("Recursion.fixed_orbit ")>=0,c.name~" missing number of the calls");
 		if(c.name.indexOf("Poisson")==0) enforce(certificate.indexOf("GeometricMoments.Newton.factorial_reads")>=0,c.name~" missing series over factorials");
+		if(c.name.indexOf("Thinned")==0||c.name.indexOf("BinaryBranching")==0) enforce(certificate.indexOf("GeometricMoments.Newton.binomial_reads")>=0,c.name~" missing sum with binomial weights");
 		if(c.name.indexOf("RepeatedIverson")==0){
 			bool repeated=c.name!="RepeatedIversonDistinct"&&c.name!="RepeatedIversonMissing"&&c.name!="RepeatedIversonHidden";
 			enforce((certificate.indexOf("Value.UnderMask.sound ")>=0)==repeated,c.name);
