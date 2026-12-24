@@ -6156,8 +6156,8 @@ final class Bindings{
 	}
 	// The largest c past which the tests of the argument against literals in
 	// a body, at the index 0, are decided: `n≤c`, `n<c+1`, `c<n`, `c+1≤n`,
-	// `n=c` and `n=0`, as the parser writes them, also of `n sub k`; 0 where
-	// there is none. Terms under binders are not read.
+	// `n=c` and `n=0`, as the parser writes them and as they normalize, also of
+	// `n sub k`; 0 where there is none. Terms under binders are not read.
 	private ulong testThreshold(uint id){
 		ulong literal(uint x){
 			if(nodes[x].op!=BoundOp.scalar) return ulong.max;
@@ -6180,6 +6180,7 @@ final class Bindings{
 		ulong negated(uint x){
 			if(nodes[x].op!=BoundOp.scalar) return ulong.max;
 			auto t=arena.at(nodes[x].data),v=arena.view(t);
+			if(arena.isNumber(t)){ auto r=-arena.number(t).re; return !r.small||r.integer<0||r.integer>1024?ulong.max:cast(ulong)r.integer; }
 			if(v.op!=Op.builtin||v.value!=Builtin.mulZ) return ulong.max;
 			auto u=arena.viewChild(t,0),w=arena.viewChild(t,1);
 			if(!arena.isNumber(u)||!arena.isNumber(w)||arena.number(u).re!=Rational(-1)) return ulong.max;
@@ -6199,7 +6200,7 @@ final class Bindings{
 				k=offset(q.b); c=literal(q.a);
 				if(k!=ulong.max&&c!=ulong.max) note(strict?c+k:(c?c-1+k:ulong.max));
 			}
-			if(builtin(x,Builtin.nonzeroZ)){
+			if(builtin(x,Builtin.nonzeroN)||builtin(x,Builtin.nonzeroZ)){
 				auto k=offset(q.a); if(k!=ulong.max) note(k);
 				if(builtin(q.a,Builtin.addZ)){
 					auto j=offset(nodes[q.a].a),d=negated(nodes[q.a].b);
@@ -36388,7 +36389,9 @@ final class Bindings{
 					auto known=thresholdPrefixes.get(fn.id,uint.max-1);
 					if(known==uint.max-1){
 						known=uint.max;
-						foreach(upto;[false,true]){
+						// Closed forms first, and then finite products.
+						foreach(way;0..4){
+							bool upto=(way&1)!=0,products=way>=2;
 							auto plan=prefixRecursion(fn,upto);
 							if(!plan.length) break;
 							// A sum that weighs the calls: the rows at the plain sum, weighed,
@@ -36400,7 +36403,7 @@ final class Bindings{
 								if(normal!=plan[$-1].id) plan=prefixRecursion(fn,upto,at(normal));
 							}
 							auto trial=tryForward(plan[2]);
-							if(trial!=uint.max&&!containsFixed(trial)){
+							if(trial!=uint.max&&(products?!containsOpen(trial):!containsFixed(trial))){
 								uint[] reading; foreach(x;plan) reading~=x.id;
 								if(weighed){
 									Result rows; { ++openGuards; scope(exit) --openGuards; rows=visit(plan[$-2],depth+1); }
