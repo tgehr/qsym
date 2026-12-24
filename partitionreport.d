@@ -1,13 +1,12 @@
 module qsym.partitionreport;
 
-import qsym.binding : BoundOp, BoundTerm;
+import qsym.binding : Bindings, BoundOp, BoundTerm;
 import qsym.collected : Collected, Points, outcomeType;
 import qsym.functional : FunctionResult;
-import qsym.ir : Arena, Builtin, Op, Rational;
+import qsym.ir : Arena, Builtin, Op, Rational, Sort;
 import qsym.orbit : Reader;
-import qsym.report : Report;
-import qsym.productmean : ProductMoments;
-import qsym.types : TypeId, TypeKind;
+import qsym.report : ObservedTerms, Report;
+import qsym.types : TypeKind;
 import qsym.uniformreport : Interval, interval;
 
 @safe:
@@ -20,9 +19,10 @@ private string arg(Rational q) { return " (" ~ q.toString ~ ")"; }
 package struct Partition {
     Reader reader;
     Interval box;
-    bool bits, integer, product;
+    bool discrete; // the coordinates of points are truth values and integers
+    bool marks;    // points stand under a second Dirac measure
     BoundTerm sample;
-    string proof;
+    bool failed;   // a mark without a point
     bool squared, weighted;
     Rational rate, shift;
     Rational[] cuts;
@@ -100,10 +100,6 @@ package struct Partition {
         }
         auto t = c*x+d;
         value = code == Builtin.floorR ? floor(t) : -floor(-t);
-        if (!collect) {
-            auto step = code == Builtin.floorR ? "qsym_partition_floor" : "qsym_partition_ceil";
-            proof ~= "\n    " ~ step ~ " u" ~ arg(c) ~ arg(d) ~ arg(value);
-        }
         return true;
     }
 
@@ -231,16 +227,15 @@ package struct Partition {
             if (n.op != BoundOp.distributionDirac) return false;
         }
         if (n.op == BoundOp.distributionDirac) {
-            if (product) {
-                sample = point(n.a,x,collect);
-                return sample != BoundTerm.init;
+            if (marks) {
+                n = reader.node(n.a);
+                failed = n.op == BoundOp.distributionZero;
+                if (failed) return true;
+                if (n.op != BoundOp.distributionDirac) return false;
             }
-            if (integer) return rounded(n.a,x,offset,collect);
-            if (!bits) return realImage(n.a,x,offset,slope,collect);
-            bool y;
-            if (!guard(n.a,x,y,collect)) return false;
-            offset = Rational(y ? 1 : 0);
-            return true;
+            if (!discrete) return realImage(n.a,x,offset,slope,collect);
+            sample = point(n.a,x,collect);
+            return sample != BoundTerm.init;
         }
         if (n.op != BoundOp.conditional) return false;
         bool yes;
@@ -250,39 +245,96 @@ package struct Partition {
     }
 }
 
-// Accumulate points before conditioning, even when different rows
-// have coincident outputs or different retained fractions.
-private struct Branch {
-    Points* points;
-    Rational coefficient;
-    ProductMoments* moments;
-    Rational evidence, scalar;
-    string proof, literal;
-    uint cells;
+/// The numbers where a program divides the range of its draw, or nothing.
+private Rational[] divide(ref Partition partition, uint body) {
+    import std.algorithm : sort, uniq;
+    import std.array : array;
+    partition.cuts = [partition.box.lo,partition.box.hi];
+    Rational d,c;
+    bool reject;
+    if (!partition.read(body,partition.box.lo,d,c,reject,true)) return null;
+    auto ends = partition.cuts.sort().uniq.array;
+    return ends.length > 17 ? null : ends;
+}
+
+/// A uniform draw whose image has finitely many points. Tests of these points
+/// do not tell it from the program `law`, which adds them one after the other.
+package struct FiniteDraw {
+    BoundTerm law;
+    string proof; // the term of `NullRows.Pruning`
+}
+
+/// Spell out a finite choice of programs that draw real numbers.
+package bool spellChoices(ref FunctionResult result) {
+    auto b = result.bindings;
+    if (b is null || !b.integrateContinuous() || !b.integrateDiscrete()) return false;
+    auto root = b.node(result.reduction.output);
+    if (root.op != BoundOp.distributionRange) return false;
+    uint work = 4096;
+    bool sample(uint id) {
+        if (!work) return false;
+        --work;
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.distributionLebesgue) return true;
+        foreach (child; [n.a,n.b,n.c])
+            if (child != uint.max && sample(child)) return true;
+        return false;
+    }
+    return sample(root.b) && b.specializeChoices(result.reduction);
+}
+
+package FiniteDraw finiteDraw(Arena a, Bindings b, uint id, bool marks) {
+    import qsym.cutproof : FiniteImage, TestedDraw, cutNames, drawWeight, numbers;
+    import std.array : join;
+    auto n = b.node(b.at(id));
+    Interval box;
+    if (n.op != BoundOp.distributionBind || !interval(a,b,n.a,box)) return FiniteDraw.init;
+    auto type = b.typePool.view(b.type(b.at(id))).fields[0];
+    if (marks) type = b.typePool.view(type).fields[0];
+    auto kind = b.typePool.view(type).kind;
+    if (kind != TypeKind.boolean && kind != TypeKind.integer && kind != TypeKind.tuple && kind != TypeKind.vector) return FiniteDraw.init;
+    auto k = b.node(b.at(n.b));
+    if (k.op != BoundOp.lambda) return FiniteDraw.init;
+    auto partition = Partition(Reader(a,b),box,true,marks);
+    auto ends = divide(partition,k.a);
+    if (!ends.length) return FiniteDraw.init;
+    auto image = FiniteImage(a,b,marks);
+    foreach (i; 1 .. ends.length) {
+        auto lo = ends[i-1], hi = ends[i];
+        Rational d,c;
+        bool reject;
+        partition.sample = BoundTerm.init;
+        partition.failed = false;
+        // Midpoints select a branch. The proof decides every test on the
+        // whole open interval.
+        if (!partition.read(k.a,(lo+hi)/Rational(2),d,c,reject,false)) return FiniteDraw.init;
+        if (reject) image.reject();
+        else image.add((hi-lo)*partition.rate/box.width,partition.sample);
+    }
+    auto tested = TestedDraw.read(a,b,n.b,true,marks);
+    auto weight = drawWeight(a,b,n.a,box);
+    if (!tested.known || !weight.length) return FiniteDraw.init;
+    return FiniteDraw(image.program(b.type(b.at(id))),"(" ~ cutNames ~ (marks ? "Image.pruneMarks " : "Image.prune ") ~ tested.pack ~ "\n    " ~ tested.data ~ " " ~
+        box.range ~ " " ~ numbers(ends) ~ "\n    [" ~ image.entries.join(", ") ~ "] rfl\n    " ~ weight ~ "\n    " ~ tested.proof ~ "\n    " ~ image.proof ~ ")");
 }
 
 /// On each open cell all affine comparisons have fixed signs. Piecewise
 /// affine pushforwards have a uniform density on each nondegenerate image.
-/// Squares use both regular inverse branches. Constant and rounded images
-/// contribute atoms, including points inside another branch's density.
+/// Squares use both regular inverse branches. Constant images contribute
+/// atoms, including points inside another branch's density.
 Report partitionReport(Arena a, FunctionResult result, bool markers = false) {
-    return partitionLeaf(a,result,markers,null);
-}
-
-private Report partitionLeaf(Arena a, FunctionResult result, bool markers, Branch* branch) {
-    import std.algorithm : sort, uniq, min, max;
-    import std.array : array, join;
+    import qsym.cutproof : TestedDraw, cutNames, drawWeight, numbers;
+    import qsym.drawdata : Definitions;
+    import qsym.product : ProductPrinter;
+    import qsym.realterm : RealTerms, rationalForm;
+    import std.algorithm : all, max, min;
+    import std.array : join;
     auto b = result.bindings;
     auto ty = outcomeType(result,markers);
-    if (ty == TypeId.init) return Report.init;
-    auto kind = b.typePool.view(ty).kind;
-    bool bits = kind == TypeKind.boolean;
-    bool integer = kind == TypeKind.integer;
-    bool product = kind == TypeKind.tuple || kind == TypeKind.vector;
-    bool discrete = bits || integer || product;
-    if (!discrete && kind != TypeKind.real_) return Report.init;
+    if (ty != b.scalarType(Sort.real_)) return Report.init;
     auto n = b.node(result.reduction.output);
-    bool wrapped = markers && !discrete && n.op != BoundOp.distributionBind;
+    // A normalized sample may leave neutral scales and a failure of weight zero.
+    bool wrapped = markers && n.op != BoundOp.distributionBind;
     if (wrapped) {
         import qsym.gaussianreport : markedSample;
         n = markedSample(Reader(a,b),result.reduction.output.id);
@@ -298,39 +350,32 @@ private Report partitionLeaf(Arena a, FunctionResult result, bool markers, Branc
             b.node(b.at(mark.a)).op != BoundOp.distributionDirac) return Report.init;
         body = mark.a;
     }
-    auto partition = Partition(Reader(a,b),box,bits,integer,product);
-    partition.cuts = [box.lo,box.hi];
-    Rational d,c;
-    bool reject;
-    if (!partition.read(body,box.lo,d,c,reject,true)) return Report.init;
-    auto ends = partition.cuts.sort().uniq.array;
-    if (ends.length > 17) return Report.init;
+    auto partition = Partition(Reader(a,b),box);
+    auto ends = divide(partition,body);
+    if (!ends.length) return Report.init;
 
     struct Cell {
         Rational d,c;
-        bool reject, squared;
-        string proof;
-        bool weighted;
+        bool reject, squared, weighted;
         Rational rate, shift;
-        BoundTerm sample;
     }
     Cell[] parts;
     Rational retained;
     foreach (i; 1 .. ends.length) {
         auto lo = ends[i-1], hi = ends[i];
+        Rational d,c;
+        bool reject;
         // Midpoints select a branch. The certificate proves its formula
         // agrees with the kernel everywhere on the open interval.
-        partition.proof = null;
         if (!partition.read(body,(lo+hi)/Rational(2),d,c,reject,false)) return Report.init;
-        parts ~= Cell(d,c,reject,partition.squared,partition.proof,partition.weighted,partition.rate,partition.shift,partition.sample);
+        parts ~= Cell(d,c,reject,partition.squared,partition.weighted,partition.rate,partition.shift);
         if (!reject) retained = retained + (hi-lo)*partition.rate;
     }
     if (retained.zero || retained.words > 128) return Report.init;
     // A filter returning its original sample can retain strict predicates
     // in the displayed density. The bounded-integral certificate uses
     // closed slabs, equivalent up to the finitely many cut points.
-    import std.algorithm : all;
-    bool filter = !discrete && parts.all!(t => t.reject || t.c.one && t.d.zero && !t.squared && !t.weighted);
+    bool filter = parts.all!(t => t.reject || t.c.one && t.d.zero && !t.squared && !t.weighted);
     string comparison(size_t j) {
         if (filter) {
             auto probe = partition;
@@ -343,7 +388,7 @@ private Report partitionLeaf(Arena a, FunctionResult result, bool markers, Branc
     auto evidence = retained/box.width;
     Rational mean;
     Points atoms;
-    string[] cells, steps;
+    string[] cells, shares;
     struct Density {
         string support;
         Rational height;
@@ -366,82 +411,40 @@ private Report partitionLeaf(Arena a, FunctionResult result, bool markers, Branc
         auto lower = l <= Rational(0) ? shift.toString ~ "<" : (l*l+shift).toString ~ "≤";
         addDensity("[" ~ lower ~ "@axis@∧@axis@≤" ~ (h*h+shift).toString ~ "]",factor,true,shift);
     }
-    import qsym.product : ProductPrinter;
-    auto printer = ProductPrinter(a,b);
-    ProductMoments moments;
-    Rational[2] bitMass;
+    string number(Rational q) { return " " ~ rationalForm(q).term; }
     foreach (i,part; parts) {
         auto lo = ends[i], hi = ends[i+1];
-        if (i+1 < parts.length) steps ~= "qsym_partition_join" ~ arg(hi);
         if (part.reject) {
             cells ~= ".zero";
-            steps ~= "qsym_partition_reject";
+            shares ~= ".zero";
             continue;
         }
-        auto p = (hi-lo)*part.rate/retained;
-        if (part.weighted) steps ~= "qsym_partition_weight" ~ arg(part.rate);
-        c = part.c;
-        d = part.d;
+        auto p = (hi-lo)*part.rate/retained, c = part.c, d = part.d;
         auto u = d+c*lo, v = d+c*hi;
         mean = mean + p * (part.squared ? (u*u+u*v+v*v)/Rational(3)+part.shift : (u+v)/Rational(2));
         if (mean.words > 128) return Report.init;
         if (c.zero) {
-            string value = bits ? (d.one ? " (true)" : " (false)") : arg(d);
-            if (product) {
-                string shown, term;
-                Rational[] coordinates;
-                if (!printer.point(part.sample.id,shown,term,coordinates)) return Report.init;
-                moments.add(p,coordinates);
-                if (branch) branch.moments.add(branch.coefficient*evidence*p,coordinates);
-                if (kind == TypeKind.vector) term = "(" ~ term ~ ")";
-                if (!p.zero) atoms.add(shown,term,p,part.sample.id);
-                if (branch && !p.zero && !branch.coefficient.zero)
-                    branch.points.add(shown,term,branch.coefficient*evidence*p,part.sample.id);
-                value = " " ~ term;
-            } else if (bits) bitMass[d.one] = bitMass[d.one] + p;
-            else if (!p.zero) {
-                atoms.add(value[1..$],value[1..$],p);
-                if (branch && !branch.coefficient.zero)
-                    branch.points.add(value[1..$],value[1..$],branch.coefficient*evidence*p);
-            }
-            cells ~= "(Distribution.Uniform.Partition.atom" ~ arg(p) ~ value ~ ")";
-            if (part.proof.length || product)
-                steps ~= "· qsym_partition_integer u" ~ part.proof ~ "\n    qsym_partition_done";
-            else steps ~= "qsym_partition_point";
-        } else {
-            auto image = Interval(min(u,v),max(u,v));
-            auto h = p/image.width;
-            if (part.squared) {
-                sheet(image.lo,image.hi,h/Rational(2),part.shift);
-                sheet(-image.hi,-image.lo,h/Rational(2),part.shift);
-            } else {
-                addDensity("[" ~ image.lo.toString ~ comparison(i) ~ "@axis@∧@axis@" ~
-                           comparison(i+1) ~ image.hi.toString ~ "]",h);
-            }
-            auto law = !part.squared ? "slab" : part.shift.zero ? "squared" : "shiftedSquare";
-            auto shift = part.shift.zero ? "" : arg(part.shift);
-            cells ~= "(Distribution.Uniform.Partition." ~ law ~ arg(p) ~ image.arguments ~ shift ~ ")";
-            steps ~= (part.squared ? "qsym_partition_square" : "qsym_partition_affine") ~ arg(c) ~ arg(d);
+            if (!p.zero) atoms.add("(" ~ d.toString ~ ")","(" ~ d.toString ~ ")",p);
+            cells ~= "(Distribution.Uniform.Partition.atom" ~ arg(p) ~ arg(d) ~ ")";
+            shares ~= ".atom" ~ number(p) ~ number(d);
+            continue;
         }
+        auto image = Interval(min(u,v),max(u,v));
+        auto h = p/image.width;
+        if (part.squared) {
+            sheet(image.lo,image.hi,h/Rational(2),part.shift);
+            sheet(-image.hi,-image.lo,h/Rational(2),part.shift);
+        } else {
+            addDensity("[" ~ image.lo.toString ~ comparison(i) ~ "@axis@∧@axis@" ~
+                       comparison(i+1) ~ image.hi.toString ~ "]",h);
+        }
+        auto law = !part.squared ? "slab" : part.shift.zero ? "squared" : "shiftedSquare";
+        cells ~= "(Distribution.Uniform.Partition." ~ law ~ arg(p) ~ image.arguments ~ (part.shift.zero ? "" : arg(part.shift)) ~ ")";
+        shares ~= (part.squared ? ".square" : ".slab") ~ number(p) ~ " " ~ image.range ~ (part.squared ? number(part.shift) ~ number(c) ~ number(d) : "");
     }
     auto literal = cells[$-1];
     foreach_reverse (cell; cells[0..$-1]) literal = "(.add " ~ cell ~ " " ~ literal ~ ")";
-    foreach (i, p; bitMass) if (!p.zero) {
-        string value = i ? "(true)" : "(false)";
-        atoms.add(value,value,p);
-        if (branch && !branch.coefficient.zero)
-            branch.points.add(value,value,branch.coefficient*evidence*p);
-    }
-    if (branch) {
-        branch.evidence = evidence;
-        branch.scalar = branch.coefficient*evidence*mean;
-        branch.literal = "(.scale" ~ arg(evidence) ~ " " ~ literal ~ ")";
-        branch.proof = "qsym_partition_branch" ~ box.arguments ~ arg(evidence) ~ "\n  " ~ steps.join("\n  ");
-        branch.cells = cast(uint)cells.length;
-    }
-    auto carrier = printer.carrier(ty);
-    if (!carrier.length) return Report.init;
-    auto law = atoms.render(carrier,Rational(1),Rational(0),false);
+    auto law = atoms.render("ℝ",Rational(1),Rational(0),false);
     bool indexed = components.length != 0;
     if (indexed) {
         string[] pdf;
@@ -461,8 +464,8 @@ private Report partitionLeaf(Arena a, FunctionResult result, bool markers, Branc
                 inside ~= (offset > Rational(0) ? "+" : "") ~ offset.toString;
             }
             auto factor = h.integral ? h.toString : "(" ~ h.toString ~ ")";
-            auto root = "sqrt(" ~ inside ~ ")⁻¹";
-            if (term.root) factor = h.one ? root : "(" ~ root ~ "·" ~ factor ~ ")";
+            auto root_ = "sqrt(" ~ inside ~ ")⁻¹";
+            if (term.root) factor = h.one ? root_ : "(" ~ root_ ~ "·" ~ factor ~ ")";
             pdf ~= term.support ~ (!term.root && h.one ? "" : "·" ~ factor);
         }
         auto sum = pdf.join("+");
@@ -475,137 +478,29 @@ private Report partitionLeaf(Arena a, FunctionResult result, bool markers, Branc
     }
     law.mass = law.successMass = evidence.toString;
     law.literal = "some " ~ literal;
-    if (product) moments.finish(law,b.typePool,ty,Rational(1));
-    else {
-        law.score = bits ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
-        law.mean = mean.toString;
-    }
-    auto tactic = (discrete ? "qsym_partition_discrete" : wrapped ? "qsym_marked_partition" : "qsym_partition") ~ box.arguments ~ arg(evidence) ~ " " ~ literal ~
-                  "\n  " ~ steps.join("\n  ");
-    auto relation = discrete ? "Normalized" :
-                    markers ? "MarkedBoundedNormalized" : "BoundedNormalized";
-    // Reuse the checked joint law for every score, so the open-cell
-    // arguments only have to be replayed once regardless of dimension.
-    auto meanTactic = product && !markers ?
-        "have h := reported γ ξ ρ\n  rw [sourceSound γ ξ ρ] at h\n  " ~
-        "unfold answer displayed at h\n  refine Distribution.Normalized.mean h _ _ ?_\n  " ~
-        "qsym_partition_moment" : tactic;
-    return Report(law,relation,tactic,meanTactic,indexed);
-}
+    law.score = "fun x => (x : ℝ)";
+    law.mean = mean.toString;
 
-/// Partition the leaves of a finite choice independently. Keep the
-/// exact outer presentation in the proof and collect coincident atoms
-/// only at the terminal observation. No branch is skipped at zero weight.
-package Report partitionMixture(Arena a, ref FunctionResult result, bool markers, bool normalize) {
-    import std.array : join;
-    auto b = result.bindings;
-    auto ty = outcomeType(result,markers);
-    if (ty == TypeId.init || !b.integrateContinuous() || !b.integrateDiscrete()) return Report.init;
-    auto kind = b.typePool.view(ty).kind;
-    if (kind != TypeKind.boolean && kind != TypeKind.integer &&
-        kind != TypeKind.tuple && kind != TypeKind.vector) return Report.init;
-    auto trial = result;
-    auto root = b.node(trial.reduction.output);
-    if (root.op == BoundOp.distributionRange) {
-        uint work = 4096;
-        bool sample(uint id) {
-            if (!work) return false;
-            --work;
-            auto n = b.node(b.at(id));
-            if (n.op == BoundOp.distributionLebesgue) return true;
-            foreach (child; [n.a,n.b,n.c])
-                if (child != uint.max && sample(child)) return true;
-            return false;
-        }
-        if (!sample(root.b) || !b.specializeChoices(trial.reduction)) return Report.init;
-        root = b.node(trial.reduction.output);
+    auto tested = TestedDraw.read(a,b,n.b,false,markers);
+    auto weight = drawWeight(a,b,n.a,box);
+    if (!tested.known || !weight.length) return Report.init;
+    Definitions definitions;
+    enum point = "(.point ";
+    auto image = markers ? definitions.add("point","RealTerm.Piece",tested.data[point.length .. $-1]) :
+        definitions.add("image",cutNames ~ "Image RealTerm.Piece",tested.data);
+    auto list = definitions.add("shares","List " ~ cutNames ~ "Share","[" ~ shares.join(", ") ~ "]");
+    auto data = image ~ " " ~ box.range ~ (markers ? "" : number(evidence)) ~ " " ~ numbers(ends) ~ " " ~ list;
+    auto rule = "(" ~ cutNames ~ (markers ? "marked_" : "Image.");
+    auto terms = new ObservedTerms(rule ~ "report " ~ data ~ " rfl)",rule ~ "mean " ~ data ~ number(mean) ~ " rfl)");
+    terms.definitions = definitions.code;
+    terms.value = markers ? "(" ~ cutNames ~ "marked " ~ image ~ " " ~ box.range ~ ")" : "(" ~ image ~ ".law " ~ box.range ~ ")";
+    terms.evaluation = "(Known.same (Known.bind" ~ (markers ? "Law" : "Real") ~ " (Known.density " ~ weight ~ ")\n      " ~ tested.proof ~ ") rfl)";
+    if (wrapped) {
+        import qsym.cutproof : neutral;
+        neutral(a,b,result.reduction.output.id,terms);
     }
-    if (root.op != BoundOp.distributionAdd && root.op != BoundOp.distributionScale)
-        return Report.init;
-
-    enum ns = "Distribution.Uniform.Partition.Mixture.";
-    auto read = Reader(a,b);
-    auto points = new Points;
-    auto moments = new ProductMoments;
-    Rational scalar;
-    uint count, work = 256, cells;
-    string[] steps;
-    string carrier;
-    bool visit(uint id, Rational p, out string literal, out Rational mass, out string total) {
-        if (!work || p.words > 128) return false;
-        --work;
-        auto n = b.node(b.at(id));
-        if (n.op == BoundOp.distributionAdd) {
-            string l,r,x,y;
-            Rational u,v;
-            steps ~= "apply " ~ ns ~ "add";
-            if (!visit(n.a,p,l,u,x) || !visit(n.b,p,r,v,y)) return false;
-            literal = "(.add " ~ l ~ " " ~ r ~ ")";
-            total = "(" ~ x ~ "+" ~ y ~ ")";
-            mass = u+v;
-            return mass.words <= 128;
-        }
-        if (n.op == BoundOp.distributionScale) {
-            Rational q;
-            if (!read.constant(n.a,q) || q < Rational(0)) return false;
-            steps ~= "apply " ~ ns ~ "scale" ~ arg(q);
-            string child;
-            if (!visit(n.b,p*q,child,mass,total)) return false;
-            literal = "(.scale" ~ arg(q) ~ " " ~ child ~ ")";
-            total = "(" ~ arg(q) ~ "*" ~ total ~ ")";
-            mass = mass*q;
-            return mass.words <= 128;
-        }
-        if (n.op != BoundOp.distributionBind) return false;
-        auto view = trial;
-        view.reduction.output = b.at(id);
-        auto branch = new Branch(points,p,moments);
-        auto leaf = partitionLeaf(a,view,markers,branch);
-        if (!leaf.law.literal.length || !branch.cells || cells+branch.cells > 256) return false;
-        cells += branch.cells;
-        ++count;
-        carrier = leaf.law.leanType;
-        mass = branch.evidence;
-        scalar = scalar + branch.scalar;
-        if (scalar.words > 512) return false;
-        total = arg(mass);
-        steps ~= branch.proof;
-        literal = branch.literal;
-        return true;
-    }
-
-    string literal,total;
-    Rational z;
-    if (!visit(trial.reduction.output.id,Rational(1),literal,z,total) || count < 2 || z.zero) return Report.init;
-    auto law = points.render(carrier,z,Rational(0),normalize);
-    if (!law.literal.length) return Report.init;
-    auto proof = "qsym_partition_tree\n  " ~
-        "try simp only [Rat.cast_one, Rat.cast_ofNat, Rat.cast_zero, Rat.cast_div, Rat.cast_neg, " ~
-        "Int.cast_one, Int.cast_zero, Int.cast_neg, Int.cast_ofNat, Nat.cast_ofNat]\n  ";
-    if (normalize) {
-        law.literal = "Distribution.scaleValue (some (" ~ z.toString ~ " : ℝ)⁻¹) (some " ~ literal ~ ")";
-        proof ~= "refine " ~ ns ~ (markers ? "normalize_tagged" : "normalize_plain") ~
-            arg(z) ~ " (by norm_num) (p := " ~ total ~ ") ?_ ?_";
-        steps ~= "norm_num";
-    } else {
-        law.literal = "some " ~ literal;
-        proof ~= "refine " ~ ns ~ (markers ? "tagged" : "raw") ~ " (p := " ~ total ~ ") ?_";
-    }
-    auto divisor = normalize ? z : Rational(1);
-    if (kind == TypeKind.vector || kind == TypeKind.tuple)
-        moments.finish(law,b.typePool,ty,divisor);
-    else {
-        law.score = kind == TypeKind.boolean ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
-        law.mean = (scalar/divisor).toString;
-    }
-    auto relation = normalize ? "Normalized" : "TotalEq";
-    if (markers) relation = "Uniform.Partition.Mixture.Checked" ~ relation ~ " displayed";
-    auto h = "(reported γ ξ ρ)" ~ (markers ? ".2" : "");
-    auto meanTactic = (normalize ? "refine " ~ h ~ ".mean _ _ ?_" :
-        "refine (" ~ h ~ " _).trans ?_") ~ "\n  unfold displayed average\n  qsym_mixture_moment";
-    result.reduction = trial.reduction;
-    auto report = Report(law,relation,proof ~ "\n  " ~ steps.join("\n  "),meanTactic,false);
-    report.meanFromLaw = true;
+    auto report = Report(law,markers ? "MarkedBoundedNormalized" : "BoundedNormalized",null,null,indexed);
+    report.terms = terms;
     return report;
 }
 
@@ -618,6 +513,16 @@ unittest {
         auto result = syntax.run(a,"bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ)." ~ body ~ ")");
         return partitionReport(a,result,markers);
     }
+    // Truth values and integers make a finite law.
+    Collected finite(string body, bool markers = false) {
+        import qsym.zerodensity : nullPruning, zeroDensityCollected;
+        FunctionSyntax syntax;
+        BoundTerm kept;
+        auto result = syntax.run(a,"bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ)." ~ body ~ ")");
+        auto law = zeroDensityCollected(a,result,markers,true,kept);
+        assert(!law.literal.length || nullPruning(a,result,markers).length);
+        return law;
+    }
 
     auto mixed = image("if x<1/2 then δ(x) else δ((3:ℝ))");
     assert(mixed.law.display == "[0≤@axis@∧@axis@≤1/2]·λ[@axis@]+1/2·δ(3)[@axis@]");
@@ -629,25 +534,27 @@ unittest {
     auto observed = image("if x<1/2 then δ(3-2*x) else zeroD(ℝ)");
     assert(observed.law.mass == "1/2" && observed.law.mean == "5/2");
     assert(observed.law.density == "[2≤@axis@∧@axis@≤3]");
-    auto bit = image("δ(x≤1/4∨3/4≤x)");
-    assert(bit.law.display == "1/2·δ(false)+1/2·δ(true)");
+    auto bit = finite("δ(x≤1/4∨3/4≤x)");
+    assert(bit.display == "1/2·δ(true)+1/2·δ(false)",bit.display);
     // A singleton equality needs a cut even when its result is false
     // throughout both adjacent cells. Read every field at the same x.
-    auto joint = image("δ((1/4<x,x=3/4,floor(2*x)))");
-    assert(joint.law.display == "1/4·δ(false,false,0)+1/4·δ(true,false,0)+1/2·δ(true,false,1)",
-           joint.law.display);
-    assert(joint.law.mean == "(3/4,0,1/2)");
-    auto exclusive = image("δ((x<1/2,x>1/2))");
-    assert(exclusive.law.display == "1/2·δ(true,false)+1/2·δ(false,true)");
-    assert(exclusive.law.mean == "(1/2,1/2)");
-    assert(!image("δ((x<1/2,1/x))").law.literal.length);
-    auto floor = image("δ(2*floor(2*x))");
-    assert(floor.law.display == "1/2·δ(0)+1/2·δ(2)" && floor.law.mean == "1");
-    auto signed = image("δ(δ(floor(-2*x)))",true);
-    assert(signed.law.display == "1/2·δ(-1)+1/2·δ(-2)");
-    assert(signed.law.mean == "-3/2" && signed.law.error == "0");
-    auto ceiling = image("δ(ceil(2*x))");
-    assert(ceiling.law.display == "1/2·δ(1)+1/2·δ(2)");
+    auto joint = finite("δ((1/4<x,x=3/4,floor(2*x)))");
+    assert(joint.display == "1/4·δ(false,false,0)+1/4·δ(true,false,0)+1/2·δ(true,false,1)",joint.display);
+    assert(joint.mean == "(3/4,0,1/2)");
+    auto exclusive = finite("δ((x<1/2,x>1/2))");
+    assert(exclusive.display == "1/2·δ(true,false)+1/2·δ(false,true)");
+    assert(exclusive.mean == "(1/2,1/2)");
+    assert(!finite("δ((x<1/2,1/x))").literal.length);
+    auto floor = finite("δ(2*floor(2*x))");
+    assert(floor.display == "1/2·δ(0)+1/2·δ(2)" && floor.mean == "1");
+    auto signed = finite("δ(δ(floor(-2*x)))",true);
+    assert(signed.display == "1/2·δ(-1)+1/2·δ(-2)",signed.display);
+    assert(signed.mean == "-3/2" && signed.error == "0");
+    // A mark without a point is a failure.
+    auto partly = finite("if x<1/3 then δ(zeroD(ℤ)) else δ(δ(ceil(x)))",true);
+    assert(partly.display == "2/3·δ(1)" && partly.error == "1/3",partly.display);
+    auto ceiling = finite("δ(ceil(2*x))");
+    assert(ceiling.display == "1/2·δ(1)+1/2·δ(2)");
     // A bare Dirac becomes a pushforward before partitionReport runs.
     // Exercise both a retained bind and the checked outcome wrapper.
     foreach (marked; [false,true]) {
@@ -673,6 +580,22 @@ unittest {
     assert(product.law.density == "([0≤@axis@∧@axis@≤2]·sqrt(4·@axis@+1)⁻¹)");
     assert(product.law.mean == "5/6");
     assert(!image("δ(x*x*x)").law.literal.length);
+    // A sample behind neutral scales, beside a failure without weight.
+    FunctionSyntax syntax;
+    auto wrapped = syntax.run(a,"bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).δ(δ(x*x)))");
+    auto b = wrapped.bindings, ctx = b.empty();
+    BoundTerm scaled(long q, BoundTerm x) {
+        import qsym.ir : Number;
+        return b.distribution(ctx,BoundOp.distributionScale,[b.scalar(ctx,a.number(Number(q),Sort.real_)),x]);
+    }
+    auto failure = b.distribution(ctx,BoundOp.distributionDirac,[b.distribution(ctx,BoundOp.distributionZero,[],b.scalarType(Sort.real_))]);
+    auto draw = wrapped.reduction.output;
+    wrapped.reduction.output = b.distribution(ctx,BoundOp.distributionAdd,[scaled(1,draw),scaled(0,failure)]);
+    auto beside = partitionReport(a,wrapped,true);
+    assert(beside.law.density == square.law.density && beside.law.mean == "1/3");
+    assert(beside.terms.claim.length && beside.terms.mean.length);
+    wrapped.reduction.output = b.distribution(ctx,BoundOp.distributionAdd,[scaled(1,draw),scaled(1,failure)]);
+    assert(!partitionReport(a,wrapped,true).law.literal.length);
     // A non-total branch outside the support cannot be dropped.
     assert(!image("if x<2 then δ(x) else δ(1/x)").law.literal.length);
 }

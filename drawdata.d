@@ -222,13 +222,13 @@ struct Definitions {
     private uint count;
 
     /// The name of the definition of a term.
-    private string add(string name, string type, string term) {
+    string add(string name, string type, string term) {
         name = text(name,count++);
-        code ~= "\ndef " ~ name ~ " : " ~ splineNames ~ type ~ " :=\n  " ~ term ~ "\n";
+        code ~= "\ndef " ~ name ~ " : " ~ type ~ " :=\n  " ~ term ~ "\n";
         return name;
     }
-    string add(DrawData x) { return add("draws","Draws",x.term); }
-    string add(ExitData x) { return add("exits","Exits",x.term); }
+    string add(DrawData x) { return add("draws",splineNames ~ "Draws",x.term); }
+    string add(ExitData x) { return add("exits",splineNames ~ "Exits",x.term); }
 }
 
 unittest {

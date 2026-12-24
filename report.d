@@ -449,9 +449,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (trial.available) return trial;
     }
     if (!errorOnly) {
-        import qsym.partitionreport : partitionMixture;
+        import qsym.partitionreport : spellChoices;
         auto candidate = result;
-        auto mixed = partitionMixture(a,candidate,markers,normalize);
+        auto mixed = spellChoices(candidate) ? zeroDensityReport(a,candidate,markers,normalize) : Report.init;
         if (mixed.available && (!mean || mixed.law.mean.length && mixed.provesMean)) {
             result = candidate;
             return mixed;

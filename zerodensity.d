@@ -11,8 +11,9 @@ import qsym.types : TypeId;
 @safe:
 
 /// Collect a finite remainder when continuous summands integrate to zero
-/// against every total score. The input presentation must remain intact.
-/// A partial score could still fail at a point of zero density.
+/// against every total score, or have finitely many points as their image. The
+/// input presentation must remain intact. A partial score could still fail at
+/// a point of zero density.
 package Collected zeroDensityCollected(Arena a, FunctionResult result, bool checked, bool normalize, out BoundTerm kept) {
     auto b = result.bindings;
     if (outcomeType(result,checked) == TypeId.init || !b.integrateContinuous())
@@ -209,6 +210,10 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
                 if (l == BoundTerm.init || r == BoundTerm.init) return BoundTerm.init;
                 return b.distribution(b.empty(),n.op,[l,r]);
             default:
+                import qsym.partitionreport : finiteDraw;
+                auto drawn = finiteDraw(a,b,id,checked).law;
+                changed |= drawn != BoundTerm.init;
+                if (drawn != BoundTerm.init) return drawn;
                 if (!row(id,false)) return BoundTerm.init;
                 changed = true;
                 return b.distribution(b.empty(),BoundOp.distributionZero,[],b.typePool.view(b.type(t)).fields[0]);
@@ -383,7 +388,10 @@ package string nullPruning(Arena a, FunctionResult result, bool checked) {
             case BoundOp.distributionZero: return "(" ~ ns ~ "drop " ~ ns ~ "nothing)";
             case BoundOp.distributionScale: return "(" ~ ns ~ "times " ~ known(n.a) ~ " " ~ tree(n.b) ~ ")";
             case BoundOp.distributionAdd: return "(" ~ ns ~ "sum " ~ tree(n.a) ~ " " ~ tree(n.b) ~ ")";
-            default: return "(" ~ ns ~ "drop " ~ remove(id) ~ ")";
+            default:
+                import qsym.partitionreport : finiteDraw;
+                auto drawn = finiteDraw(a,b,id,checked).proof;
+                return drawn.length ? drawn : "(" ~ ns ~ "drop " ~ remove(id) ~ ")";
         }
     }
     try return tree(result.reduction.output.id);

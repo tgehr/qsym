@@ -485,3 +485,4 @@ import QSym.DrawData
 import QSym.DrawLoops
 import QSym.MixtureData
 import QSym.ReportedParts
+import QSym.CutData

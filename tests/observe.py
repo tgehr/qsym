@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, almost) == "δ(-1)[x]"
     # The uniform partition now accounts for the exceptional endpoint.
     # Exercise the general support proof on the same row with an unbounded draw.
-    assert "qsym_partition_point" in proof.read_text()
+    assert "Uniform.Cuts.Image.report" in proof.read_text()
     assert observe("--lean", proof, almost.replace(unit, lifetime)) == "δ(-1)[x]"
     assert "Distribution.PointRow.normalized" in proof.read_text()
     assert observe(almost.replace("x=0", "x<1/2")) != "δ(-1)[x]"
@@ -266,7 +266,7 @@ with tempfile.TemporaryDirectory() as directory:
     # the threshold and the continuous branch on the same source.
     mapped = (f"bindD({unit},λ(x:ℝ).bindD(if x<1/3 then δ((1:ℝ)) else δ(x),"
               "λ(y:ℝ).δ(1≤y)))")
-    assert observe(mapped) == "2/3·δ(false)[x]+1/3·δ(true)[x]"
+    assert observe(mapped) == "1/3·δ(true)[x]+2/3·δ(false)[x]"
     assert observe("--expectation", "--lean", proof, mapped) == "1/3"
     restricted = f"bindD({unit},λ(x:ℝ).scaleD([0≤x∧x≤3/4]*(1/2:ℝ),δ(2*x)))"
     assert observe(restricted) == "([0≤x∧x≤3/2]·(2/3))·λ[x]"
@@ -581,5 +581,5 @@ with tempfile.TemporaryDirectory() as directory:
 
 # Every certificate shall be a term. Those of the continuous and the counting
 # families are not yet.
-assert len(tactics) <= 16, tactics
+assert len(tactics) <= 12, tactics
 print("Terminal observation checks passed.")
