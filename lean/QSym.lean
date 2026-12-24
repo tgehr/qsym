@@ -190,6 +190,7 @@ import QSym.RecursionPascal
 import QSym.ChoiceShared
 import QSym.RecursionExit
 import QSym.RecursionOrbit
+import QSym.RecursionParts
 import QSym.RecursionProduct
 import QSym.RecursionProductDomain
 import QSym.RecursionCompleted

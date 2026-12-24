@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1532,6 +1532,11 @@ final class Bindings{
 	// Above zero while it is asked whether a recursion that is a product has a
 	// closed form otherwise.
 	private uint withoutProducts;
+	// Whether a recursion is a finite product as those are written.
+	private bool writtenProduct(BoundTerm f){
+		import qsym.functional:FunctionSyntax; BoundTerm count,kernel; auto v=pool.view(type(f));
+		return node(f).op==BoundOp.fixed&&v.fields[0]==scalarType(Sort.natural)&&FunctionSyntax.numericFactors(arena,this,apply(f,scalar(context(f),arena.natural_(0))),count,kernel);
+	}
 	// While the rules of the last stage read a result: scalars take like parts
 	// of their sums together, which the solvers can read apart.
 	private bool compactForms;
@@ -22466,7 +22471,8 @@ final class Bindings{
 		uint[] productReading(BoundTerm t,uint depth){
 			import qsym.functional:FunctionSyntax;
 			uint[] none; auto field=pool.view(type(t)).fields[1],nat=scalarType(Sort.natural),ctx=context(t),rows=at(node(t).a); Sort sort;
-			if(pool.view(type(t)).fields[0]!=nat||!pool.scalarSort(field,sort)||!numeric(sort)||indexedProduct(rows.id)||node(rows).op!=BoundOp.lambda||!programBody(rows)) return none;
+			if(pool.view(type(t)).fields[0]!=nat||!pool.scalarSort(field,sort)||!numeric(sort)||node(rows).op!=BoundOp.lambda||!programBody(rows)) return none;
+			if(writtenProduct(t)) return none;
 			auto product=scalarOperator(field,TensorOp.mul),outer=contexts[ctx.index].length;
 			auto cg=push(ctx,type(t)),cm=push(cg,nat),cx=push(ctx,nat),cn=push(cg,nat);
 			BoundTerm lifted(BoundTerm x,Scope c){ return raised(x,c,cast(uint)(contexts[c.index].length-contexts[context(x).index].length)); }
@@ -33362,6 +33368,85 @@ final class Bindings{
 				return Result(next.id,emit(BindingRule.congr,t.id,next.id,p));
 			}catch(Exception) return miss;
 		}
+		// (λ s. λ n. (s_0(n),…)) applied to the components.
+		BoundTerm tupleOfComponents(BoundTerm t,BoundTerm[] values){
+			auto inside=context(t),arrow=pool.view(type(t)),fields=stateFields(arrow.fields[1]); foreach(f;fields) inside=push(inside,pool.function_(arrow.fields[0],f));
+			auto last=push(inside,arrow.fields[0]); BoundTerm[] parts;
+			foreach(i;0..fields.length) parts~=apply(variable(last,cast(uint)(fields.length-i)),variable(last,0));
+			auto target=inheritHint(at(node(t).a),lambda(tuple(last,parts,arrow.fields[1]))); foreach(_;fields) target=lambda(target);
+			foreach(v;values) target=apply(target,v);
+			return target;
+		}
+		// A finite product, which is written as a recursion, as the function of its
+		// values.
+		BoundTerm functionOfValues(uint solution){
+			auto q=nodes[solution]; if(q.op!=BoundOp.fixed) return at(solution);
+			auto ctx=context(at(solution)),into=push(ctx,pool.view(types[q.type]).fields[0]); uint[] up; foreach(i;0..contexts[ctx.index].length) up~=cast(uint)(i+1);
+			return lambda(apply(rename(at(solution),into,up),variable(into,0)));
+		}
+		// Whether all recursions in it are finite products, as those are written.
+		bool productsOnly(uint id){
+			auto q=nodes[id]; if(q.op==BoundOp.distributionKernel||q.op==BoundOp.distributionFixed||q.op==BoundOp.fixed&&!writtenProduct(at(id))) return false;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!productsOnly(c)) return false;
+			return true;
+		}
+		// The same where terms of the rows may be missing: rows that return a
+		// tuple or read the recursion at one other argument, where each component
+		// reads itself there, so that all are missing as soon as one is. The
+		// reading: how many they are and whether the calls come first, whether a
+		// row returns, the argument of the call, the tuple returned and what the
+		// row makes of the one that it reads, each component as a function of
+		// those read, and the recursions on them, their solutions and proofs.
+		Result partsAt(BoundTerm t,const(ComponentGroup)[] groups,uint depth){
+			auto miss=Result(uint.max,uint.max); auto fail(){ unsolvedComponents.set(t.id,true); return miss; }
+			auto fn=at(node(t).a),row=at(node(fn).a),q=node(row),arrow=pool.view(type(t)),ty=arrow.fields[1],fields=stateFields(ty),rows=context(row),outer=context(t); auto count=cast(uint)fields.length;
+			if(groups.length!=count||q.op!=BoundOp.conditional||depends(at(q.a),1)) return fail();
+			bool swapped=depends(at(q.b),1); if(depends(at(q.c),1)==swapped) return fail();
+			auto given=swapped?q.c:q.b,step=swapped?q.b:q.c; auto made=tupleParts(step); if(tupleParts(given).length!=count||made.length!=count) return fail();
+			uint call=uint.max;
+			bool single(uint x){
+				if(!depends(at(x),1)) return true;
+				auto n=nodes[x]; if(n.op==BoundOp.variable||bindsVariable(n.op)) return false;
+				if(n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.variable&&nodes[n.a].data==1){ if(call!=uint.max&&call!=x||depends(at(n.b),1)) return false; call=x; return true; }
+				foreach(c;[n.a,n.b,n.c]) if(c!=uint.max&&!single(c)) return false;
+				return true;
+			}
+			if(!single(step)||call==uint.max) return fail();
+			auto free=cast(uint)contexts[outer.index].length;
+			// In the scope of the argument, without the recursion.
+			auto alone=push(outer,arrow.fields[0]);
+			BoundTerm[] below=[variable(alone,0),bottom(alone,type(t))]; foreach(i;0..free) below~=variable(alone,i+1);
+			auto test=substitute(at(q.a),alone,below),further=substitute(at(nodes[call].b),alone,below),returned=substitute(at(given),alone,below);
+			if(swapped) test=primitive(arena.not_(arena.boolean(false)),[test]);
+			// Beside the tuple read, and beside its components.
+			auto two=push(alone,ty); BoundTerm[] beside=[variable(two,0),variable(two,1),bottom(two,type(t))]; foreach(i;0..free) beside~=variable(two,i+2);
+			auto whole=substitute(valueGiven(at(step),at(call),push(rows,ty)),two,beside);
+			auto inside=alone; foreach(f;fields) inside=push(inside,f);
+			BoundTerm[] apart=[variable(inside,count),bottom(inside,type(t))]; foreach(i;0..free) apart~=variable(inside,count+1+i);
+			BoundTerm part(uint x){
+				uint a; auto j=callComponent(x,0,a); if(j!=uint.max) return variable(inside,count-1-j);
+				if(!depends(at(x),1)) return substitute(at(x),inside,apart);
+				auto n=nodes[x]; enforce(n.op!=BoundOp.apply||x!=call,"a recursion read as a whole");
+				BoundTerm[] children; foreach(c;[n.a,n.b,n.c]) if(c!=uint.max) children~=part(c);
+				return rebuild(at(x),inside,children);
+			}
+			auto parts=new BoundTerm[count]; bool[] path; if(!strictPath(whole.id,variable(two,0).id,path)) return fail();
+			foreach(i;0..count){ parts[i]=part(made[i]); path=null; if(!strictPath(parts[i].id,variable(inside,count-1-i).id,path)) return fail(); }
+			auto values=new BoundTerm[count],sources=new BoundTerm[count]; auto trials=new uint[count],outputs=new uint[count],proofs_=new uint[count];
+			foreach(g;groups){
+				Table!(uint,uint) moved; auto i=g.own[0]; auto source=componentRecursion(t,g.own,g.given,moved); foreach(j;g.given) source=apply(source,values[j]);
+				auto trial=tryForward(source); if(trial==uint.max||!productsOnly(trial)) return fail();
+				values[i]=functionOfValues(trial); if(node(values[i]).op!=BoundOp.lambda) return fail();
+				sources[i]=source; trials[i]=trial; outputs[i]=values[i].id;
+			}
+			foreach(i;0..count){ auto solution=visit(sources[i],depth+1); if(solution.output!=trials[i]) return fail(); proofs_[i]=solution.proof;
+				if(outputs[i]!=trials[i]) proofs_[i]=emit(BindingRule.trans,sources[i].id,outputs[i],solution.proof,emit(BindingRule.fixedValues,trials[i],outputs[i]));
+			}
+			auto target=tupleOfComponents(t,values);
+			uint[] reading=[count,cast(uint)swapped,test.id,further.id,returned.id,whole.id]; foreach(p;parts) reading~=p.id; foreach(s;sources) reading~=s.id;
+			massReadings~=reading~outputs~proofs_;
+			return Result(target.id,emit(BindingRule.fixedParts,t.id,target.id,uint.max,uint.max,cast(uint)(massReadings.length-1)));
+		}
 		// A recursion on tuples as the tuple of its components, each solved for
 		// those that it reads.
 		Result componentsAt(BoundTerm t,uint depth){
@@ -33374,7 +33459,7 @@ final class Bindings{
 			asTheyAre~=t.id; scope(exit) asTheyAre=asTheyAre[0..$-1];
 			auto direct=tryForward(t); if(direct!=uint.max&&!containsOpen(direct)) return miss;
 			auto whole=domain(t),everywhere=tryForward(whole);
-			if(everywhere==uint.max||nodes[everywhere].op!=BoundOp.set||!isTrue(nodes[everywhere].a,true)) return fail();
+			if(everywhere==uint.max||nodes[everywhere].op!=BoundOp.set||!isTrue(nodes[everywhere].a,true)) return partsAt(t,groups,depth);
 			auto outer=context(t),arrow=pool.view(type(t)),fields=stateFields(arrow.fields[1]); auto values=new BoundTerm[fields.length];
 			BoundTerm[] sources; uint[] outputs;
 			foreach(g;groups){
@@ -33395,12 +33480,7 @@ final class Bindings{
 				auto total=visit(lambda(defined(at(nodes[outputs[m]].a))),depth+1); if(!isTrue(nodes[total.output].a,true)) return fail();
 				reading~=cast(uint)g.own.length~g.own~cast(uint)g.given.length~g.given~[sources[m].id,outputs[m],solution.proof,total.proof];
 			}
-			// (λ s. λ n. (s_0(n),…)) applied to the components.
-			auto inside=outer; foreach(f;fields) inside=push(inside,pool.function_(arrow.fields[0],f));
-			auto last=push(inside,arrow.fields[0]); BoundTerm[] parts;
-			foreach(i;0..fields.length) parts~=apply(variable(last,cast(uint)(fields.length-i)),variable(last,0));
-			auto target=inheritHint(at(node(t).a),lambda(tuple(last,parts,arrow.fields[1]))); foreach(_;fields) target=lambda(target);
-			foreach(v;values) target=apply(target,v);
+			auto target=tupleOfComponents(t,values);
 			massReadings~=reading;
 			return Result(target.id,emit(BindingRule.fixedComponents,t.id,target.id,uint.max,uint.max,cast(uint)(massReadings.length-1)));
 		}
@@ -35864,7 +35944,7 @@ final class Bindings{
 		// other functions in its rows reduced too, where it is solved so.
 		BoundTerm withoutApplications(BoundTerm t,out uint proof){
 			auto level=contexts[node(t).context].length;
-			if(node(t).op!=BoundOp.fixed||!recursionRedexIn(t.id,level,true)) return t;
+			if(node(t).op!=BoundOp.fixed||!recursionRedexIn(t.id,level,true)||writtenProduct(t)) return t;
 			uint none_; auto reduced=recursionRedexesReduced(t.id,level,none_,null,true); if(reduced==t) return t;
 			auto solved=tryForward(reduced);
 			return solved==uint.max||containsFixed(solved)?t:withoutRedexes(t,proof,true);
@@ -46273,6 +46353,9 @@ final class Bindings{
 		// A completed recursion names the tests of the arguments that it is missing
 		// at, a call, and the two recursions that it is.
 		foreach(p;result.proofs) if(p.rule==BindingRule.fixedCompleted) stack~=result.massReadings[p.extra][1..8];
+		// One read by its components names these, what the rows make of them, and
+		// their recursions and solutions.
+		foreach(p;result.proofs) if(p.rule==BindingRule.fixedParts){ auto reading=result.massReadings[p.extra]; stack~=reading[2..6+3*reading[0]]; }
 		// One read by the number of its calls names the recursion on it and what
 		// the lemma counts with.
 		foreach(p;result.proofs) if(p.rule==BindingRule.fixedOrbit){
@@ -49746,6 +49829,60 @@ final class Bindings{
 		// That a recursion on tuples F is the tuple of its components: each group
 		// of them solves the rows of its recursion for the others, which are the
 		// rows of these components, and is its value, which is there everywhere.
+		// The recursion on tuples by the solutions of its components, each of which
+		// solves its rows and is there only where the calls end.
+		string partsProof(BoundTerm source,const(uint)[] reading){
+			auto count=reading[0]; bool swapped=reading[1]!=0; auto arrow=pool.view(types[nodes[source.id].type]),fields=stateFields(arrow.fields[1]),free=reading[6..6+count],sources=reading[6+count..6+2*count],outputs=reading[6+2*count..6+3*count],proofs_=reading[6+3*count..6+4*count];
+			auto N=leanType(arrow.fields[0]),R=leanType(arrow.fields[1]),fn=nodes[nodes[source.id].a].a;
+			string denote(string t){ return "("~t~" : Binding.Ty).denote"; }
+			string cons(string ty,string v,string env){ return "(Binding.Env.cons (a := "~ty~") "~v~" "~env~")"; }
+			string at_(uint x,string env){ return "("~name(x)~".eval ξ "~env~")"; }
+			auto here=cons(N,"(some s)","ρ"),T="(fun s => "~at_(reading[2],here)~")",U="(fun s => "~at_(reading[3],here)~")";
+			// The components of the rows, for values of those that they read.
+			string among(string[] v){ auto env=here; foreach(j,x;v) env=cons(leanType(fields[j]),x,env); return env; }
+			string solved(size_t i,string x){ return "(("~name(nodes[outputs[i]].a)~").eval ξ "~cons(N,"(some "~x~")","ρ")~")"; }
+			string[] solutions(string y){ string[] v; foreach(j;0..count) v~="("~y~".bind (fun t => "~solved(j,"t")~"))"; return v; }
+			string joined(string[] v){ return evaluatedTuple(fields,arrow.fields[1],v); }
+			string[] texts(string[] v){ string[] r; foreach(i;0..count) r~=at_(free[i],among(v)); return r; }
+			auto calls=solutions("("~U~" s)"); auto V="(fun s => "~({ string[] v; foreach(i;0..count) v~=solved(i,"s"); return joined(v); })()~")";
+			string missing(size_t i,string[] v){ bool[] path; enforce(strictPath(free[i],variable(context(at(free[i])),cast(uint)(count-1-i)).id,path),"missing strict component"); return undefinedAlong(free[i],path,0,"rfl",among(v)); }
+			// The recursion on each component.
+			string[] solves;
+			foreach(i;0..count){
+				uint inner=sources[i]; uint[] applied; while(nodes[inner].op==BoundOp.apply){ applied~=nodes[inner].b; inner=nodes[inner].a; }
+				auto env="ρ"; foreach_reverse(a;applied){
+					size_t j; while(j<count&&outputs[j]!=a) ++j; enforce(j<count,"a component that is not known");
+					env=cons(leanType(pool.function_(arrow.fields[0],fields[j])),"(some (fun t => "~solved(j,"t")~"))",env); inner=nodes[inner].a;
+				}
+				auto body=nodes[inner].a,part=fields[i],function_=types[nodes[inner].type]; auto P=leanType(part); auto unknown=calls.dup; unknown[i]="r"; auto none_=calls.dup; none_[i]="none";
+				auto choice=part==scalarType(Sort.boolean)?"(Recursion.choice_formula _ _ _).symm":""; if(swapped) choice=choice.length?"("~choice~".trans (Recursion.choice_swapped _ _ _))":"(Recursion.choice_swapped _ _ _)";
+				auto returned=tupleParts(reading[4]);
+				solves~="(Recursion.oneCall_solves (f := (fun k => "~name(body)~".eval ξ "~cons(leanType(function_),"(some k)",env)~")) (T := "~T~") (B := (fun s => "~at_(returned[i],here)~")) (U := "~U~") (S := (fun (r : Option "~denote(P)~") s => "~at_(free[i],among(unknown))~"))
+      (fun k => congrArg some (funext fun s => "~(choice.length?choice:"rfl")~")) (fun s => "~missing(i,none_)~") (Binding.Reduction.sound "~proofName(proofs_[i])~" ξ ρ))";
+			}
+			auto start=tupleSuffix(fields,arrow.fields[1]);
+			// A tuple is missing where a component is.
+			string lost(size_t i,string proof){ auto r="(Recursion."~(i<start?"pair":"cons")~"_first "~proof~" _)"; foreach_reverse(j;0..i) r="(Recursion."~(j<start?"pair":"cons")~"_missing "~r~" _)"; return r; }
+			bool[] path; enforce(strictPath(reading[5],variable(context(at(reading[5])),0).id,path),"missing strict call");
+			auto S="(fun (r : Option "~denote(R)~") s => "~at_(reading[5],cons(R,"r",here))~")",strict="(fun s => "~undefinedAlong(reading[5],path,0,"rfl",cons(R,"none",here))~")";
+			auto B="(fun s => "~at_(reading[4],here)~")";
+			// The rows of the components by a test and by the tuple that is read.
+			string[] chosen(string t,string y){ string[] v; auto returned=tupleParts(reading[4]); auto x=texts(solutions(y)); foreach(i;0..count) v~="(Binding.conditionalValue "~t~" "~at_(returned[i],here)~" "~x[i]~")"; return v; }
+			string values(size_t i,string[] known){
+				if(i==count) return "rfl";
+				auto rest=known.dup; string[] now=known.dup; foreach(j;i..count){ now~=j==i?"v":solved(j,"z"); } auto lost_=known.dup; foreach(j;i..count) lost_~=j==i?"none":solved(j,"z");
+				return "(Recursion.by_value (P := fun v => "~joined(texts(now))~" = "~S~" "~joined(now)~" s) ("~lost(i,missing(i,lost_))~".trans ("~strict~" s).symm) (fun a"~to!string(i)~" => "~values(i+1,known~["(some a"~to!string(i)~")"])~") "~solved(i,"z")~")";
+			}
+			string congruence_="rfl"; foreach_reverse(i;0..count) congruence_="(congrArg₂ Tensor."~(i<start?"pair":"cons")~"Value ("~solves[i]~".1 s) "~congruence_~")";
+			string[] none_; foreach(i;0..count) none_~="none";
+			auto rows_="(fun s => (show "~V~" s = "~joined(chosen("("~T~" s)","("~U~" s)"))~" from "~congruence_~").trans
+      (Recursion.oneCall_cases (P := fun t y => "~joined(chosen("t","y"))~") (Q := fun t y => Binding.conditionalValue t ("~B~" s) ("~S~" (y.bind "~V~") s))
+        (fun _ => rfl) (fun _ => rfl) ("~lost(0,missing(0,none_))~".trans ("~strict~" s).symm) (fun z => "~values(0,null)~") ("~T~" s) ("~U~" s)))";
+			return "Recursion.oneCall_solution (f := (fun k => "~name(nodes[source.id].a)~".eval ξ "~cons(leanType(types[nodes[source.id].type]),"(some k)","ρ")~")) (T := "~T~") (B := "~B~") (U := "~U~") (S := "~S~") (V := "~V~")
+    (fun k => congrArg some (funext fun s => "~(swapped?"(Recursion.choice_swapped _ _ _)":"rfl")~")) "~strict~"
+    "~rows_~"
+    (fun s w h => Exists.elim (Recursion."~(start?"pair":"cons")~"_there h) (fun v hv => "~solves[0]~".2 s v hv))";
+		}
 		string componentsProof(BoundTerm source,uint target,const(uint)[] reading){
 			auto arrow=pool.view(types[nodes[source.id].type]),whole=arrow.fields[1],fields=stateFields(whole),rows=nodes[nodes[source.id].a].a;
 			auto src=to!string(source.id)~dimArg~" γ ξ ρ",A="("~leanType(arrow.fields[0])~" : Binding.Ty).denote",T="("~leanType(whole)~" : Binding.Ty).denote";
@@ -54086,6 +54223,8 @@ final class Bindings{
   Recursion.observed (Recursion.reads_same "~observed~"
     (Recursion.call_order "~value(recursion,"ρ")~" "~value(callNode.b,"ρ")~")))"; break;
 				}
+				case BindingRule.fixedValues:proof=".ofEq (fun ξ ρ => rfl)"; break;
+				case BindingRule.fixedParts:stepPrefix~="set_option maxHeartbeats 4000000 in\n"; proof=".ofEq (fun ξ ρ => "~partsProof(at(p.from),result.massReadings[p.extra])~")"; break;
 				case BindingRule.fixedComponents:stepPrefix~="set_option maxHeartbeats 4000000 in\n"; proof=".ofEq (fun ξ ρ => "~componentsProof(at(p.from),p.to,result.massReadings[p.extra])~")"; break;
 				case BindingRule.tensorComponents:{
 					// By cases on whether the operands are there.

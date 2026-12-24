@@ -275,9 +275,9 @@ private Case[] cases(){
 		// another or in groups.
 		// Tuples with a component that calls a function or divides: not
 		// everywhere there, as far as their rows tell, they stay.
-		Case("TupleUnknownFactor","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)*g(n),get(f(n sub 1),1)*2)","λ(g:ℕ→ℝ). μ(f:ℕ→ℝ^2). λ(n:ℕ). (if n=0 then ((1:ℝ),(1:ℝ)) else ((get(f(n sub 1),0))·g(n),2·(get(f(n sub 1),1))))"),
-		Case("TupleUnknownSummand","λ(g:ℕ→ℕ).μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)+g(n),get(f(n sub 1),1)*2)","λ(g:ℕ→ℕ). μ(f:ℕ→ℕ^2). λ(n:ℕ). (if n=0 then (1,1) else ((get(f(n sub 1),0))+g(n),(get(f(n sub 1),1))·2))"),
-		Case("TuplePartialFactor","μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)/(n-3),get(f(n sub 1),1)*2)","μ(f:ℕ→ℝ^2). λ(n:ℕ). (if n=0 then ((1:ℝ),(1:ℝ)) else ((get(f(n sub 1),0))·(n-3)⁻¹,2·(get(f(n sub 1),1))))"),
+		Case("TupleUnknownFactor","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)*g(n),get(f(n sub 1),1)*2)","λ(g:ℕ→ℝ). λ(n:ℕ). (∏(x<n). g(x+1),(2^n:ℝ))"),
+		Case("TupleUnknownSummand","λ(g:ℕ→ℕ).μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)+g(n),get(f(n sub 1),1)*2)","λ(g:ℕ→ℕ). λ(n:ℕ). (1+floorN((∑(x:ℕ). [x<n]·((g(x+1):ℝ)))),2^n)"),
+		Case("TuplePartialFactor","μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)/(n-3),get(f(n sub 1),1)*2)","λ(n:ℕ). (∏(x<n). ((x-2)⁻¹:ℝ),(2^n:ℝ))"),
 		Case("ComponentFibonacci","μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n≤1 then (n,n) else (get(f(n sub 1),0)+get(f(n sub 2),0),get(f(n sub 1),1))","λ(n:ℕ). (floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)),([n≠0]:ℕ))"),
 		Case("ComponentHalves","μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,0) else (get(f(n sub 1),0)/2,get(f(n sub 1),0)*n+get(f(n sub 1),1))","λ(n:ℕ). (((1/2)^n:ℝ),((-2·n-4)·(1/2)^n+4:ℝ))"),
 		Case("ComponentMixed","μ(f:ℕ→ℕ×ℝ).λ(n:ℕ).if n=0 then ((1,0):ℕ×ℝ) else ((2*get(f(n sub 1),0),get(f(n sub 1),1)+get(f(n sub 1),0)):ℕ×ℝ)","λ(n:ℕ). ((2^n,(2^n-1:ℝ)):ℕ×ℝ)"),
@@ -471,6 +471,11 @@ private Case[] cases(){
 		Case("OpenedTuplePower","λ(y:ℕ).μ(g:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (y,1) else (2*get(g(n sub 1),0),get(g(n sub 1),1)+1)","λ(y:ℕ). λ(n:ℕ). (y·2^n,n+1)"),
 		Case("OpenedTupleCoupled","λ(y:ℝ).μ(g:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (y,1) else (get(g(n sub 1),0)+get(g(n sub 1),1),2*get(g(n sub 1),1))","λ(y:ℝ). λ(n:ℕ). (y+2^n-1,(2^n:ℝ))"),
 		Case("OpenedTupleComponent","λ(y:ℕ).λ(n:ℕ).get((μ(g:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (y,1) else (2*get(g(n sub 1),0),get(g(n sub 1),1)+1))(n),0)","λ(y:ℕ). λ(n:ℕ). y·2^n"),
+		// Recursions on tuples whose terms may be missing.
+		Case("TuplePartsSequence","λ(x:ℕ→ℝ).μ(g:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (0,1) else (get(g(n sub 1),0)+x(n sub 1),get(g(n sub 1),1)*2)","λ(x:ℕ→ℝ). λ(n:ℕ). (∑(x1:ℕ). [x1<n]·(x(x1)),(2^n:ℝ))"),
+		Case("TuplePartsMoments","λ(x:ℕ→ℝ).μ(g:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (0,1) else (get(g(n sub 1),0)+x(n),get(g(n sub 1),1)+x(n)^2)","λ(x:ℕ→ℝ). λ(n:ℕ). (∑(x1:ℕ). [x1<n]·(x(x1+1)),(∑(x1:ℕ). [x1<n]·(x(x1+1)^2))+1)"),
+		Case("TuplePartsProduct","λ(x:ℕ→ℝ).μ(g:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (0,1) else (get(g(n sub 1),0)+x(n sub 1),get(g(n sub 1),1)*x(n sub 1))","λ(x:ℕ→ℝ). λ(n:ℕ). (∑(x1:ℕ). [x1<n]·(x(x1)),∏(x1<n). x(x1))"),
+		Case("TuplePartsCounted","λ(x:ℕ→ℝ).μ(g:ℕ→ℕ×ℝ).λ(n:ℕ).if n=0 then (0,1) else (get(g(n sub 1),0)+1,get(g(n sub 1),1)*x(n))","λ(x:ℕ→ℝ). λ(n:ℕ). ((n,∏(x1<n). x(x1+1)):ℕ×ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
