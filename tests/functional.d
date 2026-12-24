@@ -690,6 +690,9 @@ private Case[] cases(){
 		Case("DivisionHalf","λ(m:ℕ).λ(n:ℕ).[m≠1]*(m*(1/2*m-1/2)*((m:ℝ)-1)⁻¹*((m:ℝ)^n-1))","λ(m:ℕ). λ(n:ℕ). (1/2·m·(m^n-1):ℝ)"),
 		Case("DivisionTwo","λ(x:ℝ).λ(y:ℝ).[x≠1∧y≠1]*((x-1)⁻¹*(y-1)⁻¹*(2*x-2)*(3*y-3)*(x+y))","λ(x:ℝ). λ(y:ℝ). [x≠1∧y≠1]·(6·x+6·y)"),
 		Case("DivisionKept","λ(x:ℝ).λ(y:ℝ).[x≠1]*((x-1)⁻¹*(y+1)*(x^2+1))","λ(x:ℝ). λ(y:ℝ). [x≠1]·((y+1)·(x^2+1)·(x-1)⁻¹)"),
+		// Products with embeddings multiplied out where summands cancel, and literals
+		// on both sides of an embedding.
+		Case("SpreadCastPower","λ(x:ℝ).(x-2*floorN(x))*floorN(x)+floorN(x)*(floorN(x)+1)","λ(x:ℝ). x·floorN(x)+floorN(x)-floorN(x)^2"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

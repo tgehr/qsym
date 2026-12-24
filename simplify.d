@@ -207,7 +207,7 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 			// factors, or where factors cancel, as n·n⁻¹ or ½·2 do, with no more
 			// summands in all and no more occurrences of variables, so that the
 			// reading is smaller, and with no more powers where the product so
-			// becomes a sum: one that only orders them otherwise, or that trades a
+			// becomes a sum, unless summands cancel in all: one that only orders them otherwise, or that trades a
 			// sum for more factors, a product for a power or a product of a sum
 			// for a sum of products, as x·(y+1) for x·y+x, is not taken.
 			auto top=summands(a,output),topBefore=summands(a,result.output);
@@ -219,7 +219,7 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 			bool fewer=top<topBefore||top==topBefore&&inner<innerBefore&&factors<=factorsBefore||
 				inner<=innerBefore&&factors<factorsBefore&&nodes(a,output)<nodes(a,result.output)&&
 				occurrences(a,output)<=occurrences(a,result.output)&&
-				(top<=topBefore||powers(a,output)<=powers(a,result.output));
+				(top<=topBefore||powers(a,output)<=powers(a,result.output)||inner<innerBefore);
 			if(budget.exhausted||!cancelsInverse&&!fewer) break;
 			result.certificate=d.trans(result.certificate,step,context);
 			result.output=output;
