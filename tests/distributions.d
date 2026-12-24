@@ -4370,7 +4370,7 @@ private Case[] cases(){
 	Case("CombinedMomentMissingZero","(λ(h:ℕ→ℝ).∑(n:ℕ).(((n:ℝ)+1)^2*powRN(h(0),n))-(powRN(h(0),n)*((n*n+2*n+1):ℝ)))(λ(k:ℕ).undefined(ℝ))","ℝ","undefined(ℝ)"),
 	Case("CombinedMomentLifted","λ(q:ℚ).∑(n:ℕ).(n:ℝ)^2*castQR(powQN(q,n))+powRN(castQR(q),n)*((n:ℝ)+1)","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧(q<1∧q≠1)}). ((q^2+1)·((-q+1)⁻¹)^3:ℝ)"),
 	Case("CombinedMomentMixedRates","λ(q:ℝ).λ(r:ℝ).∑(n:ℕ).(n:ℝ)^2*powRN(q,n)+powRN(r,n)*((n:ℝ)+1)","ℝ→ℝ→ℝ","λ(q:ℝ). λ(r:ℝ). ∑(n:ℕ). n^2·q^n+(n+1)·r^n"),
-	Case("CombinedMomentPartialProbe","λ(q:ℝ).λ(h:ℕ→ℝ).∑(n:ℕ).(n:ℝ)*powRN(q,n)+powRN(q,n)*h(n)","ℝ→(ℕ→ℝ)→ℝ","λ(q:ℝ). λ(h:ℕ→ℝ). ∑(n:ℕ). h(n)·q^n+n·q^n"),
+	Case("CombinedMomentPartialProbe","λ(q:ℝ).λ(h:ℕ→ℝ).∑(n:ℕ).(n:ℝ)*powRN(q,n)+powRN(q,n)*h(n)","ℝ→(ℕ→ℝ)→ℝ","λ(q:ℝ). λ(h:ℕ→ℝ). ∑(n:ℕ). (h(n)+n)·q^n"),
 	Case("NewtonMomentSquare","λ(q:ℝ).∑(n:ℕ). ((n:ℝ)^2)*powRN(q,n)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). q·(q+1)·((-q+1)^3)⁻¹"),
 	Case("NewtonMomentReverse","λ(q:ℝ).∑(n:ℕ). powRN(q,n)*(n:ℝ)^2","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). q·(q+1)·((-q+1)^3)⁻¹"),
 	Case("NewtonMomentAffine","λ(q:ℝ).∑(n:ℕ). (2*(n:ℝ)+3)*powRN(q,n)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). (-q+3)·((-q+1)^2)⁻¹"),
@@ -5201,7 +5201,7 @@ private Case[] cases(){
 	Case("RandomKeptCoinMass","λ(n:ℕ).λ(a:ℕ).massD((μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else bindD(f(n sub 1)(a),λ(x:ℕ).addD(scaleD(1/2,δ(x)),scaleD(1/2,δ(x+1)))))(n)(a))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (1:ℝ)"),
 	Case("RandomKeptCoinMean","λ(n:ℕ).λ(a:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else bindD(f(n sub 1)(a),λ(x:ℕ).addD(scaleD(1/2,δ(x)),scaleD(1/2,δ(x+1)))))(n)(a)))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (a+1/2·n:ℝ)"),
 	Case("RandomKeptTupleMean","λ(n:ℕ).λ(a:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,1)=0 then δ(get(p,0)) else bindD(f((get(p,0),get(p,1) sub 1)),λ(x:ℕ).addD(scaleD(1/2,δ(x)),scaleD(1/2,δ(x+1)))))((a,n))))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (a+1/2·n:ℝ)"),
-	Case("DiracLinearTwoCalls","μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else bindD(f(n sub 1)(a),λ(x:ℝ).bindD(f(n sub 1)(a+1),λ(y:ℝ).δ(x+y)))","ℕ→ℝ→Distribution(ℝ)","λ(n:ℕ). λ(a:ℝ). δ(a·2^n+n·1/2·2^n)"),
+	Case("DiracLinearTwoCalls","μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else bindD(f(n sub 1)(a),λ(x:ℝ).bindD(f(n sub 1)(a+1),λ(y:ℝ).δ(x+y)))","ℕ→ℝ→Distribution(ℝ)","λ(n:ℕ). λ(a:ℝ). δ((a+1/2·n)·2^n)"),
 	// Loops that count down, draw, and pass an accumulator on: the mass or a
 	// moment of the last accumulator as a polynomial in the first.
 	Case("RandomLoopCoinMass","λ(n:ℕ).λ(a:ℕ).massD((μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else addD(scaleD(1/2,f(n sub 1)(a)),scaleD(1/2,f(n sub 1)(a+1))))(n)(a))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (1:ℝ)"),
@@ -5210,7 +5210,7 @@ private Case[] cases(){
 	Case("RandomLoopCoinFromZero","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else addD(scaleD(1/2,f(n sub 1)(a)),scaleD(1/2,f(n sub 1)(a+1))))(n)(0)))","ℕ→ℝ","λ(n:ℕ). (1/2·n:ℝ)"),
 	Case("RandomLoopTupleMean","λ(p:ℕ×ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,0)=0 then δ(get(p,1)) else addD(scaleD(1/2,f((get(p,0) sub 1,get(p,1)))),scaleD(1/2,f((get(p,0) sub 1,get(p,1)+1)))))(p)))","ℕ^2→ℝ","λ(p:ℕ^2). ((get(p,1))+1/2·(get(p,0)):ℝ)"),
 	Case("RandomLoopThenMean","λ(n:ℕ).λ(a:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),bindD((μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else addD(scaleD(1/2,f(n sub 1)(a)),scaleD(1/2,f(n sub 1)(a+1))))(n)(a),λ(x:ℕ).δ(2*x+1))))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (2·a+n+1:ℝ)"),
-	Case("RandomLoopWalkMean","λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else addD(scaleD(1/3,f(n sub 1)(a-1)),scaleD(2/3,f(n sub 1)(2*a+n))))(n)(a)))","ℕ→ℝ→ℝ","λ(n:ℕ). λ(a:ℝ). a·(5/3)^n+(5/3)^n·(n-2)+2"),
+	Case("RandomLoopWalkMean","λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else addD(scaleD(1/3,f(n sub 1)(a-1)),scaleD(2/3,f(n sub 1)(2*a+n))))(n)(a)))","ℕ→ℝ→ℝ","λ(n:ℕ). λ(a:ℝ). (a+n-2)·(5/3)^n+2"),
 	Case("RandomLoopParameterMean","λ(p:ℝ).λ(n:ℕ).λ(a:ℝ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else addD(scaleD(p,f(n sub 1)(a+1)),scaleD(1-p,f(n sub 1)(a))))(n)(a)))","ℝ→ℕ→ℝ→ℝ","λ(p:ℝ). λ(n:ℕ). λ(a:ℝ). p·n+a"),
 	Case("RandomLoopDieMean","λ(n:ℕ).λ(a:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else bindD(sumD(λ(k:ℕ).if k<6 then scaleD(1/6,δ(k+1)) else zeroD(ℕ)),λ(t:ℕ).f(n sub 1)(a+t)))(n)(a)))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (a+7/2·n:ℝ)"),
 	Case("RandomLoopGeometricMean","λ(n:ℕ).λ(a:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else bindD(sumD(λ(t:ℕ).scaleD((1/3)*(2/3)^t,δ(t))),λ(t:ℕ).f(n sub 1)(a+t)))(n)(a)))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (a+2·n:ℝ)"),

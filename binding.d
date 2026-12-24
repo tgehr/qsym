@@ -14910,6 +14910,19 @@ final class Bindings{
 		}
 		return visit(id);
 	}
+	// The body of a function of several scalars, which has a sum in it and else
+	// only arithmetic, its variables and guards, and none otherwise.
+	private uint innerSum(uint id){
+		uint depth; while(nodes[id].op==BoundOp.lambda&&depth++<8){ id=nodes[id].a; Sort s; if(!pool.scalarSort(type(variable(context(at(id)),0)),s)) return uint.max; }
+		uint count; bool sum;
+		bool visit(uint x){
+			auto q=nodes[x]; if(++count>256) return false; if(q.op==BoundOp.scalar||q.op==BoundOp.variable) return true;
+			if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard) return false; sum|=primitiveOp(x,Op.add);
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!visit(c)) return false;
+			return true;
+		}
+		return depth&&visit(id)&&sum?id:uint.max;
+	}
 	// Two terms that differ in their scalars only.
 	private bool sameFrame(uint x,uint y,uint depth=0){
 		if(x==y) return true; auto p=nodes[x],q=nodes[y]; Sort s; if(depth>256||p.type!=q.type) return false;
@@ -41058,10 +41071,12 @@ final class Bindings{
 			// The scalars of a distribution under a function of a scalar read as they
 			// do where its variable is a parameter, if one of them is smaller there:
 			// the weights, the points and the bounds are no terms that the pointwise
-			// normalization reads.
+			// normalization reads. So does the sum in a function of several scalars,
+			// whose coefficients are in the outer ones, as in p·x+q·x.
 			if(current.op==BoundOp.lambda&&!massRows){
 				auto body=at(current.a); Sort sort; auto ty=type(body); while(pool.view(ty).kind==TypeKind.function_) ty=pool.view(ty).fields[1];
-				bool apart=pool.view(ty).kind==TypeKind.distribution&&pool.scalarSort(type(variable(context(body),0)),sort)&&!lawsRead.get(body.id,false)&&plainLaw(body.id);
+				Sort value; bool law=pool.view(ty).kind==TypeKind.distribution; auto sum=!law&&pool.scalarSort(ty,value)&&(value==Sort.real_||value==Sort.complex)?innerSum(body.id):uint.max;
+				bool apart=(law||sum!=uint.max)&&pool.scalarSort(type(variable(context(body),0)),sort)&&!lawsRead.get(body.id,false)&&(!law||plainLaw(body.id));
 				// With the outermost of these functions.
 				if(apart) foreach(i;0..contexts[ctx.index].length){ Sort s; if(pool.scalarSort(type(variable(ctx,cast(uint)i)),s)&&depends(t,cast(uint)i)) apart=false; }
 				if(apart){
@@ -41071,7 +41086,8 @@ final class Bindings{
 					auto source=substitute(body,ctx,values),inside=visitFully(source,1);
 					if(steps<budget&&inside.output!=source.id){
 						auto closed=closeOver(at(inside.output),context(body),argument);
-						if(closed!=body&&!sameNestedBody(closed.id,body.id,sort)&&(sameFrame(body.id,closed.id)?smallerScalars(body.id,closed.id):boundNodes(closed.id)<boundNodes(body.id))){
+						auto within=law?uint.max:closed.id; while(within!=uint.max&&nodes[within].op==BoundOp.lambda) within=nodes[within].a;
+						if(closed!=body&&!sameNestedBody(closed.id,body.id,sort)&&(!law?scalarSize(within,null)<scalarSize(sum,null):sameFrame(body.id,closed.id)?smallerScalars(body.id,closed.id):boundNodes(closed.id)<boundNodes(body.id))){
 							lawsRead.set(closed.id,true);
 							auto next=inheritHint(t,lambda(closed)); step=emit(BindingRule.lambdaOpened,t.id,next.id,inside.proof,uint.max,index); return next;
 						}

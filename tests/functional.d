@@ -354,7 +354,7 @@ private Case[] cases(){
 		Case("ExpandedKept","λ(x:ℝ).λ(y:ℝ). x*(y+1)+y","λ(x:ℝ). λ(y:ℝ). x·(y+1)+y"),
 		// A scalar beside the variable of a nested function that reads as an
 		// embedding alone and as a sum there.
-		Case("NestedScalarAlone","λ(n:ℕ).λ(a:ℝ).a*(5/3)^n+(5/3)^n*(n-2)+2","λ(n:ℕ). λ(a:ℝ). a·(5/3)^n+(5/3)^n·(n-2)+2"),
+		Case("NestedScalarAlone","λ(n:ℕ).λ(a:ℝ).a*(5/3)^n+(5/3)^n*(n-2)+2","λ(n:ℕ). λ(a:ℝ). (a+n-2)·(5/3)^n+2"),
 		Case("ExpandedMultipleOfSquare","λ(x:ℝ). -2*x-1/2-1/2*(x-1)^2+1/2*x^2","λ(x:ℝ). -x-1"),
 		// A power times a sum some of whose summands carry the inverse power:
 		// these leave the product.
@@ -648,6 +648,9 @@ private Case[] cases(){
 		Case("PowerOffsetsVariable","λ(x:ℝ).λ(n:ℕ).x^(n+2)-x^2*x^n","λ(x:ℝ). λ(n:ℕ). (0:ℝ)"),
 		Case("PowerOffsetsComplex","λ(z:ℂ).λ(n:ℕ).z^(n+1)-z*z^n","λ(z:ℂ). λ(n:ℕ). (0:ℂ)"),
 		Case("PowerOffsetsKept","λ(n:ℕ).2^(n+1)-1","λ(n:ℕ). 2^(n+1)-1"),
+		// Sums whose coefficients are in several variables.
+		Case("SeveralPowers","λ(p:ℝ).λ(q:ℝ).λ(n:ℕ).p*(1/2*3^n)+q*3^n-p*(1/2)","λ(p:ℝ). λ(q:ℝ). λ(n:ℕ). (p·(1/2)+q)·3^n-p·(1/2)"),
+		Case("SeveralKept","λ(p:ℝ).λ(q:ℝ).λ(x:ℝ).p*x+q*x","λ(p:ℝ). λ(q:ℝ). λ(x:ℝ). p·x+q·x"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -727,6 +730,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("SeriesOf")==0||c.name=="SeriesWithParameter") enforce(code.indexOf("GeometricMoments.Newton.factorial_reads")>=0,c.name);
 		if(c.name.indexOf("Binomial")==0) enforce(code.indexOf("GeometricMoments.Newton.binomial_")>=0,c.name);
 		if(c.name.indexOf("FiniteTest")==0) enforce((code.indexOf("natural_test_descend")>=0)==(c.name!="FiniteTestKept"),c.name);
+		if(c.name=="SeveralPowers") enforce(code.indexOf(".lamOpened ")>=0,c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;

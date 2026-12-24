@@ -1592,7 +1592,9 @@ package final class Engine{
 	package bool compact;
 	// Two summands of a sum as one with fewer summands inside, where that is the
 	// smallest reading: with the factors that both have in front, whose
-	// coefficients take like terms together, or over the denominator of one.
+	// coefficients take like terms together, or over the denominator of one. With
+	// as many inside where a factor in front is a power with a variable exponent, as
+	// in p·3^n+q·3^n.
 	private bool compacted(Term t,uint ctx,out Proof result){
 		auto n=a.view(t); auto sort=n.sort; if(n.op!=Op.add||sort!=Sort.real_&&sort!=Sort.complex) return false;
 		static struct Parts{ Term whole; Term[] factors; Number number=Number(1); }
@@ -1604,6 +1606,7 @@ package final class Engine{
 			terms~=r;
 		}
 		if(terms.length<2) return false;
+		bool growing(Term f){ auto v=a.view(f); if(v.op!=Op.builtin||v.value<Builtin.powQN||v.value>Builtin.powCN) return false; foreach(k;a.viewPostorder(a.at(v.b))) if(a.view(a.at(k)).op==Op.variable) return true; return false; }
 		// A product of factors and a number, the number one where there are none.
 		Term product(Number c,Term[] fs){ Term r; bool any=!c.one||!fs.length; if(any) r=a.number(c,sort); foreach(f;fs){ r=any?a.mul(r,f):f; any=true; } return r; }
 		bool real_=sort==Sort.real_; size_t saved; size_t left_,right_; Law law; Term[] bindings; Term coefficients_,behind_;
@@ -1620,9 +1623,9 @@ package final class Engine{
 			if(common.length){
 				// Either of the two can be the common factors alone, the second then.
 				auto one=y.number.one&&!q.length; if(i>j&&!one||x.number.one&&!p.length) continue;
-				auto b=product(Number(1),common),u=product(x.number,p),v=product(y.number,q);
-				if(one) offer(i,j,real_?Law.real_collect_one:Law.complex_collect_one,[u,b],a.add(u,v),b,summands(u)+1);
-				else offer(i,j,real_?Law.real_collect:Law.complex_collect,[u,v,b],a.add(u,v),b,summands(u)+summands(v));
+				auto b=product(Number(1),common),u=product(x.number,p),v=product(y.number,q); size_t apart=summands(u)+summands(v); foreach(f;common) if(growing(f)){ ++apart; break; }
+				if(one) offer(i,j,real_?Law.real_collect_one:Law.complex_collect_one,[u,b],a.add(u,v),b,apart);
+				else offer(i,j,real_?Law.real_collect:Law.complex_collect,[u,v,b],a.add(u,v),b,apart);
 				continue;
 			}
 			// Over a denominator that is a sum, which the other does not have.
