@@ -37059,10 +37059,11 @@ final class Bindings{
 				if(!branch.degree) branch=powerMap(current.b,true);
 				auto body=nodes[current.a].a;
 				if(result.output!=t.id){
-					auto image=inverseSquareChart(at(result.output),extra);
-					if(image!=BoundTerm.init){ next=image; rule=BindingRule.distributionRadiusChart; }
+					// An attempt that fails keeps the evidence of the chart above.
+					uint candidate; auto image=inverseSquareChart(at(result.output),candidate);
+					if(image!=BoundTerm.init){ next=image; extra=candidate; rule=BindingRule.distributionRadiusChart; }
 					else{
-						uint candidate; image=quadraticChart(at(result.output),candidate);
+						image=quadraticChart(at(result.output),candidate);
 						if(image!=BoundTerm.init){next=image; extra=candidate; rule=BindingRule.distributionQuadraticChart;}
 					}
 				}

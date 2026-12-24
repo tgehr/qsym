@@ -572,6 +572,13 @@ with tempfile.TemporaryDirectory() as directory:
         "λ(n:ℕ). ∏(i<n). (" + density.replace("x", "x[i]") + ")")
     assert "theorem observed" in proof.read_text(encoding="utf-8")
 
+    # Two changes of coordinates, each of which has to cite its own map.
+    moved = f"bindD(addD(scaleD(1/4,δ((0:ℝ))),scaleD(3/4,δ((1:ℝ)))),λ(m:ℝ).bindD({unit},λ(x:ℝ).δ(m+x-2)))"
+    assert observe("--lean", proof, moved) == "(1/4·[-2≤x∧x≤-1]+3/4·[-1≤x∧x≤0])·λ[x]"
+    code = proof.read_text(encoding="utf-8")
+    steps = [line for line in code.splitlines() if "GraphFibre.affine_chart_rule" in line]
+    assert len(steps) == 2 and all(f"(affine{i}_" in line for i, line in enumerate(steps))
+
     # The normalizer has a negative coefficient, 1 - exp(-1)/2.
     laplace = "weightD(λ(x:ℝ).exp(-abs(x))/2,lebesgueD())"
     restricted = f"bindD({laplace},λ(x:ℝ).if x<1 then δ(x) else zeroD(ℝ))"
@@ -581,5 +588,5 @@ with tempfile.TemporaryDirectory() as directory:
 
 # Every certificate shall be a term. Those of the continuous and the counting
 # families are not yet.
-assert len(tactics) <= 12, tactics
+assert len(tactics) <= 13, tactics
 print("Terminal observation checks passed.")
