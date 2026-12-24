@@ -316,10 +316,12 @@ private Case[] cases(){
 		// A product of a sum that leaves no factor to cancel keeps its form.
 		Case("CastNaturalProductKept","λ(n:ℕ).((n·(n+1):ℕ):ℝ)","λ(n:ℕ). (n·(n+1):ℝ)"),
 		// So do they where the summands cancel inside a factor, with as many
-		// summands at the top; a product whose sums do not cancel keeps them.
+		// summands at the top; a product whose sums do not cancel keeps them
+		// where it is not shorter without.
 		Case("CastSumInsideFactor","λ(n:ℕ).(((n+1):ℝ)-1)·(n+2:ℝ)⁻¹","λ(n:ℕ). ((n+2)⁻¹·n:ℝ)"),
 		Case("CastDifferenceInsideFactor","λ(n:ℕ).(((n+2):ℝ)-(n:ℝ))·(n+3:ℝ)⁻¹","λ(n:ℕ). (2·(n+3)⁻¹:ℝ)"),
-		Case("CastProductKept","λ(n:ℕ).((n+1):ℝ)·((n:ℝ)-1)","λ(n:ℕ). ((n+1)·(n-1):ℝ)"),
+		Case("CastProductKept","λ(n:ℕ).((n+1):ℝ)·((n:ℝ)-2)","λ(n:ℕ). ((n+1)·(n-2):ℝ)"),
+		Case("CastProductSpread","λ(n:ℕ).((n+1):ℝ)·((n:ℝ)-1)","λ(n:ℕ). (n^2-1:ℝ)"),
 		// Masks of a natural up to a literal and from its successor on cover it.
 		Case("NaturalMaskSuccessor","λ(x:ℕ). [x≤1]·(1:ℝ)+[2≤x]·(1:ℝ)","λ(x:ℕ). (1:ℝ)"),
 		Case("NaturalMaskSuccessorNonzero","λ(x:ℕ). [x≤1]·(1:ℝ)+[¬(x≤1)]·[x≠0]","λ(x:ℕ). (1:ℝ)"),
@@ -614,6 +616,11 @@ private Case[] cases(){
 		Case("SharedAcrossChoice","λ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then g(n)+1 else g(n)+n","λ(g:ℕ→ℝ). λ(n:ℕ). g(n)+(n+[n=0])"),
 		Case("SharedFactorAcrossChoice","λ(g:ℕ→ℝ).λ(h:ℕ→ℝ).λ(n:ℕ).if n<5 then g(n)*h(n) else g(n)*(h(n)+1)","λ(g:ℕ→ℝ). λ(h:ℕ→ℝ). λ(n:ℕ). g(n)·(h(n)+[5≤n])"),
 		Case("SharedNothing","λ(g:ℕ→ℝ).λ(h:ℕ→ℝ).λ(n:ℕ).if n<5 then g(n) else h(n)","λ(g:ℕ→ℝ). λ(h:ℕ→ℝ). λ(n:ℕ). [n≤4]·g(n)+[5≤n]·h(n)"),
+		// Sums and products spread out where they read smaller so.
+		Case("SpreadPredecessor","λ(n:ℕ).((5*(n-1)+5):ℝ)","λ(n:ℕ). (5·n:ℝ)"),
+		Case("SpreadSuccessor","λ(n:ℕ).2*(n+1)+2","λ(n:ℕ). 2·n+4"),
+		Case("SpreadNested","λ(n:ℕ).2*(n+1+n)","λ(n:ℕ). 4·n+2"),
+		Case("SpreadProducts","λ(n:ℕ).((n-1)*(n-2)-n*(n-3):ℝ)","λ(n:ℕ). (2:ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

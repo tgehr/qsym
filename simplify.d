@@ -136,10 +136,16 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 	// back in its sort, the embeddings being one to one. Taken where it reads
 	// in fewer nodes. So is a real whose normal form is the embedding of a sum
 	// with a sum among its operands, read in ℝ as it stands; a product of a
-	// sum there keeps its form.
+	// sum there keeps its form, but in a result, as (5·(n-1)+5:ℝ). There
+	// naturals are read so too, as 2·(n+1)+2.
+	bool resultSpread(){
+		if(!options.compact||a.sort(root)!=Sort.natural&&a.sort(root)!=Sort.real_) return false;
+		auto s=a.sort(result.output); if(s!=Sort.natural&&s!=Sort.integer&&s!=Sort.rational) return false;
+		return discreteSpread(a,result.output,true)||discreteNested(a,result.output,true);
+	}
 	if(!options.expandScalarEmbeddings&&!budget.exhausted&&
-		((a.sort(root)==Sort.integer||a.sort(root)==Sort.rational)&&(discreteSpread(a,result.output)||discreteNested(a,result.output))||
-			a.sort(root)==Sort.real_&&(a.sort(result.output)==Sort.integer||a.sort(result.output)==Sort.rational)&&discreteNested(a,result.output))){
+		((a.sort(root)==Sort.integer||a.sort(root)==Sort.rational)&&(discreteSpread(a,result.output,options.compact)||discreteNested(a,result.output,options.compact))||
+			a.sort(root)==Sort.real_&&(a.sort(result.output)==Sort.integer||a.sort(result.output)==Sort.rational)&&discreteNested(a,result.output)||resultSpread())){
 		scope(exit) budget.exhausted=false;
 		try{
 			auto s=a.sort(root);
@@ -587,11 +593,11 @@ private size_t inverses(Arena a,Term t) @safe{
 }
 // A product of integers or rationals with a sum among its factors, through
 // embeddings, as a literal or -1 times a sum is.
-private bool discreteSpread(Arena a,Term t) @safe{
+private bool discreteSpread(Arena a,Term t,bool naturals=false) @safe{
 	Term inner(Term v){ while(Embeddings.conversion(a.view(v))) v=a.viewChild(v,0); return v; }
 	foreach(id;a.viewPostorder(t)){
 		auto u=a.at(id),n=a.view(u);
-		if(!(n.op==Op.builtin&&(n.value==Builtin.mulZ||n.value==Builtin.mulQ))) continue;
+		if(!(n.op==Op.builtin&&(n.value==Builtin.mulZ||n.value==Builtin.mulQ||naturals&&n.value==Builtin.mulN))) continue;
 		foreach(i;0..n.arity){
 			auto c=a.view(inner(a.viewChild(u,i)));
 			if(c.op==Op.builtin&&(c.value==Builtin.addN||c.value==Builtin.addZ||c.value==Builtin.addQ)) return true;
@@ -602,11 +608,11 @@ private bool discreteSpread(Arena a,Term t) @safe{
 // A sum of integers or rationals with a sum among its operands, through
 // embeddings, as a/10+(-a/10+1), whose like summands the algebra of its sort
 // leaves apart.
-private bool discreteNested(Arena a,Term t) @safe{
+private bool discreteNested(Arena a,Term t,bool naturals=false) @safe{
 	Term inner(Term v){ while(Embeddings.conversion(a.view(v))) v=a.viewChild(v,0); return v; }
 	foreach(id;a.viewPostorder(t)){
 		auto u=a.at(id),n=a.view(u);
-		if(!(n.op==Op.builtin&&(n.value==Builtin.addZ||n.value==Builtin.addQ))) continue;
+		if(!(n.op==Op.builtin&&(n.value==Builtin.addZ||n.value==Builtin.addQ||naturals&&n.value==Builtin.addN))) continue;
 		foreach(i;0..n.arity){
 			auto c=a.view(inner(a.viewChild(u,i)));
 			if(c.op==Op.builtin&&(c.value==Builtin.addN||c.value==Builtin.addZ||c.value==Builtin.addQ)) return true;
