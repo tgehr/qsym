@@ -7069,6 +7069,8 @@ private Case[] cases(){
 	Case("HandedDraw","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then addD(scaleD(1/2,δ(n)),scaleD(1/2,δ(3))) else f(divN(n,2))","ℕ→Distribution(ℕ)","λ(n:ℕ). Λ(x:ℕ). 1/2·δ(divN(n,2^logN(2,n)))[x]+1/2·δ(3)[x]"),
 	Case("HandedChoice","λ(d:ℕ→Distribution(ℕ)).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then d(0) else if n=1 then d(1) else f(n sub 2)","(ℕ→Distribution(ℕ))→ℕ→Distribution(ℕ)","λ(d:ℕ→Distribution(ℕ)). λ(n:ℕ). Λ(x:ℕ). if n=2·divN(n,2) then (d(0))[x] else (d(1))[x]"),
 	Case("HandedTwice","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then addD(scaleD(1/2,δ(n)),scaleD(1/2,δ(5))) else if n≤5 then f(1) else f(n sub 2)","ℕ→Distribution(ℕ)","λ(n:ℕ). Λ(x:ℕ). 1/2·δ([n≠0]:ℕ)[x]+1/2·δ(5)[x]"),
+	Case("SteppedDirac","μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x≤1 then δ(x) else bindD(f(x-1),λ(y:ℝ).δ(2*y))","ℝ→Distribution(ℝ)","λ(x:ℝ). δ((x-floorN(ceil(x)-1))·2^floorN(ceil(x)-1))"),
+	Case("SteppedDraw","μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x≤1 then addD(scaleD(1/2,δ(x)),scaleD(1/2,δ(3))) else f(x-1)","ℝ→Distribution(ℝ)","λ(x:ℝ). Λ(x1:ℝ). 1/2·δ(x-floorN(ceil(x)-1))[x1]+1/2·δ(3)[x1]"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -9344,6 +9346,7 @@ private void run(string directory){
 		if(c.name.indexOf("DetLoop")==0) enforce(certificate.indexOf(c.name=="DetLoopRealMean"?"Recursion.fixed_dirac ":"Recursion.function_dirac ")>=0,c.name~" missing recursion on values");
 		if(c.name=="ProductSquaresMass"||c.name=="ProductSinesMass"||c.name=="ProductMissingMass") enforce(certificate.indexOf("Recursion.product_domain")>=0,c.name~" missing domain of the product");
 		if(c.name.indexOf("Handed")==0) enforce(certificate.indexOf(c.name=="HandedChoice"||c.name=="HandedTwice"?"Recursion.fixed_exit ":"Distribution.Atomic.functionValue_exit_")>=0,c.name~" missing end of the calls");
+		if(c.name.indexOf("Stepped")==0) enforce(certificate.indexOf("Recursion.fixed_orbit ")>=0,c.name~" missing number of the calls");
 		if(c.name.indexOf("RepeatedIverson")==0){
 			bool repeated=c.name!="RepeatedIversonDistinct"&&c.name!="RepeatedIversonMissing"&&c.name!="RepeatedIversonHidden";
 			enforce((certificate.indexOf("Value.UnderMask.sound ")>=0)==repeated,c.name);

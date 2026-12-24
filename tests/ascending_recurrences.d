@@ -24,7 +24,7 @@ private struct Case{
 	string name,source,sort; ulong ceiling;
 	Fraction delegate(ulong) @safe terminal;
 	Fraction delegate(ulong,Fraction) @safe step;
-	bool closed=true; string parameter; bool reflected=true;
+	bool closed=true; string parameter; bool reflected=true; ulong stride=1;
 }
 private Case[] cases(){
 	Fraction constant(long v){ return Fraction(v); }
@@ -52,9 +52,10 @@ private Case[] cases(){
 	Case("CapturedStrict","λ(N:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n>N then 1 else 3*f(n+1)","ℕ",8,(n)=>constant(1),(n,v)=>mul(v,constant(3)),true,"7"),
 	Case("CapturedBelow","λ(N:ℕ).μ(f:ℕ→ℤ).λ(n:ℕ).if n≤N then f(n+1)+2 else 5","ℤ",8,(n)=>constant(5),(n,v)=>add(v,constant(2)),true,"7"),
 	Case("CapturedTerm","λ(N:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2*N then f(n+1)+3 else 4","ℕ",14,(n)=>constant(4),(n,v)=>add(v,constant(3)),true,"7"),
-	// Unsupported: a countdown whose rows read the distance, and a climb by two.
+	// Unsupported: a countdown whose rows read the distance. A climb by two is
+	// solved by the number of its steps.
 	Case("StateRatio","μ(f:ℕ→ℝ).λ(n:ℕ).if n≥10 then 1 else f(n+1)*(n+1)/(n+2)","ℝ",10,(n)=>constant(1),(n,v)=>mul(v,Fraction(cast(long)n+1,cast(long)n+2)),false),
-	Case("ClimbByTwo","μ(f:ℕ→ℕ).λ(n:ℕ).if n≥10 then 0 else f(n+2)+1","ℕ",10,(n)=>constant(0),(n,v)=>add(v,constant(1)),false),
+	Case("ClimbByTwo","μ(f:ℕ→ℕ).λ(n:ℕ).if n≥10 then 0 else f(n+2)+1","ℕ",10,(n)=>constant(0),(n,v)=>add(v,constant(1)),true,"",false,2),
 	// Tests of the state against literals are tests of the distance: phases
 	// of the countdown, its choices decided beyond the ceiling, and its
 	// forcing piece by piece.
@@ -87,7 +88,7 @@ private Case[] cases(){
 ]; }
 private Fraction oracle(Case c,ulong n){
 	if(n>=c.ceiling) return c.terminal(n);
-	return c.step(n,oracle(c,n+1));
+	return c.step(n,oracle(c,n+c.stride));
 }
 int main(string[] args){
 	auto directory=args.length>1?args[1]:"build/ascending-recurrences"; mkdirRecurse(directory);
@@ -102,6 +103,7 @@ int main(string[] args){
 		enforce((proof.indexOf("Ascent.solve")>=0)==(c.closed&&c.reflected),c.name~" ascent proof");
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("Beyond")==0||c.name.indexOf("Piecewise")==0)
 			enforce(proof.indexOf("_distance (sv := ")>=0||proof.indexOf("_beyond (sv := ")>=0,c.name~" missing test of the distance");
+		if(c.stride>1) enforce(proof.indexOf("Recursion.fixed_orbit ")>=0,c.name~" missing number of the steps");
 		if(c.name.indexOf("Distance")==0) enforce(proof.indexOf("SummationElementary.range_guard_distance")>=0,c.name~" missing guard on the distance");
 		if(c.name.indexOf("Cast")==0) enforce(proof.indexOf("Ascent.cast_distance (sv := ")>=0,c.name~" missing cast of the distance");
 		if(c.name.indexOf("Lifted")==0) enforce(proof.indexOf("Ascent.cast_distance (sv := ")>=0&&proof.indexOf("NaturalLift.")>=0,c.name~" missing lifted climb");

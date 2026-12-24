@@ -81,7 +81,9 @@ private Case[] cases(){ return [
  // The compact quadratic now fits the shifted tail even at this prefix.
  Case("PrefixBoundary","n*n","ℕ","",0,2,0,true,"n≤16","n","",17,1),
  Case("ProductBoundary","n*(n+1)","ℕ","",21,2,0,true,"n≤16","n","",17,1),
- Case("PrefixBudget","n^8","ℕ","",-1,2,0,false,"n≤16","n"),
+ // The recursion that counts from the end of a long prefix has the prefix
+ // for its seed alone.
+ Case("PrefixBudget","n^8","ℕ","",50,2,0,true,"n≤16","n","",17,1),
  // The powers of an affine index occupy one coordinate per degree.
  Case("SeededCubic","n^3","ℝ","a:ℝ",-1,2,0,true,"n=0","a"),
  Case("PascalCast","(n:ℚ)^5","ℚ","",19),
@@ -236,6 +238,7 @@ private long force(int which,uint n){
   case 47:return fibonacci(n%3);
   case 48:return (2*n+1)%3;
   case 49:return power(n+16,7);
+  case 50:return power(n,8);
   case 51:return cast(long)n*n*n*70000-90000*cast(long)n;
   case 32:
    long a=0,b=1,c=2;foreach(i;0..2*n+1){auto d=a+b+c;a=b;b=c;c=d;}return a;
@@ -257,6 +260,7 @@ int main(string[] args){
   auto again=t.run(fresh.arena,text);enforce(!again.exhausted&&t.format(fresh.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
   if(c.name=="OffsetSeventh")enforce(proof.indexOf("CFinite.polynomial_computedN ")>=0,c.name~" computed coefficients");
+  if(c.name=="PrefixBudget")enforce(proof.indexOf("Recursion.fixed_orbit_down ")>=0,c.name~" missing count from the prefix");
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" tail proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");

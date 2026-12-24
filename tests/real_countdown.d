@@ -23,7 +23,7 @@ private Case[] cases(){ return [
 	Case("Self","domain(μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else f(x))","{x:ℝ | x≤1}",false),
 	Case("WrongDirection","domain(μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else f(x+1))","{x:ℝ | x≤1}",false),
 	Case("NoBase","domain(μ(f:ℝ→ℝ).λ(x:ℝ).f(x-1))","{x:ℝ | false}",false),
-	Case("PartialBase","domain(μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then 1/x else f(x-1))","",false),
+	Case("PartialBase","domain(μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then 1/x else f(x-1))","{x:ℝ | x≠floorN(ceil(x)-1)}",false),
 	Case("InactiveLoop","domain(μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else f(x-1)+[false]*f(x+1))","{x:ℝ | true}",true),
 	Case("DefinedZero","defined((μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else 2*f(x-1))(0))","true",true),
 	Case("DefinedLarge","defined((μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else 2*f(x-1))(1000000))","true",true),

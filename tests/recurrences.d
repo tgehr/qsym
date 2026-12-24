@@ -400,6 +400,29 @@ private Case[] cases(){
 		Case("ReturnedBoolean","λ(p:ℕ→𝔹).μ(f:ℕ→𝔹).λ(n:ℕ).if n≤1 then p(n) else f(divN(n,2))","λ(p:ℕ→𝔹). λ(n:ℕ). p(divN(n,2^logN(2,n)))"),
 		Case("ReturnedPair","λ(d:ℕ→ℕ×ℝ).μ(f:ℕ→ℕ×ℝ).λ(n:ℕ).if n≤1 then d(n) else f(divN(n,2))","λ(d:ℕ→ℕ×ℝ). λ(n:ℕ). d(divN(n,2^logN(2,n)))"),
 		Case("ReturnedKept","λ(g:ℕ→ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then g(n) else if n=2*divN(n,2) then f(divN(n,2)) else f(3*n+1)","λ(g:ℕ→ℕ). μ(f:ℕ→ℕ). λ(n:ℕ). [n≤1]·g(n)+[1<n]·([n=2·divN(n,2)]·f(divN(n,2))+[n≠2·divN(n,2)]·f(3·n+1))"),
+		// Recursions that call themselves at an argument moved by a number.
+		Case("SteppedReal","μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else 2*f(x-1)","λ(x:ℝ). (x-floorN(ceil(x)-1))·2^floorN(ceil(x)-1)"),
+		Case("SteppedHalf","μ(f:ℝ→ℝ).λ(x:ℝ).if x<0 then x else f(x-1/2)+x","λ(x:ℝ). x+x·floorN(2·x+1)-1/4·floorN(2·x+1)-1/4·floorN(2·x+1)^2"),
+		Case("SteppedUp","μ(f:ℝ→ℝ).λ(x:ℝ).if 3≤x then x else f(x+1/3)","λ(x:ℝ). x+1/3·floorN(ceil(-3·x)+9)"),
+		Case("SteppedCount","μ(f:ℝ→ℕ).λ(x:ℝ).if x≤1 then 0 else f(x-1)+1","λ(x:ℝ). floorN(ceil(x)-1)"),
+		Case("SteppedGiven","λ(g:ℝ→ℝ).μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then g(x) else f(x-1)","λ(g:ℝ→ℝ). λ(x:ℝ). g(x-floorN(ceil(x)-1))"),
+		Case("SteppedReciprocal","μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x⁻¹ else f(x-1)","λ(x:{x:ℝ | x≠floorN(ceil(x)-1)}). (x-floorN(ceil(x)-1))⁻¹"),
+		Case("SteppedBound","λ(c:ℝ).μ(f:ℝ→ℝ).λ(x:ℝ).if x≤c then 1 else 2*f(x-1/3)","λ(c:ℝ). λ(x:ℝ). (2^floorN(ceil(-3·c+3·x)):ℝ)"),
+		Case("SteppedPair","μ(f:ℝ→ℝ×ℝ).λ(x:ℝ).if x≤0 then (x,1) else (get(f(x-1),0)+1,2*get(f(x-1),1))","λ(x:ℝ). (x,(2^floorN(ceil(x)):ℝ))"),
+		Case("SteppedProduct","μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then 1 else f(x-1)*x","λ(x:ℝ). ∏(x1<floorN(ceil(x)-1)). x+1+x1-floorN(ceil(x)-1)"),
+		Case("SteppedAt","(μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else 2*f(x-1))(7/2)","4"),
+		Case("SteppedTest","μ(f:ℝ→𝔹).λ(x:ℝ).if x≤0 then x=0 else f(x-1)","λ(x:ℝ). x=floorN(ceil(x))"),
+		Case("SteppedRational","μ(f:ℚ→ℚ).λ(x:ℚ).if x≤1 then x else f(x-1)","λ(x:ℚ). x-floorN(ceil(x-1))"),
+		Case("SteppedRationalBelow","μ(f:ℚ→ℚ).λ(x:ℚ).if x<1 then x else 3*f(x-2)","λ(x:ℚ). 3^floorN(1/2·x+1/2)·(x-2·floorN(1/2·x+1/2))"),
+		Case("SteppedNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if 100<n then n else f(n+7)","λ(n:ℕ). n+[n≤100]·(7·divN(107 sub n,7))"),
+		Case("SteppedNaturalCount","μ(f:ℕ→ℕ).λ(n:ℕ).if 10≤n then 0 else f(n+2)+1","λ(n:ℕ). [n≤9]·divN(11 sub n,2)"),
+		Case("SteppedModulus","λ(m:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<m then n else f(n sub m)","λ(m:ℕ). λ(n:{n:ℕ | m≠0}). n sub m·divN(n,m)"),
+		Case("SteppedQuotient","λ(m:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<m then 0 else f(n sub m)+1","λ(m:ℕ). λ(n:{n:ℕ | m≠0}). divN(n,m)"),
+		Case("SteppedDown","λ(d:ℕ→ℕ).λ(m:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n≤m then d(n) else f(n sub 1)","λ(d:ℕ→ℕ). λ(m:ℕ). λ(n:ℕ). [n≤m]·d(n)+[m<n]·d(m)"),
+		Case("SteppedDownPower","λ(m:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n≤m then n else 2*f(n sub 1)","λ(m:ℕ). λ(n:ℕ). [n≤m]·n+[m<n]·(m·2^(n sub m))"),
+		Case("SteppedDownSum","λ(m:ℕ).λ(x:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n≤m then x(n) else f(n sub 1)+x(n)","λ(m:ℕ). λ(x:ℕ→ℝ). λ(n:ℕ). [m<n]·(x(m)+(∑(x1:ℕ). [x1<n sub m]·(x(m+x1+1))))+[n≤m]·x(n)"),
+		Case("SteppedStride","λ(d:ℕ→ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then d(n) else f(n sub 3)+1","λ(d:ℕ→ℕ). λ(n:ℕ). d(n sub 3·divN(n,3))+divN(n,3)"),
+		Case("SteppedKept","μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else f(x-1)+f(x-2)","μ(f:ℝ→ℝ). λ(x:ℝ). [1<x]·(f(x-1)+f(x-2))+[x≤1]·x"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -870,6 +893,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Product")==0&&c.name!="ProductAffineKept") enforce(proof.indexOf("Recursion.product_value ")>=0,c.name~" missing product of the factors");
 		if(c.name.indexOf("DomainOfProduct")==0) enforce(proof.indexOf(c.name=="DomainOfProduct"?"Recursion.product_domain ":"Recursion.product_domain_below ")>=0,c.name~" missing domain of the product");
 		if(c.name.indexOf("Returned")==0&&c.name!="ReturnedKept"&&c.name!="ReturnedThree") enforce(proof.indexOf("Recursion.fixed_exit ")>=0,c.name~" missing end of the calls");
+		if(c.name.indexOf("Stepped")==0&&c.name!="SteppedKept") enforce(proof.indexOf(c.name.indexOf("SteppedDown")==0?"Recursion.fixed_orbit_down ":"Recursion.fixed_orbit ")>=0,c.name~" missing number of the calls");
 		if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("Recursion.PascalRows ")>=0,c.name~" missing rows of the triangle");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");
 		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");
