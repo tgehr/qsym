@@ -42317,7 +42317,7 @@ final class Bindings{
 			if(mul&&(a.length||b.length)){
 				bool left=a.length!=0;
 				if(op.op==Op.mul)return app("zero_mul_"~(left?"left":"right"),"(a := "~atPoint(n.a,point)~") (b := "~atPoint(n.b,point)~") "~(left?a:b));
-				return app("zero_binary_"~(left?"left":"right"),"Functions."~builtinInfo(cast(Builtin)op.value).code~" (fun v => _root_."~(left?"zero_mul":"mul_zero")~" v) "~atPoint(left?n.b:n.a,point)~" "~(left?a:b));
+				return app("zero_binary_"~(left?"left":"right"),"Functions."~builtinInfo(cast(Builtin)op.value).code~" (fun v => MulZeroClass."~(left?"zero_mul":"mul_zero")~" v) "~atPoint(left?n.b:n.a,point)~" "~(left?a:b));
 			}
 			return "";
 		}
