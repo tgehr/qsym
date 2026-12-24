@@ -22,9 +22,11 @@ struct Radicals {
 
     static Radicals of(ref RealTerms reals) {
         Radicals r;
-        // One exponential, of which all others are powers.
-        auto unit = BigInt(1);
-        foreach (ref a; reals.atoms) if (a.name == "Real.exp" && a.argument.number) unit = lcm(unit,a.argument.value.denominator);
+        // One exponential, of which all others are powers: the exponents
+        // are multiples of their greatest common divisor.
+        Rational unit;
+        foreach (ref a; reals.atoms) if (a.name == "Real.exp" && a.argument.number) unit = common(unit,a.argument.value);
+        if (unit.zero) unit = Rational(1);
         string[] terms, equations;
         foreach (ref a; reals.atoms) {
             string equation = "rfl";
@@ -42,10 +44,12 @@ struct Radicals {
         return r;
     }
 
-    private static BigInt lcm(BigInt a, BigInt b) {
-        auto x = a, y = b;
+    private static Rational common(Rational a, Rational b) {
+        auto unit = a.denominator*b.denominator, x = a.numerator*b.denominator, y = b.numerator*a.denominator;
+        if (x < 0) x = -x;
+        if (y < 0) y = -y;
         while (y != 0) { auto t = x % y; x = y; y = t; }
-        return a/x*b;
+        return Rational(x,unit);
     }
 
     private RealForm atom(string key, string expression, string sign, string relation, string proof) {
@@ -66,17 +70,17 @@ struct Radicals {
         return atom("√π","(Real.sqrt Real.pi)","(Real.sqrt_pos.2 Real.pi_pos)",".unit","(RealTerm.unit_of_pos (Real.sqrt_pos.2 Real.pi_pos))");
     }
 
-    private RealForm written(ref RealTerms.Atom a, BigInt unit, ref string equation) {
+    private RealForm written(ref RealTerms.Atom a, Rational unit, ref string equation) {
         if (a.expression == "Real.pi") {
             equation = "RealTerm.pi_square";
             return basis.multiplied(rootOfPi,rootOfPi);
         }
         if (a.name == "Real.exp" && a.argument.number) {
-            auto u = rationalForm(Rational(BigInt(1),unit));
-            auto n = a.argument.value.numerator*(unit/a.argument.value.denominator);
+            auto u = rationalForm(unit);
+            auto n = (a.argument.value/unit).numerator;
             bool down = n < 0;
             if (down) n = -n;
-            if (n <= 4096) {
+            if (n < 1 << 30) {
                 auto e = atom("exp","(Real.exp " ~ u.expression ~ ")","(Real.exp_pos _)",".unit","(RealTerm.unit_of_pos (Real.exp_pos _))");
                 auto power = basis.raised(e,cast(uint)n.toLong);
                 equation = "(RealTerm." ~ (down ? "exp_down " : "exp_up ") ~ a.argument.term ~ " " ~ u.term ~ " " ~ text(n) ~ " rfl)";

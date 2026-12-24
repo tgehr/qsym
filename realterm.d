@@ -76,6 +76,15 @@ struct Polynomial {
     Polynomial scaled(Rational q) { return number(Rational(0)).plus(this,q); }
     Polynomial power(uint n) {
         auto z = number(Rational(1));
+        // The exponents of an exponential can be large.
+        if (known && n && parts.length == 1 && parts[0].factor.one) {
+            Power[] m;
+            foreach (p; parts[0].monomial) {
+                if (p.exponent > uint.max/n) return Polynomial.init;
+                m ~= Power(p.variable,p.exponent*n);
+            }
+            return Polynomial([Part(m,Rational(1))],true);
+        }
         foreach (_; 0 .. n) { z = z.times(this); if (!z.known) break; }
         return z;
     }
@@ -200,7 +209,8 @@ struct RealTerms {
                 if (t.args[1].kind == number) return shown(raised(read(t.args[0]),to!uint(t.args[1].token)),t);
                 break;
             case name:
-                return atom(t.token,t.text,t.token == "Real.pi" ? "Real.pi_pos" : null);
+                // Its parentheses do not make another name of it.
+                return atom(t.token,t.token,t.token == "Real.pi" ? "Real.pi_pos" : null);
             case apply:
                 if (t.args.length == 2 && t.args[0].kind == name && known(t.args[0].token))
                     return shown(apply_(t.args[0].token,read(t.args[1]),t.text),t);

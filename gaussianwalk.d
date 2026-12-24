@@ -40,8 +40,8 @@ package Report countedGaussian(Arena arena, FunctionResult result, FunctionSynta
     Rational seed;
     GaussianPlan step, exit;
     if (!Reader(arena,terms).constant(path.initial,seed) ||
-        !affineBranch(arena,result,path.transition,false,step,true) || step.singleton ||
-        !affineBranch(arena,result,path.stop,false,exit,true) || exit.singleton ||
+        !affineBranch(arena,result,path.transition,step,true) ||
+        !affineBranch(arena,result,path.stop,exit,true) ||
         (!step.sampled && !exit.sampled)) return Report.init;
     AffineRank length;
     Term[] lengths;

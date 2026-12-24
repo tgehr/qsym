@@ -72,9 +72,19 @@ def mul : Poly → Poly → Poly
 
 def constant (c : ℚ) : Poly := if c = 0 then [] else [([], c)]
 
-def power (p : Poly) : ℕ → Poly
+private def repeated (p : Poly) : ℕ → Poly
   | 0 => constant 1
-  | n+1 => mul p (power p n)
+  | n+1 => mul p (repeated p n)
+
+private def numberPower (c : ℚ) : ℕ → ℚ
+  | 0 => 1
+  | n+1 => c * numberPower c n
+
+/-- The power of a single product takes one step, so that the exponents of an
+exponential can be large. -/
+def power (p : Poly) (n : ℕ) : Poly := match p with
+  | [(m, c)] => if n = 0 then constant 1 else [(m.map fun x => (x.1, x.2 * n), if c = 1 then 1 else numberPower c n)]
+  | _ => repeated p n
 
 /-- The number that a polynomial without atoms is. -/
 def number : Poly → Option ℚ
@@ -170,10 +180,29 @@ theorem mul_value (v : ℕ → ℝ) (p q : Poly) : value v (mul p q) = value v p
 theorem constant_value (v : ℕ → ℝ) (c : ℚ) : value v (constant c) = c := by
   unfold constant; split_ifs with h <;> simp [h, value, monomialValue]
 
-theorem power_value (v : ℕ → ℝ) (p : Poly) (n : ℕ) : value v (power p n) = value v p ^ n := by
+private theorem repeated_value (v : ℕ → ℝ) (p : Poly) (n : ℕ) : value v (repeated p n) = value v p ^ n := by
   induction n with
-  | zero => simp [power, constant_value]
-  | succ n ih => rw [power, mul_value, ih, pow_succ']
+  | zero => simp [repeated, constant_value]
+  | succ n ih => rw [repeated, mul_value, ih, pow_succ']
+
+private theorem numberPower_value (c : ℚ) (n : ℕ) : numberPower c n = c ^ n := by
+  induction n with
+  | zero => exact (pow_zero c).symm
+  | succ n ih => rw [numberPower, ih, pow_succ']
+
+theorem power_value (v : ℕ → ℝ) (p : Poly) (n : ℕ) : value v (power p n) = value v p ^ n := by
+  unfold power
+  split
+  · rename_i m c
+    split_ifs with hn hc
+    · rw [hn, constant_value, pow_zero, Rat.cast_one]
+    all_goals
+      have e : monomialValue v (m.map fun x => (x.1, x.2 * n)) = monomialValue v m ^ n := by
+        induction m with
+        | nil => exact (one_pow n).symm
+        | cons x m ih => simp only [List.map_cons, monomialValue, ih, mul_pow, pow_mul]
+      simp only [value, e, add_zero, mul_pow, numberPower_value, hc, Rat.cast_one, one_pow, Rat.cast_pow]
+  · exact repeated_value v p n
 
 theorem number_value (v : ℕ → ℝ) {p : Poly} {c : ℚ} (h : number p = some c) : value v p = c := by
   match p, h with

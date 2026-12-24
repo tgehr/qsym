@@ -169,6 +169,26 @@ The argument uses partial scores on the outer carrier. Only total final
 scores pass through the change of real coordinates. See
 [the Lean proof](lean/QSym/FlatObservation.lean).
 
+## Normal draws
+
+A program can draw real numbers with exponentials of quadratic expressions
+as weights, multiply by such factors, choose between branches, fail, and
+return expressions that are affine in the draws. Its law is a sum of normal
+laws and points. For example,
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(x:ℝ).scaleD(exp(-(3-x)^2/2),δ(2*x)))'
+# (sqrt(4·π)⁻¹·exp(-1/4·(x-3)^2))·λ[x]
+```
+
+With `--nonormalize` the evidence stays as a factor, here √π·exp(-9/4). The
+certificate has the program as data. Lean completes the square in every draw,
+from the inside out, in one computation on polynomials, and compares the
+normal laws that are left. Where at most one draw moves the result, the
+statement holds for every total test. Two such draws are one normal law only
+for tests that do not depend on the order of the integrals. The statement is
+then about bounded measurable tests, with a theorem of its own for the mean.
+
 ## Differentiating an observation
 
 Use `derivR(f)` for the signed derivative of a function `f : ℝ → ℝ`.

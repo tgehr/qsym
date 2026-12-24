@@ -94,18 +94,17 @@ private struct Projection {
     string witness, variance, steps;
 }
 
-private string dot(string[] values, bool scalar) {
-    if (scalar) return values[0];
+private string dot(string[] values) {
     string[] terms;
     foreach (i,s; values) if (s != "(0)") terms ~= text("t ",i,"*(",s,")");
     return terms.length ? terms.join(" + ") : "0";
 }
 
-private bool project(ref Information info, Form[] rows, bool scalar, out Projection result) {
+private bool project(ref Information info, Form[] rows, out Projection result) {
     auto n = cast(uint)info.linear.length, d = rows.length;
     string[] points;
     foreach (ref r; rows) points ~= affine(r.offset,r.slope);
-    result.witness = chain(info,scalar ? points[0] : "![" ~ points.join(", ") ~ "]");
+    result.witness = chain(info,"![" ~ points.join(", ") ~ "]");
     result.covariance = new Rational[][](d,d);
     result.variance = "0";
     string[] lines;
@@ -116,8 +115,8 @@ private bool project(ref Information info, Form[] rows, bool scalar, out Project
             a ~= text("(",r.slope[i],")");
             b ~= affine(r.offset,r.slope[0..i]);
         }
-        auto slope = dot(a,scalar);
-        lines[i] = text("qsym_posterior_line z",i," (",slope,") (",dot(b,scalar),") (",result.variance,")");
+        auto slope = dot(a);
+        lines[i] = text("qsym_posterior_line z",i," (",slope,") (",dot(b),") (",result.variance,")");
         auto v = info.precision[i][i];
         foreach (j,ref r; rows) {
             auto c = r.slope[i];
@@ -132,8 +131,7 @@ private bool project(ref Information info, Form[] rows, bool scalar, out Project
                 if (w.words > 96) return false;
             }
         }
-        if (scalar) result.variance = result.covariance[0][0].toString;
-        else if (slope != "0") result.variance ~= text(" + (",slope,")^2*(",v,")");
+        if (slope != "0") result.variance ~= text(" + (",slope,")^2*(",v,")");
     }
     foreach (ref r; rows) result.center ~= r.offset;
     result.steps = lines.join("\n") ~ "\nqsym_posterior_leaf";
@@ -172,55 +170,45 @@ private bool conditional(ref Projection p, out Information q) {
     return true;
 }
 
-private Report observe(ref Information info, Form[] rows, bool scalar, string[] names, bool marked, string proof) {
+private Report observe(ref Information info, Form[] rows, string[] names, bool marked, string proof) {
     import std.array : replace;
     Projection source;
     Information target;
-    if (!project(info,rows,scalar,source) || !conditional(source,target)) return Report.init;
+    if (!project(info,rows,source) || !conditional(source,target)) return Report.init;
     auto d = cast(uint)names.length;
     auto order = new uint[d];
     foreach (uint i; 0..d) order[i] = i;
     auto session = Session.open(), s = session.arena;
     auto density = target.density(s,order);
-    string relation,literal,tactic;
     string[] center;
     foreach (m; source.center) center ~= m.toString;
     auto prefix = marked ? "Gaussian.Posterior." : "Gaussian.Posterior.Direct.";
     auto theorem = "Distribution." ~ prefix;
-    if (scalar) {
-        relation = text(prefix,"Scalar (",center[0],")");
-        literal = text("Distribution.Convolution.law (Distribution.Gaussian.pdf (",
-            center[0],") (",source.variance,"))");
-        tactic = text("refine ",theorem,"scalar (",source.witness,") ?_ (by norm_num) ?_\n  · ",
-            proof,"\n  ",source.steps.replace("\n","\n  "));
-    } else {
-        Form[] identity = new Form[d];
-        foreach (i,ref f; identity) {
-            f.slope = new Rational[d];
-            f.slope[i] = Rational(1);
-        }
-        Projection image;
-        if (!project(target,identity,false,image)) return Report.init;
-        literal = image.witness;
-        relation = text(prefix,"Joint (![",center.join(", "),"])");
-        tactic = text("refine ",theorem,"joint (",source.witness,") ?_ ?_ ?_ ?_\n  · ",
-            proof,"\n  · qsym_posterior_image\n  · qsym_posterior_image\n  intro t\n",
-            "  refine ⟨",source.variance,", ?_, ?_⟩\n  · ",source.steps.replace("\n","\n    "),
-            "\n  · ",image.steps.replace("\n","\n    "));
+    Form[] identity = new Form[d];
+    foreach (i,ref f; identity) {
+        f.slope = new Rational[d];
+        f.slope[i] = Rational(1);
     }
+    Projection image;
+    if (!project(target,identity,image)) return Report.init;
+    auto literal = image.witness, relation = text(prefix,"Joint (![",center.join(", "),"])");
+    auto tactic = text("refine ",theorem,"joint (",source.witness,") ?_ ?_ ?_ ?_\n  · ",
+        proof,"\n  · qsym_posterior_image\n  · qsym_posterior_image\n  intro t\n",
+        "  refine ⟨",source.variance,", ?_, ?_⟩\n  · ",source.steps.replace("\n","\n    "),
+        "\n  · ",image.steps.replace("\n","\n    "));
     auto report = present(s,density,names,literal,tactic);
     if (!report.law.literal.length) return Report.init;
-    if (scalar) report.law.leanType = "ℝ";
-    else report.law.componentMeans = center;
-    report.law.score = scalar ? "fun x => (x : ℝ)" : "fun x => x";
-    report.law.mean = scalar ? center[0] : "(" ~ center.join(",") ~ (d == 1 ? ",)" : ")");
+    report.law.componentMeans = center;
+    report.law.score = "fun x => x";
+    report.law.mean = "(" ~ center.join(",") ~ (d == 1 ? ",)" : ")");
     report.law.error = "0";
     report.relation = relation;
     report.meanFromLaw = true;
-    report.meanTactic = scalar ? "exact (reported γ ξ ρ).2" : "exact (reported γ ξ ρ).2 _";
+    report.meanTactic = "exact (reported γ ξ ρ).2 _";
     return report;
 }
 
+/// A row of real numbers. A single number has a report of `normalreport`.
 package Report gaussianPosterior(Arena a, FunctionResult result, string axis, bool marked) {
     auto b = result.bindings;
     if (b is null || result.scalarOnly || result.lowered || result.exhausted ||
@@ -228,11 +216,10 @@ package Report gaussianPosterior(Arena a, FunctionResult result, string axis, bo
     auto ty = outcomeType(result,marked);
     if (ty == TypeId.init) return Report.init;
     auto t = b.typePool.view(ty);
-    auto scalar = t.kind == TypeKind.real_;
-    if (!scalar && (t.kind != TypeKind.vector || !t.dimension.constant || !t.length ||
-        t.length > 8 || b.typePool.view(t.fields[0]).kind != TypeKind.real_)) return Report.init;
+    if (t.kind != TypeKind.vector || !t.dimension.constant || !t.length ||
+        t.length > 8 || b.typePool.view(t.fields[0]).kind != TypeKind.real_) return Report.init;
     auto names = axis.split(",");
-    if (names.length != (scalar ? 1 : t.length)) return Report.init;
+    if (names.length != t.length) return Report.init;
     // Read the source in execution order. Keep all hidden coordinates
     // until after the likelihoods have been included.
     auto r = Reader(a,b);
@@ -273,11 +260,10 @@ package Report gaussianPosterior(Arena a, FunctionResult result, string axis, bo
     Form[] rows = new Form[names.length];
     auto tail = marked ? r.node(d.a).a : d.a;
     foreach (ref row; rows) {
-        if (!scalar && r.node(tail).op != BoundOp.vectorCons) return Report.init;
-        if (!r.affine(scalar ? tail : r.node(tail).a,n,row)) return Report.init;
+        if (r.node(tail).op != BoundOp.vectorCons || !r.affine(r.node(tail).a,n,row)) return Report.init;
         reverse(row.slope);
-        if (!scalar) tail = r.node(tail).b;
+        tail = r.node(tail).b;
     }
-    if (!scalar && r.node(tail).op != BoundOp.vectorNil) return Report.init;
-    return observe(info,rows,scalar,names,marked,proof.join("\n    "));
+    if (r.node(tail).op != BoundOp.vectorNil) return Report.init;
+    return observe(info,rows,names,marked,proof.join("\n    "));
 }

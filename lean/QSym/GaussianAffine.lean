@@ -41,7 +41,7 @@ theorem change_axis (m b : ℝ) {v a : ℝ} (hv : 0 < v) (ha : a ≠ 0)
   rw [scaled_pdf m b hv ha, show a * (x - -b / a) = a*x+b by field_simp; ring]
   cases ht : t (a*x+b) <;> simp [ht, Value.mul, mul_assoc]
 
-private theorem constant (m : ℝ) {v : ℝ} (hv : 0 < v) (t : Option ℝ) :
+theorem constant (m : ℝ) {v : ℝ} (hv : 0 < v) (t : Option ℝ) :
     expect m v (fun _ => t) = t := by
   cases t with
   | none =>
@@ -173,20 +173,6 @@ theorem realCompose {m' v' : ℝ} {d : Option (D ℝ)} {k : ℝ → Option (D �
 #qsym_check_axioms compose
 #qsym_check_axioms realCompose
 
-theorem step {embed : ℝ → α} {m' v' : ℝ} {p : ℝ → Option ℝ} {k : ℝ → Option (D α)}
-    (m v a b w : ℝ) (hv : 0 < v) (hw : 0 ≤ w) (hm : a*m+b = m') (hs : a^2*v+w = v')
-    (hp : ∀ x, p x = some (pdf m v x))
-    (hk : ∀ x, Represents (k x) embed (a*x+b) w) :
-    Represents (bindValue (weightValue (some p) lebesgueValue) (some k)) embed m' v' :=
-  compose m v a b w hv.le hw hm hs (normal hv hp) hk
-
-theorem realStep {m' v' : ℝ} {p : ℝ → Option ℝ} {k : ℝ → Option (D ℝ)}
-    (m v a b w : ℝ) (hv : 0 < v) (hw : 0 ≤ w) (hm : a*m+b = m') (hs : a^2*v+w = v')
-    (hp : ∀ x, p x = some (pdf m v x))
-    (hk : ∀ x, Represents (k x) id (a*x+b) w) :
-    Represents (GraphFibre.realBindValue (weightValue (some p) lebesgueValue) (some k)) id m' v' :=
-  realCompose m v a b w hv.le hw hm hs (normal hv hp) hk
-
 theorem scalar {d : Option (D ℝ)} {m v : ℝ} (hv : 0 < v) (h : Represents d id m v) :
     BoundedEq d (Convolution.law (pdf m v)) := by
   intro f hf hb
@@ -194,94 +180,4 @@ theorem scalar {d : Option (D ℝ)} {m v : ℝ} (hv : 0 < v) (h : Represents d i
   rw [predict, if_neg hv.ne'] at e
   exact e
 
-theorem marked {d : Option (D (D ℝ))} {m v : ℝ} (hv : 0 < v)
-    (h : Represents d Presentation.dirac m v) :
-    MarkedBoundedEq d (withFailure (Convolution.law (pdf m v)) 0) := by
-  intro f hf hb
-  have e := h f hf hb
-  rw [Marks.with_failure_zero]
-  rw [predict, if_neg hv.ne'] at e
-  exact e
-
-theorem singleton {d : Option (D (Fin 1 → ℝ))} {m v : ℝ} (hv : 0 < v)
-    (h : Represents d ImageEq.singleton m v) :
-    ImageEq d (ImageEq.image ImageEq.singleton (Convolution.law (pdf m v))) := by
-  intro f hf hb
-  have me : Measurable (ImageEq.singleton (α := ℝ)) := by
-    apply measurable_pi_lambda
-    intro i
-    fin_cases i
-    exact measurable_id
-  have e := h f (hf.comp me) (by obtain ⟨C,hC⟩ := hb; exact ⟨C, fun x => hC _⟩)
-  rw [predict, if_neg hv.ne'] at e
-  exact e
-
-
-/-- Move a terminal map through Gaussian conditioning. Keep the original
-likelihood and its evidence even for maps that discard the draw. -/
-theorem posterior_map (m v n w : ℝ) (φ : ℝ → ℝ) (hv : 0 < v) (hw : 0 < w)
-    {out : Option (D ℝ)} {p : ℝ → Option ℝ} {k : ℝ → Option (D ℝ)}
-    (image : ∀ f : ℝ → ℝ, expect ((w*m + v*n)/(v+w)) (v*w/(v+w)) (fun x => some (f (φ x))) =
-      out.bind fun d => integrate d (fun x => some (f x)))
-    (hp : ∀ x, p x = some (pdf m v x))
-    (hk : ∀ x, k x = scaleValue (some (pdf n w x)) (some (.dirac (φ x)))) :
-    Normalized (GraphFibre.realBindValue (weightValue (some p) lebesgueValue) (some k)) out := by
-  rw [Convolution.weight_law hp, funext hk]
-  let input (g : ℝ → ℝ) := GraphFibre.realBindValue (Convolution.law (pdf m v))
-    (some fun x => scaleValue (some (pdf n w x)) (some (.dirac (g x))))
-  have step (f : ℝ → ℝ) :
-      ((input φ).bind fun d => integrate d (fun x => some (f x))) =
-      ((input id).bind fun d => integrate d (fun x => some (f (φ x)))) := by
-    unfold input
-    rw [Convolution.applyLaw, Convolution.applyLaw]
-    rfl
-  obtain ⟨z, hz, hm, he⟩ := normalize_product (show 0 < pdf m (v+w) n by unfold pdf; positivity)
-    (mass_one _ (by positivity)) (product m n hv hw)
-  refine ⟨z, hz, (step (fun _ => 1)).trans hm, ?_⟩
-  intro f
-  have scale (g t : ℝ → ℝ) :
-      ((scaleValue (some z⁻¹) (input g)).bind fun d => integrate d (fun x => some (t x))) =
-      Value.mul (some z⁻¹) ((input g).bind fun d => integrate d (fun x => some (t x))) := by
-    cases input g <;> rfl
-  exact (scale φ f).trans ((congrArg (Value.mul (some z⁻¹)) (step f)).trans
-    ((scale id (fun x => f (φ x))).symm.trans ((he (fun x => f (φ x))).trans (image f))))
-
-#qsym_check_axioms posterior_map
-
-macro "qsym_gauss_project " m:term:max v:term:max n:term:max w:term:max
-    a:term:max b:term:max u:term:max s:term:max : tactic => `(tactic| (
-  qsym_gauss_eval
-  first
-  | have hs : 0 < ($s : ℝ)
-    · norm_num
-      done
-    refine Normalized.mean (b := Convolution.law (pdf $u $s)) ?_ _ _ (first_moment _ hs)
-  | refine Normalized.mean (b := some (.dirac ($u : ℝ))) ?_ _ _ rfl
-  | skip
-  apply posterior_map $m $v $n $w (fun x => $a*x+$b) (by norm_num) (by norm_num)
-  · intro f
-    first
-    | simp only [zero_mul,zero_add]
-      exact constant _ (by norm_num) _
-    | rw [change_axis _ _ (by norm_num) (by norm_num) (fun x => some (f x))]
-      norm_num
-      rfl
-  · intro x
-    qsym_gauss_weight
-  · intro x
-    apply congrArg₂ scaleValue
-    · qsym_gauss_weight
-    · norm_num [Functions.castQR, Functions.castNZ, Functions.castZQ, Functions.sqrtR,
-        Functions.pi, Function1.apply, Value.inv, Value.mul, Real.pi_pos.le, Real.pi_pos.ne']
-      all_goals first
-      | ring1
-      | apply (sq_eq_sq₀ (by positivity) (by positivity)).mp
-        simp (disch := positivity) only [mul_pow, inv_pow, div_pow, Real.sq_sqrt]
-        field_simp [Real.pi_pos.ne'] <;> ring
-      | apply neg_inj.mp
-        push_neg
-        apply (sq_eq_sq₀ (by positivity) (by positivity)).mp
-        simp (disch := positivity) only [neg_sq, mul_pow, inv_pow, div_pow, Real.sq_sqrt]
-        field_simp [Real.pi_pos.ne'] <;> ring
-))
 end QSym.Distribution.Gaussian.Affine

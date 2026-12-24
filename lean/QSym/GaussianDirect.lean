@@ -50,17 +50,6 @@ theorem realBalance {d : Option (D ℝ)} {k : ℝ → Option (D ℝ)} {r : Optio
   rw [GraphFibre.realBind_total]
   exact h.2 f
 
-def Scalar (m : ℝ) (p r : Option (D ℝ)) :=
-  BoundedNormalized p r ∧ ConditionalMean p id m
-
-theorem scalar {p : Option (D ℝ)} {m v : ℝ} (q : Option (D ℝ))
-    (hp : Normalized p q) (hv : 0 < v) (hl : Line q id m v) :
-    Scalar m p (Convolution.law (pdf m v)) := by
-  refine ⟨?_, hp.mean _ _ (lineMean hl)⟩
-  obtain ⟨z,hz,hm,he⟩ := hp
-  refine ⟨z,hz,hm,fun f hf hb => (he f).trans ?_⟩
-  exact (image_pair q id f).symm.trans (Affine.scalar hv hl.1 f hf hb)
-
 variable {n : ℕ}
 private abbrev Row (n : ℕ) := Fin n → ℝ
 
@@ -80,7 +69,6 @@ theorem joint {center : Row n} {p r : Option (D (Row n))}
     exact equalProjections hq hr h f hf hb
   · exact projectionMeans hp h
 
-#qsym_check_axioms scalar
 #qsym_check_axioms joint
 
 end QSym.Distribution.Gaussian.Posterior.Direct

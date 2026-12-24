@@ -15,6 +15,8 @@ theorem BoundedNormalized.of_eq (h : a = b) (p : BoundedNormalized b c) : Bounde
 theorem Normalized.of_eq {a b c : Option (D α)} (h : a = b) (p : Normalized b c) : Normalized a c := h ▸ p
 theorem MarkedBoundedEq.of_eq {a b c : Option (D (D ℝ))} (h : a = b) (p : MarkedBoundedEq b c) : MarkedBoundedEq a c := h ▸ p
 
+theorem TotalEq.markedBounded {a b : Option (D (D ℝ))} (h : TotalEq a b) : MarkedBoundedEq a b := fun f _ _ => h f
+
 /-! A positive factor changes the evidence only. -/
 section
 variable {d e : Option (D α)} {w : Option ℝ} {q : ℝ}

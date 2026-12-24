@@ -46,7 +46,7 @@ package string positive(Arena a, Bindings b, uint id, ref uint budget) {
             auto left = b.literalNumber(a.at(root.a),k);
             if (!left && !b.literalNumber(a.at(root.b),k)) continue;
             root = a.view(a.at(left ? root.b : root.a));
-            if (k.re >= Rational(0) || k.re.words > 64 || root.op != Op.builtin ||
+            if (k.re >= Rational(0) || k.re.words > 64 || root.op != Op.builtin || !root.arity ||
                 !b.literalNumber(a.at(root.a),r) || r.re.words > 64) continue;
             if (root.value == Builtin.expR && r.re <= Rational(0) &&
                 (-k.re < x.re || -k.re == x.re && r.re < Rational(0)))

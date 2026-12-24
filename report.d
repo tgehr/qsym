@@ -82,9 +82,9 @@ struct ObservedTerms {
         import std.algorithm.searching : startsWith;
         import std.string : splitLines;
         ObservedTerms x = this;
-        foreach (line; definitions.splitLines) if (line.startsWith("def ")) {
+        foreach (line; definitions.splitLines) if (line.startsWith("def ","noncomputable def ")) {
             import std.string : indexOf;
-            auto name = line["def ".length .. line.indexOf(" :")];
+            auto name = line[line.indexOf("def ")+"def ".length .. line.indexOf(" :")];
             foreach (field; [&x.law,&x.mean,&x.failure,&x.unit,&x.value,&x.claim,&x.evaluation,&x.definitions])
                 *field = renameWord(*field,name,name ~ suffix);
         }
@@ -1751,7 +1751,8 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
         auto marked = partitionReport(a,result,true);
         if (marked.available) return marked;
     }
-    auto normal = affineNormal(a,result,true);
+    import qsym.normalreport : normalReport;
+    auto normal = normalReport(a,result,true,normalize);
     if (normal.available) return normal;
     import qsym.splinereport : splineReport;
     auto checked = splineReport(a,result,true);
@@ -1838,17 +1839,20 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
             auto leaf = markedDensity(a,component,false);
             // A TotalEq over the successful samples would not justify testing
             // the marked law. Require a certificate on the actual markers.
-            if (leaf.relation != "MarkedBoundedEq" || leaf.law.error != "0" ||
+            bool all = leaf.relation == "TotalEq" && leaf.terms !is null && leaf.terms.claim.length;
+            if (leaf.relation != "MarkedBoundedEq" && !all || leaf.law.error != "0" ||
                 !leaf.law.literal.length || leaf.symbolicLaw) return false;
             item = leaf.measure("x");
             literal = leaf.law.literal;
             proof = leaf.tactic;
             if (leaf.terms !is null) {
                 auto t = leaf.terms.renamed(text("_",leaves++));
-                if (!t.value.length) return false;
-                terms = Terms("(" ~ t.value ~ ")","(" ~ t.evaluation ~ ")",t.law);
+                if (!t.value.length && !t.claim.length) return false;
+                // A claim is about the part itself.
+                terms = t.value.length ? Terms("(" ~ t.value ~ ")","(" ~ t.evaluation ~ ")",t.law) : Terms("_","rfl",t.claimed(t.law));
+                if (all) terms.law = "(Distribution.TotalEq.markedBounded " ~ terms.law ~ ")";
                 definitions ~= t.definitions;
-                proof = "exact " ~ t.own(leaf.relation,literal);
+                proof = "exact " ~ (t.value.length ? t.own(leaf.relation,literal) : terms.law);
             }
         }
         if (shown.length) shown ~= "+";
@@ -1981,12 +1985,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.sweepreport : sweepReport;
     auto sweep = sweepReport(a,result,false,true);
     if (sweep.available) return sweep;
-    import qsym.gaussianreport : gaussianReport;
-    auto gaussian = gaussianReport(a,result);
-    if (gaussian.tactic.length)
-        return Report(gaussian.law,gaussian.relation,gaussian.tactic,
-                      gaussian.law.mean.length ? gaussian.tactic : null,true,
-                      gaussian.relation == "BoundedEq" ? "apply Distribution.Gaussian.mass_one <;> norm_num" : null);
+    import qsym.normalreport : normalReport;
+    auto normal = normalReport(a,result,false,true);
+    if (normal.available) return normal;
     import qsym.gaussianradius : gaussianRadius;
     auto radius = gaussianRadius(a,result);
     if (radius.available) return radius;
@@ -2036,23 +2037,8 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (mixed.tactic.length)
         return Report(mixed.law,"BoundedEq",mixed.tactic,mixed.tactic,true,
                       "apply Distribution.Mixed.sum_mass_one <;> norm_num");
-    auto normal = affineNormal(a,result,false);
-    if (normal.available) return normal;
     auto smooth = smoothLaw(a,result,axis);
     return smooth.available ? smooth : probeReport(a,result,false,true,syntax);
-}
-
-private Report affineNormal(Arena a, FunctionResult result, bool checked) {
-    import qsym.mixedreport : affineGaussian;
-    bool singleton;
-    auto g = affineGaussian(a,result,checked,singleton);
-    if (!g.tactic.length) return Report.init;
-    auto relation = checked ? "MarkedBoundedEq" : singleton ? "ImageEq" : "BoundedEq";
-    string prefix;
-    if (checked) prefix = "unfold errorProbability\n  rw [Distribution.Marks.mass]\n  ";
-    if (singleton) prefix = "rw [Distribution.ImageEq.image_mass]\n  ";
-    return Report(g.law,relation,g.tactic,null,true,
-                  prefix ~ (g.massTactic.length ? g.massTactic : "apply Distribution.Gaussian.mass_one <;> norm_num"));
 }
 
 /// A singleton vector introduces no second coordinate. Lift an existing
@@ -2453,6 +2439,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.sweepreport : sweepReport;
             auto sweep = sweepReport(a,result,false,false);
             if (sweep.available) return sweep;
+            import qsym.normalreport : normalReport;
+            auto normal = normalReport(a,result,false,false);
+            if (normal.available) return normal;
             import qsym.imagedensity : imageDensity;
             auto image = imageDensity(a,result,false);
             if (image.available) return image;
@@ -2749,7 +2738,7 @@ unittest {
         return normalizedScale(a,syntax.run(a,"scaleD(" ~ q ~ "," ~ body ~ ")"),"x");
     }
     auto half = scaled("1/2");
-    assert(half.relation == "BoundedNormalized" && half.law.mass == "1/2");
+    assert(half.relation == "Normalized" && half.law.mass == "1/2");
     assert(half.measure("x") == "(sqrt(2·π)⁻¹·exp(-1/2·x^2))·λ[x]");
     assert(!scaled("0").available && !scaled("-1").available);
     // The parts of a program with terms for their proofs.

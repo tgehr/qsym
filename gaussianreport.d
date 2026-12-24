@@ -9,12 +9,6 @@ import qsym.orbit : Reader;
 
 @safe:
 
-struct GaussianReport {
-    Collected law;
-    string tactic;
-    string relation = "BoundedEq";
-}
-
 package struct Gaussian {
     Rational mean, variance;
 }
@@ -23,23 +17,13 @@ package struct Gaussian {
 /// check independent of rationalization and extraction of square factors.
 package bool square(Arena a, uint id, out Rational q, out int k, ref uint budget,
                     bool underRoot = false) {
-    bool negative;
-    return signedSquare(a,id,q,k,budget,underRoot,negative,false);
-}
-
-private bool signedSquare(Arena a, uint id, out Rational q, out int k, ref uint budget,
-                          bool underRoot, ref bool negative, bool allow) {
     if (!budget) return false;
     --budget;
     auto t = a.at(id), n = a.view(t);
     if (n.sort != Sort.real_) return false;
     if (a.isNumber(t)) {
         auto x = a.number(t).re;
-        if (x.zero || x.words > 32) return false;
-        if (x < Rational(0)) {
-            if (!allow || underRoot) return false;
-            negative = !negative;
-        }
+        if (x <= Rational(0) || x.words > 32) return false;
         q = underRoot ? x : x*x;
         return true;
     }
@@ -51,7 +35,7 @@ private bool signedSquare(Arena a, uint id, out Rational q, out int k, ref uint 
     if (!underRoot && n.op == Op.builtin && n.value == Builtin.sqrtR)
         return square(a,n.a,q,k,budget,true);
     if (n.op != Op.inv && n.op != Op.mul) return false;
-    if (!signedSquare(a,n.a,q,k,budget,underRoot,negative,allow)) return false;
+    if (!square(a,n.a,q,k,budget,underRoot)) return false;
     if (n.op == Op.inv) {
         q = q.inverse;
         k = -k;
@@ -59,7 +43,7 @@ private bool signedSquare(Arena a, uint id, out Rational q, out int k, ref uint 
     }
     Rational r;
     int j;
-    if (!signedSquare(a,n.b,r,j,budget,underRoot,negative,allow)) return false;
+    if (!square(a,n.b,r,j,budget,underRoot)) return false;
     q = q*r;
     k += j;
     return q.words <= 64;
@@ -210,145 +194,6 @@ package string density(Rational mean, Rational variance, string z = "@axis@",
     string coefficient = width.one ? "-" : "-" ~ width.inverse.toString ~ "·";
     return "(" ~ (scale.length ? scale ~ "·" : "") ~ "sqrt(" ~ factor ~ "π)⁻¹·" ~
         (weight.length ? weight ~ "·" : "") ~ "exp(" ~ coefficient ~ z ~ "^2))";
-}
-
-/// Terminal bounded-measurable observation. Keep the original presentation
-/// intact for partial tests and further bindings. The Lean tactic proves both
-/// kernels equal to their claimed densities before applying convolution.
-GaussianReport gaussianReport(Arena a, FunctionResult result) {
-    auto b = result.bindings;
-    if (b is null || result.scalarOnly || result.lowered || result.exhausted)
-        return GaussianReport.init;
-    auto d = result.reduction.output;
-    auto ty = b.typePool.view(b.type(d));
-    if (b.context(d) != b.empty() || ty.kind != TypeKind.distribution ||
-        b.typePool.view(ty.fields[0]).kind != TypeKind.real_) return GaussianReport.init;
-    string pair(Rational m, Rational v) { return " (" ~ m.toString ~ ") (" ~ v.toString ~ ")"; }
-    Collected report(Rational m, Rational v, string mass = "1") {
-        auto pdf = density(m,v);
-        auto law = Collected(pdf ~ "·λ[@axis@]","ℝ",
-            "Distribution.Convolution.law (Distribution.Gaussian.pdf" ~ pair(m,v) ~ ")",
-            mass,"fun x => (x : ℝ)",m.toString,"0",mass);
-        law.density = pdf;
-        return law;
-    }
-
-    auto id = d.id;
-    Gaussian x, y;
-    if (weight(a,b,b.node(d),x))
-        return GaussianReport(report(x.mean,x.variance),"qsym_gauss_draw (" ~ x.variance.toString ~ ")");
-    if (!draw(a,b,id,x)) return GaussianReport.init;
-    auto step = b.node(b.at(id));
-    auto left = pair(x.mean,x.variance);
-    if (step.op == BoundOp.distributionScale) {
-        auto point = b.node(b.at(step.b));
-        if (point.op != BoundOp.distributionDirac) return GaussianReport.init;
-        auto value = b.node(b.at(point.a));
-        if (!kernel(a,b,b.node(b.at(step.a)),y)) return GaussianReport.init;
-        auto width = x.variance + y.variance;
-        auto mean = (x.mean*y.variance + y.mean*x.variance) / width;
-        auto variance = x.variance*y.variance / width;
-        auto evidence = "Distribution.Gaussian.pdf" ~ pair(x.mean,width) ~ " (" ~ y.mean.toString ~ ")";
-        auto args = left ~ pair(y.mean,y.variance);
-        if (value.op == BoundOp.variable && value.data == 0)
-            return GaussianReport(report(mean,variance,evidence),"qsym_gauss_posterior" ~ args,"Normalized");
-
-        // Project the posterior through the terminal affine map. Even a
-        // constant observation needs the proof of positive evidence.
-        Rational slope, offset;
-        if (!Reader(a,b).linear(point.a,offset,slope)) {
-            // Closed first moments may still contain cancelling square
-            // roots and powers of pi. Accept only exact rational values.
-            import qsym.budget : Budget, Limit;
-            import qsym.elementary : Elementary;
-            int power;
-            bool negative;
-            Rational q;
-            uint budget = 64;
-            if (value.op != BoundOp.scalar || !signedSquare(a,value.data,q,power,budget,false,negative,true) || power)
-                return GaussianReport.init;
-            try {
-                if (!(new Elementary(a,new Budget(100_000,8,64))).root(q,2,offset))
-                    return GaussianReport.init;
-            } catch (Limit) { return GaussianReport.init; }
-            if (negative) offset = -offset;
-        }
-        mean = slope*mean + offset;
-        variance = slope*slope*variance;
-        auto tactic = "qsym_gauss_project" ~ args ~ pair(slope,offset) ~ pair(mean,variance);
-        if (!slope.zero) return GaussianReport(report(mean,variance,evidence),tactic,"Normalized");
-        auto atom = Collected("δ(" ~ offset.toString ~ ")[@axis@]","ℝ",
-            "some (Distribution.Presentation.dirac (" ~ offset.toString ~ " : ℝ))",
-            evidence,"fun x => (x : ℝ)",offset.toString,"0",evidence);
-        return GaussianReport(atom,tactic,"Normalized");
-    }
-    if (!draw(a,b,id,y) || !returnsSum(a,b,id)) return GaussianReport.init;
-    return GaussianReport(report(x.mean + y.mean,x.variance + y.variance),
-        "qsym_gauss" ~ left ~ pair(y.mean,y.variance));
-}
-
-unittest {
-    import qsym.functional : FunctionSyntax;
-    import qsym.ir : Session;
-    auto session = Session.open(), a = session.arena;
-    GaussianReport sum(string left, string right, string output = "x+y") {
-        FunctionSyntax syntax;
-        auto source = "bindD(weightD(λ(t:ℝ)." ~ left ~ ",lebesgueD()),λ(x:ℝ)." ~
-            "bindD(weightD(λ(t:ℝ)." ~ right ~ ",lebesgueD()),λ(y:ℝ).δ(" ~ output ~ ")))";
-        return gaussianReport(a,syntax.run(a,source));
-    }
-    enum first = "exp(-(t-1)^2/4)/sqrt(4*π)";
-    enum second = "exp(-(t-2)^2/6)/sqrt(6*π)";
-    auto law = sum(first,second);
-    assert(law.law.display == "(sqrt(10·π)⁻¹·exp(-1/10·(@axis@-3)^2))·λ[@axis@]");
-    assert(law.law.literal == "Distribution.Convolution.law (Distribution.Gaussian.pdf (3) (5))");
-    assert(law.law.mean == "3" && law.law.successMass == "1");
-    assert(law.tactic == "qsym_gauss (1) (2) (2) (3)");
-    assert(sum(first,second,"y+x").law.display == law.law.display);
-    auto fractional = sum("exp(-(t+2)^2)/sqrt(π)", "exp(-(t-1/3)^2/3)/sqrt(3*π)");
-    assert(fractional.law.display == "(sqrt(4·π)⁻¹·exp(-1/4·(@axis@+5/3)^2))·λ[@axis@]");
-    assert(fractional.tactic == "qsym_gauss (-2) (1/2) (1/3) (3/2)");
-    enum standard = "exp(-t^2/2)/sqrt(2*π)";
-    assert(sum(standard,standard).law.display == "(sqrt(4·π)⁻¹·exp(-1/4·@axis@^2))·λ[@axis@]");
-
-    // Dependence, a different output map and invalid weights must all fail closed.
-    assert(!sum(first,"exp(-(t-x)^2/6)/sqrt(6*π)").tactic.length);
-    assert(!sum(first,second,"x+x").tactic.length);
-    assert(!sum(first,second,"x*y").tactic.length);
-    assert(!sum(first,"exp(-(t-2)^2/6)/sqrt(2*π)").tactic.length);
-    assert(!sum(first,"-" ~ second).tactic.length);
-    assert(!sum(first,"exp(t^2/2)/sqrt(2*π)").tactic.length);
-}
-
-unittest {
-    import qsym.functional : FunctionSyntax;
-    import qsym.ir : Session;
-    auto session = Session.open(), a = session.arena;
-    GaussianReport check(string term) {
-        FunctionSyntax syntax;
-        return gaussianReport(a,syntax.run(a,term));
-    }
-    enum prior = "weightD(λ(t:ℝ).exp(-(t-1)^2/4)/sqrt(4*π),lebesgueD())";
-    assert(check(prior).tactic == "qsym_gauss_draw (2)");
-    auto shifted = check("bindD(" ~ prior ~ ",λ(x:ℝ).δ(2*x+3))");
-    assert(shifted.law.literal == "Distribution.Convolution.law (Distribution.Gaussian.pdf (5) (8))");
-    assert(shifted.law.mean == "5" && shifted.law.mass == "1");
-    enum sample = "bindD(" ~ prior ~ ",λ(x:ℝ).scaleD(exp(-(4-x)^2/6)/sqrt(6*π),";
-    auto posterior = check(sample ~ "δ(x)))");
-    assert(posterior.relation == "Normalized");
-    assert(posterior.law.literal ==
-        "Distribution.Convolution.law (Distribution.Gaussian.pdf (11/5) (6/5))");
-    assert(posterior.law.mean == "11/5");
-    assert(posterior.law.mass == "Distribution.Gaussian.pdf (1) (5) (4)");
-    assert(posterior.tactic == "qsym_gauss_posterior (1) (2) (4) (3)");
-    auto projected = check(sample ~ "δ(3-2*x)))");
-    assert(projected.law.mean == "-7/5" && projected.law.mass == posterior.law.mass);
-    assert(projected.law.literal == "Distribution.Convolution.law (Distribution.Gaussian.pdf (-7/5) (24/5))");
-    auto constant = check(sample ~ "δ((-2:ℝ))))");
-    assert(constant.law.display == "δ(-2)[@axis@]" && constant.law.mass == posterior.law.mass);
-    assert(!check(sample ~ "δ(sqrt(2))))").tactic.length);
-    assert(!check(sample ~ "δ(x^2)))").tactic.length);
-    assert(!check("weightD(λ(t:ℝ).exp(-t^2)/sqrt(2*π),lebesgueD())").tactic.length);
 }
 
 /// An unbounded end has no value. The source and target intervals keep
