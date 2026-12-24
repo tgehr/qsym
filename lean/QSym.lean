@@ -188,6 +188,7 @@ import QSym.RecursionSpan
 import QSym.RecursionAffine
 import QSym.RecursionPascal
 import QSym.ChoiceShared
+import QSym.ChoiceFunction
 import QSym.RecursionExit
 import QSym.RecursionOrbit
 import QSym.RecursionParts

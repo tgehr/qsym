@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -21912,7 +21912,7 @@ final class Bindings{
 		Table!(uint,bool) appliedKernels;
 		// The bodies of functions that were normalized with their variable
 		// as a scalar variable: once each.
-		Table!(uint,bool) opened,lawsRead,compacted_;
+		Table!(uint,bool) opened,lawsRead,compacted_,choicesTried;
 		// Independent observations can ask for the same checked scalar solution.
 		Table!(ulong,uint) solutionIndices;
 		uint recordSolution(RecurrenceSolution solution){
@@ -41580,6 +41580,33 @@ final class Bindings{
 					}
 				}
 			}
+			// A choice between two functions, by a test of the scalars around it that
+			// is always there, is the function of the choices between their values,
+			// where that is smaller, as where λ n. m^n is taken for m≠0 and λ n. [n=0]
+			// for m=0.
+			if(current.op==BoundOp.lambda&&!massRows&&!choicesTried.get(t.id,false)){
+				BoundTerm[] around; auto id=t.id; while(nodes[id].op==BoundOp.lambda&&around.length<8){ around~=at(id); id=nodes[id].a; }
+				auto q=nodes[id]; bool own=q.op==BoundOp.conditional&&nodes[q.b].op==BoundOp.lambda&&nodes[q.c].op==BoundOp.lambda;
+				if(own) foreach(v;around.length..contexts[q.context].length) own&=!depends(at(q.a),cast(uint)v);
+				if(own){
+					choicesTried.set(t.id,true);
+					BoundTerm within(BoundTerm x){ foreach_reverse(f;around) x=inheritHint(f,lambda(x)); return x; }
+					BoundTerm pushed(BoundTerm p,uint yes,uint no,uint levels){
+						if(!levels||nodes[yes].op!=BoundOp.lambda||nodes[no].op!=BoundOp.lambda) return conditional(p,at(yes),at(no));
+						auto into=context(at(nodes[yes].a)); uint[] up; foreach(v;0..contexts[context(p).index].length) up~=cast(uint)(v+1);
+						return inheritHint(at(yes),lambda(pushed(rename(p,into,up),nodes[yes].a,nodes[no].a,levels-1)));
+					}
+					auto truth=within(scalar(context(at(id)),arena.boolean(true)));
+					if(tryForward(within(defined(at(q.a))))==truth.id){
+						auto normal=tryForward(within(pushed(at(q.a),q.b,q.c,8)));
+						auto one=boundNodes(within(at(q.b)).id),other=boundNodes(within(at(q.c)).id);
+						if(normal!=uint.max&&boundNodes(normal)<=(one<other?other:one)){
+							auto next=within(pushed(at(q.a),q.b,q.c,1)),there=visit(within(defined(at(q.a))),0);
+							if(there.output==truth.id){ step=emit(BindingRule.choiceFunction,t.id,next.id,there.proof,uint.max,cast(uint)around.length); return next; }
+						}
+					}
+				}
+			}
 			if(current.op==BoundOp.scalar&&!massRows&&!inner&&!arena.isNumber(arena.at(current.data))&&arena.sort(arena.at(current.data))!=Sort.boolean){
 				auto source=arena.at(current.data),opts=Options(DensityMode.preserve,true); opts.compact=true;
 				auto value=simplify(arena,source,opts),y=arena.castTo(value.output,arena.sort(source));
@@ -51397,6 +51424,17 @@ final class Bindings{
 						}
 					}
 					proof=".ofEq (fun ξ ρ => "~eq~")"; break;
+				}
+				case BindingRule.choiceFunction:{
+					// Under the scalars around the choice, one after the other.
+					string open_,close_,env="ρ",there="(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)"; auto id=p.from;
+					foreach(v;0..p.extra){
+						auto x="x"~to!string(v); there="(congrFun (Option.some.inj "~there~") "~x~")"; env="(Binding.Env.cons (a := "~leanType(types[contexts[nodes[nodes[id].a].context].type])~") (some "~x~") "~env~")";
+						open_~="congrArg some (funext (fun "~x~" => "; close_~="))"; id=nodes[id].a;
+					}
+					auto q=nodes[id]; auto inner=leanType(types[contexts[nodes[nodes[q.b].a].context].type]);
+					string branch(uint f){ return "(fun x => "~name(nodes[f].a)~".eval ξ (Binding.Env.cons (a := "~inner~") (some x) "~env~"))"; }
+					proof=".ofEq (fun ξ ρ => "~open_~"Binding.ChoiceFunction.pointwise (p := "~name(q.a)~".eval ξ "~env~") "~there~" "~branch(q.b)~" "~branch(q.c)~close_~")"; break;
 				}
 				case BindingRule.choiceShared:{
 					auto reading=result.massReadings[p.extra]; auto a=nodes[n.a],b=nodes[n.b]; auto sort=elementSort(types[n.type]);
