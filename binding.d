@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -4585,7 +4585,7 @@ final class Bindings{
 	/// order, which is below the argument whatever the natural is; or a choice
 	/// between such arguments, as the larger part max(k,n-1-k) of a split at a
 	/// natural picked is.
-	enum PickArgument:ubyte{ none,offset,picked,offsetPicked,pickedOffset,choice }
+	enum PickArgument:ubyte{ none,offset,picked,offsetPicked,pickedOffset,offsetSum,offsetSumFirst,choice }
 	private PickArgument pickArgument(uint id,uint argument,uint[] picked,out ulong offset,out uint variable_){
 		{
 			uint yes,no; bool reverse;
@@ -4603,6 +4603,10 @@ final class Bindings{
 		if(pickedVariable(id)) return PickArgument.picked;
 		uint l,r; if(!sub(id,l,r)) return PickArgument.none;
 		if(variableAt(l,argument)&&positive(r)) return PickArgument.offset;
+		if(variableAt(l,argument)&&primitiveOp(r,Op.builtin)&&arena.view(arena.at(nodes[r].data)).value==Builtin.addN){
+			if(nodes[nodes[r].a].op==BoundOp.variable&&positive(nodes[r].b)) return PickArgument.offsetSum;
+			if(nodes[nodes[r].b].op==BoundOp.variable&&positive(nodes[r].a)) return PickArgument.offsetSumFirst;
+		}
 		uint l2,r2; if(!sub(l,l2,r2)||!variableAt(l2,argument)) return PickArgument.none;
 		if(positive(r2)&&nodes[r].op==BoundOp.variable) return PickArgument.offsetPicked;
 		if(nodes[r2].op==BoundOp.variable&&positive(r)) return PickArgument.pickedOffset;
@@ -35949,6 +35953,50 @@ final class Bindings{
 			auto solved=tryForward(reduced);
 			return solved==uint.max||containsFixed(solved)?t:withoutRedexes(t,proof,true);
 		}
+		// A term with the literal first among the two numbers that an argument of
+		// a call subtracts: f((n sub k) sub 1) and f(n sub (k+1)) as f((n sub 1) sub k),
+		// by which the values below n are read from their other end.
+		BoundTerm orderedCalls(BoundTerm t,out uint proof,bool proved){
+			Table!(uint,uint) known,proofs_;
+			uint argument(uint id,out uint kind){
+				bool less(uint x){ return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==Builtin.subN; } ulong c;
+				if(!less(id)) return uint.max; auto q=nodes[id]; uint from=uint.max,first,second;
+				if(naturalLiteral(q.b,c)&&less(q.a)&&!naturalLiteral(nodes[q.a].b,c)){ kind=0; from=nodes[q.a].a; first=q.b; second=nodes[q.a].b; }
+				else if(primitiveOp(q.b,Op.builtin)&&arena.view(arena.at(nodes[q.b].data)).value==Builtin.addN){
+					auto s=nodes[q.b]; bool l=naturalLiteral(s.a,c),r=naturalLiteral(s.b,c); if(l==r) return uint.max;
+					kind=r?1:2; from=q.a; first=r?s.b:s.a; second=r?s.a:s.b;
+				}else return uint.max;
+				auto sub=arena.at(q.data); return primitive(sub,[primitive(sub,[at(from),at(first)]),at(second)]).id;
+			}
+			uint go(uint x,out uint p){
+				auto old=known.get(x,uint.max); if(old!=uint.max){ p=proofs_.get(x,uint.max); return old; }
+				auto q=nodes[x]; uint r=x; p=proved?emit(BindingRule.refl,x,x):uint.max;
+				BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; bool any;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ uint cp; auto y=go(c,cp); any|=y!=c; parts[children.length]=cp; children~=at(y); }
+				if(any){ r=rebuild(at(x),context(at(x)),children).id; if(proved) p=emit(BindingRule.congr,x,r,parts[0],parts[1],parts[2]); }
+				auto n=nodes[r]; uint kind;
+				if(n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.variable&&types[nodes[n.b].type]==scalarType(Sort.natural)){
+					auto y=argument(n.b,kind);
+					if(y!=uint.max){
+						auto next=apply(at(n.a),at(y));
+						if(proved) p=emit(BindingRule.trans,x,next.id,p,emit(BindingRule.congr,r,next.id,emit(BindingRule.refl,n.a,n.a),emit(BindingRule.argumentOrder,n.b,y,uint.max,uint.max,kind)));
+						r=next.id;
+					}
+				}
+				known.set(x,r); proofs_.set(x,p); return r;
+			}
+			try return at(go(t.id,proof)); catch(Exception) return t;
+		}
+		// A recursion on values, or a mass, with these arguments so, where it is
+		// solved then.
+		Table!(uint,bool) ordersTried;
+		BoundTerm withOrderedCalls(BoundTerm t,out uint proof){
+			if(ordersTried.get(t.id,false)) return t; ordersTried.set(t.id,true);
+			uint none_; auto ordered=orderedCalls(t,none_,false); if(ordered==t) return t;
+			auto solved=tryForward(ordered);
+			bool open(uint id){ auto q=nodes[id]; if(q.op==BoundOp.distributionMass||q.op==BoundOp.fixed||q.op==BoundOp.distributionKernel) return true; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&open(c)) return true; return false; }
+			return solved==uint.max||open(solved)?t:orderedCalls(t,proof,true);
+		}
 		// The mass or a moment of functions of a recursion at arguments, as those
 		// that bind its arguments, one each, with these applications reduced.
 		BoundTerm appliedMass(BoundTerm t,out uint proof){
@@ -36271,7 +36319,7 @@ final class Bindings{
 				return Result(missing.id,uint.max);
 			}
 			if(steps<budget){
-				uint proof; auto next=withoutRedexes(t,proof); if(next==t) next=appliedMass(t,proof);
+				uint proof; auto next=withoutRedexes(t,proof); if(next==t) next=appliedMass(t,proof); if(next==t&&node(t).op==BoundOp.distributionMass) next=withOrderedCalls(t,proof);
 				if(next!=t){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 					return Result(next.id,uint.max);
@@ -41354,6 +41402,7 @@ final class Bindings{
 			}
 			if(current.op==BoundOp.fixed&&steps<budget){
 				uint proof; auto plain=withoutApplications(at(result.output),proof);
+				if(plain.id==result.output&&domains) plain=withOrderedCalls(at(result.output),proof);
 				if(plain.id!=result.output){ ++steps; chain~=RewriteFrame(t.id,result.output,result.proof,proof); return Result(plain.id,uint.max); }
 				// One that is not solved as it is written, whose rows read its argument
 				// less a number otherwise than in calls, as (n sub 1)+1 does, reads
@@ -46823,6 +46872,8 @@ final class Bindings{
 				case PickArgument.picked:return "(fun y h => Recursion.index_below "~hyp()~" h)";
 				case PickArgument.offsetPicked:return "(fun y h => Recursion.sub_sub_below "~pos~" h)";
 				case PickArgument.pickedOffset:return "(fun y h => Recursion.sub_sub_below' "~pos~" h)";
+				case PickArgument.offsetSum:return "(fun y h => Recursion.sub_sub_below "~pos~" ((ArgumentOrder.sub_sum_swap _ _ _).symm.trans h))";
+				case PickArgument.offsetSumFirst:return "(fun y h => Recursion.sub_sub_below "~pos~" ((ArgumentOrder.sub_sum _ _ _).symm.trans h))";
 				case PickArgument.choice:{
 					uint yes,no; bool reverse; naturalChoice(id,yes,no,reverse);
 					return "(fun y h => Recursion.choice_below"~(reverse?"'":"")~" h "~argumentBelow(yes,argument,picked,hyps)~" "~argumentBelow(no,argument,picked,hyps)~")";
@@ -51435,6 +51486,12 @@ final class Bindings{
 					auto q=nodes[id]; auto inner=leanType(types[contexts[nodes[nodes[q.b].a].context].type]);
 					string branch(uint f){ return "(fun x => "~name(nodes[f].a)~".eval ξ (Binding.Env.cons (a := "~inner~") (some x) "~env~"))"; }
 					proof=".ofEq (fun ξ ρ => "~open_~"Binding.ChoiceFunction.pointwise (p := "~name(q.a)~".eval ξ "~env~") "~there~" "~branch(q.b)~" "~branch(q.c)~close_~")"; break;
+				}
+				case BindingRule.argumentOrder:{
+					// The number, and the two that it is less, as they are written.
+					auto next=nodes[p.to]; string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					auto from=v(nodes[next.a].a),first=v(nodes[next.a].b),second=v(next.b);
+					proof=".ofEq (fun ξ ρ => ArgumentOrder."~(p.extra==0?"sub_swap ":p.extra==1?"sub_sum_swap ":"sub_sum ")~from~" "~(p.extra==2?first~" "~second:second~" "~first)~")"; break;
 				}
 				case BindingRule.choiceShared:{
 					auto reading=result.massReadings[p.extra]; auto a=nodes[n.a],b=nodes[n.b]; auto sort=elementSort(types[n.type]);

@@ -479,6 +479,11 @@ private Case[] cases(){
 		// A choice between two functions by a test of the scalars around it.
 		Case("FunctionChoicePower","λ(m:ℕ).if m≠0 then λ(n:ℕ).(m:ℝ)^n else λ(n:ℕ).([n=0]:ℝ)","λ(m:ℕ). λ(n:ℕ). (m^n:ℝ)"),
 		Case("FunctionChoiceRecursion","λ(m:ℕ).μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else [m≠0]*(m*E(n sub 1))+m*((m:ℝ)-1)/2","λ(m:ℕ). λ(n:ℕ). (-1/2·m+1/2·m·m^n:ℝ)"),
+		// Calls at the values below from the other end, however these are written.
+		Case("ArgumentOrderSum","μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (∑(k:ℕ).[k<n]*(E(k)+E((n sub k) sub 1)+1))/(n:ℝ)","λ(n:ℕ). (n:ℝ)"),
+		Case("ArgumentOrderSuccessor","μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (∑(k:ℕ).[k<n]*(E(k)+E(n sub (k+1))+1))/(n:ℝ)","λ(n:ℕ). (n:ℝ)"),
+		Case("ArgumentOrderQuicksort","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).bindD(f((n sub k) sub 1),λ(b:ℕ).δ(a+b+(n sub 1)))))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
+		Case("ArgumentOrderNodes","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).bindD(f(n sub (k+1)),λ(b:ℕ).δ(a+b+1))))))(n)))","λ(n:ℕ). (n:ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
