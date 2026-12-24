@@ -66,6 +66,15 @@ theorem reads_powQN_affine {x : Option ℚ} (a s i : ℕ) (hx : Reads Rat.cast x
   exact_affine (c := Rat.castHom ℝ) _ (total Functions.powQN fun _ _ => trivial) a s i hx hn h
 end
 
+/-- A power with a number as its exponent. -/
+theorem exact_pow {α : Type} [Semiring α] {c : α →+* ℝ} {x : Option α} {q : ℝ} (n : ℕ) (hx : Reads c x q) : Reads c (x.map fun v => v ^ n) (q ^ n) := by
+  obtain ⟨y, rfl, rfl⟩ := hx
+  exact ⟨y ^ n, rfl, map_pow c y n⟩
+
+theorem reads_powN {x : Option ℕ} {q : ℝ} (n : ℕ) (hx : Reads Nat.cast x q) : Reads Nat.cast (x.map fun v => v ^ n) (q ^ n) := exact_pow (c := Nat.castRingHom ℝ) n hx
+theorem reads_powZ {x : Option ℤ} {q : ℝ} (n : ℕ) (hx : Reads Int.cast x q) : Reads Int.cast (x.map fun v => v ^ n) (q ^ n) := exact_pow (c := Int.castRingHom ℝ) n hx
+theorem reads_powQ {x : Option ℚ} {q : ℝ} (n : ℕ) (hx : Reads Rat.cast x q) : Reads Rat.cast (x.map fun v => v ^ n) (q ^ n) := exact_pow (c := Rat.castHom ℝ) n hx
+
 theorem reads_invQ {x : Option ℚ} {r : ℝ} (hx : Reads Rat.cast x r) (h : r ≠ 0) : Reads Rat.cast (Functions.invQ.apply x) r⁻¹ := by
   obtain ⟨a, rfl, rfl⟩ := hx
   exact ⟨a⁻¹, apply _ rfl (Rat.cast_ne_zero.1 h), Rat.cast_inv a⟩
@@ -138,6 +147,27 @@ theorem cancelled {x : Option ℝ} (xs : List ℝ) (s t : RealTerm.Term) (k : �
   rw [h, RealTerm.equal xs _ _ e]
   simp only [RealTerm.Term.denote, mul_inv_cancel₀ hk, mul_one]
 
+/-- The product of the k+1 numbers after i. -/
+def after (i : ℕ) : ℕ → ℝ
+  | 0 => (i : ℝ) + 1
+  | k+1 => after i k * ((i : ℝ) + ((k+2 : ℕ) : ℝ))
+
+private theorem after_choose (i k : ℕ) : after i k = ((k+1).factorial : ℝ) * ((i+(k+1)).choose (k+1) : ℝ) := by
+  induction k with
+  | zero => simp [after]
+  | succ k ih =>
+    have h : ((i+(k+1)+1 : ℕ) : ℝ) * ((i+(k+1)).choose (k+1) : ℝ) = ((i+(k+1)+1).choose (k+1+1) : ℝ) * ((k+1+1 : ℕ) : ℝ) := by
+      exact_mod_cast Nat.succ_mul_choose_eq (i+(k+1)) (k+1)
+    rw [after, ih, show i+(k+1+1) = i+(k+1)+1 from rfl, Nat.factorial_succ (k+1)]
+    push_cast at h ⊢
+    linear_combination ((k+1).factorial : ℝ) * h
+
+/-- That product is a binomial coefficient times a factorial. -/
+theorem column {x : Option ℝ} (k i : ℕ) {a p z : ℝ} (h : x = some (a * (after i k * z))) (hp : a * ((k+1).factorial : ℝ) = p) :
+    x = some (p * (((i+(k+1)).choose (k+1) : ℝ) * z)) := by
+  rw [h, after_choose, ← hp]
+  exact congrArg some (by ring)
+
 /-- A sum over the natural numbers, term by term. -/
 theorem series {α : Type} {k : ℕ → Option (Distribution.D α)} {e : ℕ → Distribution.D α} (h : ∀ i, k i = some (e i)) :
     Distribution.sumNatValue (some k) = Distribution.seriesD e := congrArg _ (congrArg some (funext h))
@@ -148,6 +178,7 @@ theorem series {α : Type} {k : ℕ → Option (Distribution.D α)} {e : ℕ →
 #qsym_check_axioms choose_index
 #qsym_check_axioms factorial_product
 #qsym_check_axioms rising_product
+#qsym_check_axioms column
 #qsym_check_axioms rising_column
 #qsym_check_axioms cancelled
 #qsym_check_axioms series

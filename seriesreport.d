@@ -218,9 +218,9 @@ private struct Rows {
         e.variables = [e.exactVariable("i",Sort.natural)];
     }
 
-    private static Polynomial.Power[] without(Polynomial.Power[] m, size_t v) {
+    private static Polynomial.Power[] without(Polynomial.Power[] m, size_t v, out uint exponent) {
         Polynomial.Power[] z;
-        foreach (p; m) if (p.variable != v || p.exponent > 1) z ~= p;
+        foreach (p; m) if (p.variable != v) z ~= p; else exponent = p.exponent;
         return z;
     }
 
@@ -229,22 +229,38 @@ private struct Rows {
         auto x = e.term(id);
         if (x.kind != OpenValue.Kind.real_ || !x.plain || !x.form.poly.known) return false;
         auto parts = x.form.poly.parts;
-        if (!parts.length || parts.length > 2) return false;
+        if (!parts.length || parts.length > 16) return false;
         auto m = parts[0].monomial;
-        auto c = parts[0].factor;
-        if (parts.length == 2) {
-            // (i+1)·w
+        auto c = parts[0].factor, scale = one;
+        // (i+1)·w, or (i+1)·⋯·(i+k)·w, which is k!·choose(i+k,k)·w
+        auto column = cast(uint)parts.length-1;
+        if (column) {
             auto v = r.index("i").poly.parts[0].monomial[0].variable;
-            auto s = without(m,v), t = without(parts[1].monomial,v);
-            if (s != t || s.length == m.length && t.length == parts[1].monomial.length || c != parts[1].factor) return false;
-            weight.kind = Weight.Kind.next;
-            m = s;
+            auto found = new Rational[parts.length], product = [one];
+            foreach (j, part; parts) {
+                uint n;
+                auto rest = without(part.monomial,v,n);
+                if (!j) m = rest;
+                if (rest != m || n > column) return false;
+                found[n] = part.factor;
+            }
+            foreach (t; 1 .. column+1) {
+                auto next = new Rational[t+1];
+                foreach (n, q; product) { next[n] = next[n]+q*Rational(t); next[n+1] = next[n+1]+q; }
+                product = next;
+                scale = scale*Rational(t);
+            }
+            c = found[column];
+            foreach (n, q; product) if (found[n] != c*q) return false;
+            c = c*scale;
+            weight.kind = column == 1 ? Weight.Kind.next : Weight.Kind.pascal;
+            weight.column = column == 1 ? 0 : column;
         }
         if (c <= Rational(0)) return false;
         weight.factor = c;
         weight.constants = r.dup;
         weight.constants.forget(constants);
-        bool combinatorial = weight.kind == Weight.Kind.next;
+        bool combinatorial = column != 0;
         uint top, low;
         static struct Rate { size_t atom; uint exponent; }
         Rate[] rates;
@@ -321,7 +337,14 @@ private struct Rows {
         if (!p.positive) return false;
 
         auto target = r.multiplied(p,weight.term(*r,"i",z));
-        if (cancel) {
+        if (column > 1) {
+            // The product as it stands, from the first number on.
+            auto after = r.added(r.index("i"),numeral(one));
+            foreach (t; 2 .. column+1) after = r.multiplied(after,r.added(r.index("i"),numeral(Rational(t))));
+            auto front = r.multiplied(p,numeral(one/scale)), form = r.multiplied(front,r.multiplied(after,z));
+            if (form.poly.key != x.form.poly.key) return false;
+            proof = text("(Known.column ",column-1," i ",e.shown(x,form)," ",r.equal(r.multiplied(front,numeral(scale)),p),")");
+        } else if (cancel) {
             auto f = r.factorial("i");
             auto whole = r.multiplied(target,r.multiplied(f,r.inverted(f)));
             if (whole.poly.key != x.form.poly.key) return false;
@@ -819,6 +842,15 @@ package Report orbitReport(Arena a, FunctionResult result, bool normalize, strin
     foreach (k; ["3", "n"]) assert(column("n+3",k).law.mean == "4" && column("n+3",k).law.mass == "16");
     assert(column("n+1","1").law.mean == "2" && row("(n+1)*(1/2)^n").law.mean == "2");
     assert(!column("n+3","2").available && !column("2*n+3","3").available && !column("n+3","n+1").available);
+
+    // The numbers after the index make a binomial up to a factor.
+    foreach (weight; ["(n+1)*(n+2)*(1/2)^n", "(n^2+3*n+2)*(1/2)^n", "2*(1/2)^n*(choose(n+2,2):ℝ)"]) {
+        auto after = row(weight);
+        assert(after.law.display == "∑(i':ℕ). 1/8·choose(i'+2,i')·(1/2)^i'·δ(i')[i]",after.law.display);
+        assert(after.law.mean == "3" && after.law.mass == "16");
+    }
+    assert(row("5*(n+1)*(n+2)*(n+3)*(1/3)^n").law.mean == "2");
+    assert(!row("(n+1)*(n+3)*(1/2)^n").available && !row("(n+2)*(1/2)^n").available && !row("(n*n+1)*(1/2)^n").available);
 
     Report rising(string shape, string divisor = "1+j", string n = "n", string rate = "1/2", string prefactor = "6") {
         return row(prefactor ~ "*(" ~ rate ~ ")^n*prodN(" ~ n ~ ",λ(j:ℕ).(" ~ shape ~ "+j)/((" ~ divisor ~ "):ℝ))","2+4*n");

@@ -334,6 +334,11 @@ struct OpenEvaluation {
                     r.multiplied(x[0].form,x[1].form),call(sum ? "add" : "mul"));
                 return OpenValue.pieces(Kind.real_,text("(.",sum ? "add " : "mul ",x[0].piece," ",x[1].piece,")"),call(sum ? "add" : "mul"));
             case Op.pow:
+                if (sort == Sort.natural || sort == Sort.integer || sort == Sort.rational) {
+                    if (!x[0].plain) return OpenValue.init;
+                    auto letter = sort == Sort.natural ? "N" : sort == Sort.integer ? "Z" : "Q";
+                    return OpenValue.number(Kind.exact,r.raised(x[0].form,value),text("(Known.reads_pow",letter," ",value," ",x[0].proof,")"));
+                }
                 if (sort != Sort.real_) return OpenValue.init;
                 auto proof = text("(Known.pow ",x[0].proof," ",value,")");
                 if (x[0].plain) return OpenValue.number(Kind.real_,r.raised(x[0].form,value),proof);
