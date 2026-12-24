@@ -64,24 +64,6 @@ private string support(Interval u) {
     return "[" ~ u.lo.toString ~ "≤" ~ x ~ "∧" ~ x ~ "≤" ~ u.hi.toString ~ "]";
 }
 
-private string boxes(Interval u, Interval v, bool upper) {
-    import std.algorithm : min, max;
-    auto h = u.width.inverse;
-    if (upper) u.lo = max(u.lo,v.lo);
-    else u.hi = min(u.hi,v.hi);
-    if (u.lo >= u.hi) return null;
-    if (upper ? v.hi <= u.lo : u.hi <= v.lo)
-        return support(u) ~ (h.one ? "" : "·(" ~ h.toString ~ ")");
-    auto ramp = line(v,upper,h);
-    if (upper ? u.hi <= v.hi : v.lo <= u.lo)
-        return "[" ~ x ~ "≤" ~ u.hi.toString ~ "∧" ~ u.lo.toString ~ "≤" ~ x ~ "]·" ~ ramp;
-    auto t = (upper ? v.hi : v.lo).toString;
-    auto slope = upper ? x ~ "≤" ~ t : t ~ "≤" ~ x;
-    auto flat = upper ? t ~ "<" ~ x : x ~ "<" ~ t;
-    return support(u) ~ "·([" ~ slope ~ "]·" ~ ramp ~ "+[" ~ flat ~ "]" ~
-        (h.one ? "" : "·(" ~ h.toString ~ ")") ~ ")";
-}
-
 private string normalChance(Gaussian g, bool upper) {
     auto w = Rational(2)*g.variance;
     string z = x;
@@ -91,7 +73,6 @@ private string normalChance(Gaussian g, bool upper) {
 }
 
 private string component(Marginal u, Marginal v, bool upper) {
-    if (u.bounded && v.bounded) return boxes(u.box,v.box,upper);
     if (u.bounded) {
         auto height = u.box.width.inverse;
         return support(u.box) ~ (height.one ? "" : "·(" ~ height.toString ~ ")") ~
@@ -129,10 +110,9 @@ package Report continuousOrder(Arena a, FunctionResult result) {
         if (!orderSelector(reader,reader.node(second.b).a,
             packed ? reader.node(root.b).a : uint.max,upper)) continue;
         Marginal p,q;
-        if (!p.read(reader,result,first.a) || !q.read(reader,result,second.a)) continue;
+        if (!p.read(reader,result,first.a) || !q.read(reader,result,second.a) || p.bounded && q.bounded) continue;
         auto left = component(p,q,upper), right = component(q,p,upper);
-        if (!p.bounded && q.bounded || p.bounded && q.bounded &&
-            (upper ? p.box.hi < q.box.hi : p.box.lo > q.box.lo)) {
+        if (!p.bounded && q.bounded) {
             import std.algorithm : swap;
             swap(left,right);
         }
@@ -161,16 +141,10 @@ unittest {
             ",λ(x:ℝ).bindD(" ~ law(right) ~ ",λ(y:ℝ)." ~ body ~ "))"));
     }
     enum unit = "[0≤t∧t≤1]";
-    enum distant = "[2≤t∧t≤4]*(1/2:ℝ)";
     enum high = "if x<y then δ(y) else δ(x)";
-    enum low = "if y≤x then δ(y) else δ(x)";
-    auto lower = selection(unit,distant,low);
-    auto upper = selection(distant,unit,high);
-    assert(lower.law.density == "([0≤@axis@∧@axis@≤1])",lower.law.density);
-    assert(upper.law.density == "([2≤@axis@∧@axis@≤4]·(1/2))",upper.law.density);
     assert(!selection(unit,"exp(-(t-x)^2/2)/sqrt(2*π)",high).law.literal.length);
-    assert(!selection(unit,distant,"if x<y then δ(y) else δ(x+1)").law.literal.length);
-    assert(!selection(unit,"[0≤t∧t≤x]",low).law.literal.length);
+    // Two uniform draws have a report of their own.
+    assert(!selection(unit,unit,high).law.literal.length);
 }
 
 /// The selector reads the running state and a fresh draw. The ordered

@@ -2,6 +2,7 @@ module qsym.zerodensity;
 
 import qsym.binding : Bindings, BoundOp, BoundTerm;
 import qsym.collected : Collected, checkedCollected, collected, outcomeType;
+import qsym.cylinder : cylinderFinite;
 import qsym.functional : FunctionResult;
 import qsym.gaussianreport : square;
 import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort;
@@ -229,6 +230,10 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
     }
 
     auto tree = remainder(result.reduction.output.id);
+    if (tree == BoundTerm.init && b.integrateContinuous()) {
+        tree = cylinderFinite(a,b,result.reduction.output.id,checked).law;
+        changed = true;
+    }
     if (!changed || tree == BoundTerm.init) return Collected.init;
     kept = tree;
     result.reduction.output = tree;
@@ -402,5 +407,5 @@ package string nullPruning(Arena a, FunctionResult result, bool checked) {
         }
     }
     try return tree(result.reduction.output.id);
-    catch (Exception) return null;
+    catch (Exception) return cylinderFinite(a,b,result.reduction.output.id,checked).proof;
 }

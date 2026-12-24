@@ -536,7 +536,7 @@ with tempfile.TemporaryDirectory() as directory:
     mixture = (f"bindD({unit},λ(x:ℝ).if 0≤x∧x≤1 then "
                "addD(scaleD(x^2,δ((3:ℕ))),scaleD(1-x^2,δ((2:ℕ)))) else δ((7:ℕ)))")
     assert observe("--lean", proof, mixture) == "2/3·δ(2)[x]+1/3·δ(3)[x]"
-    assert "Known.replayed" in proof.read_text(encoding="utf-8")
+    assert "Cylinder.prune" in proof.read_text(encoding="utf-8")
     assert observe("--expectation", mixture) == "7/3"
     marked_mix = (f"bindD({unit},λ(x:ℝ).if 0≤x∧x≤1 then "
                   "addD(scaleD(x^2,δ(δ((3:ℝ)))),scaleD(1-x^2,δ(zeroD(ℝ)))) else δ(δ((7:ℝ))))")
@@ -630,7 +630,7 @@ with tempfile.TemporaryDirectory() as directory:
     returned = f"δ(δ(addD(scaleD(1/3,{marked}),scaleD(2/3,δ(δ((7:ℝ)))))))"
     density = "([0≤x∧x≤2]·x+[1≤x∧x≤2]·(-2·(x-1)))·λ[x]"
     for flags, source, law in (
-            ((), f"scaleD(1/3,{pair})", "max(min(1,x)-max(0,x-1),0)·λ[x]"),
+            ((), f"scaleD(1/3,{pair})", "([0≤x∧x<1]·x+[1≤x∧x≤2]·(-x+2))·λ[x]"),
             ((), f"scaleD(1/3,{unit})", "[0≤x∧x≤1]·λ[x]"),
             ((), f"bindD({pair},λ(x:ℝ).δ(((x,):ℝ^1)))", "max(min(1,x)-max(0,x-1),0)·λ[x]"),
             (("--markers", "--nested"), returned, f"δ(Λ(x:ℝ). 1/3·{density}+2/3·δ(7)[x])[x]")):
@@ -678,6 +678,28 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--markers", "--nested", "--lean", proof, f"δ(δ({twice}))") == (
         "δ(Λ(x:ℝ). ([0≤x∧x≤1]+3·[1≤x∧x≤2])·λ[x])[x]")
     assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
+    # Draws whose densities are polynomials between affine bounds: tests,
+    # absolute values, weights, bounds that depend on other draws, laws of an
+    # intermediate program, and results of exact sorts.
+    wide = "weightD(λ(t:ℝ).[abs(t)≤2]*abs(t),lebesgueD())"
+    after = "weightD(λ(t:ℝ).[x≤t∧t≤x+1],lebesgueD())"
+    inner = f"bindD({unit},λ(y:ℝ).if x+y<1/2 then δ(zeroD(ℝ)) else δ(δ(y-x)))"
+    outer = ("λ(m:Distribution(ℝ)).if massD(m)=0 then δ(zeroD(ℝ)) else "
+             "bindD(m,λ(z:ℝ).if z<0 then δ(δ((0:ℝ))) else δ(δ(z)))")
+    for flags, source, law, average in (
+            ((), f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if y<1/2 then δ(abs(x-y)) else δ(1+x)))",
+             "([0≤x∧x<1]·(-x+1)+[1≤x∧x≤2]·(1/2))·λ[x]", "11/12"),
+            (("--nonormalize",), f"bindD({wide},λ(x:ℝ).bindD({unit},λ(y:ℝ).scaleD([x<y],δ(x+2*y))))",
+             "([-2≤x∧x<0]·(-1/4·x^2+1)+[0≤x∧x<2]·(5/18·x^2-x+1)+[2≤x∧x≤3]·(-2/9·x^2+x-1))·λ[x]", "-1/3"),
+            (("--markers",), f"bindD({unit},λ(x:ℝ).bindD({inner},{outer}))",
+             "([0≤x∧x<1/2]·(-x·(1/2)+3/4)+[1/2≤x∧x≤1]·(-x+1))·λ[x]+7/16·δ(0)[x]", "5/28"),
+            ((), f"bindD({unit},λ(x:ℝ).bindD({after},λ(y:ℝ).δ((x+y<1,2*x<y,[y<1]:ℕ))))",
+             "1/6·δ(true,true,1)[x]+1/12·δ(true,false,1)[x]+1/4·δ(false,true,0)[x]"
+             "+1/12·δ(false,true,1)[x]+1/4·δ(false,false,0)[x]+1/6·δ(false,false,1)[x]", "(1/4,1/2,1/2)")):
+        assert observe(*flags, "--lean", proof, source) == law, observe(*flags, source)
+        assert observe(*flags, "--expectation", "--lean", proof, source) == average, observe(*flags, "--expectation", source)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
 
     # Two changes of coordinates, each of which has to cite its own map.
     moved = f"bindD(addD(scaleD(1/4,δ((0:ℝ))),scaleD(3/4,δ((1:ℝ)))),λ(m:ℝ).bindD({unit},λ(x:ℝ).δ(m+x-2)))"

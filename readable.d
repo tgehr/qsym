@@ -119,6 +119,9 @@ private struct Printer {
         auto n = a.node(a.at(id));
         if (n.region) return "(Expr." ~ (n.op == Op.add ? "sum" : "product") ~
             suffix(n.sort) ~ " " ~ region(id) ~ ")";
+        // The endpoint has no quotient by one.
+        if (n.op == Op.numberLit && n.sort == Sort.rational && a.number(n).re.integral)
+            return "(.rat (" ~ a.number(n).re.toString ~ "))";
         return leanConstructor(a,n,&scalar);
     }
 
