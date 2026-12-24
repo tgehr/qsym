@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -22329,14 +22329,27 @@ final class Bindings{
 			BoundTerm on(size_t k,BoundTerm x){
 				if(!bounds.length) return lambda(x);
 				auto from=counted(Builtin.leN,natural(cn,k?bounds[k-1]:0),n),test=k==bounds.length?from:primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[from,counted(Builtin.leN,n,natural(cn,bounds[k]-1))]);
-				return lambda(primitive(arena.mask(arena.boolean(false),arena.number(Number(0),sort)),[test,x]));
+				return lambda(primitive(arena.mask(arena.boolean(false),arena.number(Number(0),elementSort(type(x)))),[test,x]));
 			}
-			uint[] forms;
-			foreach(k;0..bounds.length+1){ auto form=tryForward(on(k,plain)); if(form==uint.max||tryForward(on(k,value))!=form) return none; forms~=form; }
+			// Where their normal forms are others, both plus the third (-1)·value
+			// are to be zero, in ℤ for values in ℕ.
+			auto up=sort==Sort.natural?Sort.integer:sort,nought=scalar(cn,arena.number(Number(0),up));
+			BoundTerm beside(BoundTerm x){ auto s=scalarType(up); return primitive(scalarOperator(s,TensorOp.add),[embedded(x,up),primitive(scalarOperator(s,TensorOp.mul),[scalar(cn,arena.number(Number(-1),up)),embedded(value,up)])]); }
+			uint[] forms; bool[] apart;
+			foreach(k;0..bounds.length+1){
+				auto form=tryForward(on(k,plain)),other=tryForward(on(k,value)); if(form==uint.max||other==uint.max) return none;
+				if(form!=other){ auto z=tryForward(on(k,nought)); if(z==uint.max||tryForward(on(k,beside(plain)))!=z||tryForward(on(k,beside(value)))!=z) return none; }
+				apart~=form!=other; forms~=other;
+			}
 			uint[] reading=[target.id,guess.id,measure.id,near.id,cast(uint)bounds.length]; foreach(b;bounds) reading~=cast(uint)b; bool replayed=true;
 			void keep(BoundTerm x,uint output){ auto r=visit(x,depth+1); replayed&=r.output==output; reading~=r.proof; }
 			keep(there,yes); keep(counts,yes); foreach(k,form;forms){
-				keep(on(k,plain),form); keep(on(k,value),form);
+				if(apart[k]){
+					auto x=on(k,plain),y=on(k,value),thirds=[on(k,beside(plain)),on(k,beside(value)),on(k,nought)]; uint[] ids,proofs_; uint z=uint.max;
+					foreach_reverse(d;thirds){ auto r=visit(d,depth+1); if(z==uint.max) z=r.output; replayed&=r.output==z; ids=d.id~ids; proofs_=r.proof~proofs_; }
+					massReadings~=ids~proofs_; auto step=emit(BindingRule.runDifference,x.id,y.id,uint.max,uint.max,cast(uint)(massReadings.length-1));
+					auto last=visit(y,depth+1); replayed&=last.output==form; reading~=[emit(BindingRule.trans,x.id,form,step,last.proof),last.proof];
+				}else{ keep(on(k,plain),form); keep(on(k,value),form); }
 				auto from=on(k,read),to=on(k,plain); auto step=down;
 				if(bounds.length) step=emit(BindingRule.congr,nodes[from.id].a,nodes[to.id].a,emit(BindingRule.refl,nodes[nodes[from.id].a].a,nodes[nodes[from.id].a].a),down);
 				if(from!=to) reading[$-2]=emit(BindingRule.trans,from.id,form,emit(BindingRule.congr,from.id,to.id,step),reading[$-2]);
@@ -54222,6 +54235,18 @@ final class Bindings{
 					string solved(uint side){ return "(congrFun (Option.some.inj "~sound(proofs_[4+side])~"))"; }
 					stepPrefix~="set_option maxHeartbeats 2000000 in\n";
 					proof=".ofEq (fun ξ ρ => Recursion.fixed_diagonal "~picks~"\n    "~along(0)~"\n    "~along(1)~"\n    "~solved(0)~" "~solved(1)~")"; break;
+				}
+				case BindingRule.runDifference:{
+					// Two functions on a run, each plus the same third zero there.
+					auto d=result.massReadings[p.extra],x=nodes[p.from].a,y=nodes[p.to].a,one=nodes[d[0]].a,c=nodes[d[2]].a; bool masked=nodes[c].op==BoundOp.primitive;
+					enum Nt="Binding.Env.cons (a := .scalar .natural)";
+					string e(uint id){ return "("~name(id)~".eval ξ ("~Nt~" (some s) ρ))"; }
+					string at_(uint q){ return "(congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(q)~" ξ ρ)) s)"; }
+					auto T=masked?e(nodes[x].a):"(some true)"; if(masked){ x=nodes[x].b; y=nodes[y].b; one=nodes[one].b; c=nodes[c].b; }
+					auto third=nodes[one].b,field=types[nodes[c].type],up=elementSort(field),letter=up==Sort.integer?"Z":"Q";
+					auto ha="("~(up==Sort.real_||up==Sort.complex?"rfl":"AffineRecurrence.add"~letter)~" : "~tensorOperation(field,TensorOp.add)~" = Value.add)";
+					proof=".ofEq (fun ξ ρ => congrArg some (funext (fun s => Recursion.same_beside"~(elementSort(types[nodes[x].type])==Sort.natural?"_nat":"")~" "~ha~" (T := "~T~") (x := "~e(x)~") (y := "~e(y)~") (w := "~e(third)~
+						") (c := "~e(c)~") rfl "~at_(d[3])~" "~at_(d[4])~" "~at_(d[5])~")))"; break;
 				}
 				case BindingRule.fixedVerified:{
 					// The rows at the function below the measure of their argument, run by run.

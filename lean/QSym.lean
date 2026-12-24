@@ -194,6 +194,7 @@ import QSym.RecursionProduct
 import QSym.RecursionProductDomain
 import QSym.RecursionCompleted
 import QSym.RecursionVerified
+import QSym.RecursionDifference
 import QSym.RecursionDiagonal
 import QSym.RecursionGiven
 import QSym.RecursionPoints
