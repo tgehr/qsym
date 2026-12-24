@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -4396,6 +4396,21 @@ final class Bindings{
 		return test.op==BoundOp.primitive&&test.b!=uint.max&&arena.view(arena.at(test.data)).op==Op.builtin&&
 			arena.view(arena.at(test.data)).value==Builtin.ltN&&variableAt(test.a,0)&&variableAt(test.b,argument+1);
 	}
+	/// A sum over the naturals or the integers of terms X that read the
+	/// recursion, the variable at `index`, where X is weighed or under a test
+	/// that do not: the test, the weight, or none, and X.
+	private bool summedCalls(uint id,uint index,out uint test,out uint weight,out uint values){
+		test=weight=uint.max; auto q=nodes[id]; if(q.op!=BoundOp.distributionSum||nodes[q.a].op!=BoundOp.lambda) return false;
+		values=nodes[q.a].a; auto c=nodes[values];
+		if(c.op==BoundOp.conditional&&nodes[c.c].op==BoundOp.distributionZero&&!depends(at(c.a),index+1)){ test=c.a; values=c.b; c=nodes[values]; }
+		if(c.op==BoundOp.distributionScale&&!depends(at(c.a),index+1)){ weight=c.a; values=c.b; }
+		return depends(at(values),index+1);
+	}
+	/// While a recursion is admitted, or read, whose rows sum such terms.
+	private bool pickSums;
+	/// A recursion with closed draws, or with sums over all naturals or integers
+	/// of its calls at arguments that do not read the number summed.
+	private bool summedCallRecursion(uint fn){ pickSums=true; scope(exit) pickSums=false; return closedPickRecursion(fn); }
 	/// A distribution that reads the recursion, the variable at `index`, only
 	/// below the argument, the variable at `argument`: point masses at values,
 	/// calls at the argument less a positive literal, at a natural that a draw
@@ -4430,7 +4445,9 @@ final class Bindings{
 				// the recursion at the natural summed.
 				uint bound; bool inclusive;
 				if(boundedSum(id,argument,bound,inclusive)) return pickShaped(nodes[nodes[q.a].a].b,index+1,argument+1,shifted,depth_+1,weights);
-				return sumBelow(id,argument)&&pickShaped(nodes[nodes[q.a].a].b,index+1,argument+1,shifted~0,depth_+1,weights);
+				if(sumBelow(id,argument)&&pickShaped(nodes[nodes[q.a].a].b,index+1,argument+1,shifted~0,depth_+1,weights)) return true;
+				uint test,weight,values;
+				return pickSums&&summedCalls(id,index,test,weight,values)&&pickShaped(values,index+1,argument+1,shifted,depth_+1,weights);
 			}
 			case BoundOp.distributionBind:{
 				if(nodes[q.b].op!=BoundOp.lambda) return false;
@@ -7431,8 +7448,8 @@ final class Bindings{
 		// no call, of any support, as a geometric waiting time, and call it below
 		// its argument: its unfolding at an argument reads it only below that
 		// argument, so that its approximations settle there on the solution of
-		// its equation.
-		if(continuity(at(n.a))==Continuity.unsupported&&!programBody(body)&&closedPickRecursion(body.id))
+		// its equation. And so is one that sums its calls over all naturals.
+		if(continuity(at(n.a))==Continuity.unsupported&&!programBody(body)&&summedCallRecursion(body.id))
 			return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 		// So is one that reads its values only at states of a lesser measure.
 		if(!observing&&continuity(at(n.a))==Continuity.unsupported&&historyMeasure(body)!=uint.max) return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
@@ -35236,6 +35253,37 @@ final class Bindings{
 			foreach(i,t;plan.tests) reading~=[t,plan.literals[i],testProofs[i]];
 			return reading~chainProofs;
 		}
+		// A recursion whose rows sum its calls over all naturals or integers, at
+		// arguments that do not read the number summed: each of these sums is the
+		// draw of that number, with the weight of its term where that has one,
+		// composed with the calls, as the readers of closed draws read them.
+		BoundTerm callSumsDrawn(BoundTerm fn,out uint proof){
+			auto f=node(fn); if(f.op!=BoundOp.fixed||closedPickRecursion(f.a)||!summedCallRecursion(f.a)) return BoundTerm.init;
+			auto level=contexts[f.context].length; Table!(uint,uint) memo,proofMemo;
+			uint go(uint x,out uint p){
+				p=uint.max; auto q=nodes[x],ctx=context(at(x)); auto index=cast(uint)(contexts[ctx.index].length-level-1);
+				if(q.op==BoundOp.scalar||q.op==BoundOp.variable||!depends(at(x),index)) return x;
+				auto old=memo.get(x,uint.max); if(old!=uint.max){ p=proofMemo.get(x,uint.max); return old; }
+				BoundTerm[] children; uint[] parts; bool changed; auto result=at(x);
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ uint cp; auto r=go(c,cp); changed|=r!=c; children~=at(r); parts~=cp; }
+				if(changed){
+					uint part(size_t i){ return i>=parts.length?uint.max:parts[i]!=uint.max?parts[i]:emit(BindingRule.refl,children[i].id,children[i].id); }
+					result=inheritHint(at(x),rebuild(at(x),ctx,children)); p=emit(BindingRule.congr,x,result.id,part(0),part(1),part(2));
+				}
+				uint test,weight,values,bound; bool inclusive;
+				if(index&&summedCalls(result.id,index,test,weight,values)&&!sumBelow(result.id,index-1)&&!boundedSum(result.id,index-1,bound,inclusive)){
+					auto sum=node(result),ks=context(at(values)),number=variable(ks,0),term=distribution(ks,BoundOp.distributionDirac,[number]);
+					if(weight!=uint.max) term=distribution(ks,BoundOp.distributionScale,[at(weight),term]);
+					if(test!=uint.max) term=conditional(at(test),term,distribution(ks,BoundOp.distributionZero,[],type(number)));
+					auto composed=distribution(ctx,BoundOp.distributionBind,[distribution(ctx,BoundOp.distributionSum,[inheritHint(at(sum.a),lambda(term))]),inheritHint(at(sum.a),lambda(at(values)))]);
+					auto step=emit(BindingRule.distributionSumCalls,result.id,composed.id);
+					p=p==uint.max?step:emit(BindingRule.trans,x,composed.id,p,step); result=composed;
+				}
+				memo.set(x,result.id); proofMemo.set(x,p); return result.id;
+			}
+			uint lifted; auto rows=go(f.a,lifted); if(rows==f.a) return BoundTerm.init;
+			auto next=inheritHint(fn,functionFixed(at(rows),false)); proof=emit(BindingRule.congr,fn.id,next.id,lifted); return next;
+		}
 		// A recursion on ℕ that draws a natural below its argument, with the
 		// first sum of its values at the naturals below the argument, weighed,
 		// at the top of its rows, drawn: the draw there composed with the
@@ -35243,7 +35291,8 @@ final class Bindings{
 		BoundTerm sumPicksDrawn(BoundTerm fn,out uint proof){
 			auto f=node(fn); if(f.op!=BoundOp.fixed) return BoundTerm.init;
 			auto v=pool.view(type(fn));
-			if(v.kind!=TypeKind.function_||v.fields[0]!=scalarType(Sort.natural)||pool.view(v.fields[1]).kind!=TypeKind.distribution||!pickRecursion(f.a)) return BoundTerm.init;
+			if(v.kind!=TypeKind.function_||v.fields[0]!=scalarType(Sort.natural)||pool.view(v.fields[1]).kind!=TypeKind.distribution) return BoundTerm.init;
+			if(!pickRecursion(f.a)) return callSumsDrawn(fn,proof);
 			auto lam=at(f.a),home=nodes[node(lam).a].context; uint found=uint.max;
 			bool[uint] seen;
 			void find(uint x){
@@ -50414,6 +50463,17 @@ final class Bindings{
 					auto env="(Binding.Env.cons (a := "~leanType(x1)~") (some x) ρ)";
 					auto atoms=realOutput?" (fun x => "~atomicReturnProof(k1.a,true,env)~")":"";
 					proof=".ofEq (fun ξ ρ => Distribution."~law~" ("~name(inner.a)~".eval ξ ρ) "~row(k1.a,x1)~" "~row(k2.a,x2)~atoms~")";
+					break;
+				}
+				case BindingRule.distributionSumCalls:{
+					// A sum of calls is the draw of the number summed composed with
+					// them, whether it has a weight and a test or not.
+					auto bind_=nodes[p.to],term=nodes[nodes[nodes[bind_.a].a].a]; auto indexType=pool.view(types[nodes[bind_.b].type]).fields[0];
+					bool natural=indexType==scalarType(Sort.natural); string test="(fun _ => some true)",weight;
+					string row(uint id){ return "(fun (k : "~(natural?"ℕ":"ℤ")~") => "~name(id)~".eval ξ (Binding.Env.cons (a := "~leanType(indexType)~") (some k) ρ))"; }
+					if(term.op==BoundOp.conditional){ test=row(term.a); term=nodes[term.b]; }
+					if(term.op==BoundOp.distributionScale) weight=" "~row(term.a);
+					proof=".ofEq (fun ξ ρ => Distribution."~(weight.length?"sum_scaled_bind":"sum_test_bind")~(natural?"":"Z")~" "~test~weight~" "~row(nodes[bind_.b].a)~")";
 					break;
 				}
 				case BindingRule.distributionSumPick:{

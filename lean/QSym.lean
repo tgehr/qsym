@@ -175,6 +175,7 @@ import QSym.PointRefinement
 import QSym.RecursionPrefix
 import QSym.RecursionPrefixWeighted
 import QSym.RecursionPick
+import QSym.DistributionSumDraw
 import QSym.RecursionLowerBase
 import QSym.RecursionHistory
 import QSym.RecursionExtend
