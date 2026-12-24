@@ -41703,6 +41703,7 @@ final class Bindings{
 					step=emit(BindingRule.shortCircuit,t.id,next.id); return next;
 				}
 			}
+			if(current.op==BoundOp.guard&&isTrue(current.a,true)){ step=emit(BindingRule.guardTrue,t.id,current.b); return at(current.b); }
 			BoundTerm move(BindingRule rule,uint guard_,scope BoundTerm delegate(BoundTerm) @safe around){
 				auto g=nodes[guard_],next=guard(at(g.a),around(at(g.b))); step=emit(rule,t.id,next.id); return next;
 			}
@@ -41918,15 +41919,15 @@ final class Bindings{
 						scalarSize(body,null,true)<scalarSize(t.id,leaves,true)))){
 						BoundTerm[] values; foreach_reverse(x;leaves) values~=at(x);
 						foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,cast(uint)i);
-						auto target=substitute(at(body),ctx,values),within=at(body); uint[] missing; bool covered=true;
-						// A variable is there where a call at it is; one that no call left
-						// reads is left to the rules that know that it is.
+						auto target=substitute(at(body),ctx,values),within=at(body); uint[] missing; uint bound; bool covered=true;
+						// A variable is there where a call at it is; the test that one is
+						// there which no call left reads goes at its binder.
 						foreach(variables;[false,true]) foreach(i,x;leaves){
 							bool[] path; if((nodes[x].op==BoundOp.variable)!=variables||strictPath(target.id,x,path)) continue;
-							if(variables){ bool by; foreach(m;missing){ bool[] inside; by|=strictPath(m,x,inside); } covered&=by; continue; }
+							if(variables){ bool by; foreach(m;missing){ bool[] inside; by|=strictPath(m,x,inside); } if(by) continue; covered&=calls; ++bound; }
 							missing~=x; target=guard(defined(at(x)),target); within=guard(defined(variable(context(within),cast(uint)(leaves.length-1-i))),within);
 						}
-						if(covered&&target!=t&&after+3*missing.length<=before-(after<before)){
+						if(covered&&target!=t&&after+3*(missing.length-bound)<=before-(after<before)){
 							auto read_=reaching(fn,form,1);
 							if(read_.output==form&&steps<budget){
 								massReadings~=[within.id,cast(uint)missing.length]~missing~leaves;

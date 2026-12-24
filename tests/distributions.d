@@ -5829,7 +5829,7 @@ private Case[] cases(){
 	Case("StrictPowerMaskedPole","λ(q:ℝ).∑(i:ℕ).mulR(([i=0]·((i:ℝ)-1)⁻¹),powRN(q,i))","ℝ→ℝ","λ(q:ℝ). (-1:ℝ)"),
 	Case("StrictPowerSelectedPole","∑(i:ℕ).mulR(([i=1]·((i:ℝ)-1)⁻¹),powRN(0,i))","ℝ","undefined(ℝ)"),
 	Case("StrictPowerCapturedTest","λ(h:ℕ→ℝ).λ(q:ℝ).∑(i:ℕ).mulR(([i=3]·h(i)),powRN(q,i))","(ℕ→ℝ)→ℝ→ℝ","λ(h:ℕ→ℝ). λ(q:ℝ). h(3)·q^3"),
-	Case("StrictPowerUnknownPredicate","λ(p:ℕ→𝔹).λ(q:ℝ).∑(i:ℕ).mulR([p(i)],powRN(q,i))","(ℕ→𝔹)→ℝ→ℝ","λ(p:ℕ→𝔹). λ(q:ℝ). ∑(i:ℕ). mulR([p(i)],q^i)"),
+	Case("StrictPowerUnknownPredicate","λ(p:ℕ→𝔹).λ(q:ℝ).∑(i:ℕ).mulR([p(i)],powRN(q,i))","(ℕ→𝔹)→ℝ→ℝ","λ(p:ℕ→𝔹). λ(q:ℝ). ∑(i:ℕ). [p(i)]·q^i"),
 	Case("MissingRowPole","∑(i:ℕ).mulR(guard(i≠1,(((i:ℝ)-1)⁻¹:ℝ)),[i=0])","ℝ","undefined(ℝ)"),
 	Case("MissingRowOpposite","∑(i:ℕ).mulR([i=0],guard(i≠1,(1:ℝ)))","ℝ","undefined(ℝ)"),
 	Case("MissingRowFar","∑(i:ℕ).mulR(guard(i≠1000000000,(1:ℝ)),[i=0])","ℝ","undefined(ℝ)"),
