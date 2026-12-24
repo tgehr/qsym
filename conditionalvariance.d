@@ -6,7 +6,6 @@ import qsym.functional : FunctionResult;
 import qsym.gaussiancomparison : present;
 import qsym.gaussianreport : Gaussian, kernel, square, weight;
 import qsym.ir : Arena, Builtin, Op, Rational, Session, Sort, Term;
-import qsym.jointaffine : invert;
 import qsym.orbit : Reader;
 import qsym.randomwalkchecked : Walk;
 import qsym.report : Report;
@@ -18,6 +17,48 @@ import std.conv : text;
 @safe:
 private alias Row = Reader.Affine;
 private alias Q = Rational;
+
+// Gain and translation of a full-rank box image. Carry the inverse
+// affine forms through the same elementary row operations as the pivot.
+private bool invert(Row[] matrix, out Row[] inverse, out Rational factor) {
+    import std.algorithm : swap;
+    auto n = matrix.length;
+    inverse = new Row[n];
+    auto a = matrix.dup;
+    factor = Rational(1);
+    foreach (i, row; a) {
+        inverse[i].slope[i] = Rational(1);
+        inverse[i].offset = -row.offset;
+    }
+    foreach (i; 0..n) {
+        auto j = i;
+        while (j<n && a[j].slope[i].zero) ++j;
+        if (j==n) return false;
+        if (j!=i) {
+            swap(a[i],a[j]);
+            swap(inverse[i],inverse[j]);
+        }
+        auto p = a[i].slope[i];
+        factor = factor / (p<Rational(0) ? -p : p);
+        if (factor.words>128) return false;
+        foreach (l; 0..n) {
+            a[i].slope[l] = a[i].slope[l] / p;
+            inverse[i].slope[l] = inverse[i].slope[l] / p;
+        }
+        inverse[i].offset = inverse[i].offset / p;
+        foreach (k; 0..n) if (k!=i) {
+            auto q = a[k].slope[i];
+            if (q.zero) continue;
+            foreach (l; 0..n) {
+                a[k].slope[l] = a[k].slope[l] - q*a[i].slope[l];
+                inverse[k].slope[l] = inverse[k].slope[l] - q*inverse[i].slope[l];
+                if (inverse[k].slope[l].words>128 || a[k].slope[l].words>128) return false;
+            }
+            inverse[k].offset = inverse[k].offset - q*inverse[i].offset;
+        }
+    }
+    return true;
+}
 
 /// A checked Gaussian whose location is itself a Gaussian innovation.
 /// Match the guard, the zero-variance atom, the power and the normalization

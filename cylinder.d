@@ -22,23 +22,23 @@ import std.conv : text, to;
 
 @safe:
 
-private enum ns = "Distribution.Cylinder.";
+package enum ns = "Distribution.Cylinder.";
 private alias Q = Rational;
-private Q one() { return Q(1); }
+package Q one() { return Q(1); }
 
 /* Polynomials in the variables of a program, of which the innermost one is
    the first. */
 
-private Polynomial zero() { return Polynomial(null,true); }
-private Polynomial variable(size_t i) { return Polynomial.variable(2*i); }
-private Polynomial minus(Polynomial p, Polynomial q) { return p.plus(q,Q(-1)); }
-private bool constant(Polynomial p, out Q q) {
+package Polynomial zero() { return Polynomial(null,true); }
+package Polynomial variable(size_t i) { return Polynomial.variable(2*i); }
+package Polynomial minus(Polynomial p, Polynomial q) { return p.plus(q,Q(-1)); }
+package bool constant(Polynomial p, out Q q) {
     if (!p.known || p.parts.length > 1 || p.parts.length && p.parts[0].monomial.length) return false;
     q = p.parts.length ? p.parts[0].factor : Q(0);
     return true;
 }
 /// The same behind `j` other variables.
-private Polynomial behind(Polynomial p, size_t j) {
+package Polynomial behind(Polynomial p, size_t j) {
     auto q = Polynomial(null,p.known);
     foreach (t; p.parts) {
         Polynomial.Power[] m;
@@ -66,7 +66,7 @@ private Polynomial copy(const Polynomial p) @trusted { return cast(Polynomial)p;
 
 /// The innermost variable times the first of these, plus the second one, which
 /// both are polynomials in the variables behind it.
-private bool split(Polynomial p, out Polynomial slope, out Polynomial rest) {
+package bool split(Polynomial p, out Polynomial slope, out Polynomial rest) {
     slope = rest = zero;
     foreach (t; p.parts) {
         Polynomial.Power[] m;
@@ -83,7 +83,7 @@ private bool split(Polynomial p, out Polynomial slope, out Polynomial rest) {
 }
 
 /// An affine expression in the first `n` variables, which reads no others.
-private bool affine(Polynomial p, size_t n, out Q[] a, out Q c) {
+package bool affine(Polynomial p, size_t n, out Q[] a, out Q c) {
     a = new Q[n];
     foreach (t; p.parts) {
         if (!t.monomial.length) { c = t.factor; continue; }
@@ -93,7 +93,7 @@ private bool affine(Polynomial p, size_t n, out Q[] a, out Q c) {
     }
     return p.known;
 }
-private Q at(Polynomial p, const Q[] x) {
+package Q at(Polynomial p, const Q[] x) {
     Q sum;
     foreach (t; p.parts) {
         auto y = t.factor;
@@ -104,7 +104,7 @@ private Q at(Polynomial p, const Q[] x) {
 }
 
 /// A polynomial as it is written over the names of the variables.
-private RealForm written(Polynomial p, RealForm[] names) {
+package RealForm written(Polynomial p, RealForm[] names) {
     RealForm sum;
     foreach (t; p.parts) {
         Q q = t.factor;
@@ -127,12 +127,12 @@ private RealForm[] variables(size_t n) {
     foreach (i; 0 .. n) x ~= own.atom(text("x",i),text("x",i),null);
     return x;
 }
-private string term(Polynomial p) {
+package string term(Polynomial p) {
     size_t n;
     foreach (t; p.parts) foreach (m; t.monomial) if (m.variable/2 >= n) n = m.variable/2+1;
     return written(p,variables(n)).term;
 }
-private string terms(Polynomial[] ps) {
+package string terms(Polynomial[] ps) {
     string[] s;
     foreach (p; ps) s ~= term(p);
     return "[" ~ s.join(", ") ~ "]";
@@ -140,7 +140,7 @@ private string terms(Polynomial[] ps) {
 
 /* Conditions and weights. */
 
-private struct Cond {
+package struct Cond {
     enum Kind { truth, compare, not, and, or }
     Kind kind;
     bool flag;      // the truth, or that the comparison is strict
@@ -174,7 +174,7 @@ private struct Cond {
         return split(gap,a,b) && constant(a,q) && !q.zero && above == (q < Q(0));
     }
 }
-private struct Piece {
+package struct Piece {
     enum Kind { term, mask, add, mul }
     Kind kind;
     Polynomial p;
@@ -333,10 +333,10 @@ private struct Data {
 
 /* Cells: every variable is between two polynomials in the variables behind it. */
 
-private struct Range { Polynomial lo, hi; } // where they are known
+package struct Range { Polynomial lo, hi; } // where they are known
 
 /// `RealTerm.Decides`: a polynomial that is affine in every variable.
-private struct Cell {
+package struct Cell {
     Range[] at;
 
     private bool sign(Polynomial p, bool strict) {
@@ -417,7 +417,7 @@ private Polynomial between(Polynomial lo, Polynomial hi, Polynomial p) {
 }
 
 /// How the range of a variable is cut, `Cylinder.Tree`.
-private struct Tree {
+package struct Tree {
     enum Kind { zero, here, start, next, stop }
     Kind kind;
     Polynomial at;
@@ -443,7 +443,7 @@ private struct Tree {
 
 /// The integral of these factors over the `n` first variables, as Lean makes
 /// it, or a polynomial that is not known.
-private Polynomial worth(Tree t, Piece[] ws, size_t n, Cell k, Polynomial lo = Polynomial.init) {
+package Polynomial worth(Tree t, Piece[] ws, size_t n, Cell k, Polynomial lo = Polynomial.init) {
     bool empty(Cell k, size_t n) { return k.free(n).weight(ws).zero; }
     final switch (t.kind) {
         case Tree.Kind.zero: return !lo.known && empty(k,n) ? zero : Polynomial.init;
@@ -461,7 +461,7 @@ private Polynomial worth(Tree t, Piece[] ws, size_t n, Cell k, Polynomial lo = P
 }
 
 /// The cells on which the factors of a leaf can be integrated.
-private struct Search {
+package struct Search {
     size_t n;               // the variables of the leaf
     Piece[] ws;             // over all of them
     Polynomial[][] bounds;  // where a condition can change with a variable, by the variables behind it
@@ -555,7 +555,7 @@ private struct Search {
 
 /// A result of a program, `Cylinder.Leaf`: behind `k` draws, with factors
 /// that read the variables behind the first ones.
-private struct Leaf {
+package struct Leaf {
     static struct Factor { size_t behind; Piece w; }
     size_t k;
     Factor[] ws;
@@ -574,7 +574,7 @@ private struct Leaf {
 
 /// A program as a term of `Cylinder.Program`, with the proof that the tests of
 /// a law are those of it.
-private struct Node {
+package struct Node {
     string term, proof;
     Leaf[] leaves;
     bool known() const { return term.length != 0; }
@@ -587,7 +587,7 @@ private struct Next {
     string delegate() @safe total;
 }
 
-private struct Reading {
+package struct Reading {
     Arena a;
     Bindings b;
     OpenEvaluation e;
@@ -929,6 +929,20 @@ private struct Reading {
             rs = [t.toString];
             return true;
         },["(false, 0)"],() => "(fun y => ⟨_, ht [] (fun _ => y)⟩)");
+    }
+    /// The same for rows of numbers.
+    Node rows(uint id, bool marked, size_t width) {
+        return whole(id,marked,(OpenValue x, ref Leaf l, ref string[] rs) {
+            if (x.kind != OpenValue.Kind.row || x.parts.length != width) return false;
+            foreach (y; x.parts) {
+                if (y.kind != OpenValue.Kind.real_) return false;
+                auto t = Data.read(y.form.term).renamed(numbers);
+                if (!t.head.length) return false;
+                l.numbers ~= t.polynomial;
+                rs ~= t.toString;
+            }
+            return true;
+        },["(false, 0)"],() => string.init);
     }
     /// The same with results that consist of truth values and numbers of exact
     /// sorts. They are kept for their labels.
@@ -1404,7 +1418,7 @@ package FiniteDraw cylinderFinite(Arena a, Bindings b, uint id, bool marks) {
 }
 
 // An expression as a factor of a product.
-private string grouped(string s) {
+package string grouped(string s) {
     uint open;
     foreach (i, c; s) {
         if (c == '(' || c == '[') ++open;

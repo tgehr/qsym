@@ -496,12 +496,6 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.quadraticproduct : quadraticProduct;
         auto productLaw = quadraticProduct(a,result,normalize);
         if (productLaw.available) return productLaw;
-        import qsym.jointaffine : jointAffine;
-        auto joint = jointAffine(a,result,axis);
-        if (joint.available) return joint;
-        import qsym.jointregion : jointRegion;
-        auto region = jointRegion(a,result,axis,normalize);
-        if (region.available) return region;
         if (syntax !is null) {
             import qsym.retainedrows : retainedRows;
             auto rows = retainedRows(a,result,*syntax,axis,normalize);
@@ -1751,7 +1745,10 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
     auto beside = sweepReport(a,result,true,normalize,true);
     if (beside.available) return beside;
     import qsym.cylinder : cylinderReport;
-    return cylinderReport(a,result,true,normalize);
+    auto cells = cylinderReport(a,result,true,normalize);
+    if (cells.available) return cells;
+    import qsym.cylinderrow : cylinderRows;
+    return cylinderRows(a,result,true,normalize,axis);
 }
 
 /// Return a law as one point, observing its contents on bounded measurable
@@ -1998,9 +1995,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (cubic.available) return cubic;
     auto partition = partitionReport(a,result);
     if (partition.available) return partition;
-    import qsym.graphreport : graphReport;
-    auto graph = graphReport(a,result,axis);
-    if (graph.available) return graph;
+    import qsym.cylinderrow : cylinderRows;
+    auto drawn = cylinderRows(a,result,false,true,axis);
+    if (drawn.available) return drawn;
     import qsym.gaussianwalk : countedGaussian;
     auto walk = countedGaussian(a,result,syntax);
     if (walk.available) return walk;
@@ -2434,9 +2431,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.cubicimage : cubicImage;
             auto cubic = cubicImage(a,result,axis);
             if (cubic.available) return cubic;
-            import qsym.graphreport : graphReport;
-            auto graph = graphReport(a,result,axis,false);
-            if (graph.available) return graph;
+            import qsym.cylinderrow : cylinderRows;
+            auto drawn = cylinderRows(a,result,false,false,axis);
+            if (drawn.available) return drawn;
             import qsym.splinereport : splineReport;
             import qsym.gaussianwalk : countedGaussian;
             auto walk = countedGaussian(a,result,syntax);
