@@ -651,6 +651,13 @@ private Case[] cases(){
 		// Sums whose coefficients are in several variables.
 		Case("SeveralPowers","λ(p:ℝ).λ(q:ℝ).λ(n:ℕ).p*(1/2*3^n)+q*3^n-p*(1/2)","λ(p:ℝ). λ(q:ℝ). λ(n:ℕ). (p·(1/2)+q)·3^n-p·(1/2)"),
 		Case("SeveralKept","λ(p:ℝ).λ(q:ℝ).λ(x:ℝ).p*x+q*x","λ(p:ℝ). λ(q:ℝ). λ(x:ℝ). p·x+q·x"),
+		// Tests in the terms of a sum that do not bound its index alone.
+		Case("SumMaskOutside","λ(p:ℕ→𝔹).λ(x:ℕ).∑(k:ℕ).[p(x)]*(1/2:ℝ)^(k+1)","λ(p:ℕ→𝔹). λ(x:ℕ). [p(x)]"),
+		Case("SumBoundBeside","λ(m:ℕ).λ(x:ℕ).∑(k:ℕ).[x+k≤m]*(1/2:ℝ)^(k+1)","λ(m:ℕ). λ(x:ℕ). [x≤m]·(-(1/2)^((m sub x)+1)+1)"),
+		Case("SumBoundBetween","λ(m:ℕ).λ(x:ℕ).λ(y:ℕ).∑(k:ℕ).[x+k+y<m]*(1/2:ℝ)^(k+1)","λ(m:ℕ). λ(x:ℕ). λ(y:ℕ). [x+y≤m]·(-(1/2)^(m sub (x+y))+1)"),
+		Case("SumBoundBelow","λ(m:ℕ).λ(x:ℕ).∑(k:ℕ).[m≤x+k]*(1/2:ℝ)^(k+1)","λ(m:ℕ). λ(x:ℕ). [m≤x]+[x<m]·(1/2)^(m sub x)"),
+		Case("SumBoundAbove","λ(m:ℕ).λ(x:ℕ).∑(k:ℕ).[m<k+x]*(1/2:ℝ)^(k+1)","λ(m:ℕ). λ(x:ℕ). [m<x]+[x≤m]·(1/2·(1/2)^(m sub x))"),
+		Case("SumPowerBehind","λ(h:ℕ→ℕ).λ(q:ℝ).∑(k:ℕ).[-1<q∧q<1]*q^(h(0)+k)","λ(h:ℕ→ℕ). λ(q:ℝ). [-1<q]·([q<1]·((-q+1)⁻¹·q^h(0)))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -731,6 +738,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("Binomial")==0) enforce(code.indexOf("GeometricMoments.Newton.binomial_")>=0,c.name);
 		if(c.name.indexOf("FiniteTest")==0) enforce((code.indexOf("natural_test_descend")>=0)==(c.name!="FiniteTestKept"),c.name);
 		if(c.name=="SeveralPowers") enforce(code.indexOf(".lamOpened ")>=0,c.name);
+		if(c.name.indexOf("SumMask")==0||c.name.indexOf("SumBound")==0||c.name=="SumPowerBehind") enforce(code.indexOf("SummationOffset.")>=0,c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;

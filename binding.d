@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,indexInFront,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -2434,6 +2434,49 @@ final class Bindings{
 		a=negated?cmp.a:cmp.b; b=negated?cmp.b:cmp.a;
 		lemma=negated?(strict?"not_lt":"not_le"):(strict?"lt":"le");
 		return true;
+	}
+	// What stands beside the variable 0 in a sum of naturals that reads it once,
+	// as x in x+k, and the shape of that sum for the proof, with the names that
+	// `value` gives its other terms.
+	private uint besideIndex(uint id,scope string delegate(uint) @safe value,out string shape){
+		auto q=nodes[id]; if(!primitiveOp(id,Op.builtin)||arena.view(arena.at(q.data)).value!=Builtin.addN) return uint.max;
+		foreach(right;[false,true]){
+			auto part=right?q.b:q.a,other=right?q.a:q.b; if(depends(at(other),0)) continue;
+			string inner=".index"; auto rest=other;
+			if(nodes[part].op!=BoundOp.variable||nodes[part].data!=0){
+				auto r=besideIndex(part,value,inner); if(r==uint.max) continue;
+				rest=primitive(arena.at(q.data),right?[at(other),at(r)]:[at(r),at(other)]).id;
+			}
+			auto name=value is null?"":value(other); shape=right?"(.right "~name~" "~inner~")":"(.left "~inner~" "~name~")"; return rest;
+		}
+		return uint.max;
+	}
+	// An exponent in the product that is the term of a sum over the naturals,
+	// which is a sum of naturals with the index once in it and not in front.
+	private uint indexBehind(uint id,uint depth_=0){
+		string shape; auto q=nodes[id]; if(depth_>=32||q.op!=BoundOp.primitive) return uint.max;
+		auto v=arena.view(arena.at(q.data)); auto f=v.op==Op.builtin?v.value:Builtin.invalid;
+		if(f>=Builtin.powQN&&f<=Builtin.powCN||f==Builtin.powNN||f==Builtin.powZN){
+			auto e=nodes[q.b]; bool front=primitiveOp(q.b,Op.builtin)&&nodes[e.a].op==BoundOp.variable&&nodes[e.a].data==0&&e.b!=uint.max&&!depends(at(e.b),0);
+			return !front&&!depends(at(q.a),0)&&besideIndex(q.b,null,shape)!=uint.max?q.b:uint.max;
+		}
+		if(v.op!=Op.mul&&v.op!=Op.mask&&f!=Builtin.mulN&&f!=Builtin.mulZ&&f!=Builtin.mulQ&&!(f>=Builtin.castNZ&&f<=Builtin.castRC)) return uint.max;
+		foreach(c;[q.a,q.b]) if(c!=uint.max&&depends(at(c),0)){ auto r=indexBehind(c,depth_+1); if(r!=uint.max) return r; }
+		return uint.max;
+	}
+	// The terms of a sum over the naturals under a bound of its index with
+	// naturals beside it: x+k≤m is x≤m and k≤m-x, and m≤x+k is one that all of
+	// them meet where m≤x and else m-x≤k. The function with the first two tests,
+	// or, with `below`, the sum as a choice.
+	private BoundTerm offsetBound(BoundTerm fn,bool below){
+		auto body=nodes[node(fn).a]; if(node(fn).op!=BoundOp.lambda||!naturalIndex(fn.id)||!primitiveOp(node(fn).a,Op.mask)||!primitiveOp(body.a,Op.builtin)) return BoundTerm.init;
+		auto test=nodes[body.a]; auto op=arena.view(arena.at(test.data)).value; if(op!=Builtin.leN&&op!=Builtin.ltN) return BoundTerm.init;
+		string shape; auto side=below?test.b:test.a,bound=below?test.a:test.b; if(depends(at(bound),0)) return BoundTerm.init;
+		auto rest=besideIndex(side,null,shape); if(rest==uint.max) return BoundTerm.init;
+		auto z=arena.natural_(0),ks=context(at(node(fn).a)),index=variable(ks,0);
+		auto left=primitive(arena.call(Builtin.subN,[z,z]),[at(bound),at(rest)]),beside=below?primitive(arena.at(test.data),[at(bound),at(rest)]):primitive(arena.call(Builtin.leN,[z,z]),[at(rest),at(bound)]);
+		auto inner=primitive(arena.at(body.data),[primitive(arena.at(test.data),below?[left,index]:[index,left]),at(body.b)]);
+		return below?conditional(dropIndex(beside),summation(inheritHint(fn,lambda(at(body.b)))),summation(inheritHint(fn,lambda(inner)))):inheritHint(fn,lambda(primitive(arena.at(body.data),[beside,inner])));
 	}
 	// A bound c≤a by a positive literal c makes a nonzero, as the guards of
 	// the calls at the predecessor are above the base cases of a recursion.
@@ -38898,6 +38941,35 @@ final class Bindings{
 					auto inner=summation(inheritHint(at(current.a),lambda(at(body.b))));
 					next=guard(dropIndex(at(body.a)),inner); rule=BindingRule.sumInvariantGuard;
 				}
+				// A power with the index not in front of what its exponent adds is that
+				// with the index in front, as the geometric series read it.
+				if(next==BoundTerm.init&&steps<budget&&naturalIndex(current.a)){
+					auto e=indexBehind(nodes[current.a].a);
+					if(e!=uint.max){
+						string shape; auto first=primitive(arena.at(nodes[e].data),[variable(context(at(e)),0),at(besideIndex(e,null,shape))]); uint lifted;
+						auto fn=inheritHint(at(current.a),lambda(replacedWithin(nodes[current.a].a,e,first,emit(BindingRule.indexInFront,e,first.id),lifted)));
+						auto out_=summation(fn),step=emit(BindingRule.congr,result.output,out_.id,emit(BindingRule.congr,current.a,fn.id,lifted)); ++steps;
+						auto tail=visit(out_,depth+1),rest=emit(BindingRule.trans,result.output,tail.output,step,tail.proof);
+						result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
+						active.set(t.id,false);memo.set(t.id,result);return result;
+					}
+				}
+				// So does a test that does not read the index, and a bound of the index
+				// with naturals beside it, as in x+k≤m, is one of the index.
+				if(next==BoundTerm.init&&primitiveOp(nodes[current.a].a,Op.mask)){
+					if(!depends(at(body.a),0)){
+						next=primitive(arena.at(body.data),[dropIndex(at(body.a)),summation(inheritHint(at(current.a),lambda(at(body.b))))]); rule=BindingRule.sumInvariantMask;
+					}else if(steps<budget){
+						auto fn=offsetBound(at(current.a),false);
+						if(fn!=BoundTerm.init){
+							auto out_=summation(fn),step=emit(BindingRule.congr,result.output,out_.id,emit(BindingRule.sumOffsetBound,current.a,fn.id)); ++steps;
+							auto tail=visit(out_,depth+1),rest=emit(BindingRule.trans,result.output,tail.output,step,tail.proof);
+							result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
+							active.set(t.id,false);memo.set(t.id,result);return result;
+						}
+						next=offsetBound(at(current.a),true); if(next!=BoundTerm.init) rule=BindingRule.sumOffsetBelow;
+					}
+				}
 				BoundTerm geometricBase; bool rationalCast;
 				if(next==BoundTerm.init){
 					bool coefficientFirst,normalized,shifted;
@@ -49822,6 +49894,27 @@ final class Bindings{
 					string shifts=p.extra==3?shiftOf(coefficient.a)~shiftOf(coefficient.b):shiftOf(nodes[p.to].a);
 					auto lemma=p.extra==1?"product_shift ":p.extra==2?"shift_product ":"shift_shift_product ";
 					proof=".ofEq (fun ξ ρ => "~ns~lemma~mul~" "~hm~" "~operations(s)~shifts~powered(n.a)~powered(n.b)~")";break;
+				}
+				case BindingRule.sumInvariantMask:{
+					auto out_=nodes[p.to],sort=elementSort(types[n.type]); auto index=pool.view(type(at(n.a))).fields[0],kind=index==scalarType(Sort.natural)?"ℕ":"ℤ";
+					auto f="(fun (i : "~kind~") => "~name(nodes[nodes[n.a].a].b)~".eval ξ (Binding.Env.cons (a := "~leanType(index)~") (some i) ρ))";
+					proof=".ofEq (fun ξ ρ => SummationOffset.invariant_mask "~(sort==Sort.natural?"(fun n : ℕ => (n : ℝ)) Summation.nat_weight_zero":"norm norm_zero")~" (0 : "~kind~") ("~name(out_.a)~".eval ξ ρ) "~f~")"; break;
+				}
+				case BindingRule.indexInFront:{
+					string shape; string value(uint id) @safe{ return "("~name(id)~".eval ξ ρ)"; }
+					enforce(besideIndex(p.from,&value,shape)!=uint.max,"an exponent with the index in it");
+					proof=".ofEq (fun ξ ρ => SummationOffset.Index.first "~shape~" ("~name(nodes[p.to].a)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.sumOffsetBound:{
+					auto body=nodes[n.a],test=nodes[body.a]; auto env="(Binding.Env.cons (a := .scalar .natural) (some x) ρ)"; string shape; string value(uint id) @safe{ return "("~name(id)~".eval ξ "~env~")"; }
+					enforce(besideIndex(test.a,&value,shape)!=uint.max,"a bound of an index with naturals beside it");
+					proof=".lamPointwise (fun ξ ρ x => SummationOffset.mask_"~(arena.view(arena.at(test.data)).value==Builtin.ltN?"lt":"le")~" "~shape~" "~value(test.b)~" x "~value(body.b)~")"; break;
+				}
+				case BindingRule.sumOffsetBelow:{
+					auto body=nodes[nodes[n.a].a],test=nodes[body.a],out_=nodes[p.to],sort=elementSort(types[n.type]); string shape; string value(uint id) @safe{ return "("~name(dropIndex(at(id)).id)~".eval ξ ρ)"; }
+					enforce(besideIndex(test.b,&value,shape)!=uint.max,"a bound of an index with naturals beside it");
+					auto f="(fun (i : ℕ) => "~name(body.b)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ))";
+					proof=".ofEq (fun ξ ρ => SummationOffset.sum_"~(arena.view(arena.at(test.data)).value==Builtin.ltN?"gt":"ge")~" "~(sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm")~" "~shape~" ("~name(nodes[out_.a].a)~".eval ξ ρ) "~f~")"; break;
 				}
 				case BindingRule.sumInvariantGuard:{
 					auto out_=nodes[p.to],sort=elementSort(types[n.type]),w=sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm";
