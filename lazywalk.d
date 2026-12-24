@@ -2,120 +2,46 @@ module qsym.lazywalk;
 
 import qsym.binding : BoundOp;
 import qsym.collected : Collected;
+import qsym.drawdata : Definitions, DrawData, splineNames;
 import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena, Rational, Term;
+import qsym.loopproof : RankedLoop;
+import qsym.openvalue : OpenEvaluation;
 import qsym.orbit : Reader, AffineRank;
 import qsym.orderedpath : CountedPath;
 import qsym.randomwalkchecked : Walk;
-import qsym.realchoice : splitRealChoice;
-import qsym.report : Report;
+import qsym.realterm : RealTerms, rationalForm;
+import qsym.report : ObservedTerms, Report;
 import qsym.rowproduct : lengthNames;
-import qsym.splinereport : UniformTree, equalWidths, fresh;
+import qsym.splinereport : equalWidths, fresh;
 import qsym.types : TypeKind;
 import qsym.uniformreport : Interval;
 import std.conv : text;
 
 @safe:
 
-/// A draw can be followed by a deterministic map before the register
-/// is updated. Moving a sum in its input across this bind requires the
-/// point at every input, including values outside the draw's support.
-private bool split(Walk w, bool local, uint id, out uint left, out uint right, out Rational c) {
-    auto b = w.b;
-    if (splitRealChoice(w.a,b,id,left,right,c)) return true;
-    auto v = w.node(id);
-    if (v.op != BoundOp.distributionBind) return false;
-    auto y = w.inside(w.inside(v.b,BoundOp.lambda),BoundOp.distributionDirac);
-    if (y == Walk.absent || b.typePool.view(b.type(b.at(y))).kind != TypeKind.real_ ||
-        b.typePool.view(b.typePool.view(b.type(b.at(v.b))).fields[0]).kind != TypeKind.real_) return false;
-    uint coordinate(uint i) {
-        return w.variable(i,0) ? 0 : (local ? w.variable(i,1) : w.parameter(i,1)) ? 1 : uint.max;
-    }
-    Reader.AffineForm!2 map;
-    if (!Reader(w.a,b).affine(y,2,map,false,&coordinate) ||
-        !split(w,local,v.a,left,right,c)) return false;
-    uint lift(uint part) {
-        return b.distribution(b.context(b.at(id)),v.op,[b.at(part),b.at(v.b)]).id;
-    }
-    left = lift(left);
-    if (right != Walk.absent) right = lift(right);
-    return true;
-}
+private enum ns = splineNames ~ "Lazy.";
 
-/// Read one increment, independently of the number of visits. The choice
-/// may occur inside the draw or around the recursive calls. In the latter
-/// case validate both advances before peeling off either continuation.
-private struct Increment {
-    Rational p, shift, delta;
+/// A round that moves the state by `shift`, and with probability `p` by a draw
+/// from `box` as well. The choice can stand before or after the draw.
+package struct Increment {
+    Rational p, shift;
     Interval box;
-    string steps;
-    bool firstMoving;
 
-    string choice(Rational drift) {
-        auto point = text("(.scale (",(Rational(1)-p).toString,") (.leaf 1 (",drift.toString,") []))");
-        auto draw = text("(.scale (",p.toString,") (.leaf 1 (",(drift+delta).toString,") [(",
-            (box.lo-delta).toString,",",(box.hi-delta).toString,")]))");
-        return firstMoving ? "(.add " ~ draw ~ " " ~ point ~ ")" : "(.add " ~ point ~ " " ~ draw ~ ")";
-    }
-
-    bool read(Arena a, FunctionResult result, uint row, CountedPath path, bool local = false, bool initial = false) {
-        auto b = result.bindings;
-        auto w = Walk(a,b);
-        bool bind(uint id, out uint value) {
-            auto node = w.node(id);
-            if (node.op != BoundOp.distributionBind || b.depends(b.at(node.a),1)) return false;
-            auto call = w.inside(node.b,BoundOp.lambda);
-            uint ignored,y;
-            if (call == Walk.absent || !path.validCall(w,call,2) ||
-                !w.pair(w.node(call).b,ignored,y) || !w.variable(y,0)) return false;
-            value = node.a;
-            steps ~= "\n  qsym_lazy_row_bind";
-            return true;
-        }
-        bool fork = !local && w.node(row).op == BoundOp.distributionAdd;
-        uint src = row;
-        if (!local && !fork && !bind(row,src)) return false;
-        uint l,r;
-        Rational unused;
-        if (!split(w,local,src,l,r,unused) || r == Walk.absent) return false;
-        string action(uint id, string operation) {
-            return (fork ? "\n  qsym_lazy_row_" : w.node(id).op == BoundOp.distributionBind ?
-                "\n  qsym_lazy_bind_" : "\n  qsym_mix_") ~ operation;
-        }
-        steps ~= action(src,"add");
-        Rational[2] weights;
-        UniformTree[2] branches;
-        foreach (i,id; [l,r]) {
-            auto tree = &branches[i];
-            uint leaf,other;
-            if (!split(w,local,id,leaf,other,weights[i]) || other != Walk.absent ||
-                weights[i] <= Rational(0)) return false;
-            steps ~= action(id,"scale");
-            if (fork) {
-                uint value;
-                if (bind(leaf,value)) leaf = value;
-                else {
-                    uint ignored,y;
-                    if (!path.validCall(w,leaf,1) || !w.pair(w.node(leaf).b,ignored,y)) return false;
-                    leaf = b.distribution(b.context(b.at(y)),BoundOp.distributionDirac,[b.at(y)]).id;
-                    steps ~= "\n  qsym_lazy_row_point";
-                }
-            }
-            if (!tree.read(a,result,leaf,true,local) || tree.boxes.length > 1 ||
-                (initial ? !tree.coefficient.zero : !tree.coefficient.one)) return false;
-            steps ~= "\n  qsym_mix_leaf" ~ tree.proof;
-        }
-        if (!(weights[0]+weights[1]).one || branches[0].boxes.length == branches[1].boxes.length) return false;
-        firstMoving = branches[0].boxes.length != 0;
-        auto moving = firstMoving ? 0 : 1;
-        // Subtract the point branch's drift from both alternatives.
-        // The remaining nontrivial branch is a translated interval.
-        shift = branches[1-moving].offset;
-        delta = branches[moving].offset-shift;
-        auto draw = branches[moving].boxes[0];
+    /// Read what a program returns. The state is its first variable, or else a
+    /// number at the `start`, which is then a part of `shift`.
+    bool read(DrawData e, bool start = false) {
+        if (!e.known || e.leaves.length != 2) return false;
+        auto moving = e.leaves[0].boxes.length ? 0 : 1;
+        auto rest = e.leaves[1-moving], move = e.leaves[moving];
+        if (move.boxes.length != 1 || move.weight <= Rational(0)) return false;
+        // Subtract the drift of the point from both alternatives. What is left
+        // is a translated interval.
+        p = move.weight;
+        shift = rest.constant;
+        auto delta = move.constant-shift, draw = move.boxes[0];
         box = Interval(draw.lo+delta,draw.hi+delta);
-        p = weights[moving];
-        return true;
+        return p < Rational(1) && e.rests(shift,p,box,start);
     }
 }
 
@@ -154,16 +80,22 @@ private string mixture(string axis, AffineRank length, Rational seed, Rational d
         "+(∑(",j,":ℕ). [",j,"<",n,"]·choose(",n,",",j,"+2)·",factor,pdf,"))·λ[@axis@]");
 }
 
-private Report finish(string axis, AffineRank length, Term[] lengths, string N, Rational seed,
-                      Increment row, string tactic, string steps) {
+// The report on a program that `terms` describe, where the constructor `rounds`
+// of `Lazy.Rounds` applies.
+private Report finish(string axis, AffineRank length, Term[] lengths, string N, Rational seed, Increment row,
+                      ObservedTerms* terms, string rounds, string checks) {
+    if (terms is null) return Report.init;
     string mean;
     auto display = mixture(axis,length,seed,row.shift,row.p,row.box,mean);
-    enum ns = "Distribution.Uniform.Spline.Lazy.";
-    auto prefix = text(" (",N,") (",seed.toString,") (",row.shift.toString,") (",row.p.toString,")");
-    auto args = prefix ~ text(" (",row.box.lo.toString,",",row.box.hi.toString,")");
-    auto proof = tactic ~ prefix ~ row.box.arguments ~ steps;
+    auto args = text(" (",N,") (",seed.toString,") (",row.shift.toString,") (",row.p.toString,") (",row.box.lo.toString,",",row.box.hi.toString,")");
+    auto d = rationalForm(row.shift).term, q = rationalForm(row.p).term, w = row.box.range;
+    auto proof = "(" ~ ns ~ "Rounds." ~ rounds ~ " (d := " ~ d ~ ") (q := " ~ q ~ ") (w := " ~ w ~ ") (evaluated γ ξ ρ) " ~ checks ~ ")";
+    terms.law = proof ~ ".reported";
+    terms.mean = proof ~ ".average";
+    terms.unit = text("(",ns,"Rounds.unit (",N,") (",seed.toString,") ",d," ",q," ",w," rfl)");
     auto law = Collected(display,"ℝ",ns ~ "law" ~ args,"1","fun x => (x : ℝ)",mean,"0","1");
-    auto report = Report(law,"BoundedEq",proof,proof,true,"qsym_lazy_mass");
+    auto report = Report(law,"BoundedEq",null,null,true);
+    report.terms = terms;
     report.symbolicLaw = length.symbolic;
     report.scalarParameters = lengths;
     report.leanMean = ns ~ "mean" ~ args;
@@ -186,9 +118,6 @@ package Report countedLazy(Arena a, FunctionResult result, string axis, Function
     if (!path.scalarHeader(w,root.id) || path.vector || !w.pair(w.node(root.id).b,ignored,initial) ||
         !Reader(a,b).constant(initial,seed) || !w.parameter(w.inside(path.stop,BoundOp.distributionDirac),0))
         return Report.init;
-    Increment row;
-    if (!row.read(a,result,path.row,path)) return Report.init;
-
     string N;
     AffineRank length;
     Term[] lengths;
@@ -199,55 +128,55 @@ package Report countedLazy(Arena a, FunctionResult result, string axis, Function
         length.count = a.number(path.count).re;
         length.n = N = length.count.toString;
     }
-    enum ns = "Distribution.Uniform.Spline.";
-    auto state = path.upward ? text("(",ns,"up (",N," : ℤ))") : ns ~ "down";
-    auto steps = text(" ",state," ",row.choice(row.shift)," u0",row.steps);
-    return finish(axis,length,lengths,N,seed,row,"qsym_lazy_core",steps);
+    RankedLoop loop;
+    Increment row;
+    if (!loop.read(a,b,root.id,path.count,lengths) || !loop.plain || !loop.step.returns || !row.read(loop.step)) return Report.init;
+    return finish(axis,length,lengths,N,seed,row,loop.report("(" ~ seed.toString ~ ")"),"loop","rfl");
 }
 
-/// A fully expanded computation has the same step theorem. Infer the
-/// initial coordinate from the first translation and verify the law of
-/// every subsequent step, without counting repeated subterms as draws.
-private Report flat(Arena a, FunctionResult result, string axis) {
-    auto b = result.bindings;
-    auto w = Walk(a,b);
-    auto id = result.reduction.output.id;
+/// The rounds of a fully expanded computation, or nothing. Verify the law of
+/// every one of them, without counting repeated subterms as draws.
+package Increment[] rounds(DrawData e) {
     Increment[] rows;
-    bool single;
-    while (true) {
-        auto node = w.node(id);
-        if (rows.length && node.op == BoundOp.distributionDirac && w.variable(node.a,0)) break;
-        Increment row;
-        if (node.op == BoundOp.distributionBind && w.node(node.b).op == BoundOp.lambda &&
-                b.typePool.view(b.typePool.view(b.type(b.at(node.b))).fields[0]).kind == TypeKind.real_) {
-            auto body = w.node(node.b).a;
-            // A trailing map such as x+y is part of the last increment.
-            // Preserve the affine map rather than treating y as the state.
-            auto point = w.inside(body,BoundOp.distributionDirac);
-            if ((point == Walk.absent || w.variable(point,0)) &&
-                row.read(a,result,node.a,CountedPath.init,true,!rows.length)) id = body;
-            else single = true;
-        } else single = true;
-        if (single) {
-            row = Increment.init;
-            if (!row.read(a,result,id,CountedPath.init,true,!rows.length)) return Report.init;
+    bool read(DrawData x) {
+        auto start = !rows.length;
+        if (x.kind == DrawData.Kind.point) return !start && x.walks(0,Rational(0),Rational(0),Interval.init);
+        bool add(DrawData x) {
+            Increment row;
+            if (!row.read(x,start) || !start && (row.p != rows[0].p || row.box != rows[0].box ||
+                rows.length > 1 && row.shift != rows[1].shift)) return false;
+            rows ~= row;
+            return true;
         }
-        if (rows.length && (row.p != rows[0].p || row.box != rows[0].box ||
-                rows.length > 1 && row.shift != rows[1].shift)) return Report.init;
-        rows ~= row;
-        if (single) break;
+        if (x.kind == DrawData.Kind.bind && add(x.parts[0])) {
+            auto length = rows.length;
+            if (read(x.parts[1])) return true;
+            rows.length = length-1;
+        }
+        // A trailing map such as x+y is part of the last increment.
+        return add(x);
     }
+    return e.choice && read(e) ? rows : null;
+}
+
+/// Such a computation has the same step theorem as a loop. Infer the initial
+/// coordinate from the first translation.
+private Report flat(Arena a, FunctionResult result, string axis) {
+    auto e = OpenEvaluation(a,result.bindings,new RealTerms,null);
+    e.places = ["0"];
+    auto p = e.program(result.reduction.output.id);
+    auto rows = e.constants.length ? null : rounds(p.data);
+    if (!rows.length) return Report.init;
     auto last = rows[$-1];
     auto seed = rows[0].shift - last.shift;
-    string steps;
-    foreach (i,row; rows) {
-        bool terminal = single && i+1 == rows.length;
-        steps ~= terminal ? "\n  qsym_lazy_single " : "\n  qsym_lazy_push ";
-        steps ~= row.choice(last.shift) ~ (terminal ? "" : " u0") ~ row.steps;
-    }
-    if (!single) steps ~= "\n  qsym_lazy_done";
+    if (!p.data.walks(rows.length,last.shift,last.p,last.box,true,seed)) return Report.init;
     auto length = AffineRank(text(rows.length),false,Rational(cast(long)rows.length));
-    return finish(axis,length,null,length.n,seed,last,"qsym_lazy_flat",steps);
+    Definitions definitions;
+    auto terms = new ObservedTerms;
+    terms.claim = "@answer@ = " ~ definitions.add(p.data) ~ ".run [0]";
+    terms.definitions = definitions.code;
+    terms.evaluation = "Known.same " ~ p.proof ~ " rfl";
+    return finish(axis,length,null,length.n,seed,last,terms,"flat (t := " ~ rationalForm(seed).term ~ ")","rfl rfl");
 }
 
 unittest {
@@ -271,17 +200,17 @@ unittest {
         "bindD(" ~ step ~ ",λ(y:ℝ).k(get(s,0) sub 1,y)))(n,1:ℝ)";
     enum pair = "bindD(" ~ choice ~ ",λ(x:ℝ).bindD(" ~ choice ~ ",λ(y:ℝ).δ(x+y)))";
     assert(check(pair).law.mean == "1/3");
-    assert(!check(pair.replace("x+y","x+x")).tactic.length);
-    assert(!check(pair.replace("x+y","x*y")).tactic.length);
+    assert(check(pair.replace("x+y","x+x")).terms is null);
+    assert(check(pair.replace("x+y","x*y")).terms is null);
     auto r = check(loop);
-    assert(r.tactic.length && r.law.mean == "1/6·n+1",r.law.display);
+    assert(r.terms !is null && r.law.mean == "1/6·n+1",r.law.display);
     assert(r.law.display.indexOf("∑(j':ℕ)") >= 0);
     assert(check(loop.replace("δ(0*u)","δ(0*u+2)")).law.mean == "3/2·n+1");
-    assert(!check(loop.replace("2/3","1/3")).tactic.length);
-    assert(!check(loop.replace("sub 1,y","sub 2,y")).tactic.length);
-    assert(!check(loop.replace("get(s,1)+t","2*get(s,1)+t")).tactic.length);
-    assert(!check(loop.replace("get(s,1)+t","get(s,1)*t")).tactic.length);
-    assert(!check(loop.replace("u≤1","u≤2")).tactic.length);
-    assert(!check(loop.replace("δ(0*u)","δ(2*u)")).tactic.length);
-    assert(!check(loop.replace("then δ(get(s,1))","then δ(2*get(s,1))")).tactic.length);
+    assert(check(loop.replace("2/3","1/3")).terms is null);
+    assert(check(loop.replace("sub 1,y","sub 2,y")).terms is null);
+    assert(check(loop.replace("get(s,1)+t","2*get(s,1)+t")).terms is null);
+    assert(check(loop.replace("get(s,1)+t","get(s,1)*t")).terms is null);
+    assert(check(loop.replace("u≤1","u≤2")).terms is null);
+    assert(check(loop.replace("δ(0*u)","δ(2*u)")).terms is null);
+    assert(check(loop.replace("then δ(get(s,1))","then δ(2*get(s,1))")).terms is null);
 }

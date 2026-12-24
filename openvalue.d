@@ -1,0 +1,630 @@
+module qsym.openvalue;
+
+import qsym.binding : Bindings, BoundOp;
+import qsym.drawdata : DrawData;
+import qsym.evaluation : Evaluated, Evaluation;
+import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort, Term, builtinInfo;
+import qsym.readable : readableScalar;
+import qsym.realterm : RealForm, RealTerms, rationalForm;
+import std.algorithm.sorting : sort;
+import std.array : join;
+import std.conv : text;
+
+@safe:
+
+/// The value of a term over bound variables, and a proof that the term
+/// evaluates to it. A condition is data of `RealTerm.Cond`, unless it is known
+/// to hold or to fail. A real number is a form, or data of `RealTerm.Piece`
+/// where conditions select its parts. A number of an exact sort is read as the
+/// real number that it embeds into (`Known.Reads`).
+struct OpenValue {
+    enum Kind { none, real_, exact, truth, pair, row, function_ }
+    Kind kind;
+    bool plain;    // a number without conditions
+    RealForm form; // of such a number
+    string data;   // of any other
+    string proof;
+
+    // What an environment binds: the value as Lean writes it, that an exact
+    // number embeds into its form, and the parts of a tuple or a row.
+    string value, reading;
+    OpenValue[] parts;
+
+    static OpenValue number(Kind kind, RealForm x, string proof) { return OpenValue(kind,true,x,null,proof); }
+    static OpenValue pieces(Kind kind, string data, string proof) { return OpenValue(kind,false,RealForm.init,data,proof); }
+    static OpenValue condition(string data, string proof) { return OpenValue(Kind.truth,false,RealForm.init,data,proof); }
+    static OpenValue decided(bool holds, string proof) {
+        auto x = condition(holds ? "(.truth true)" : "(.truth false)",proof);
+        x.value = holds ? "true" : "false";
+        return x;
+    }
+    static OpenValue tuple(OpenValue x, OpenValue y) {
+        OpenValue z;
+        z.kind = Kind.pair;
+        z.value = "(" ~ x.value ~ ", " ~ y.value ~ ")";
+        z.parts = [x,y];
+        return z;
+    }
+    static OpenValue list(OpenValue[] xs) {
+        OpenValue z;
+        z.kind = Kind.row;
+        string[] e;
+        foreach (ref x; xs) e ~= x.value;
+        z.value = "![" ~ e.join(", ") ~ "]";
+        z.parts = xs;
+        return z;
+    }
+    bool known() const { return kind != Kind.none; }
+    bool numeric() const { return kind == Kind.real_ || kind == Kind.exact; }
+    bool holds() const { return kind == Kind.truth && value == "true"; }
+    bool fails() const { return kind == Kind.truth && value == "false"; }
+    string piece() const { return plain ? "(.term " ~ form.term ~ ")" : data; }
+
+    // The same with the proof for an expression that has this value.
+    private OpenValue at(string proof) {
+        auto x = this;
+        x.proof = kind == Kind.exact ? "(Known.reads_value " ~ proof ~ " " ~ reading ~ ")" : proof;
+        return x;
+    }
+}
+
+/// A program of draws, and a proof that a term evaluates to it. It is `run` of
+/// its data over the values of the variables, the innermost first, with the
+/// constants behind them, by definition.
+struct Program {
+    DrawData data;
+    string proof;
+    bool known() const { return data.known; }
+}
+
+/// Evaluate terms over bound variables, operation by operation. The lemmas
+/// are those of `Known`.
+struct OpenEvaluation {
+    Arena a;
+    Bindings b;
+    RealTerms* reals;
+    OpenValue[] variables; // the innermost last
+    /// The program that a call of a bound function stands for.
+    Program delegate(uint) @safe call;
+    /// The place of a point that has a certificate of its own.
+    OpenValue delegate(uint) @safe place;
+    /// The real variables of a program that is data, the outermost first, and
+    /// the constants that it reads.
+    string[] places, constants;
+    /// Natural numbers with a certified domain, in the order of the report.
+    Term[] lengths;
+    uint budget = 4096;
+    private struct Cut { size_t atom; Rational at; }
+    private Cut[] cuts; // the numbers where a condition on an atom changes
+
+    private alias Kind = OpenValue.Kind;
+
+    /// With real variables only, given by their names.
+    this(Arena a, Bindings b, RealTerms* reals, string[] names) {
+        this.a = a; this.b = b; this.reals = reals;
+        foreach (x; names) variables ~= realVariable(x);
+    }
+
+    OpenValue realVariable(string name) {
+        auto x = OpenValue.number(Kind.real_,reals.atom(name,name,null),"(rfl : some " ~ name ~ " = some " ~ name ~ ")");
+        x.value = name;
+        return x;
+    }
+    /// A number of an exact sort. A natural number is not negative.
+    OpenValue exactVariable(string name, Sort s) {
+        auto type = typeOf(s), e = "((" ~ name ~ " : " ~ type ~ ") : ℝ)";
+        auto x = OpenValue.number(Kind.exact,reals.atom(e,e,null,s == Sort.natural ? "(Nat.cast_nonneg " ~ name ~ ")" : null),
+            "⟨" ~ name ~ ", rfl, rfl⟩");
+        x.value = name;
+        x.reading = "rfl";
+        return x;
+    }
+    /// A bound tuple, row or function with a given value.
+    static OpenValue bound(OpenValue x) {
+        x.proof = "(rfl : some " ~ x.value ~ " = some " ~ x.value ~ ")";
+        return x;
+    }
+    static OpenValue functionVariable(string name) {
+        OpenValue x;
+        x.kind = Kind.function_;
+        x.value = name;
+        return bound(x);
+    }
+    private static string typeOf(Sort s) {
+        return s == Sort.natural ? "ℕ" : s == Sort.integer ? "ℤ" : "ℚ";
+    }
+    private static string castOf(Sort s) {
+        return s == Sort.natural ? "Nat.cast" : s == Sort.integer ? "Int.cast" : "Rat.cast";
+    }
+    private static bool exact(Sort s) { return s == Sort.natural || s == Sort.integer || s == Sort.rational; }
+
+    /// The numbers where conditions on an atom change, in ascending order.
+    string changes(string atom) {
+        auto x = reals.read(atom).poly;
+        Rational[] at;
+        next: foreach (c; cuts) {
+            if (x.parts.length != 1 || x.parts[0].monomial[0].variable != 2*c.atom) continue;
+            foreach (q; at) if (q == c.at) continue next;
+            at ~= c.at;
+        }
+        at.sort!((p,q) => p < q);
+        string[] shown;
+        foreach (q; at) shown ~= "(" ~ q.toString ~ ")";
+        return "[" ~ shown.join(", ") ~ "]";
+    }
+
+    OpenValue scalar(Term t) {
+        if (!budget) return OpenValue.init;
+        --budget;
+        auto n = a.node(t), v = a.view(t);
+        auto closed = Evaluation(a,b,reals);
+        Number q;
+        if (exact(a.sort(t))) {
+            auto x = exactly(t);
+            if (x.known) return x;
+        }
+        if (a.sort(t) == Sort.real_ && (b.literalNumber(t,q) || !v.arity)) {
+            auto x = closed.scalar(t);
+            return x.known ? OpenValue.number(Kind.real_,x.real_,x.proof) : OpenValue.init;
+        }
+        if (v.op == Op.boolLit)
+            return OpenValue.decided(v.value != 0,"(rfl : Expr.eval ξ " ~ readableScalar(a,t.id) ~ " = some " ~ (v.value ? "true" : "false") ~ ")");
+        if (n.region) return region(t);
+        return v.arity ? apply(v.op,cast(uint)v.value,v.sort,v.arity,(uint i) => scalar(a.viewChild(t,i))) : OpenValue.init;
+    }
+
+    /// An exact number with its value as Lean writes it, over the variables
+    /// of the environment `ξ`. A quotient or a power is an atom.
+    OpenValue exactly(Term t) {
+        Number q;
+        auto s = a.sort(t);
+        auto closed = Evaluation(a,b,reals);
+        OpenValue known(string value, RealForm form, string proof, string reading) {
+            auto x = OpenValue.number(Kind.exact,form,"(Known.reads_value " ~ proof ~ " " ~ reading ~ ")");
+            x.value = value;
+            x.reading = reading;
+            x.data = proof; // of the value itself
+            return x;
+        }
+        OpenValue atom(string value, string proof) {
+            auto e = "((" ~ value ~ " : " ~ typeOf(s) ~ ") : ℝ)";
+            return known(value,reals.atom(e,e,null,s == Sort.natural ? "(Nat.cast_nonneg _)" : null),proof,"rfl");
+        }
+        if (b.literalNumber(t,q)) {
+            if (!q.im.zero) return OpenValue.init;
+            auto x = closed.scalar(t);
+            return known(x.value,RealForm.numeral("((" ~ x.value ~ " : " ~ typeOf(s) ~ ") : ℝ)",
+                "(." ~ (s == Sort.natural ? "nat " : s == Sort.integer ? "int " : "rat ") ~ x.value ~ ")",q.re),x.proof,"rfl");
+        }
+        auto v = a.view(t);
+        if (v.op == Op.variable) {
+            auto x = closed.scalar(t);
+            return x.known ? atom(x.value,x.proof) : OpenValue.init;
+        }
+        if (v.op != Op.builtin) return OpenValue.init;
+        auto f = cast(Builtin)v.value;
+        auto lemma = "Functions." ~ builtinInfo(f).code;
+        switch (f) {
+            case Builtin.castNZ, Builtin.castZQ:
+                auto x = exactly(a.viewChild(t,0));
+                if (!x.known) return x;
+                return known("((" ~ x.value ~ " : " ~ typeOf(a.sort(a.viewChild(t,0))) ~ ") : " ~ typeOf(s) ~ ")",x.form,
+                    "(Known.apply " ~ lemma ~ " " ~ x.data ~ " True.intro)","((" ~ (f == Builtin.castNZ ? "Int.cast_natCast" : "Rat.cast_intCast") ~ " _).trans " ~ x.reading ~ ")");
+            case Builtin.addN, Builtin.addZ, Builtin.addQ, Builtin.mulN, Builtin.mulZ, Builtin.mulQ:
+                auto x = exactly(a.viewChild(t,0)), y = x.known ? exactly(a.viewChild(t,1)) : x;
+                if (!y.known) return y;
+                auto sum = f == Builtin.addN || f == Builtin.addZ || f == Builtin.addQ;
+                return known("(" ~ x.value ~ (sum ? " + " : " * ") ~ y.value ~ " : " ~ typeOf(s) ~ ")",
+                    sum ? reals.added(x.form,y.form) : reals.multiplied(x.form,y.form),
+                    "(Known.apply₂ " ~ lemma ~ " " ~ x.data ~ " " ~ y.data ~ " True.intro)",
+                    "((" ~ castOf(s) ~ (sum ? "_add" : "_mul") ~ " _ _).trans (congrArg₂ (fun p q : ℝ => p " ~ (sum ? "+" : "*") ~ " q) " ~ x.reading ~ " " ~ y.reading ~ "))");
+            case Builtin.powNN:
+                auto x = exactly(a.viewChild(t,0)), y = x.known ? exactly(a.viewChild(t,1)) : x;
+                if (!y.known) return y;
+                return atom("(" ~ x.value ~ " ^ " ~ y.value ~ " : ℕ)","(Known.apply₂ " ~ lemma ~ " " ~ x.data ~ " " ~ y.data ~ " True.intro)");
+            case Builtin.divN:
+                auto x = exactly(a.viewChild(t,0)), y = x.known ? exactly(a.viewChild(t,1)) : x;
+                if (!y.known || !y.form.number || y.form.value.zero) break;
+                return atom("(" ~ x.value ~ " / " ~ y.value ~ " : ℕ)","(Known.apply₂ " ~ lemma ~ " " ~ x.data ~ " " ~ y.data ~ " (of_decide_eq_true rfl))");
+            default: break;
+        }
+        // An expression whose domain has a certificate of its own.
+        foreach (i, u; lengths) if (u == t)
+            return atom("(Distribution.IndependentProduct.scalarLength ξ " ~ readableScalar(a,t.id) ~ ")",
+                text("(Distribution.IndependentProduct.eval_scalarLength ξ ",readableScalar(a,t.id)," ((Length",i,".DomainCertificate.domain_iff ξ).mpr rfl))"));
+        return OpenValue.init;
+    }
+
+    // The region is folded from its leaves, in the order of the tree.
+    private OpenValue region(Term t) {
+        auto n = a.node(t);
+        if (!budget) return OpenValue.init;
+        --budget;
+        if (n.arity == 1) {
+            auto e = a.operands(t)[0];
+            auto x = scalar(e.term);
+            OpenValue repeated(uint count) {
+                if (count == 1 || !x.known) return x;
+                auto half = repeated(count/2), y = operation(n.op,0,n.sort,[half,half]);
+                return count & 1 && y.known ? operation(n.op,0,n.sort,[y,x]) : y;
+            }
+            return repeated(e.count);
+        }
+        OpenValue child(uint id) {
+            auto v = a.node(a.at(id));
+            return v.region && v.op == n.op ? region(a.at(id)) : scalar(a.at(id));
+        }
+        auto x = child(n.a);
+        if (!x.known) return x;
+        auto y = child(n.b);
+        return y.known ? operation(n.op,0,n.sort,[x,y]) : y;
+    }
+
+    // An operation of the scalar language. The second operand of a mask, a
+    // conjunction or a disjunction is not read where the first one decides.
+    private OpenValue apply(Op op, uint value, Sort sort, uint arity, scope OpenValue delegate(uint) @safe operand) {
+        OpenValue[] x;
+        foreach (i; 0 .. arity) {
+            x ~= operand(i);
+            if (!x[i].known) return OpenValue.init;
+            if (i) break;
+            auto p = x[0];
+            if (op == Op.and_ && p.fails) return OpenValue.decided(false,"(Known.and_false _ " ~ p.proof ~ ")");
+            if (op == Op.or_ && p.holds) return OpenValue.decided(true,"(Known.or_true _ " ~ p.proof ~ ")");
+            if (op == Op.mask && p.fails) {
+                auto off = "(Known.mask_false _ " ~ p.proof ~ ")";
+                if (sort == Sort.real_) return OpenValue.number(Kind.real_,RealForm.numeral("0",".zero",Rational(0)),off);
+                return exact(sort) ? OpenValue.number(Kind.exact,RealForm.numeral("0",".zero",Rational(0)),
+                    "(Known.reads_value " ~ off ~ " " ~ castOf(sort) ~ "_zero)") : OpenValue.init;
+            }
+        }
+        return operation(op,value,sort,x);
+    }
+
+    private OpenValue operation(Op op, uint value, Sort sort, OpenValue[] x) {
+        auto r = reals;
+        string call(string lemma) {
+            string s = "(Known." ~ lemma;
+            foreach (ref y; x) s ~= " " ~ y.proof;
+            return s ~ ")";
+        }
+        OpenValue compared(bool strict, string lemma) {
+            if (!x[0].plain || !x[1].plain) return OpenValue.init;
+            auto s = x[0].form, t = x[1].form;
+            // A comparison that the signs of the atoms decide.
+            auto yes = r.ordered(s,t,strict);
+            if (yes.length) return OpenValue.decided(true,"(Known.holds " ~ call(lemma) ~ " " ~ yes ~ ")");
+            auto no = r.ordered(t,s,!strict);
+            if (no.length) return OpenValue.decided(false,"(Known.refuted " ~ call(lemma) ~ " (" ~ (strict ? "not_lt" : "not_le") ~ ".2 " ~ no ~ "))");
+            cut(s,t);
+            return OpenValue.condition((strict ? "(.lt " : "(.le ") ~ s.term ~ " " ~ t.term ~ ")",call(lemma));
+        }
+        // Whether a number is zero, by its sign or by its form.
+        OpenValue vanishes(string yes, string no) {
+            if (!x[0].plain) return OpenValue.init;
+            auto s = x[0].form, zero = RealForm.numeral("0",".zero",Rational(0));
+            if (s.poly.zero) return OpenValue.decided(false,"(Known." ~ no ~ " " ~ x[0].proof ~ " " ~ r.equal(s,zero) ~ ")");
+            auto above = r.ordered(zero,s,true), below = above.length ? null : r.ordered(s,zero,true);
+            if (above.length || below.length)
+                return OpenValue.decided(true,"(Known." ~ yes ~ " " ~ x[0].proof ~ " " ~ (above.length ? above ~ ".ne'" : below ~ ".ne") ~ ")");
+            return OpenValue.init;
+        }
+        switch (op) {
+            case Op.le: return compared(false,"le");
+            case Op.lt: return compared(true,"lt");
+            case Op.and_, Op.or_:
+                auto both = op == Op.and_;
+                auto proof = call(both ? "both_hold" : "one_holds");
+                if (x[0].value.length && x[1].value.length)
+                    return OpenValue.decided(both ? x[0].holds && x[1].holds : x[0].holds || x[1].holds,proof);
+                return OpenValue.condition((both ? "(.and " : "(.or ") ~ x[0].data ~ " " ~ x[1].data ~ ")",proof);
+            case Op.not_:
+                if (x[0].value.length) return OpenValue.decided(x[0].fails,call("fails"));
+                return OpenValue.condition("(.not " ~ x[0].data ~ ")",call("fails"));
+            case Op.nonzero:
+                if (x[0].kind != Kind.real_ || !x[0].plain) return OpenValue.init;
+                auto known = vanishes("nonzero_true","nonzero_false");
+                if (known.known) return known;
+                cut(x[0].form,RealForm.numeral("0",".zero",Rational(0)));
+                return OpenValue.condition(text("(.not (.and (.le ",x[0].form.term," .zero) (.le .zero ",x[0].form.term,")))"),call("nonzero"));
+            case Op.mask: return masked(x[0],x[1],sort);
+            case Op.add, Op.mul:
+                if (sort != Sort.real_) return OpenValue.init;
+                auto sum = op == Op.add;
+                if (x[0].plain && x[1].plain) return OpenValue.number(Kind.real_,sum ? r.added(x[0].form,x[1].form) :
+                    r.multiplied(x[0].form,x[1].form),call(sum ? "add" : "mul"));
+                return OpenValue.pieces(Kind.real_,text("(.",sum ? "add " : "mul ",x[0].piece," ",x[1].piece,")"),call(sum ? "add" : "mul"));
+            case Op.pow:
+                if (sort != Sort.real_) return OpenValue.init;
+                auto proof = text("(Known.pow ",x[0].proof," ",value,")");
+                if (x[0].plain) return OpenValue.number(Kind.real_,r.raised(x[0].form,value),proof);
+                return OpenValue.pieces(Kind.real_,text("(.pow ",x[0].data," ",value,")"),proof);
+            case Op.inv, Op.abs:
+                if (sort != Sort.real_ || !x[0].plain) return OpenValue.init;
+                return closed(op,value,sort,x);
+            case Op.builtin: break;
+            default: return OpenValue.init;
+        }
+        auto f = cast(Builtin)value;
+        switch (f) {
+            case Builtin.castNZ, Builtin.castZQ: return embedded(x,call(f == Builtin.castNZ ? "reads_nat" : "reads_int"));
+            case Builtin.castQR:
+                auto y = embedded(x,call("reads_rat"));
+                y.kind = Kind.real_;
+                return y;
+            case Builtin.addN, Builtin.addZ, Builtin.addQ, Builtin.mulN, Builtin.mulZ, Builtin.mulQ:
+                auto sum = f == Builtin.addN || f == Builtin.addZ || f == Builtin.addQ;
+                auto proof = call("reads_" ~ builtinInfo(f).code);
+                if (x[0].plain && x[1].plain) return OpenValue.number(Kind.exact,sum ? r.added(x[0].form,x[1].form) :
+                    r.multiplied(x[0].form,x[1].form),proof);
+                return OpenValue.pieces(Kind.exact,text("(.",sum ? "add " : "mul ",x[0].piece," ",x[1].piece,")"),proof);
+            case Builtin.subN:
+                if (!x[0].plain || !x[1].plain) return OpenValue.init;
+                auto least = r.ordered(x[1].form,x[0].form,false);
+                if (!least.length) return OpenValue.init;
+                return OpenValue.number(Kind.exact,r.subtracted(x[0].form,x[1].form),
+                    "(Known.reads_subN " ~ x[0].proof ~ " " ~ x[1].proof ~ " " ~ least ~ ")");
+            case Builtin.leN, Builtin.leZ, Builtin.leQ: return compared(false,builtinInfo(f).code);
+            case Builtin.ltN, Builtin.ltZ, Builtin.ltQ: return compared(true,builtinInfo(f).code);
+            case Builtin.nonzeroN: return vanishes("nonzeroN","zeroN");
+            case Builtin.nonzeroZ: return vanishes("nonzeroZ","zeroZ");
+            case Builtin.nonzeroQ: return vanishes("nonzeroQ","zeroQ");
+            case Builtin.expR, Builtin.sqrtR, Builtin.logR:
+                return x[0].plain ? closed(op,value,sort,x) : OpenValue.init;
+            default: return OpenValue.init;
+        }
+    }
+
+    private OpenValue embedded(OpenValue[] x, string proof) {
+        return x[0].plain ? OpenValue.number(Kind.exact,x[0].form,proof) : OpenValue.pieces(Kind.exact,x[0].data,proof);
+    }
+
+    // An operation that the evaluation of closed terms has.
+    private OpenValue closed(Op op, uint value, Sort sort, OpenValue[] x) {
+        auto y = Evaluation(a,b,reals).apply(op,value,sort,[Evaluated(x[0].form,x[0].proof)]);
+        return y.known ? OpenValue.number(Kind.real_,y.real_,y.proof) : OpenValue.init;
+    }
+
+    private OpenValue masked(OpenValue p, OpenValue x, Sort sort) {
+        if (p.kind != Kind.truth || !x.numeric) return OpenValue.init;
+        if (p.holds) {
+            x.proof = "(Known." ~ (x.kind == Kind.real_ ? "mask_true " : "reads_on ") ~ p.proof ~ " " ~ x.proof ~ ")";
+            x.value = x.reading = null;
+            return x;
+        }
+        auto lemma = x.kind == Kind.real_ ? "masked" : "reads_masked " ~ castOf(sort) ~ "_zero";
+        return OpenValue.pieces(x.kind,"(.mask " ~ p.data ~ " " ~ x.piece ~ ")","(Known." ~ lemma ~ " " ~ p.proof ~ " (fun _ => " ~ x.proof ~ "))");
+    }
+
+    private void cut(RealForm x, RealForm y) {
+        auto d = y.poly.plus(x.poly,Rational(-1));
+        if (!d.known) return;
+        foreach (p; d.parts) if (p.monomial.length) {
+            auto atom = p.monomial[0].variable/2;
+            Rational s, t;
+            if (d.affine(atom,s,t) && !s.zero) cuts ~= Cut(atom,-t/s);
+            return;
+        }
+    }
+
+    /// A term of the binding language, other than a law.
+    OpenValue term(uint id) {
+        if (!budget) return OpenValue.init;
+        --budget;
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+            case BoundOp.scalar: return scalar(a.at(n.data));
+            case BoundOp.variable: return n.data < variables.length ? variables[$-1-n.data] : OpenValue.init;
+            case BoundOp.primitive:
+                auto op = a.view(a.at(n.data));
+                return apply(op.op,cast(uint)op.value,op.sort,n.b == uint.max ? 1 : 2,(uint i) => term(i ? n.b : n.a));
+            case BoundOp.conditional:
+                auto p = term(n.a);
+                if (p.kind != Kind.truth) return OpenValue.init;
+                if (p.value.length) {
+                    auto z = term(p.holds ? n.b : n.c);
+                    if (z.kind != Kind.real_) return OpenValue.init;
+                    z.proof = "(Known.chosen_" ~ p.value ~ " _ " ~ p.proof ~ " " ~ z.proof ~ ")";
+                    return z;
+                }
+                auto x = term(n.b), y = x.known ? term(n.c) : x;
+                if (x.kind != Kind.real_ || y.kind != Kind.real_) return OpenValue.init;
+                return OpenValue.pieces(Kind.real_,"(.add (.mask " ~ p.data ~ " " ~ x.piece ~ ") (.mask (.not " ~ p.data ~ ") " ~ y.piece ~ "))",
+                    "(Known.chosen " ~ p.proof ~ " (fun _ => " ~ x.proof ~ ") (fun _ => " ~ y.proof ~ "))");
+            case BoundOp.first, BoundOp.rest:
+                auto x = term(n.a);
+                if (x.kind != Kind.pair) return OpenValue.init;
+                return x.parts[n.op == BoundOp.rest].at("(Known." ~ (n.op == BoundOp.rest ? "rest " : "first ") ~ x.proof ~ ")");
+            case BoundOp.get:
+                auto x = term(n.a);
+                Number q;
+                auto at = b.node(b.at(n.b));
+                if (x.kind != Kind.row || at.op != BoundOp.scalar || !b.literalNumber(a.at(at.data),q) || !(q.re < Rational(cast(long)x.parts.length)))
+                    return OpenValue.init;
+                auto i = Evaluation(a,b,reals).scalar(a.at(at.data));
+                return x.parts[cast(size_t)q.re.integer].at("(Known.entry " ~ x.proof ~ " " ~ i.proof ~ " (of_decide_eq_true rfl) rfl)");
+            default: return OpenValue.init;
+        }
+    }
+
+    /// The proof for another form of a number without conditions.
+    string shown(OpenValue x, RealForm form) {
+        if (x.form.term == form.term) return x.proof;
+        return "(Known.shown " ~ reals.list ~ " " ~ x.form.term ~ " " ~ form.term ~ " " ~ x.proof ~ " rfl)";
+    }
+
+    /// The proof that a term has a value that is written out: a number, or a
+    /// tuple or a row of such.
+    string evaluates(uint id, OpenValue target) {
+        auto n = b.node(b.at(id));
+        if (target.kind == Kind.pair) {
+            if (n.op != BoundOp.pair) return copy(id,target);
+            auto x = evaluates(n.a,target.parts[0]), y = x.length ? evaluates(n.b,target.parts[1]) : null;
+            return y.length ? "(Known.pair " ~ x ~ " " ~ y ~ ")" : null;
+        }
+        if (target.kind == Kind.row) {
+            if (!target.parts.length) return n.op == BoundOp.vectorNil ? "Known.nil" : null;
+            if (n.op != BoundOp.vectorCons) return copy(id,target);
+            auto x = evaluates(n.a,target.parts[0]), y = x.length ? evaluates(n.b,OpenValue.list(target.parts[1 .. $])) : null;
+            return y.length ? "(Known.cons " ~ x ~ " " ~ y ~ ")" : null;
+        }
+        auto x = term(id);
+        if (x.kind != target.kind || !x.plain || !x.form.poly.known || x.form.poly.key != target.form.poly.key) return null;
+        if (x.kind == Kind.real_) return shown(x,target.form);
+        if (x.kind != Kind.exact) return null;
+        Sort s;
+        if (!b.typePool.scalarSort(b.type(b.at(id)),s)) return null;
+        return "(Known.exactly " ~ castOf(s) ~ "_injective " ~ x.proof ~ " " ~ target.reading ~ " " ~ reals.equal(x.form,target.form) ~ ")";
+    }
+    private string copy(uint id, OpenValue target) {
+        auto x = term(id);
+        return x.kind == target.kind && x.value == target.value ? x.proof : null;
+    }
+
+    // Proofs without variables, which stand before that of a program.
+    private string[] facts;
+    private string share(string proof) {
+        foreach (i, p; facts) if (p == proof) return text("h",i);
+        facts ~= proof;
+        return text("h",facts.length-1);
+    }
+
+    /// A program of draws and points, with binds, sums and factors, calls, and
+    /// the branch that a condition selects where it is known. With `marked` all
+    /// results stand under a second Dirac measure.
+    Program program(uint id, bool marked = false) {
+        auto p = law(id,marked);
+        string before;
+        foreach (i, h; facts) before ~= text("have h",i," := ",h,";\n    ");
+        p.proof = "(" ~ before ~ p.proof ~ ")";
+        facts = null;
+        return p;
+    }
+    private Program law(uint id, bool marked = false) {
+        import qsym.uniformreport : Interval, interval;
+        if (!budget) return Program.init;
+        --budget;
+        auto n = b.node(b.at(id));
+        Interval box;
+        switch (n.op) {
+            case BoundOp.distributionWeight:
+                if (marked || !interval(a,b,id,box)) return Program.init;
+                auto weight = uniform(b.node(b.at(n.a)).a,box.lo,box.hi);
+                return weight.length ? Program(DrawData.draw(box),"(Known.density " ~ share(weight) ~ ")") : Program.init;
+            case BoundOp.distributionDirac:
+                if (marked) {
+                    n = b.node(b.at(n.a));
+                    if (n.op != BoundOp.distributionDirac) return Program.init;
+                }
+                auto x = place !is null ? place(n.a) : OpenValue.init;
+                if (!x.known) x = term(n.a);
+                if (x.kind != Kind.real_ || !x.plain) return Program.init;
+                // Products of variables can cancel.
+                auto form = x.form.affine ? x.form : reals.summed(x.form);
+                if (!form.affine) return Program.init;
+                auto proof = "(Known.dirac " ~ shown(x,form) ~ ")";
+                return Program(DrawData.point(form.expression,places,constants),marked ? "(Known.dirac " ~ proof ~ ")" : proof);
+            case BoundOp.distributionBind:
+                auto k = b.node(b.at(n.b));
+                if (k.op != BoundOp.lambda) return Program.init;
+                auto d = law(n.a);
+                if (!d.known) return d;
+                // The atoms of the variable do not outlive its scope.
+                auto y = fresh, scoped = reals.atoms.length;
+                variables ~= realVariable(y);
+                places ~= y;
+                auto e = law(k.a,marked);
+                places.length--;
+                variables.length--;
+                reals.forget(scoped);
+                return Program(d.data.bind(e.data),"(Known.bind" ~ (marked ? "Law " : "Real ") ~ d.proof ~ " (fun " ~ y ~ " => " ~ e.proof ~ "))");
+            case BoundOp.distributionAdd:
+                auto x = law(n.a,marked), y = x.known ? law(n.b,marked) : x;
+                return Program(x.data.plus(y.data),"(congrArg₂ Distribution.addValue " ~ x.proof ~ " " ~ y.proof ~ ")");
+            case BoundOp.distributionScale:
+                auto r = term(n.a);
+                auto x = r.kind == Kind.real_ && r.form.number ? law(n.b,marked) : Program.init;
+                if (!x.known) return x;
+                r.proof = shown(r,rationalForm(r.form.value));
+                if (b.node(b.at(n.a)).op == BoundOp.scalar) r.proof = share(r.proof);
+                return Program(x.data.scaled(r.form.value),"(congrArg₂ Distribution.scaleValue " ~ r.proof ~ " " ~ x.proof ~ ")");
+            case BoundOp.apply: return call is null ? Program.init : call(id);
+            case BoundOp.conditional:
+                auto p = term(n.a);
+                if (p.kind != Kind.truth || !p.value.length) return Program.init;
+                auto x = law(p.holds ? n.b : n.c,marked);
+                x.proof = "(Known.chosen_" ~ p.value ~ " _ " ~ p.proof ~ " " ~ x.proof ~ ")";
+                return x;
+            default: return Program.init;
+        }
+    }
+
+    /// A name for the next variable.
+    string fresh() {
+        uint n;
+        foreach (ref x; variables) if (x.kind == Kind.real_) ++n;
+        return text("u",n);
+    }
+
+    /// `∀ x, w x = some (Uniform.pdf lo hi x)` for the body of a weight.
+    string uniform(uint id, Rational lo, Rational hi, string x = "x") {
+        auto own = OpenEvaluation(a,b,new RealTerms,null);
+        own.reals.atom(x,x,null);
+        // The weight reads no other variable.
+        own.variables = new OpenValue[variables.length] ~ own.realVariable(x);
+        auto w = own.term(id);
+        if (w.kind != Kind.real_) return null;
+        return text("(fun ",x," => Distribution.Uniform.weighted ",own.reals.list," 0 ",own.changes(x)," ",w.piece," ",
+            rationalForm(lo).term," ",rationalForm(hi).term," ",w.proof," rfl)");
+    }
+}
+
+/// `∀ x, w x = some (Gaussian.pdf m v x)` for the body of a weight that reads
+/// no other variable.
+string gaussianWeight(Arena a, Bindings b, uint id, uint depth, Rational mean, Rational variance) {
+    import qsym.radicals : Radicals;
+    auto reals = new RealTerms;
+    auto e = OpenEvaluation(a,b,reals,null);
+    e.variables = new OpenValue[depth] ~ e.realVariable("x");
+    auto w = e.term(id);
+    if (w.kind != OpenValue.Kind.real_ || !w.plain || !w.form.monomial) return null;
+    // One exponential, and a factor of closed numbers.
+    auto part = w.form.poly.parts[0];
+    auto factor = rationalForm(part.factor);
+    RealForm exponential;
+    foreach (p; part.monomial) {
+        auto x = reals.atomForm(p.variable/2);
+        if (reals.atoms[p.variable/2].name == "Real.exp" && reals.atoms[p.variable/2].argument.poly.reads(0)) {
+            if (exponential.term.length || p.variable & 1 || p.exponent != 1) return null;
+            exponential = x;
+            continue;
+        }
+        if (p.variable/2 == 0) return null;
+        if (p.variable & 1) x = reals.inverted(x);
+        factor = reals.multiplied(factor,p.exponent == 1 ? x : reals.raised(x,p.exponent));
+    }
+    if (!exponential.term.length) return null;
+    auto whole = reals.multiplied(factor,exponential);
+    auto argument = reals.argument(exponential);
+    RealTerms closed, open;
+    closed.verbatim = true;
+    auto l = closed.read(factor.expression), r = closed.read("(Real.sqrt (2 * Real.pi * (" ~ variance.toString ~ ")))⁻¹");
+    open.read("x");
+    auto x = open.read(argument.expression), y = open.read("-(2 * (" ~ variance.toString ~ "))⁻¹ * (x - (" ~ mean.toString ~ ")) ^ 2");
+    if (x.poly.key != y.poly.key) return null;
+    return "(fun x => Distribution.Gaussian.weighted (k := " ~ factor.expression ~ ") (e := " ~ argument.expression ~ ") " ~ e.shown(w,whole) ~ "\n      (RealTerm.equal_radical " ~
+        Radicals.of(closed).arguments ~ " " ~ l.term ~ " " ~ r.term ~ " rfl) " ~ open.equal(x,y) ~ ")";
+}
+
+/// `K x y = some (.dirac E)` for a point under real variables, with the
+/// expression as it is shown.
+string pointProof(Arena a, Bindings b, uint id, string[] names, string shown) {
+    auto reals = new RealTerms;
+    auto target = reals.read(shown);
+    auto e = OpenEvaluation(a,b,reals,names);
+    auto n = b.node(b.at(id));
+    if (n.op != BoundOp.distributionDirac) return null;
+    auto x = e.term(n.a);
+    if (x.kind != OpenValue.Kind.real_ || !x.plain || target.poly.key != x.form.poly.key) return null;
+    return "(Known.dirac " ~ e.shown(x,target) ~ ")";
+}

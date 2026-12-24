@@ -96,6 +96,11 @@ theorem forall_cons {n : ℕ} {P : Fin (n+1) → Prop} (h : P 0) (hs : ∀ i : F
 /-- What holds of a value holds of all that is equal to it. -/
 theorem transport {α : Sort*} {P : α → Prop} {a b : α} (h : a = b) (p : P b) : P a := h ▸ p
 
+/-- What a proof says of a program that it spells out holds of the source,
+where the answer is that program by definition. The proof comes first, so
+that the elaborator does not have to guess the program from the answer. -/
+theorem reported {α : Sort*} {P : α → Prop} {a b c : α} (p : P c) (h : a = b) (h' : b = c) : P a := (h.trans h') ▸ p
+
 /-- The value of an expression that reduces to `z`. The elaborator compares the
 two in this direction, so `e` is `rfl`. -/
 theorem of {α : Type} {y z : Option α} {v : α} (p : z = some v) (e : y = z) : y = some v := e.trans p

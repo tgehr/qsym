@@ -58,6 +58,11 @@ struct ObservedTerms {
     string law;     // the reported relation
     string mean;    // that of the mean
     string failure; // that the whole mass succeeds, where there are no markers
+    string unit;    // that the shown law has mass one, for a relation that says nothing on its mass
+    bool program;   // the terms spell out the program, which the answer is by definition
+    /// What `evaluated` says: the answer is this program, which the terms are
+    /// about, or the claim on `@answer@`. The proof, and definitions for it.
+    string value, claim, evaluation, definitions;
     enum reported = "(reported γ ξ ρ"; // applied to the environments, and perhaps to a score
 }
 
@@ -1686,10 +1691,12 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
     import qsym.splinereport : splineReport;
     auto checked = splineReport(a,result,true);
     if (box) *box = checked.box;
-    if (checked.tactic.length)
-        return Report(checked.law,"MarkedBoundedEq",checked.tactic,
-                      checked.law.mean.length ? checked.tactic : null,true,
-                      "unfold errorProbability\n  rw [Distribution.Marks.mass]\n  " ~ checked.massTactic);
+    if (checked.terms !is null) {
+        auto report = Report(checked.law,"MarkedBoundedEq",null,null,true);
+        report.terms = checked.terms;
+        if (!normalize) report.terms.mean = null; // the moments give the raw integral
+        return report;
+    }
     return Report.init;
 }
 
@@ -1951,10 +1958,11 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (mulLaw.available) return mulLaw;
     import qsym.uniformreport : uniformReport;
     auto uniform = uniformReport(a,result);
-    if (uniform.tactic.length)
-        return Report(uniform.law,uniform.relation,uniform.tactic,uniform.tactic,true,
-                      uniform.relation == "BoundedEq" ?
-                          "apply Distribution.Uniform.sum_mass_one <;> norm_num" : null);
+    if (uniform.terms !is null) {
+        auto report = Report(uniform.law,uniform.relation,null,null,true);
+        report.terms = uniform.terms;
+        return report;
+    }
     import qsym.imagedensity : imageDensity;
     auto image = imageDensity(a,result,false);
     if (image.available) return image;
@@ -1976,8 +1984,11 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto lazyLaw = countedLazy(a,result,axis,syntax);
     if (lazyLaw.available) return lazyLaw;
     auto spline = splineReport(a,result,false,axis);
-    if (spline.tactic.length)
-        return Report(spline.law,"BoundedEq",spline.tactic,spline.tactic,true,"qsym_spline_mass");
+    if (spline.terms !is null) {
+        auto report = Report(spline.law,"BoundedEq",null,null,true);
+        report.terms = spline.terms;
+        return report;
+    }
     import qsym.polyspline : polynomialImage;
     auto polynomial = polynomialImage(a,result,true);
     if (polynomial.available) return polynomial;
@@ -2408,8 +2419,11 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto lazyLaw = countedLazy(a,result,axis,syntax);
             if (lazyLaw.available) return lazyLaw;
             auto spline = splineReport(a,result,false,axis);
-            if (spline.tactic.length)
-                return Report(spline.law,"BoundedEq",spline.tactic,null,true,"qsym_spline_mass");
+            if (spline.terms !is null) {
+                auto report = Report(spline.law,"BoundedEq",null,null,true);
+                report.terms = spline.terms;
+                return report;
+            }
             import qsym.polyspline : polynomialImage;
             auto polynomial = polynomialImage(a,result,false);
             if (polynomial.available) return polynomial;

@@ -477,3 +477,10 @@ import QSym.ReportedMixtures
 import QSym.NullRows
 import QSym.RadicalTerm
 import QSym.ScoreValue
+import QSym.SignTerm
+import QSym.PieceTerm
+import QSym.OpenValue
+import QSym.SplineData
+import QSym.DrawData
+import QSym.DrawLoops
+import QSym.MixtureData

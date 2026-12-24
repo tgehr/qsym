@@ -5,19 +5,27 @@ import qsym.collected : Collected;
 import qsym.functional : FunctionResult;
 import qsym.gaussianreport : returnsSum;
 import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort;
+import qsym.openvalue : OpenEvaluation, pointProof;
+import qsym.realterm : Closed, RealTerms, rationalForm;
+import qsym.report : ObservedTerms;
 import qsym.types : TypeKind;
 
 @safe:
 
 struct UniformReport {
     Collected law;
-    string tactic, relation;
+    ObservedTerms* terms;
+    string relation;
 }
 
 package struct Interval {
     Rational lo, hi;
     Rational width() const { return hi - lo; }
     string arguments() const { return " (" ~ lo.toString ~ ") (" ~ hi.toString ~ ")"; }
+    /// Its ends as data of `Uniform.Spline.Range`.
+    string range() const { return "(" ~ rationalForm(lo).term ~ ", " ~ rationalForm(hi).term ~ ")"; }
+    /// The proof that the lower end is below the upper one.
+    string ordered() const { return Closed.less("(" ~ lo.toString ~ ")","(" ~ hi.toString ~ ")"); }
 }
 
 // Only accept an actual unit-mass law. In particular, each bound must be
@@ -129,27 +137,47 @@ UniformReport uniformReport(Arena a, FunctionResult result) {
         b.typePool.view(ty.fields[0]).kind != TypeKind.real_) return UniformReport.init;
     Interval x, y;
     Collected law;
+    // The weight of a draw, under the variables of those before it.
+    string density(uint id, Interval v, string[] names, string variable) {
+        return OpenEvaluation(a,b,new RealTerms,names).uniform(b.node(b.at(b.node(b.at(id)).a)).a,v.lo,v.hi,variable);
+    }
+    string middle(Interval v) { return "((" ~ v.lo.toString ~ ") + (" ~ v.hi.toString ~ "))/2"; }
+    enum ns = "(Distribution.Uniform.report";
     if (interval(a,b,d.id,x)) {
         law = uniformLaw(x);
-        return UniformReport(law,"qsym_uniform" ~ x.arguments,"Normalized");
+        auto weight = density(d.id,x,null,"x");
+        if (!weight.length) return UniformReport.init;
+        auto terms = new ObservedTerms(ns ~ x.arguments ~ " " ~ x.ordered ~ " " ~ weight ~ ")",
+            ns ~ "_mean" ~ x.arguments ~ " " ~ x.ordered ~ " " ~ Closed.equal(middle(x),law.mean) ~ " " ~ weight ~ ")");
+        terms.program = true;
+        return UniformReport(law,terms,"Normalized");
     }
     auto id = d.id;
-    bool draw(out Interval v) {
+    uint[2] draws;
+    bool draw(out Interval v, ref uint source) {
         auto n = b.node(b.at(id));
         if (n.op != BoundOp.distributionBind || !interval(a,b,n.a,v)) return false;
         auto k = b.node(b.at(n.b));
         if (k.op != BoundOp.lambda) return false;
+        source = n.a;
         id = k.a;
         return true;
     }
-    if (!draw(x) || !draw(y) || !returnsSum(a,b,id)) return UniformReport.init;
+    if (!draw(x,draws[0]) || !draw(y,draws[1]) || !returnsSum(a,b,id)) return UniformReport.init;
     auto args = x.arguments ~ y.arguments;
     auto pdf = sumDensity(x,y);
     law = Collected(pdf ~ "·λ[@axis@]","ℝ",
         "Distribution.Convolution.law (Distribution.Uniform.sumPdf" ~ args ~ ")",
         "1","fun x => (x : ℝ)",((x.lo+x.hi+y.lo+y.hi)/Rational(2)).toString,"0","1");
     law.density = pdf;
-    return UniformReport(law,"qsym_uniform_sum" ~ args,"BoundedEq");
+    auto first = density(draws[0],x,null,"x"), second = density(draws[1],y,["x"],"y"), sum = pointProof(a,b,id,["x","y"],"x + y");
+    if (!first.length || !second.length || !sum.length) return UniformReport.init;
+    auto sources = " " ~ first ~ " " ~ second ~ " (fun x y => " ~ sum ~ "))", ranges = " " ~ x.ordered ~ " " ~ y.ordered;
+    auto terms = new ObservedTerms(ns ~ "_sum" ~ args ~ sources,
+        ns ~ "_sum_mean" ~ args ~ ranges ~ " " ~ Closed.equal(middle(x) ~ " + " ~ middle(y),law.mean) ~ sources);
+    terms.unit = "(Distribution.Uniform.sum_mass_one" ~ ranges ~ ")";
+    terms.program = true;
+    return UniformReport(law,terms,"BoundedEq");
 }
 
 unittest {
@@ -171,15 +199,15 @@ unittest {
     auto simple = report(x);
     assert(simple.law.display == "([-1≤@axis@∧@axis@≤2]·(1/3))·λ[@axis@]");
     assert(simple.law.mean == "1/2" && simple.relation == "Normalized");
-    assert(simple.tactic == "qsym_uniform (-1) (2)");
+    assert(simple.terms.mean.length);
     auto pair = sum(y,x);
     assert(pair.law.display == "(1/3·max(min(1,@axis@+1)-max(0,@axis@-2),0))·λ[@axis@]");
     assert(pair.law.mean == "1" && pair.relation == "BoundedEq");
-    assert(pair.tactic == "qsym_uniform_sum (0) (1) (-1) (2)");
+    assert(pair.terms.mean.length && pair.terms.unit.length);
     assert(sum(y,x,"y+x").law.display == pair.law.display);
-    assert(!sum(y,x,"x*y").tactic.length);
-    assert(!sum(y,x,"x+x").tactic.length);
-    assert(!sum(y,uniform("x≤t∧t≤x+1","(1:ℝ)")).tactic.length);
-    assert(!report(uniform("0≤t∧t≤1","(1/2:ℝ)")).tactic.length);
-    assert(!report(uniform("0<t∧t≤1","(1:ℝ)")).tactic.length);
+    assert(null is sum(y,x,"x*y").terms);
+    assert(null is sum(y,x,"x+x").terms);
+    assert(null is sum(y,uniform("x≤t∧t≤x+1","(1:ℝ)")).terms);
+    assert(null is report(uniform("0≤t∧t≤1","(1/2:ℝ)")).terms);
+    assert(null is report(uniform("0<t∧t≤1","(1:ℝ)")).terms);
 }

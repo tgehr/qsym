@@ -120,42 +120,64 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
     auto displayed = report.support !is null && report.support.evidence !is null ? "(displayed γ ξ ρ)" :
         report.symbolicLaw ? "(displayed ξ)" : "displayed";
     // A frontend can relate its model to the answer on tests only.
-    string theorem(string name, string delegate(string) @safe claim, string embedding, string proof, string rest = "") {
+    string proved(string name, string delegate(string) @safe claim, string embedding, string proof) {
         import std.algorithm.searching : canFind;
         enforce(proof.length,"no proof of an observation: " ~ name);
         proof = proof.replace("@probe@",probe).replace("@coefficients@",coefficients);
-        auto ofRun = name != "reported" && proof.canFind(ObservedTerms.reported);
-        auto known = "Known.transport (P := fun (d : Option (Distribution.D " ~ carrier ~ ")) => " ~ claim("d") ~ ")\n      ";
-        bool exactValue = evaluated && !finite.tested;
-        auto term = ofRun ? proof : input.probes ? embedding ~ " (" ~ (exactValue ? known ~ "(evaluated γ ξ ρ) " : "") ~ proof ~ ")" :
-            known ~ (exactValue ? "((sourceSound γ ξ ρ).trans (evaluated γ ξ ρ))" : ofInput ? "(translation γ ξ ρ)" : "(sourceSound γ ξ ρ)") ~
-                "\n      " ~ proof;
+        auto claimed = "(P := fun (d : Option (Distribution.D " ~ carrier ~ ")) => " ~ claim("d") ~ ")\n      ";
+        auto known = "Known.transport " ~ claimed;
+        bool exactValue = evaluated ? !finite.tested : report.terms.value.length != 0;
+        if (name != "reported" && proof.canFind(ObservedTerms.reported)) return proof;
+        if (input.probes) return embedding ~ " (" ~ (exactValue ? known ~ "(evaluated γ ξ ρ) " : "") ~ proof ~ ")";
+        if (!evaluated && report.terms.program) return "Known.reported " ~ claimed ~ proof ~ "\n      (sourceSound γ ξ ρ) rfl";
+        return known ~ (exactValue ? "((sourceSound γ ξ ρ).trans (evaluated γ ξ ρ))" : ofInput ? "(translation γ ξ ρ)" : "(sourceSound γ ξ ρ)") ~
+            "\n      " ~ proof;
+    }
+    string theorem(string name, string delegate(string) @safe claim, string embedding, string proof, string rest = "") {
+        auto term = proved(name,claim,embedding,proof);
         return "\ntheorem " ~ name ~ args ~ " :\n    " ~ claim(input.run) ~
             (rest.length ? rest ~ " :=\n  ⟨" ~ term ~ ", rfl, rfl⟩" : " :=\n  " ~ term) ~
             "\n#qsym_check_axioms " ~ name ~ "\n";
     }
     auto shown = empty ? "Distribution.zeroValue" :
         checked ? "(Distribution.withFailure " ~ displayed ~ " errorProbability)" : displayed;
-    auto code = evaluated ? finite.declarations : null;
+    auto code = evaluated ? finite.declarations : report.terms.definitions;
+    if (!evaluated && report.terms.evaluation.length) {
+        enum answer = "((answer γ).evalDirect ξ ρ)";
+        auto claim = report.terms.claim.length ? report.terms.claim.replace("@answer@",answer) : answer ~ " = " ~ report.terms.value;
+        code ~= "\ntheorem evaluated" ~ args ~ " :\n    " ~ claim ~ " :=\n  " ~ report.terms.evaluation ~ "\n#qsym_check_axioms evaluated\n";
+    }
     code ~= theorem("reported",(d) => "Distribution." ~ report.relation ~ " " ~ d ~ " " ~ shown,
         "(sourceSound γ ξ ρ)." ~ (unnormalized || empty ? "total" : "normalized"),evaluated ? finite.law : report.terms.law,
         empty ? " ∧\n    " ~ displayed ~ " = Distribution.zeroValue ∧ errorProbability = 1" : "");
+    auto unit = evaluated ? null : report.terms.unit;
+    if (unit.length) {
+        code ~= "\ntheorem conserved" ~ args ~ " : Distribution.massValue " ~ input.run ~ " = some 1 :=\n" ~
+            "  (reported γ ξ ρ).mass.trans " ~ unit ~ "\n#qsym_check_axioms conserved\n";
+    }
     // Without markers the whole mass succeeds.
     if (failureQuery && !checked)
         code ~= theorem("reportedError",(d) => "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~
             d ~ " " ~ d ~ " errorProbability",null,evaluated ? finite.failure : report.terms.failure.length ? report.terms.failure :
+            unit.length ? "(Distribution.Reported." ~ (unnormalized ? "wholeMass (conserved γ ξ ρ) zero_le_one)" : "wholeShare (conserved γ ξ ρ))") :
             empty ? "(Distribution.Reported.allFailure (reported γ ξ ρ).1)" :
             unnormalized ? null : "(Distribution.Reported.noFailure (reported γ ξ ρ))");
     if (expectation) {
         auto rows = law.componentMeans.length != 0;
         auto success = (string d) => checked ? "(Distribution.bindValue " ~ d ~ " (some some))" : d;
-        auto relation = unnormalized ? "RawIntegral" : "ConditionalMean";
         auto average = report.leanMean.length ? "(average ξ)" : "average";
-        code ~= theorem("expected",(d) => rows ?
-            text("∀ i : Fin ",law.componentMeans.length,", Distribution.",relation," ",success(d)," (fun x => scores x i) (",average," i)") :
-            "Distribution." ~ relation ~ " " ~ success(d) ~ " (" ~ law.score ~ ") " ~ average,
-            "((sourceSound γ ξ ρ).sample some)." ~ (unnormalized ? "raw" : "expect"),
-            evaluated ? finite.mean : report.terms.mean);
+        auto claim(string relation) {
+            return (string d) => rows ?
+                text("∀ i : Fin ",law.componentMeans.length,", Distribution.",relation," ",success(d)," (fun x => scores x i) (",average," i)") :
+                "Distribution." ~ relation ~ " " ~ success(d) ~ " (" ~ law.score ~ ") " ~ average;
+        }
+        auto embedding = "((sourceSound γ ξ ρ).sample some)." ~ (unnormalized ? "raw" : "expect"), mean = evaluated ? finite.mean : report.terms.mean;
+        if (unnormalized && unit.length) {
+            // The integral over a law of mass one is its mean.
+            auto conditional = claim("ConditionalMean");
+            code ~= "\ntheorem expected" ~ args ~ " :\n    " ~ claim("RawIntegral")(input.run) ~ " :=\n  Distribution.ConditionalMean.unit (show " ~
+                conditional(input.run) ~ " from\n  " ~ proved("expected",conditional,embedding,mean) ~ ") (conserved γ ξ ρ)\n#qsym_check_axioms expected\n";
+        } else code ~= theorem("expected",claim(unnormalized ? "RawIntegral" : "ConditionalMean"),embedding,mean);
     }
     return code;
 }

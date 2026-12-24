@@ -538,6 +538,15 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, exp_tail) == "(-exp(-1)+1)·δ(false)[x]+(exp(-1))·δ(true)[x]"
     assert "Reported.complemented" in proof.read_text(encoding="utf-8")
 
+    # The choice of each draw stands in the source of a map, and the sum adds
+    # draws whose number is random.
+    idle = f"bindD({unit},λ(u:ℝ).addD(scaleD(2/3,δ(0*u)),scaleD(1/3,δ(u))))"
+    three = f"bindD({idle},λ(x:ℝ).bindD({idle},λ(y:ℝ).bindD({idle},λ(z:ℝ).δ(x+y+z))))"
+    assert observe("--lean", proof, "--expectation", three) == "1/2"
+    code = proof.read_text(encoding="utf-8")
+    assert "Draws.component" in code and not FORBIDDEN.search(code)
+    assert observe(three).startswith("8/27·δ(0)[x]+(4/9·[0≤x∧x≤1]+")
+
     # The normalizer has a negative coefficient, 1 - exp(-1)/2.
     laplace = "weightD(λ(x:ℝ).exp(-abs(x))/2,lebesgueD())"
     restricted = f"bindD({laplace},λ(x:ℝ).if x<1 then δ(x) else zeroD(ℝ))"
@@ -547,5 +556,5 @@ with tempfile.TemporaryDirectory() as directory:
 
 # Every certificate shall be a term. Those of the continuous and the counting
 # families are not yet.
-assert len(tactics) <= 16, tactics
+assert len(tactics) <= 15, tactics
 print("Terminal observation checks passed.")

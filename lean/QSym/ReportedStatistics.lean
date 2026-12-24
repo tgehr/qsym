@@ -68,6 +68,18 @@ theorem noFailure {a : Option (D α)} {Q : ℝ → Prop} (h : ∃ z : ℝ, 0 < z
 theorem wholeMass {a : Option (D α)} {z : ℝ} (h : massValue a = some z) (nonnegative : 0 ≤ z) : FailureMass a a 0 :=
   ⟨z, z, h, h, nonnegative, le_rfl, (sub_self z).symm⟩
 
+/-- A law of mass one has no failure, where nothing marks one. -/
+theorem wholeShare {a : Option (D α)} (h : massValue a = some 1) : FailureShare a a 0 :=
+  noFailure (Q := fun _ => True) ⟨1, one_pos, h, trivial⟩
+
+/-- The integral over a law of mass one is its mean. -/
+theorem _root_.QSym.Distribution.ConditionalMean.unit {a : Option (D α)} {f : α → ℝ} {v : ℝ} (h : ConditionalMean a f v)
+    (mass : massValue a = some 1) : RawIntegral a f v := by
+  obtain ⟨z, _, hz, hv⟩ := h
+  have e : z = 1 := Option.some.inj (hz.symm.trans mass)
+  subst e
+  rwa [one_mul] at hv
+
 theorem allFailure {a : Option (D α)} (h : TotalEq a zeroValue) : FailureShare a a 1 :=
   failureShare_none h.mass h.mass
 
