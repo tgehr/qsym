@@ -348,6 +348,23 @@ with tempfile.TemporaryDirectory() as directory:
          "∑(i:ℕ). 1/6·(2/3)^i·δ(4+2·i)[x]", "4"),
         ((), "μ(d:Distribution(ℤ)). 1/2·δ((1:ℤ))+1/2·bindD(d,λ(x:ℤ).δ(-x))",
          "2/3·δ(1)[x]+1/3·δ(-1)[x]", "1/3"),
+        # An index that is tested. The certificate does not grow with a bound.
+        ((), "sumD(λ(n:ℕ).scaleD(1/2*(1/2)^n,if 2≤n∧n<5 then δ(3*n) else zeroD(ℕ)))",
+         "∑(i:ℕ). [i<3]·4/7·(1/2)^i·δ(6+3·i)[x]", "54/7"),
+        (("--markers", "--nonormalize"), "sumD(λ(n:ℕ).scaleD(1/3*(2/3)^n,if 1000≤n∧n<3000 then δ(δ(n)) else zeroD(Distribution(ℕ))))",
+         "∑(i:ℕ). [i<2000]·1/3·(2/3)^1000·(2/3)^i·δ(1000+i)[x]", "(2/3)^1000·(1-(2/3)^2000)·(1002-2000·(2/3)^2000/(1-(2/3)^2000))"),
+        (("--nonormalize",), "sumD(λ(n:ℕ).scaleD(1/2*(1/2)^n,if n<5 then δ((3:ℝ,n≠0)) else zeroD(ℝ×𝔹)))",
+         "1/2·δ(3,false)[x]+15/32·δ(3,true)[x]", "(93/32,15/32)"),
+        # One result is left on finitely many parts of the numbers, or of the
+        # pairs of them.
+        ((), "sumD(λ(n:ℕ).scaleD(1/2*(1/2)^n,if n<2 then δ(n) else δ(2)))",
+         "1/2·δ(0)[x]+1/4·δ(1)[x]+1/4·δ(2)[x]", "3/4"),
+        ((), "sumD(λ(i:ℕ).scaleD(1/2*(1/2)^i,sumD(λ(j:ℕ).scaleD(1/3*(2/3)^j,"
+             "if i<j then δ((1:ℤ)) else if i=j then δ((0:ℤ)) else δ((-1:ℤ))))))",
+         "1/4·δ(-1)[x]+1/4·δ(0)[x]+1/2·δ(1)[x]", "1/4"),
+        (("--markers",), "sumD(λ(i:ℕ).scaleD(1/2*(1/2)^i,sumD(λ(j:ℕ).scaleD(1/3*(2/3)^j,"
+                         "if i+j<4 then δ(δ((2*j<i,i=j))) else δ(zeroD(𝔹^2))))))",
+         "97/324·δ(false,false)[x]+2/9·δ(false,true)[x]+7/48·δ(true,false)[x]", "(189/865,288/865)"),
     ):
         assert observe(*flags, series) == result
         assert observe(*flags, "--lean", proof, "--expectation", series) == mean

@@ -192,88 +192,111 @@ theorem affine_value (xs : List ℝ) (k : ℕ) : ∀ {p : Poly} {a b : ℚ}, aff
       have e : variableAt xs (2 * k) = atomAt xs k := by simp [variableAt]
       rw [value, ih]; simp only [monomialValue, e]; push_cast; ring
 
-/-- The truth of a condition on a cell of the atom `k`. -/
-def Cond.on (k : ℕ) (c : Cell) : Cond → Option Bool
+/-- The truth of a condition, where `sign` decides for a polynomial whether it is
+not negative, or positive if it is asked for a strict sign. -/
+def Cond.settled (sign : Bool → Poly → Option Bool) : Cond → Option Bool
   | truth b => some b
-  | le s t => ((Term.sub t s).poly.bind (affine k)).bind fun (a, b) =>
-    if c.nonneg a b then some true else if c.pos (-a) (-b) then some false else none
-  | lt s t => ((Term.sub t s).poly.bind (affine k)).bind fun (a, b) =>
-    if c.pos a b then some true else if c.nonneg (-a) (-b) then some false else none
-  | not p => (p.on k c).map Bool.not
-  | and p q => match p.on k c, q.on k c with
+  | le s t => (Term.sub t s).poly.bind (sign false)
+  | lt s t => (Term.sub t s).poly.bind (sign true)
+  | not p => (p.settled sign).map Bool.not
+  | and p q => match p.settled sign, q.settled sign with
     | some false, _ => some false
     | _, some false => some false
     | some true, r => r
     | _, _ => none
-  | or p q => match p.on k c, q.on k c with
+  | or p q => match p.settled sign, q.settled sign with
     | some true, _ => some true
     | _, some true => some true
     | some false, r => r
     | _, _ => none
 
-private theorem difference (xs : List ℝ) (k : ℕ) {s t : Term} {a b : ℚ} (h : (Term.sub t s).poly.bind (affine k) = some (a, b)) :
-    t.denote xs - s.denote xs = a * atomAt xs k + b := by
-  obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.1 h
-  exact (poly_value xs _ hp).trans (affine_value xs k h)
+/-- What `sign` says is true for these atoms. -/
+structure Decides (xs : List ℝ) (sign : Bool → Poly → Option Bool) : Prop where
+  least {p b} : sign false p = some b → (b = true ↔ 0 ≤ value (variableAt xs) p)
+  strict {p b} : sign true p = some b → (b = true ↔ 0 < value (variableAt xs) p)
 
-theorem Cond.on_value (xs : List ℝ) (k : ℕ) {c : Cell} (hx : c.has (atomAt xs k)) : ∀ {p : Cond} {b : Bool},
-    p.on k c = some b → p.holds xs = b
+theorem Cond.settled_value (xs : List ℝ) {sign : Bool → Poly → Option Bool} (hs : Decides xs sign) : ∀ {p : Cond} {b : Bool},
+    p.settled sign = some b → p.holds xs = b
   | truth _, _, h => by cases h; rfl
   | le s t, r, h => by
-    obtain ⟨⟨a, b⟩, hp, h⟩ := Option.bind_eq_some_iff.1 h
-    have e := difference xs k hp
-    simp only at h
-    split_ifs at h with h1 h2
-    · cases h; exact decide_eq_true (by linarith [Cell.nonneg_value h1 hx])
-    · cases h
-      have := Cell.pos_value h2 hx
-      push_cast at this
-      exact decide_eq_false (by linarith)
+    obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.1 h
+    have e : t.denote xs - s.denote xs = _ := poly_value xs _ hp
+    rw [Bool.eq_iff_iff, hs.least h, ← e, sub_nonneg]
+    exact decide_eq_true_iff
   | lt s t, r, h => by
-    obtain ⟨⟨a, b⟩, hp, h⟩ := Option.bind_eq_some_iff.1 h
-    have e := difference xs k hp
-    simp only at h
-    split_ifs at h with h1 h2
-    · cases h; exact decide_eq_true (by linarith [Cell.pos_value h1 hx])
-    · cases h
-      have := Cell.nonneg_value h2 hx
-      push_cast at this
-      exact decide_eq_false (by linarith)
+    obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.1 h
+    have e : t.denote xs - s.denote xs = _ := poly_value xs _ hp
+    rw [Bool.eq_iff_iff, hs.strict h, ← e, sub_pos]
+    exact decide_eq_true_iff
   | not p, r, h => by
     obtain ⟨b, hp, rfl⟩ := Option.map_eq_some_iff.1 h
-    exact congrArg Bool.not (on_value xs k hx hp)
+    exact congrArg Bool.not (settled_value xs hs hp)
   | and p q, r, h => by
-    unfold on at h
+    unfold settled at h
     show (p.holds xs && q.holds xs) = r
-    cases hp : p.on k c with
+    cases hp : p.settled sign with
     | none =>
-      cases hq : q.on k c with
+      cases hq : q.settled sign with
       | none => simp [hp, hq] at h
-      | some b => cases b <;> simp [hp, hq] at h; rw [on_value xs k hx hq, Bool.and_false]; exact h.symm
+      | some b => cases b <;> simp [hp, hq] at h; rw [settled_value xs hs hq, Bool.and_false]; exact h.symm
     | some a =>
-      rw [on_value xs k hx hp]
+      rw [settled_value xs hs hp]
       cases a with
       | false => simp [hp] at h; simp [← h]
       | true =>
-        cases hq : q.on k c with
+        cases hq : q.settled sign with
         | none => simp [hp, hq] at h
-        | some b => rw [on_value xs k hx hq]; cases b <;> simp [hp, hq] at h <;> simp [← h]
+        | some b => rw [settled_value xs hs hq]; cases b <;> simp [hp, hq] at h <;> simp [← h]
   | or p q, r, h => by
-    unfold on at h
+    unfold settled at h
     show (p.holds xs || q.holds xs) = r
-    cases hp : p.on k c with
+    cases hp : p.settled sign with
     | none =>
-      cases hq : q.on k c with
+      cases hq : q.settled sign with
       | none => simp [hp, hq] at h
-      | some b => cases b <;> simp [hp, hq] at h; rw [on_value xs k hx hq, Bool.or_true]; exact h.symm
+      | some b => cases b <;> simp [hp, hq] at h; rw [settled_value xs hs hq, Bool.or_true]; exact h.symm
     | some a =>
-      rw [on_value xs k hx hp]
+      rw [settled_value xs hs hp]
       cases a with
       | true => simp [hp] at h; simp [← h]
       | false =>
-        cases hq : q.on k c with
+        cases hq : q.settled sign with
         | none => simp [hp, hq] at h
-        | some b => rw [on_value xs k hx hq]; cases b <;> simp [hp, hq] at h <;> simp [← h]
+        | some b => rw [settled_value xs hs hq]; cases b <;> simp [hp, hq] at h <;> simp [← h]
+
+/-- The signs of polynomials that are affine in the atom `k`, on a cell. -/
+def Cell.sign (k : ℕ) (c : Cell) (strict : Bool) (p : Poly) : Option Bool := (affine k p).bind fun (a, b) =>
+  match strict with
+  | false => if c.nonneg a b then some true else if c.pos (-a) (-b) then some false else none
+  | true => if c.pos a b then some true else if c.nonneg (-a) (-b) then some false else none
+
+theorem Cell.signs (xs : List ℝ) (k : ℕ) {c : Cell} (hx : c.has (atomAt xs k)) : Decides xs (c.sign k) where
+  least {p r} h := by
+    obtain ⟨⟨a, b⟩, hp, h⟩ := Option.bind_eq_some_iff.1 h
+    rw [affine_value xs k hp]
+    simp only at h
+    split_ifs at h with h1 h2
+    · cases h; exact iff_of_true rfl (Cell.nonneg_value h1 hx)
+    · cases h
+      have := Cell.pos_value h2 hx
+      push_cast at this
+      exact iff_of_false Bool.false_ne_true (by linarith)
+  strict {p r} h := by
+    obtain ⟨⟨a, b⟩, hp, h⟩ := Option.bind_eq_some_iff.1 h
+    rw [affine_value xs k hp]
+    simp only at h
+    split_ifs at h with h1 h2
+    · cases h; exact iff_of_true rfl (Cell.pos_value h1 hx)
+    · cases h
+      have := Cell.nonneg_value h2 hx
+      push_cast at this
+      exact iff_of_false Bool.false_ne_true (by linarith)
+
+/-- The truth of a condition on a cell of the atom `k`. -/
+def Cond.on (k : ℕ) (c : Cell) (p : Cond) : Option Bool := p.settled (c.sign k)
+
+theorem Cond.on_value (xs : List ℝ) (k : ℕ) {c : Cell} (hx : c.has (atomAt xs k)) {p : Cond} {b : Bool} (h : p.on k c = some b) :
+    p.holds xs = b := settled_value xs (Cell.signs xs k hx) h
 
 /-! The polynomials on a cell. -/
 

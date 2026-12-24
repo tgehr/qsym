@@ -138,6 +138,9 @@ theorem cancelled {x : Option ℝ} (xs : List ℝ) (s t : RealTerm.Term) (k : �
   rw [h, RealTerm.equal xs _ _ e]
   simp only [RealTerm.Term.denote, mul_inv_cancel₀ hk, mul_one]
 
+theorem summed {α : Type} {k l : ℕ → Option (Distribution.D α)} (h : ∀ i, k i = l i) :
+    Distribution.sumNatValue (some k) = Distribution.sumNatValue (some l) := congrArg _ (congrArg some (funext h))
+
 /-- A sum over the natural numbers, term by term. -/
 theorem series {α : Type} {k : ℕ → Option (Distribution.D α)} {e : ℕ → Distribution.D α} (h : ∀ i, k i = some (e i)) :
     Distribution.sumNatValue (some k) = Distribution.seriesD e := congrArg _ (congrArg some (funext h))

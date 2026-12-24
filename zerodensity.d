@@ -1,6 +1,6 @@
 module qsym.zerodensity;
 
-import qsym.binding : BoundOp, BoundTerm;
+import qsym.binding : Bindings, BoundOp, BoundTerm;
 import qsym.collected : Collected, checkedCollected, collected, outcomeType;
 import qsym.functional : FunctionResult;
 import qsym.gaussianreport : square;
@@ -10,13 +10,22 @@ import qsym.types : TypeId;
 
 @safe:
 
+// The finite law of a draw, or of a sum over natural indices.
+private auto finitePart(Arena a, Bindings b, uint id, bool marks) {
+    import qsym.indexprogram : finiteSum;
+    import qsym.partitionreport : FiniteDraw, finiteDraw;
+    auto sum = b.node(b.at(id)).op == BoundOp.distributionSum;
+    if (!(sum ? b.integrateDiscrete() : b.integrateContinuous())) return FiniteDraw.init;
+    return sum ? finiteSum(a,b,id,marks) : finiteDraw(a,b,id,marks);
+}
+
 /// Collect a finite remainder when continuous summands integrate to zero
 /// against every total score, or have finitely many points as their image. The
 /// input presentation must remain intact. A partial score could still fail at
 /// a point of zero density.
 package Collected zeroDensityCollected(Arena a, FunctionResult result, bool checked, bool normalize, out BoundTerm kept) {
     auto b = result.bindings;
-    if (outcomeType(result,checked) == TypeId.init || !b.integrateContinuous())
+    if (outcomeType(result,checked) == TypeId.init || !b.integrateContinuous() && !b.integrateDiscrete())
         return Collected.init;
 
     // Match the finite collector's bound on proof expansion.
@@ -210,11 +219,10 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
                 if (l == BoundTerm.init || r == BoundTerm.init) return BoundTerm.init;
                 return b.distribution(b.empty(),n.op,[l,r]);
             default:
-                import qsym.partitionreport : finiteDraw;
-                auto drawn = finiteDraw(a,b,id,checked).law;
+                auto drawn = finitePart(a,b,id,checked).law;
                 changed |= drawn != BoundTerm.init;
                 if (drawn != BoundTerm.init) return drawn;
-                if (!row(id,false)) return BoundTerm.init;
+                if (!b.integrateContinuous() || !row(id,false)) return BoundTerm.init;
                 changed = true;
                 return b.distribution(b.empty(),BoundOp.distributionZero,[],b.typePool.view(b.type(t)).fields[0]);
         }
@@ -389,8 +397,7 @@ package string nullPruning(Arena a, FunctionResult result, bool checked) {
             case BoundOp.distributionScale: return "(" ~ ns ~ "times " ~ known(n.a) ~ " " ~ tree(n.b) ~ ")";
             case BoundOp.distributionAdd: return "(" ~ ns ~ "sum " ~ tree(n.a) ~ " " ~ tree(n.b) ~ ")";
             default:
-                import qsym.partitionreport : finiteDraw;
-                auto drawn = finiteDraw(a,b,id,checked).proof;
+                auto drawn = finitePart(a,b,id,checked).proof;
                 return drawn.length ? drawn : "(" ~ ns ~ "drop " ~ remove(id) ~ ")";
         }
     }

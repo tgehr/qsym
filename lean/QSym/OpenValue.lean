@@ -129,6 +129,23 @@ theorem zeroQ {x : Option ℚ} {r : ℝ} (hx : Reads Rat.cast x r) (h : r = 0) :
   obtain ⟨a, rfl, rfl⟩ := hx
   exact (apply _ rfl trivial).trans (congrArg some (decide_eq_false (not_not.2 (Rat.cast_eq_zero.1 h))))
 
+/-- Whether an exact number is zero, as two comparisons. -/
+theorem apartN {x : Option ℕ} {r : ℝ} (hx : Reads Nat.cast x r) : Functions.nonzeroN.apply x = some (!(decide (r ≤ 0) && decide (0 ≤ r))) := by
+  rw [← nonzero (rfl : some r = some r)]
+  by_cases h : r = 0
+  · exact (zeroN hx h).trans (nonzero_false rfl h).symm
+  · exact (nonzeroN hx h).trans (nonzero_true rfl h).symm
+theorem apartZ {x : Option ℤ} {r : ℝ} (hx : Reads Int.cast x r) : Functions.nonzeroZ.apply x = some (!(decide (r ≤ 0) && decide (0 ≤ r))) := by
+  rw [← nonzero (rfl : some r = some r)]
+  by_cases h : r = 0
+  · exact (zeroZ hx h).trans (nonzero_false rfl h).symm
+  · exact (nonzeroZ hx h).trans (nonzero_true rfl h).symm
+theorem apartQ {x : Option ℚ} {r : ℝ} (hx : Reads Rat.cast x r) : Functions.nonzeroQ.apply x = some (!(decide (r ≤ 0) && decide (0 ≤ r))) := by
+  rw [← nonzero (rfl : some r = some r)]
+  by_cases h : r = 0
+  · exact (zeroQ hx h).trans (nonzero_false rfl h).symm
+  · exact (nonzeroQ hx h).trans (nonzero_true rfl h).symm
+
 /-- A closed exact number. -/
 theorem reads_value {α : Type} {c : α → ℝ} {e : Option α} {a : α} {r : ℝ} (h : e = some a) (hr : c a = r) : Reads c e r := ⟨a, h, hr⟩
 

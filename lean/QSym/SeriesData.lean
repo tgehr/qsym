@@ -6,7 +6,7 @@ import QSym.ReportedStatistics
 
 /-! Laws of points `x i` that a natural index selects, where the weights are
 those of a power series in a number `q`: a geometric, a Poisson or a negative
-binomial law. The sum of each series and that of its first moment are known,
+binomial law, or the first terms of a geometric one. The sum of each series and that of its first moment are known,
 so that a program with a constant factor has a normalized law and a mean. No
 summability is asked of a test, and the points can coincide. -/
 noncomputable section
@@ -20,6 +20,7 @@ inductive Weight where
   | next
   | pascal (k : ℕ)
   | rising (r : ℝ)
+  | cut (n : ℕ)
 
 /-- Its term at the index `i`, where `z` is the power of the rate. -/
 def Weight.term (z : ℝ) : Weight → ℕ → ℝ
@@ -28,11 +29,13 @@ def Weight.term (z : ℝ) : Weight → ℕ → ℝ
   | next, i => (i + 1) * z
   | pascal k, i => ((i+k).choose k : ℝ) * z
   | rising r, i => Rising.coeff r i * z
+  | cut n, i => if i < n then z else 0
 
 /-- Where the series converges, among the numbers that are not negative. -/
 def Weight.Converges (q : ℝ) : Weight → Prop
   | factorial => 0 ≤ q
   | rising r => 0 ≤ r ∧ 0 ≤ q ∧ q < 1
+  | cut n => 0 < n ∧ 0 ≤ q ∧ q < 1
   | _ => 0 ≤ q ∧ q < 1
 
 def Weight.sum (q : ℝ) : Weight → ℝ
@@ -41,6 +44,7 @@ def Weight.sum (q : ℝ) : Weight → ℝ
   | next => ((1 - q)^2)⁻¹
   | pascal k => ((1 - q)^(k+1))⁻¹
   | rising r => ((1 - q)^r)⁻¹
+  | cut n => (1 - q^n) / (1 - q)
 
 /-- The weights with sum one. -/
 def Weight.law (q : ℝ) : Weight → ℕ → ℝ
@@ -49,6 +53,7 @@ def Weight.law (q : ℝ) : Weight → ℕ → ℝ
   | next, i => (1 - q)^2 * (i + 1) * q^i
   | pascal k, i => (1 - q)^(k+1) * ((i+k).choose k : ℝ) * q^i
   | rising r, i => (1 - q)^r * Rising.coeff r i * q^i
+  | cut n, i => if i < n then (1 - q) / (1 - q^n) * q^i else 0
 
 /-- The mean of the index. -/
 def Weight.mean (q : ℝ) : Weight → ℝ
@@ -57,11 +62,15 @@ def Weight.mean (q : ℝ) : Weight → ℝ
   | next => 2 * q / (1 - q)
   | pascal k => (k + 1) * q / (1 - q)
   | rising r => r * q / (1 - q)
+  | cut n => q / (1 - q) - n * q^n * (1 - q^n)⁻¹
 
 variable {w : Weight} {q : ℝ}
 
+private theorem cut_pos {n : ℕ} (h : 0 < n ∧ 0 ≤ q ∧ q < 1) : 0 < 1 - q^n := sub_pos.2 (pow_lt_one₀ h.2.1 h.2.2 h.1.ne')
+
 theorem Weight.sum_pos (h : w.Converges q) : 0 < w.sum q := by
   cases w with
+  | cut n => exact div_pos (cut_pos h) (sub_pos.2 h.2.2)
   | factorial => exact Real.exp_pos q
   | rising r => exact inv_pos.2 (Real.rpow_pos_of_pos (sub_pos.2 h.2.2) r)
   | geometric => exact inv_pos.2 (sub_pos.2 h.2)
@@ -73,8 +82,24 @@ private theorem pascal_total (k : ℕ) (hq : 0 ≤ q) (hc : q < 1) :
   rw [← one_div]
   exact hasSum_choose_mul_geometric_of_norm_lt_one k (by rwa [Real.norm_eq_abs, abs_of_nonneg hq])
 
+private theorem cut_sum (n : ℕ) (u : ℕ → ℝ) : HasSum (fun i => if i < n then u i else 0) (∑ i ∈ Finset.range n, u i) := by
+  rw [Finset.sum_congr rfl fun i hi => (if_pos (Finset.mem_range.1 hi) : (if i < n then u i else 0) = u i).symm]
+  exact hasSum_sum_of_ne_finset_zero fun i hi => if_neg fun h => hi (Finset.mem_range.2 h)
+
+private theorem cut_total (n : ℕ) (hc : q < 1) : ∑ i ∈ Finset.range n, q^i = (1 - q^n) / (1 - q) := by
+  rw [geom_sum_eq hc.ne, ← neg_sub, ← neg_sub 1 q, neg_div_neg_eq]
+
+private theorem cut_first (n : ℕ) (hc : q < 1) : ∑ i ∈ Finset.range n, q^i * i = (q * (1 - q^n) - n * q^n * (1 - q)) / (1 - q)^2 := by
+  have gap := (sub_pos.2 hc).ne'
+  induction n with
+  | zero => simp
+  | succ n ih => rw [Finset.sum_range_succ, ih]; push_cast; field_simp; ring
+
 theorem Weight.hasSum (h : w.Converges q) : HasSum (fun i => w.term (q^i) i) (w.sum q) := by
   cases w with
+  | cut n =>
+    have s := cut_sum n (q ^ ·)
+    rwa [cut_total n h.2.2] at s
   | geometric => simpa only [Weight.term] using hasSum_geometric_of_lt_one h.1 h.2
   | factorial =>
     simp only [Weight.term, Weight.sum]
@@ -93,6 +118,7 @@ theorem Weight.law_eq (h : w.Converges q) (i : ℕ) : (w.sum q)⁻¹ * (w.term (
   | next => simp only [Weight.term, Weight.sum, Weight.law, inv_inv, mul_assoc]
   | pascal k => simp only [Weight.term, Weight.sum, Weight.law, inv_inv, mul_assoc]
   | rising r => simp only [Weight.term, Weight.sum, Weight.law, inv_inv, mul_assoc]
+  | cut n => simp only [Weight.term, Weight.sum, Weight.law, inv_div, mul_ite, mul_zero]
 
 theorem Weight.unit (h : w.Converges q) : HasSum (w.law q) 1 := by
   have s := (Weight.hasSum h).mul_left (w.sum q)⁻¹
@@ -133,6 +159,15 @@ theorem Weight.first (h : w.Converges q) : HasSum (fun i => w.law q i * i) (w.me
     simp only [Nat.choose_one_right, Nat.cast_add, Nat.cast_one, one_add_one_eq_two] at s
     exact s
   | pascal k => exact pascal_mean k h.1 h.2
+  | cut n =>
+    have gap := (sub_pos.2 h.2.2).ne'
+    have rest := (cut_pos h).ne'
+    have s := (cut_sum n fun i => q^i * i).mul_left ((1 - q) / (1 - q^n))
+    rw [cut_first n h.2.2, show (1 - q) / (1 - q^n) * ((q * (1 - q^n) - n * q^n * (1 - q)) / (1 - q)^2) = q / (1 - q) - n * q^n * (1 - q^n)⁻¹ by
+      field_simp; ring] at s
+    refine s.congr_fun fun i => ?_
+    show (if i < n then _ else _) * (i : ℝ) = _
+    split_ifs <;> ring
   | rising r =>
     obtain ⟨hr, hq, hc⟩ := h
     have gap := sub_pos.2 hc
@@ -191,20 +226,22 @@ theorem markedReport (hp : 0 < p) (hq : w.Converges q) (x : ℕ → α) :
   obtain ⟨z, hz, hm, h⟩ := report hp hq fun i => δᵐ (x i)
   exact ⟨z, hz, hm, fun f => (h f).trans (series_marks _ x f)⟩
 
-private theorem law_zero (w : Weight) : w.law 0 0 = 1 ∧ ∀ i, w.law 0 (i+1) = 0 := by
-  cases w <;> simp [Weight.law]
+private theorem law_zero (h : w.Converges 0) : w.law 0 0 = 1 ∧ ∀ i, w.law 0 (i+1) = 0 := by
+  cases w with
+  | cut n => simp [Weight.law, h.1, zero_pow h.1.ne']
+  | _ => simp [Weight.law]
 
 /-- With the rate zero there is one point. -/
 theorem first (hp : 0 < p) (hq : w.Converges q) (h0 : q = 0) (x : ℕ → α) : Normalized (rows w p q x) (some (δᵐ (x 0))) := by
   subst h0
   obtain ⟨z, hz, hm, h⟩ := report hp hq x
-  exact ⟨z, hz, hm, fun f => (h f).trans (series_first _ x (law_zero w).1 (law_zero w).2 f)⟩
+  exact ⟨z, hz, hm, fun f => (h f).trans (series_first _ x (law_zero hq).1 (law_zero hq).2 f)⟩
 
 theorem markedFirst (hp : 0 < p) (hq : w.Converges q) (h0 : q = 0) (x : ℕ → α) :
     Normalized (rows w p q fun i => δᵐ (x i)) (withFailure (some (δᵐ (x 0))) 0) := by
   subst h0
   obtain ⟨z, hz, hm, h⟩ := report hp hq fun i => δᵐ (x i)
-  exact ⟨z, hz, hm, fun f => (h f).trans (series_first_marks _ x (law_zero w).1 (law_zero w).2 f)⟩
+  exact ⟨z, hz, hm, fun f => (h f).trans (series_first_marks _ x (law_zero hq).1 (law_zero hq).2 f)⟩
 
 /-- A score that is affine in the index. -/
 private theorem scored (hq : w.Converges q) {x : ℕ → α} {f : α → ℝ} (a s : ℝ) {v : ℝ} (hx : ∀ i, f (x i) = a + s*i)
@@ -224,6 +261,56 @@ theorem markedMean (hp : 0 < p) (hq : w.Converges q) {x : ℕ → α} {f : α �
     (hv : a + s * w.mean q = v) : ConditionalMean (bindValue (rows w p q fun i => δᵐ (x i)) (some some)) f v := by
   rw [rows, success]
   exact mean hp hq a s hx hv
+
+/-! Where every index gives the same point, that is the law. -/
+
+theorem constantRaw (hq : w.Converges q) (x : α) {z : ℝ} (hz : p * w.sum q = z) : TotalEq (rows w p q fun _ => x) (some (z •ᵐ δᵐ x)) := fun f => by
+  subst hz
+  exact probe_series _ (fun _ => x) f ((Weight.hasSum hq).mul_left p |>.mul_right (f x))
+
+theorem constant (hp : 0 < p) (hq : w.Converges q) (x : α) : Normalized (rows w p q fun _ => x) (some (δᵐ x)) := by
+  obtain ⟨z, hz, hm, h⟩ := report hp hq fun _ => x
+  exact ⟨z, hz, hm, fun f => (h f).trans (probe_series _ (fun _ => x) f (one_mul (f x) ▸ (Weight.unit hq).mul_right (f x)))⟩
+
+theorem markedConstant (hp : 0 < p) (hq : w.Converges q) (x : α) : Normalized (rows w p q fun _ => δᵐ x) (withFailure (some (δᵐ x)) 0) := by
+  obtain ⟨z, hz, hm, h⟩ := constant hp hq (δᵐ x)
+  refine ⟨z, hz, hm, fun f => (h f).trans ?_⟩
+  simp [withFailure, bindValue, bind, addValue, scaleValue, integrate, Value.add, Value.mul]
+
+theorem markedConstantRaw (hq : w.Converges q) (x : α) {z : ℝ} (hz : p * w.sum q = z) :
+    TotalEq (rows w p q fun _ => δᵐ x) (withFailure (some (z •ᵐ δᵐ x)) 0) := fun f => by
+  refine (constantRaw hq (δᵐ x) hz f).trans ?_
+  simp [withFailure, bindValue, bind, addValue, scaleValue, integrate, Value.add, Value.mul]
+
+theorem constantMean (hp : 0 < p) (hq : w.Converges q) (x : α) (f : α → ℝ) {v : ℝ} (h : f x = v) : ConditionalMean (rows w p q fun _ => x) f v :=
+  mean hp hq (f x) 0 (fun _ => by rw [zero_mul, add_zero]) (by rw [zero_mul, add_zero, h])
+
+theorem constantIntegral (hq : w.Converges q) (x : α) (f : α → ℝ) {z v : ℝ} (hz : p * w.sum q = z) (h : z * f x = v) :
+    RawIntegral (rows w p q fun _ => x) f v := (constantRaw hq x hz f).trans (congrArg some h)
+
+theorem markedConstantMean (hp : 0 < p) (hq : w.Converges q) (x : α) (f : α → ℝ) {v : ℝ} (h : f x = v) :
+    ConditionalMean (bindValue (rows w p q fun _ => δᵐ x) (some some)) f v := by
+  rw [rows, success]
+  exact constantMean hp hq x f h
+
+theorem markedConstantIntegral (hq : w.Converges q) (x : α) (f : α → ℝ) {z v : ℝ} (hz : p * w.sum q = z) (h : z * f x = v) :
+    RawIntegral (bindValue (rows w p q fun _ => δᵐ x) (some some)) f v := by
+  rw [rows, success]
+  exact constantIntegral hq x f hz h
+
+/-- Tuples of numbers that are equal as lists. -/
+theorem each {n : ℕ} {u v : Fin n → ℝ} (h : List.ofFn u = List.ofFn v) (i : Fin n) : u i = v i := congrFun (List.ofFn_injective h) i
+
+/-- One term has one point. -/
+theorem alone (x : ℕ → α) : TotalEq (rows (.cut 1) p q x) (rows (.cut 1) p q fun _ => x 0) := fun f => by
+  show probe _ _ = probe _ _
+  rw [rows, rows, seriesD, seriesD, probe_nat_sum, probe_nat_sum]
+  congr 2
+  funext i
+  show some (_ * f (x i)) = some (_ * f (x 0))
+  cases i with
+  | zero => rfl
+  | succ i => simp [Weight.term]
 
 /-! Without normalization the program is its own law. -/
 

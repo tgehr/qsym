@@ -4,7 +4,6 @@ import qsym.binding : BoundOp;
 import qsym.budget : Limit;
 import qsym.collected : Collected;
 import qsym.functional : FunctionResult, FunctionSyntax;
-import qsym.geometricwindow : Interval;
 import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort, Term;
 import qsym.orbit : Reader;
 import qsym.polynomial : Arithmetic, Polynomial;
@@ -14,6 +13,63 @@ import std.conv : text;
 import std.array : join, split;
 
 @safe:
+
+/// Intersection of half-lines in one natural index. count == 0 is reserved
+/// for an unbounded ray in LatticeLaw, so empty intersections are declined.
+private struct Interval {
+    Reader r;
+    long lo, hi = long.max;
+
+    bool intersect(uint id, bool complement = false) {
+        auto n = r.node(id);
+        if (n.op != BoundOp.primitive) return false;
+        auto op = r.a.view(r.a.at(n.data));
+        if (op.op == Op.not_) return intersect(n.a,!complement);
+        if (op.op == (complement ? Op.or_ : Op.and_))
+            return intersect(n.a,complement) && intersect(n.b,complement);
+        if (op.op != Op.builtin) return false;
+        auto code = cast(Builtin)op.value;
+        if (code == Builtin.nonzeroZ || code == Builtin.nonzeroN) {
+            auto i = n.a;
+            if (code == Builtin.nonzeroZ) {
+                auto cast_ = r.node(i);
+                if (cast_.op != BoundOp.primitive) return false;
+                auto f = r.a.view(r.a.at(cast_.data));
+                if (f.op != Op.builtin || f.value != Builtin.castNZ) return false;
+                i = cast_.a;
+            }
+            if (!r.local(i)) return false;
+            if (complement) hi = 1;
+            else if (!lo) lo = 1;
+            return lo < hi;
+        }
+        bool strict = code == Builtin.ltN || code == Builtin.ltZ;
+        if (!strict && code != Builtin.leN && code != Builtin.leZ) return false;
+        Rational a,b,c,d;
+        if (!r.linear(n.a,a,b) || !r.linear(n.b,c,d)) return false;
+        // L ≤ R and L < R both reduce to slope*i ≤ bound.
+        auto slope = complement ? d-b : b-d;
+        auto bound = (complement ? a-c : c-a) - Rational(strict != complement);
+        if (slope.zero) return bound >= Rational(0);
+        auto cut = bound/slope;
+        auto t = cut.numerator/cut.denominator;
+        if (slope > Rational(0)) {
+            if (!cut.integral && cut < Rational(0)) --t;
+            if (t >= long.max-1) return false;
+            if (t+1 < hi) {
+                if (t < 0) return false;
+                hi = t.toLong()+1;
+            }
+        } else {
+            if (!cut.integral && cut > Rational(0)) ++t;
+            if (t > lo) {
+                if (t >= long.max) return false;
+                lo = t.toLong();
+            }
+        }
+        return lo < hi;
+    }
+}
 
 /// A conditional moment can appear as a finite quotient or a difference
 /// of two weighted tails. Compare them as fractions in q = 1-p, requiring
