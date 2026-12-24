@@ -426,6 +426,10 @@ private Case[] cases(){
 		// Recursions with an affine step and a parameter beside the call.
 		Case("ParameterBeside","λ(y:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(y+n)","λ(y:ℝ). λ(n:ℕ). (y+2)·2^n-y-2-n"),
 		Case("ParameterBesideSquare","λ(y:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then y else 3*f(n sub 1)+(y+n)^2","λ(y:ℝ). λ(n:ℕ). (1/2·y^2+y·(5/2)+3/2)·3^n-1/2·y^2-y·(3/2)-y·n-1/2·n^2-3/2-3/2·n"),
+		// Finite products whose factors are sums of multiples of the value before.
+		Case("ProductOfSums","λ(h:ℕ→ℝ).μ(p:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else p(n sub 1)+h(n)*p(n sub 1)","λ(h:ℕ→ℝ). λ(n:ℕ). ∏(x<n). h(x+1)+1"),
+		Case("ProductOfNaturalSums","λ(h:ℕ→ℕ).μ(p:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else p(n sub 1)+h(n)*p(n sub 1)","λ(h:ℕ→ℕ). λ(n:ℕ). ∏(x<n). 1+h(x+1)"),
+		Case("ProductOfIntegerSums","λ(h:ℕ→ℤ).μ(p:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else p(n sub 1)*h(n)-p(n sub 1)","λ(h:ℕ→ℤ). λ(n:ℕ). ∏(x<n). h(x+1)-1"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -898,6 +902,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("DomainOfProduct")==0) enforce(proof.indexOf(c.name=="DomainOfProduct"?"Recursion.product_domain ":"Recursion.product_domain_below ")>=0,c.name~" missing domain of the product");
 		if(c.name.indexOf("Returned")==0&&c.name!="ReturnedKept"&&c.name!="ReturnedThree") enforce(proof.indexOf("Recursion.fixed_exit ")>=0,c.name~" missing end of the calls");
 		if(c.name.indexOf("Stepped")==0&&c.name!="SteppedKept") enforce(proof.indexOf(c.name.indexOf("SteppedDown")==0?"Recursion.fixed_orbit_down ":"Recursion.fixed_orbit ")>=0,c.name~" missing number of the calls");
+		if(c.name.indexOf("ProductOf")==0&&c.name.indexOf("Sums")>0) enforce(proof.indexOf("Recursion.join_same (")>=0&&proof.indexOf(" = Value.add)")>=0,c.name~" missing sum of two multiples");
 		if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("Recursion.PascalRows ")>=0,c.name~" missing rows of the triangle");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");
 		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");

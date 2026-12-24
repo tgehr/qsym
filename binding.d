@@ -53628,6 +53628,7 @@ final class Bindings{
 					string src(uint id){ return to!string(id)~dimArg~" γ ξ ρ"; }
 					string sound(uint q){ return "(Option.some.inj (Binding.Reduction.sound "~proofName(q)~" ξ ρ))"; }
 					auto letter=sort==Sort.natural?"N":sort==Sort.integer?"Z":"Q",hm="("~(plain?"rfl":"AffineRecurrence.mul"~letter)~" : "~mul~" = Value.mul)";
+					auto add=tensorOperation(field,TensorOp.add),ha="("~(plain?"rfl":"AffineRecurrence.add"~letter)~" : "~add~" = Value.add)";
 					enum Nt="Binding.Env.cons (a := .scalar .natural)"; auto given="(Binding.Env.cons (a := "~leanType(fnType)~") (some g) ρ)",env="("~Nt~" (some n) "~given~")";
 					string value(uint id){ return "("~name(id)~".eval ξ "~env~")"; }
 					string factor(uint id){ return "("~name(id)~".eval ξ ("~Nt~" (some n) ρ))"; }
@@ -53638,7 +53639,7 @@ final class Bindings{
 					}
 					string rowAt(uint id,uint step,uint factor_){
 						auto lam=nodes[nodes[id].a],row=nodes[nodes[result.proofs[step].to].a].a,ct=context(at(row)); AffineSplit split;
-						auto names=new AffineNames(&value,&factor,value(apply(variable(ct,1),variable(ct,0)).id),null,mul,null,hm,unit(nodes[one.id].data));
+						auto names=new AffineNames(&value,&factor,value(apply(variable(ct,1),variable(ct,0)).id),add,mul,ha,hm,unit(nodes[one.id].data));
 						enforce(affineSplit(row,apply(variable(ct,1),variable(ct,0)).id,1,home,field,(uint id)=>besideCalls(id,home),split,names,true)&&split.factor.id==factor_&&split.rest==BoundTerm.init,"missing indexed factor");
 						return "(fun g n => (((congrFun (Option.some.inj (body"~src(id)~" g)) (n+1)).symm.trans (Recursion.one_at (Recursion.nat_successor n) (fun x => "~name(lam.a)~".eval ξ ("~Nt~" (some x) "~given~"))).symm).trans\n"~
 							"      ((congrFun (Option.some.inj (congrFun "~sound(step)~" g)) n).trans "~split.proof~")))";
