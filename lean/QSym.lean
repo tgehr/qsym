@@ -185,6 +185,7 @@ import QSym.RecursionLinear
 import QSym.RecursionSpan
 import QSym.RecursionAffine
 import QSym.RecursionPascal
+import QSym.RecursionExit
 import QSym.RecursionProduct
 import QSym.RecursionProductDomain
 import QSym.RecursionCompleted

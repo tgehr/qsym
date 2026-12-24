@@ -5138,8 +5138,8 @@ private Case[] cases(){
 	// whose point mass is missing at a point: its body unfolded twice, which
 	// reads no call any more, as the test of the branch decides the test of
 	// the branch that the call reads, also where the point mass is missing.
-	Case("RealReflectionMissingPointMass","μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x<0 then f(-x) else δ(1/x)","ℝ→Distribution(ℝ)","λ(x:ℝ). Λ(x1:ℝ). if x<0 then δ(-x⁻¹)[x1] else δ(x⁻¹)[x1]"),
-	Case("RealReflectionShiftedHole","μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x<0 then f(-x) else δ(1/(x-1))","ℝ→Distribution(ℝ)","λ(x:ℝ). Λ(x1:ℝ). if x<0 then (guard(x≠-1,δ((-x-1)⁻¹)))[x1] else δ((x-1)⁻¹)[x1]"),
+	Case("RealReflectionMissingPointMass","μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x<0 then f(-x) else δ(1/x)","ℝ→Distribution(ℝ)","λ(x:ℝ). δ(([x<0]·-x+[0≤x]·x)⁻¹)"),
+	Case("RealReflectionShiftedHole","μ(f:ℝ→Distribution(ℝ)).λ(x:ℝ).if x<0 then f(-x) else δ(1/(x-1))","ℝ→Distribution(ℝ)","λ(x:{x:ℝ | [x<0]·-x+[0≤x]·x≠1}). δ(([x<0]·-x+[0≤x]·x-1)⁻¹)"),
 	Case("DecidedInnerBranch","λ(f:ℝ→Distribution(ℝ)). λ(x:ℝ). if x<0 then (if -x<0 then f(x) else δ(1/(-x))) else δ(1/x)","(ℝ→Distribution(ℝ))→ℝ→Distribution(ℝ)","λ(f:ℝ→Distribution(ℝ)). λ(x:ℝ). Λ(x1:ℝ). if x<0 then δ(-x⁻¹)[x1] else δ(x⁻¹)[x1]"),
 	// Its mean at a point; the mean as a function of the argument is among
 	// the recurrences, as its solution does not read back as itself.
@@ -7063,6 +7063,12 @@ private Case[] cases(){
 	Case("ProductSquaresMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(x:ℝ).δ(x*(n^2+1))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("ProductSinesMass","λ(n:ℕ).massD((μ₀(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(2) else bindD(f(n sub 1),λ(x:ℝ).δ(x*sin(n))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("ProductMissingMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(x:ℝ).δ(x*(n^2-4)⁻¹)))(n))","ℕ→ℝ","λ(n:{n:ℕ | n≤1}). (1:ℝ)"),
+	Case("HandedRow","λ(d:ℕ→Distribution(ℕ)).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n<3 then d(n) else f(n sub 3)","(ℕ→Distribution(ℕ))→ℕ→Distribution(ℕ)","λ(d:ℕ→Distribution(ℕ)). λ(n:ℕ). d(n sub 3·divN(n,3))"),
+	Case("HandedPoint","μ(f:ℤ→Distribution(ℤ)).λ(n:ℤ).if n=5 then δ(7) else f(n+1)","ℤ→Distribution(ℤ)","λ(n:ℤ). Λ(x:ℤ). if n≤5 then δ(7)[x] else 0"),
+	Case("HandedPointMass","λ(n:ℤ).massD((μ(f:ℤ→Distribution(ℤ)).λ(n:ℤ).if n=5 then δ(7) else f(n+1))(n))","ℤ→ℝ","λ(n:ℤ). [n≤5]"),
+	Case("HandedDraw","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then addD(scaleD(1/2,δ(n)),scaleD(1/2,δ(3))) else f(divN(n,2))","ℕ→Distribution(ℕ)","λ(n:ℕ). Λ(x:ℕ). 1/2·δ(divN(n,2^logN(2,n)))[x]+1/2·δ(3)[x]"),
+	Case("HandedChoice","λ(d:ℕ→Distribution(ℕ)).μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then d(0) else if n=1 then d(1) else f(n sub 2)","(ℕ→Distribution(ℕ))→ℕ→Distribution(ℕ)","λ(d:ℕ→Distribution(ℕ)). λ(n:ℕ). Λ(x:ℕ). if n=2·divN(n,2) then (d(0))[x] else (d(1))[x]"),
+	Case("HandedTwice","μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then addD(scaleD(1/2,δ(n)),scaleD(1/2,δ(5))) else if n≤5 then f(1) else f(n sub 2)","ℕ→Distribution(ℕ)","λ(n:ℕ). Λ(x:ℕ). 1/2·δ([n≠0]:ℕ)[x]+1/2·δ(5)[x]"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
@@ -8183,7 +8189,7 @@ private void run(string directory){
 		if(c.name=="Integral") enforce(text=="2",c.name~": "~text);
 		if(c.name=="RecursiveAtom") enforce(text=="1",c.name~": "~text);
 		// Some texts read in another form, whose text reads as itself.
-		auto settled=text; if(c.name=="WeightedMomentLifted"||c.name=="QuadraticMaskMassCoefficientHole") settled=s.format(a,s.run(a,settled,[],Options(DensityMode.preserve,true)));
+		auto settled=text; if(c.name=="WeightedMomentLifted"||c.name=="QuadraticMaskMassCoefficientHole"||c.name=="RealReflectionMissingPointMass") settled=s.format(a,s.run(a,settled,[],Options(DensityMode.preserve,true)));
 		auto again=s.run(a,settled,[],Options(DensityMode.preserve,true));
 		auto roundTrip=s.format(a,again);
 		enforce(roundTrip==settled,c.name~" round trip: "~settled~" -> "~roundTrip);
@@ -8858,7 +8864,7 @@ private void run(string directory){
 				c.name=="KernelPathStrideMissing"||c.name=="KernelPathDiffuseHole")
 			enforce(certificate.indexOf("Distribution.Atomic.reduce_descending_equality ")>=0,c.name~" descending counter");
 		if(c.name=="KernelPathBool")
-			enforce(certificate.indexOf("Distribution.Atomic.reduce_forward_at ")>=0,c.name~" finite source path");
+			enforce(certificate.indexOf("Recursion.fixed_exit ")>=0,c.name~" last argument of the calls");
 		if(c.name=="KernelPathTestMissing"||c.name=="KernelPathTestMissingMixture")
 			enforce(certificate.indexOf("Distribution.Atomic.ranked_fixed_kernel")>=0,c.name~" point masses at the recursion on values");
 		if(c.name=="KernelPathUnknown")
@@ -9337,6 +9343,7 @@ private void run(string directory){
 		}
 		if(c.name.indexOf("DetLoop")==0) enforce(certificate.indexOf(c.name=="DetLoopRealMean"?"Recursion.fixed_dirac ":"Recursion.function_dirac ")>=0,c.name~" missing recursion on values");
 		if(c.name=="ProductSquaresMass"||c.name=="ProductSinesMass"||c.name=="ProductMissingMass") enforce(certificate.indexOf("Recursion.product_domain")>=0,c.name~" missing domain of the product");
+		if(c.name.indexOf("Handed")==0) enforce(certificate.indexOf(c.name=="HandedChoice"||c.name=="HandedTwice"?"Recursion.fixed_exit ":"Distribution.Atomic.functionValue_exit_")>=0,c.name~" missing end of the calls");
 		if(c.name.indexOf("RepeatedIverson")==0){
 			bool repeated=c.name!="RepeatedIversonDistinct"&&c.name!="RepeatedIversonMissing"&&c.name!="RepeatedIversonHidden";
 			enforce((certificate.indexOf("Value.UnderMask.sound ")>=0)==repeated,c.name);

@@ -390,6 +390,16 @@ private Case[] cases(){
 		// The domain of a finite product.
 		Case("DomainOfProduct","domain(λ(n:ℕ).∏(k<n).((k^2+1:ℝ)))","{n:ℕ | true}"),
 		Case("DomainOfProductMissing","domain(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(n^2-4)⁻¹)","{n:ℕ | n≤1}"),
+		// Recursions whose rows return a value or call them at another argument.
+		Case("ReturnedHalving","λ(g:ℕ→ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then g(n) else f(divN(n,2))","λ(g:ℕ→ℕ). λ(n:ℕ). g(divN(n,2^logN(2,n)))"),
+		Case("ReturnedCountdown","λ(d:ℕ→ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then d(n) else f(n sub 1)","λ(d:ℕ→ℕ). λ(n:ℕ). d(0)"),
+		Case("ReturnedUp","λ(d:ℕ→ℕ).λ(m:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if m≤n then d(n) else f(n+1)","λ(d:ℕ→ℕ). λ(m:ℕ). λ(n:ℕ). [m≤n]·d(n)+[n<m]·d(m)"),
+		Case("ReturnedInteger","λ(d:ℤ→ℤ).μ(f:ℤ→ℤ).λ(n:ℤ).if n≤0 then d(n) else f(n-1)","λ(d:ℤ→ℤ). λ(n:ℤ). [n≤0]·d(n)+[1≤n]·d(0)"),
+		Case("ReturnedReciprocal","λ(d:ℝ→ℝ).μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then d(x) else f(1/x)","λ(d:ℝ→ℝ). λ(x:ℝ). d([1<x]·x⁻¹+[x≤1]·x)"),
+		Case("ReturnedThree","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n+7 else if n≤5 then f(1) else f(n sub 2)","λ(n:ℕ). ([n=0]·7+[n≠0]·8:ℕ)"),
+		Case("ReturnedBoolean","λ(p:ℕ→𝔹).μ(f:ℕ→𝔹).λ(n:ℕ).if n≤1 then p(n) else f(divN(n,2))","λ(p:ℕ→𝔹). λ(n:ℕ). p(divN(n,2^logN(2,n)))"),
+		Case("ReturnedPair","λ(d:ℕ→ℕ×ℝ).μ(f:ℕ→ℕ×ℝ).λ(n:ℕ).if n≤1 then d(n) else f(divN(n,2))","λ(d:ℕ→ℕ×ℝ). λ(n:ℕ). d(divN(n,2^logN(2,n)))"),
+		Case("ReturnedKept","λ(g:ℕ→ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then g(n) else if n=2*divN(n,2) then f(divN(n,2)) else f(3*n+1)","λ(g:ℕ→ℕ). μ(f:ℕ→ℕ). λ(n:ℕ). [n≤1]·g(n)+[1<n]·([n=2·divN(n,2)]·f(divN(n,2))+[n≠2·divN(n,2)]·f(3·n+1))"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -859,6 +869,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Prior")==0&&c.name!="PriorFirst"&&c.name!="PriorMean") enforce(proof.indexOf("Recursion.history_unfold ")>=0,c.name~" missing values below the argument");
 		if(c.name.indexOf("Product")==0&&c.name!="ProductAffineKept") enforce(proof.indexOf("Recursion.product_value ")>=0,c.name~" missing product of the factors");
 		if(c.name.indexOf("DomainOfProduct")==0) enforce(proof.indexOf(c.name=="DomainOfProduct"?"Recursion.product_domain ":"Recursion.product_domain_below ")>=0,c.name~" missing domain of the product");
+		if(c.name.indexOf("Returned")==0&&c.name!="ReturnedKept"&&c.name!="ReturnedThree") enforce(proof.indexOf("Recursion.fixed_exit ")>=0,c.name~" missing end of the calls");
 		if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("Recursion.PascalRows ")>=0,c.name~" missing rows of the triangle");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");
 		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");
