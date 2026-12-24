@@ -310,6 +310,7 @@ import QSym.CFiniteRecurrence
 import QSym.CFiniteLagged
 import QSym.NaturalGrowth
 import QSym.CFiniteStride
+import QSym.CFiniteComputed
 import QSym.CFiniteDifference
 import QSym.CFiniteDilation
 import QSym.ProductRecurrence

@@ -47428,6 +47428,10 @@ final class Bindings{
 							auto proof=z.b==uint.max?"(fun _ => rfl)":"(fun a => AffineRecurrence.apply2_some Functions."~builtinInfo(cast(Builtin)arena.view(arena.at(z.data)).value).code~" a "~to!string(exponent)~" True.intro)";
 							return operation~" "~to!string(exponent)~" "~proof;
 						}
+						// Whether the coefficients of the polynomial are numerals of ℕ or ℤ,
+						// which are computed apart from the environment then.
+						bool numerals;
+						string numeral(Term c){ return "("~to!string(arena.number(c).re.numerator)~")"; }
 						string coefficientsProof(uint j,uint shift){
 							auto q=nodes[j];
 							auto index="(x+"~to!string(s.order-shift)~")";
@@ -47437,7 +47441,8 @@ final class Bindings{
 							if(q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.builtin&&arena.view(arena.at(q.data)).value==Builtin.subN)
 								return "(CFinite.Coefficients.sub_eq "~coefficientsProof(q.a,shift)~" "~coefficientsProof(q.b,shift)~" (of_decide_eq_true rfl))";
 							if(q.op==BoundOp.scalar){
-								auto c=total(arena.at(q.data));
+								auto c=total(arena.at(q.data)),k=arena.at(q.data);
+								if(numerals&&arena.isNumber(k)) return "(CFinite.Coefficients.constant "~index~" "~numeral(k)~" (show n"~to!string(k.id)~".eval ξ = some "~numeral(k)~" from rfl))";
 								return "(CFinite.Coefficients.constant "~index~" "~c.value~" "~c.proof~")";
 							}
 							auto f=arena.view(arena.at(q.data));
@@ -47503,7 +47508,10 @@ final class Bindings{
 								case CFiniteKind.add, CFiniteKind.mul:return "(CFinite."~(m.kind==CFiniteKind.add?"add":"mul")~"_eq "~valueOperation(z)~" "~totalBinary(z)~" "~model(m.a)~" "~model(m.b)~" "~forceIndex~" "~forceProof(m.a)~" "~forceProof(m.b)~")";
 								case CFiniteKind.map:return "(CFinite.map_eq "~hom(m.sort)~" "~valueOperation(z)~" (fun a => Tensor.apply_some Functions."~builtinInfo(cast(Builtin)arena.view(arena.at(z.data)).value).code~" a True.intro) "~model(m.a)~" "~forceIndex~" "~forceProof(m.a)~")";
 								case CFiniteKind.polynomial:
-									return "(CFinite.polynomial_eq "~coefficientsProof(m.source,m.b)~" "~lift(m.sort)~")";
+									numerals=m.sort==Sort.natural||m.sort==Sort.integer; foreach(c;m.initial) numerals&=arena.isNumber(c);
+									if(!numerals) return "(CFinite.polynomial_eq "~coefficientsProof(m.source,m.b)~" "~lift(m.sort)~")";
+									import std.string:join; string[] ks; foreach(c;m.initial) ks~=numeral(c);
+									return "(CFinite.polynomial_computed"~(m.sort==Sort.natural?"N":"Z")~" "~coefficientsProof(m.source,m.b)~" (ds := ["~ks.join(", ")~"]) rfl rfl "~lift(m.sort)~")";
 								case CFiniteKind.power:
 									return "(CFinite.power_eq "~primitivePower(z,m.b)~" "~model(m.a)~" "~forceIndex~" "~forceProof(m.a)~")";
 								case CFiniteKind.coordinate,CFiniteKind.progression:

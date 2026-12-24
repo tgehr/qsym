@@ -97,6 +97,10 @@ private Case[] cases(){ return [
  Case("PascalParameters","(a*n+b)^2","ℕ","a:ℕ,b:ℕ"),
  Case("PolynomialPower","(n*n+1)^3","ℕ","",22),
  Case("RepeatedProduct","n*n*n*n*n","ℕ","",19),
+ // The coefficients of a high power of a shifted index are large; the
+ // certificate evaluates them.
+ Case("OffsetSeventh","(n+16)^7","ℕ","",49),
+ Case("OffsetSigned","(n:ℤ)*(n:ℤ)*(n:ℤ)*70000-90000*(n:ℤ)","ℤ","",51),
  Case("StateBudget","(n*n+1)^8","ℕ","",-1,2,0,false),
  // Powers at an affine index are geometric. A delayed power at a nonzero
  // rational or real is scaled by its inverse past the delay.
@@ -231,6 +235,8 @@ private long force(int which,uint n){
   case 46:return power(3,n%3);
   case 47:return fibonacci(n%3);
   case 48:return (2*n+1)%3;
+  case 49:return power(n+16,7);
+  case 51:return cast(long)n*n*n*70000-90000*cast(long)n;
   case 32:
    long a=0,b=1,c=2;foreach(i;0..2*n+1){auto d=a+b+c;a=b;b=c;c=d;}return a;
   default:assert(0);
@@ -250,6 +256,7 @@ int main(string[] args){
   auto fresh=Session.open();FunctionSyntax t;if(c.vars.length)t.declare(c.vars);
   auto again=t.run(fresh.arena,text);enforce(!again.exhausted&&t.format(fresh.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
+  if(c.name=="OffsetSeventh")enforce(proof.indexOf("CFinite.polynomial_computedN ")>=0,c.name~" computed coefficients");
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" tail proof");
   else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
@@ -266,7 +273,7 @@ int main(string[] args){
   }
   if(c.name=="SeededCubic") enforce(text.indexOf("get(")<0&&proof.indexOf("ChainSpectra.value_polynomial ")>=0,c.name~" symbolic polynomial");
   if(c.name.indexOf("Pascal")==0||c.name=="PolynomialProduct"||c.name=="PolynomialPower"||c.name=="RepeatedProduct"){
-   enforce(proof.indexOf("CFinite.polynomial_eq ")>=0,c.name~" compact forcing");
+   enforce(proof.indexOf("CFinite.polynomial_")>=0,c.name~" compact forcing");
    enforce(text.indexOf("get(")<0,c.name~" closed form");
   }
   if(c.name.indexOf("Shifted")==0||c.name.indexOf("Strided")==0){
@@ -299,7 +306,7 @@ int main(string[] args){
   bool strided=c.name=="SkippedLag"||c.name=="ThirdLag";
   if(c.solved) enforce(proof.indexOf(strided?"DivideConquer.solve_sumStride":"CFiniteRecurrence.Lagged.solve_matrix")>=0,c.name~" solver proof");
   if(c.name=="LagProduct"||c.name=="LagRealProduct"||c.name=="LagRealPower")
-   enforce(proof.indexOf("CFinite.polynomial_eq ")>=0&&proof.indexOf("CFinite.Coefficients.map_eq ")>=0,c.name~" promoted polynomial");
+   enforce(proof.indexOf("CFinite.polynomial_")>=0&&proof.indexOf("CFinite.Coefficients.map_eq ")>=0,c.name~" promoted polynomial");
   if(c.name=="LagShifted"||c.name=="LagStrided") enforce(proof.indexOf("CFinite.geometric_affine_eq ")>=0,c.name~" affine exponent");
   if(c.name=="LagDelayed") enforce(proof.indexOf("CFinite.geometric_delay_eq ")>=0,c.name~" delayed power");
   if(c.name.indexOf("LagRegister")==0)
