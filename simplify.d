@@ -295,7 +295,7 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 			}
 			if(!promotes(a.sort(output),s)) throw new Limit;
 			auto y=a.castTo(output,s); size_t powers_=indexedPowers(a,y,true),before=indexedPowers(a,x,true);
-			if(!budget.exhausted&&step.after==a.castTo(y,field_)&&nodes(a,y)<nodes(a,x)&&(powers_<before||powers_==before&&offsets(a,y)<offsets(a,x))){
+			if(!budget.exhausted&&step.after==a.castTo(y,field_)&&nodes(a,y)<nodes(a,x)&&(powers_<before||powers_==before&&(offsets(a,y)<offsets(a,x)||offsets(a,y)==offsets(a,x)&&unembedded(a,y)<unembedded(a,x)))){
 				result.certificate=d.trans(result.certificate,s==field_?step:d.unembed(step,x,y,context),context);
 				result.output=output;
 			}
@@ -695,10 +695,17 @@ private bool indexedPower(Arena a,Term u,bool any=false) @safe{
 	if(n.op!=Op.builtin||n.value!=Builtin.powNN&&n.value!=Builtin.powZN&&n.value!=Builtin.powQN&&n.value!=Builtin.powRN&&n.value!=Builtin.powCN) return false;
 	return (any||a.isNumber(a.viewChild(u,0)))&&!a.isNumber(a.viewChild(u,1));
 }
-// The exponent of such a power without the literal that it adds, if any.
+// The exponent of such a power without the literal that it adds or subtracts, if any.
 private Term stem(Arena a,Term e,out bool offset) @safe{
 	auto v=a.view(e); if(v.op==Op.builtin&&v.value==Builtin.addN) foreach(i;0..2) if(a.isNumber(a.viewChild(e,i))){ offset=true; return a.viewChild(e,1-i); }
+	if(truncated(a,e)){ offset=true; return a.viewChild(e,0); }
 	return e;
+}
+// Whether an exponent is a number less a literal.
+private bool truncated(Arena a,Term e) @safe{ auto v=a.view(e); return v.op==Op.builtin&&v.value==Builtin.subN&&a.isNumber(a.viewChild(e,1)); }
+// The size of a term without its embeddings.
+private size_t unembedded(Arena a,Term t) @safe{
+	size_t k; foreach(id;a.viewPostorder(t)) if(!Embeddings.conversion(a.view(a.at(id)))) ++k; return k;
 }
 // The distinct ones of these powers whose exponents add a literal.
 private size_t offsets(Arena a,Term t) @safe{
@@ -707,7 +714,8 @@ private size_t offsets(Arena a,Term t) @safe{
 }
 // Two such powers of one base whose exponents differ by a literal, or a
 // product of a literal other than one and -1 with a power of a literal base
-// whose exponent adds one, through embeddings.
+// whose exponent adds one, or of a power whose exponent subtracts one with
+// its base or a power of it, through embeddings.
 private bool offsetPowers(Arena a,Term t) @safe{
 	Term inner(Term v){ while(Embeddings.conversion(a.view(v))) v=a.viewChild(v,0); return v; }
 	bool product(Node n){ return n.op==Op.mul||n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ); }
@@ -720,14 +728,17 @@ private bool offsetPowers(Arena a,Term t) @safe{
 			seen~=parts;
 		}
 		if(!product(n)) continue;
-		bool literal,power; uint fuel=32;
+		bool literal,power; uint fuel=32; Term[] bases,beside;
 		void factors(Term f){
 			f=inner(f); auto v=a.view(f); if(!fuel) return; --fuel;
 			if(product(v)) foreach(i;0..v.arity) factors(a.viewChild(f,i));
 			else if(a.isNumber(f)){ auto c=a.number(f); literal|=!c.one&&!(c*Number(-1)).one; }
-			else if(indexedPower(a,f)){ bool adds; stem(a,a.viewChild(f,1),adds); power|=adds; }
+			else if(indexedPower(a,f)&&!truncated(a,a.viewChild(f,1))){ bool adds; stem(a,a.viewChild(f,1),adds); power|=adds; }
+			if(indexedPower(a,f,true)){ if(truncated(a,a.viewChild(f,1))) bases~=inner(a.viewChild(f,0)); }
+			else beside~=v.op==Op.pow?inner(a.viewChild(f,0)):f;
 		}
 		factors(u); if(literal&&power) return true;
+		foreach(x;bases) foreach(y;beside) if(x==y) return true;
 	}
 	return false;
 }

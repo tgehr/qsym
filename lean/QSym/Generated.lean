@@ -7,6 +7,7 @@ import QSym.MaskJoin
 import QSym.OrderJoin
 import QSym.OrderArithmetic
 import QSym.NaturalLog
+import QSym.PowerPredecessor
 import QSym.QuotientOrder
 import QSym.UnitPower
 import QSym.PowerComplement
@@ -16057,6 +16058,76 @@ theorem r_natural_log_succ_power_gt (v_b : Option (Ty.denote .natural)) (v_n : O
   all_goals qsym_rule
 
 #qsym_check_axioms r_natural_log_succ_power_gt
+
+theorem r_natural_power_truncated (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_c v_n) (some true)) :
+    Value.Refines (Functions.mulN.apply v_x (Functions.powNN.apply v_x (Functions.subN.apply v_n v_c))) (Functions.powNN.apply v_x (Functions.addN.apply (Functions.subN.apply v_n v_c) (some ((1) : ℕ)))) := qsym_cached% by
+  exact Value.refines_natural_power_truncated v_x v_n v_c hp0
+
+#qsym_check_axioms r_natural_power_truncated
+
+theorem r_natural_powers_truncated (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural)) (v_j : Nat)
+    (hp0 : Value.Refines (Functions.leN.apply v_c v_n) (some true)) :
+    Value.Refines (Functions.mulN.apply (v_x.map (fun x => x ^ v_j)) (Functions.powNN.apply v_x (Functions.subN.apply v_n v_c))) (Functions.powNN.apply v_x (Functions.addN.apply (Functions.subN.apply v_n v_c) (some (v_j : ℕ)))) := qsym_cached% by
+  exact Value.refines_natural_powers_truncated v_x v_n v_c v_j hp0
+
+#qsym_check_axioms r_natural_powers_truncated
+
+theorem r_integer_power_truncated (v_x : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_c v_n) (some true)) :
+    Value.Refines (Functions.mulZ.apply v_x (Functions.powZN.apply v_x (Functions.subN.apply v_n v_c))) (Functions.powZN.apply v_x (Functions.addN.apply (Functions.subN.apply v_n v_c) (some ((1) : ℕ)))) := qsym_cached% by
+  exact Value.refines_integer_power_truncated v_x v_n v_c hp0
+
+#qsym_check_axioms r_integer_power_truncated
+
+theorem r_integer_powers_truncated (v_x : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural)) (v_j : Nat)
+    (hp0 : Value.Refines (Functions.leN.apply v_c v_n) (some true)) :
+    Value.Refines (Functions.mulZ.apply (v_x.map (fun x => x ^ v_j)) (Functions.powZN.apply v_x (Functions.subN.apply v_n v_c))) (Functions.powZN.apply v_x (Functions.addN.apply (Functions.subN.apply v_n v_c) (some (v_j : ℕ)))) := qsym_cached% by
+  exact Value.refines_integer_powers_truncated v_x v_n v_c v_j hp0
+
+#qsym_check_axioms r_integer_powers_truncated
+
+theorem r_rational_power_truncated (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_c v_n) (some true)) :
+    Value.Refines (Functions.mulQ.apply v_x (Functions.powQN.apply v_x (Functions.subN.apply v_n v_c))) (Functions.powQN.apply v_x (Functions.addN.apply (Functions.subN.apply v_n v_c) (some ((1) : ℕ)))) := qsym_cached% by
+  exact Value.refines_rational_power_truncated v_x v_n v_c hp0
+
+#qsym_check_axioms r_rational_power_truncated
+
+theorem r_rational_powers_truncated (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural)) (v_j : Nat)
+    (hp0 : Value.Refines (Functions.leN.apply v_c v_n) (some true)) :
+    Value.Refines (Functions.mulQ.apply (v_x.map (fun x => x ^ v_j)) (Functions.powQN.apply v_x (Functions.subN.apply v_n v_c))) (Functions.powQN.apply v_x (Functions.addN.apply (Functions.subN.apply v_n v_c) (some (v_j : ℕ)))) := qsym_cached% by
+  exact Value.refines_rational_powers_truncated v_x v_n v_c v_j hp0
+
+#qsym_check_axioms r_rational_powers_truncated
+
+theorem r_real_power_truncated (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_c v_n) (some true)) :
+    Value.Refines (Value.mul v_x (Functions.powRN.apply v_x (Functions.subN.apply v_n v_c))) (Functions.powRN.apply v_x (Functions.addN.apply (Functions.subN.apply v_n v_c) (some ((1) : ℕ)))) := qsym_cached% by
+  exact Value.refines_real_power_truncated v_x v_n v_c hp0
+
+#qsym_check_axioms r_real_power_truncated
+
+theorem r_real_powers_truncated (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural)) (v_j : Nat)
+    (hp0 : Value.Refines (Functions.leN.apply v_c v_n) (some true)) :
+    Value.Refines (Value.mul (v_x.map (fun x => x ^ v_j)) (Functions.powRN.apply v_x (Functions.subN.apply v_n v_c))) (Functions.powRN.apply v_x (Functions.addN.apply (Functions.subN.apply v_n v_c) (some (v_j : ℕ)))) := qsym_cached% by
+  exact Value.refines_real_powers_truncated v_x v_n v_c v_j hp0
+
+#qsym_check_axioms r_real_powers_truncated
+
+theorem r_complex_power_truncated (v_x : Option (Ty.denote .complex)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_c v_n) (some true)) :
+    Value.Refines (Value.mul v_x (Functions.powCN.apply v_x (Functions.subN.apply v_n v_c))) (Functions.powCN.apply v_x (Functions.addN.apply (Functions.subN.apply v_n v_c) (some ((1) : ℕ)))) := qsym_cached% by
+  exact Value.refines_complex_power_truncated v_x v_n v_c hp0
+
+#qsym_check_axioms r_complex_power_truncated
+
+theorem r_complex_powers_truncated (v_x : Option (Ty.denote .complex)) (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural)) (v_j : Nat)
+    (hp0 : Value.Refines (Functions.leN.apply v_c v_n) (some true)) :
+    Value.Refines (Value.mul (v_x.map (fun x => x ^ v_j)) (Functions.powCN.apply v_x (Functions.subN.apply v_n v_c))) (Functions.powCN.apply v_x (Functions.addN.apply (Functions.subN.apply v_n v_c) (some (v_j : ℕ)))) := qsym_cached% by
+  exact Value.refines_complex_powers_truncated v_x v_n v_c v_j hp0
+
+#qsym_check_axioms r_complex_powers_truncated
 
 theorem r_natural_log_nonzero (v_b : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
     Value.Refines (Functions.nonzeroN.apply (Functions.logN.apply v_b v_n)) (Functions.leN.apply v_b v_n) := qsym_cached% by

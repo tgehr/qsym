@@ -667,6 +667,14 @@ private Case[] cases(){
 		Case("SumExtendedUnder","λ(x:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else x(1)+(∑(i:ℕ).[i<n sub 1]*x(i+2))","λ(x:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(i:ℕ). [i<n]·(x(i+1)))"),
 		Case("SumNotExtended","λ(x:ℕ→ℝ).λ(n:ℕ).(∑(i:ℕ).[i<n]*(x(i)*(n-i)))+x(n)","λ(x:ℕ→ℝ). λ(n:ℕ). x(n)+(∑(i:ℕ). [i<n]·(x(i)·(n-i)))"),
 		Case("SumNotExtendedOther","λ(x:ℕ→ℝ).λ(n:ℕ).x(1)+(∑(i:ℕ).[i<n]*x(i+1))","λ(x:ℕ→ℝ). λ(n:ℕ). x(1)+(∑(i:ℕ). [i<n]·(x(i+1)))"),
+		// A power at a number less a smaller one, times its base or a power of it.
+		Case("TruncatedPower","λ(m:ℕ).λ(n:ℕ).[n≠0]*(m*m^(n sub 1))","λ(m:ℕ). λ(n:ℕ). [n≠0]·m^n"),
+		Case("TruncatedPowerInteger","λ(x:ℤ).λ(n:ℕ).[1≤n]*(x*x^(n sub 1))","λ(x:ℤ). λ(n:ℕ). [n≠0]·x^n"),
+		Case("TruncatedPowerRational","λ(x:ℚ).λ(n:ℕ).[2≤n]*(x^3*x^(n sub 2))","λ(x:ℚ). λ(n:ℕ). [2≤n]·x^(n+1)"),
+		Case("TruncatedPowerReal","λ(x:ℝ).λ(n:ℕ).[n≠0]*(x^2*x^(n sub 1)-x*x^n)","λ(x:ℝ). λ(n:ℕ). (0:ℝ)"),
+		Case("TruncatedPowerComplex","λ(z:ℂ).λ(n:ℕ).[2≤n]*(z*z^(n sub 2))","λ(z:ℂ). λ(n:ℕ). [2≤n]·z^(n sub 1)"),
+		Case("TruncatedPowerFactors","λ(m:ℕ).λ(n:ℕ).[n≠0]*(5*m*m^(n sub 1)+n)","λ(m:ℕ). λ(n:ℕ). [n≠0]·(n+5·m^n)"),
+		Case("TruncatedPowerFree","λ(m:ℕ).λ(n:ℕ).m*m^(n sub 1)","λ(m:ℕ). λ(n:ℕ). m·m^(n sub 1)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -741,6 +749,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("StrideOrder")==0) enforce((code.indexOf("quotient_")>=0)==(c.name!="StrideOrderKept"),c.name);
 		if(c.name.indexOf("Parity")==0) enforce((code.indexOf("_unit_power_parity")>=0)==(c.name!="ParityKept"),c.name);
 		if(c.name.indexOf("SmallerSum")==0&&c.name!="SmallerSumKept") enforce(code.indexOf("_collect_one")>=0||code.indexOf("_common_inverse")>=0,c.name);
+		if(c.name.indexOf("TruncatedPower")==0&&c.name!="TruncatedPowerFree") enforce(code.indexOf("_truncated ")>=0,c.name);
 		if(c.name=="LogQuotient"||c.name=="LogQuotientPower") enforce(code.indexOf("natural_log_quotient")>=0,c.name);
 		if(c.name=="SharedAcrossChoice"||c.name=="SharedFactorAcrossChoice") enforce(code.indexOf("Binding.ChoiceShared.")>=0,c.name);
 		if(c.name.indexOf("SeriesOf")==0||c.name=="SeriesWithParameter") enforce(code.indexOf("GeometricMoments.Newton.factorial_reads")>=0,c.name);

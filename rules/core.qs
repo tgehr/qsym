@@ -2252,6 +2252,17 @@ rewrite natural_div_nested(x:ℕ,y:ℕ,z:ℕ):divN(divN(x,y),z)⇒divN(x,y*z);
 rewrite natural_log_power_le(b:ℕ,n:ℕ):powNN(b,logN(b,n))≤n⇒n≠0;
 rewrite natural_log_power_gt(b:ℕ,n:ℕ):n<powNN(b,logN(b,n))⇒n=0;
 rule natural_log_succ_power_gt(b:ℕ,n:ℕ):n<powNN(b,logN(b,n)+1)⇒true;
+# A power at a number less a smaller one, times its base or a power of it.
+rewrite natural_power_truncated(x:ℕ,n:ℕ,c:ℕ):x*powNN(x,n sub c)⇒powNN(x,(n sub c)+1) when c≤n,literal(c);
+rewrite natural_powers_truncated(x:ℕ,n:ℕ,c:ℕ,j:NatParam):x^j*powNN(x,n sub c)⇒powNN(x,(n sub c)+nat(j)) when c≤n,literal(c);
+rewrite integer_power_truncated(x:ℤ,n:ℕ,c:ℕ):x*powZN(x,n sub c)⇒powZN(x,(n sub c)+1) when c≤n,literal(c);
+rewrite integer_powers_truncated(x:ℤ,n:ℕ,c:ℕ,j:NatParam):x^j*powZN(x,n sub c)⇒powZN(x,(n sub c)+nat(j)) when c≤n,literal(c);
+rewrite rational_power_truncated(x:ℚ,n:ℕ,c:ℕ):x*powQN(x,n sub c)⇒powQN(x,(n sub c)+1) when c≤n,literal(c);
+rewrite rational_powers_truncated(x:ℚ,n:ℕ,c:ℕ,j:NatParam):x^j*powQN(x,n sub c)⇒powQN(x,(n sub c)+nat(j)) when c≤n,literal(c);
+rewrite real_power_truncated(x:ℝ,n:ℕ,c:ℕ):x*powRN(x,n sub c)⇒powRN(x,(n sub c)+1) when c≤n,literal(c);
+rewrite real_powers_truncated(x:ℝ,n:ℕ,c:ℕ,j:NatParam):x^j*powRN(x,n sub c)⇒powRN(x,(n sub c)+nat(j)) when c≤n,literal(c);
+rewrite complex_power_truncated(x:ℂ,n:ℕ,c:ℕ):x*powCN(x,n sub c)⇒powCN(x,(n sub c)+1) when c≤n,literal(c);
+rewrite complex_powers_truncated(x:ℂ,n:ℕ,c:ℕ,j:NatParam):x^j*powCN(x,n sub c)⇒powCN(x,(n sub c)+nat(j)) when c≤n,literal(c);
 rewrite natural_log_nonzero(b:ℕ,n:ℕ):nonzeroN(logN(b,n))⇒b≤n;
 rule natural_mask_log(b:ℕ,n:ℕ):[b≤n]·logN(b,n)⇒logN(b,n) when 2≤b,defined(b);
 # From the base on, a number has one digit more than its quotient by the base.
