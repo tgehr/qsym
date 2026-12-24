@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1535,6 +1535,9 @@ final class Bindings{
 	// While the rules of the last stage read a result: scalars take like parts
 	// of their sums together, which the solvers can read apart.
 	private bool compactForms;
+	// The finite sums that were tried with their calls as parameters: 1 where that
+	// does not solve them, and 2 where it does.
+	private Table!(uint,uint) valuedSums;
 	// Above zero while a recursion is tried with its rows normalized.
 	private uint normalizedRows;
 	// The rows that such recursions are solved in, or uint.max.
@@ -20052,6 +20055,22 @@ final class Bindings{
 		return primitive(scalarOperator(type(rows),TensorOp.add),[primitive(mask,[test,scalar(context(rows),zero)]),primitive(mask,[primitive(not_,[test]),at(r.b)])]);
 	}
 	// A term that holds a sum.
+	// A call in the terms of a finite sum, at an argument that does not read the
+	// index, or a component of one, that all terms need, or uint.max.
+	private uint valueNeeded(uint body){
+		uint found=uint.max; uint[] seen;
+		bool reads(uint id){ auto q=nodes[id]; if(q.op==BoundOp.apply) return true; return (q.op==BoundOp.first||q.op==BoundOp.rest||q.op==BoundOp.get)&&reads(q.a); }
+		void visit(uint id){
+			if(found!=uint.max||seen.length>64) return; auto q=nodes[id]; Sort s;
+			if(pool.scalarSort(types[q.type],s)&&reads(id)&&!depends(at(id),0)){
+				foreach(x;seen) if(x==id) return; seen~=id;
+				bool[] path; if(strictPath(body,id,path)) found=id; return;
+			}
+			if(bindsVariable(q.op)) return;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) visit(c);
+		}
+		visit(body); return found;
+	}
 	private bool holdsSum(uint id){
 		auto q=nodes[id]; if(q.op==BoundOp.finiteSum||q.op==BoundOp.summation) return true;
 		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&holdsSum(c)) return true;
@@ -40512,6 +40531,32 @@ final class Bindings{
 					}
 				}
 			}
+			// The terms of a finite sum may all need a call that does not read the
+			// index, as f(n) in ∑_{k<m} (f(n)+k)/(m+1). Where the sum is solved with
+			// such calls as parameters, it is that applied to them, unless the range
+			// is empty.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.finiteSum&&nodes[current.a].op==BoundOp.lambda){
+				// Whether a finite sum is solved with these calls as parameters.
+				bool valuesSolved(BoundTerm sum){
+					auto known=valuedSums.get(sum.id,0); if(known) return known==2;
+					valuedSums.set(sum.id,1); auto t=sum; uint count;
+					for(;;){
+						auto call=valueNeeded(nodes[nodes[t.id].a].a); if(call==uint.max) break;
+						if(++count>4) return false;
+						t=abstracted(t,dropIndex(at(call))); if(node(t).op!=BoundOp.finiteSum||depends(at(node(t).b),0)) return false;
+					}
+					if(!count) return false;
+					foreach(_;0..count) t=lambda(t);
+					auto solved=tryForward(t); if(solved==uint.max||holdsSum(solved)) return false;
+					valuedSums.set(sum.id,2); return true;
+				}
+				auto call=valueNeeded(nodes[current.a].a);
+				if(call!=uint.max&&valuesSolved(at(result.output))){
+					Sort sort; pool.scalarSort(types[current.type],sort);
+					auto value=dropIndex(at(call)),nz=primitive(arena.nonzero(arena.natural_(0)),[at(current.b)]);
+					next=primitive(arena.mask(arena.boolean(false),arena.number(Number(0),sort)),[nz,apply(lambda(abstracted(at(result.output),value)),value)]); rule=BindingRule.rangeValued;
+				}
+			}
 			// The terms of a finite sum that read what the index leaves of the bound
 			// are read from the other end, where they read the index only so or the
 			// sum is taken so; the powers of literals there are split, where the sum
@@ -50111,6 +50156,13 @@ final class Bindings{
 					auto inner=nodes[nodes[p.to].a],fn=nodes[inner.a].a;
 					auto f="(fun (i : ℕ) => "~name(fn)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ))";
 					proof=".ofEq (fun ξ ρ => SummationCast.range_castQR "~f~" ("~name(inner.b)~".eval ξ ρ))";break;
+				}
+				case BindingRule.rangeValued:{
+					auto app=nodes[nodes[p.to].b],inner=nodes[nodes[nodes[app.a].a].a].a,body=nodes[n.a].a; auto ty="Binding.Env.cons (a := "~leanType(types[nodes[app.b].type])~")";
+					uint[] up; foreach(v;0..contexts[n.context].length) up~=cast(uint)(v+1);
+					bool[] path; enforce(strictPath(body,rename(at(app.b),context(at(body)),up).id,path),"terms of a sum that need the value");
+					proof=".ofEq (fun ξ ρ => SummationValued.range_valued ("~name(app.b)~".eval ξ ρ) (fun o (i : ℕ) => "~name(inner)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ("~ty~" o ρ))) (fun hx i => "~
+						undefinedAlong(body,path,0,"hx","(Binding.Env.cons (a := .scalar .natural) (some i) ρ)")~") ("~name(n.b)~".eval ξ ρ))"; break;
 				}
 				case BindingRule.rangeConstant:
 					auto sort=elementSort(types[n.type]),suffix=sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":sort==Sort.real_?"R":"C";

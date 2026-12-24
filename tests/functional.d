@@ -696,6 +696,13 @@ private Case[] cases(){
 		Case("LiteralCastHalf","λ(n:ℕ).(1/2:ℚ)*((2*n:ℕ):ℚ)","λ(n:ℕ). (n:ℚ)"),
 		Case("LiteralCastPower","λ(n:ℕ).λ(m:ℕ).(1/2:ℚ)*((2*n*2^m:ℕ):ℚ)","λ(n:ℕ). λ(m:ℕ). (n·2^m:ℚ)"),
 		Case("LiteralCastThird","λ(n:ℕ).(1/3:ℚ)*((2*n:ℕ):ℚ)","λ(n:ℕ). 2/3·n"),
+		// Sums whose terms all need a value that does not read the index.
+		Case("ValuedSumShifted","λ(m:ℕ).λ(g:ℕ→ℝ).λ(n:ℕ).∑(k:ℕ).[k≤m]*((g(n)+k)*((m:ℝ)+1)⁻¹)","λ(m:ℕ). λ(g:ℕ→ℝ). λ(n:ℕ). g(n)+1/2·m"),
+		Case("ValuedSumScaled","λ(m:ℕ).λ(g:ℕ→ℝ).λ(n:ℕ).∑(k:ℕ).[k≤m]*(g(n)*(k:ℝ)*((m:ℝ)+1)⁻¹)","λ(m:ℕ). λ(g:ℕ→ℝ). λ(n:ℕ). g(n)·(1/2)·m"),
+		Case("ValuedSumEmpty","λ(m:ℕ).λ(g:ℕ→ℝ).λ(n:ℕ).∑(k:ℕ).[k<m]*((g(n)+k)*(m:ℝ)⁻¹)","λ(m:ℕ). λ(g:ℕ→ℝ). λ(n:ℕ). [m≠0]·(g(n)+1/2·m-1/2)"),
+		Case("ValuedSumTwo","λ(m:ℕ).λ(g:ℕ→ℝ).λ(n:ℕ).∑(k:ℕ).[k<m]*(g(n)*g(n+1)+k)","λ(m:ℕ). λ(g:ℕ→ℝ). λ(n:ℕ). [m≠0]·(g(n)·g(n+1)·m)+m·(1/2·m-1/2)"),
+		Case("ValuedSumPower","λ(g:ℕ→ℝ).λ(n:ℕ).∑(k:ℕ).[k<n]*((g(n)+k)*(1/2)^k)","λ(g:ℕ→ℝ). λ(n:ℕ). [n≠0]·((-2·g(n)-2·n-2)·(1/2)^n+2·g(n)+2)"),
+		Case("ValuedSumKept","λ(p:ℕ→ℝ).λ(g:ℕ→ℝ).λ(n:ℕ).∑(k:ℕ).[k<n]*(p(k)*(g(n)+k))","λ(p:ℕ→ℝ). λ(g:ℕ→ℝ). λ(n:ℕ). ∑(k:ℕ). [k<n]·(p(k)·(g(n)+k))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

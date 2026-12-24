@@ -459,6 +459,7 @@ private Case[] cases(){
 		Case("RunningMeanSquare","λ(x:ℕ→ℝ).μ(m:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else m(n sub 1)+(x(n)^2-m(n sub 1))*n⁻¹","λ(x:ℕ→ℝ). λ(n:ℕ). [n≠0]·((∑(x1:ℕ). [x1<n]·(x(x1+1)^2))·n⁻¹)"),
 		Case("VanishingFactorValues","λ(x:ℕ→ℝ).μ(m:ℕ→ℝ).λ(n:ℕ).if n=0 then 7 else (n-2)*m(n sub 1)+x(n)","λ(x:ℕ→ℝ). λ(n:ℕ). [n≤1]·([n≠0]·(x(1)-7)+[n=0]·7)+[2≤n]·(guard((1∈domain(x)),(∑(x1:ℕ). [x1<n sub 1]·(x(x1+2)·tgamma(x1+1)⁻¹))·tgamma(n-1)))"),
 		Case("SpreadCastSteps","μ(f:ℝ→ℝ).λ(x:ℝ).if x<1 then 0 else f(x-2)+x","λ(x:ℝ). x·floorN(x·(1/2)+1/2)+floorN(x·(1/2)+1/2)-floorN(x·(1/2)+1/2)^2"),
+		Case("ValuedSumMean","λ(m:ℕ).μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else ∑(k:ℕ).[k<m+1]*((E(n sub 1)+k)/((m:ℝ)+1))","λ(m:ℕ). λ(n:ℕ). (n·1/2·m:ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),

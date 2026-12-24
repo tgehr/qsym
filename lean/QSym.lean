@@ -313,6 +313,7 @@ import QSym.SummationExponential
 import QSym.SummationLinear
 import QSym.SummationMasks
 import QSym.SummationCast
+import QSym.SummationValued
 import QSym.SummationTails
 import QSym.SqrtBranches
 import QSym.SqrtProducts
