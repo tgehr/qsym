@@ -6,6 +6,7 @@ import QSym.InverseSum
 import QSym.MaskJoin
 import QSym.OrderJoin
 import QSym.OrderArithmetic
+import QSym.NaturalLog
 import QSym.QuotientOrder
 import QSym.UnitPower
 import QSym.PowerComplement
@@ -16037,6 +16038,34 @@ theorem r_natural_log_succ_power_gt (v_b : Option (Ty.denote .natural)) (v_n : O
   all_goals qsym_rule
 
 #qsym_check_axioms r_natural_log_succ_power_gt
+
+theorem r_natural_log_nonzero (v_b : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.nonzeroN.apply (Functions.logN.apply v_b v_n)) (Functions.leN.apply v_b v_n) := qsym_cached% by
+  exact Value.refines_natural_log_nonzero v_b v_n
+
+#qsym_check_axioms r_natural_log_nonzero
+
+theorem r_natural_mask_log (v_b : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply (some ((2) : ℕ)) v_b) (some true))
+    (hp1 : Value.Defined v_b) :
+    Value.Refines (Value.mask (Functions.leN.apply v_b v_n) (Functions.logN.apply v_b v_n)) (Functions.logN.apply v_b v_n) := qsym_cached% by
+  exact Value.refines_natural_mask_log v_b v_n hp0 hp1
+
+#qsym_check_axioms r_natural_mask_log
+
+theorem r_natural_log_quotient (v_b : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_b v_n) (some true)) :
+    Value.Refines (Functions.addN.apply (Functions.logN.apply v_b (Functions.divN.apply v_n v_b)) (some ((1) : ℕ))) (Functions.logN.apply v_b v_n) := qsym_cached% by
+  exact Value.refines_natural_log_quotient v_b v_n hp0
+
+#qsym_check_axioms r_natural_log_quotient
+
+theorem r_natural_log_quotient_power (v_b : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_b v_n) (some true)) :
+    Value.Refines (Functions.mulN.apply v_b (Functions.powNN.apply v_b (Functions.logN.apply v_b (Functions.divN.apply v_n v_b)))) (Functions.powNN.apply v_b (Functions.logN.apply v_b v_n)) := qsym_cached% by
+  exact Value.refines_natural_log_quotient_power v_b v_n hp0
+
+#qsym_check_axioms r_natural_log_quotient_power
 
 theorem r_natural_log_succ_power_le (v_b : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
     Value.Refines (Functions.leN.apply (Functions.powNN.apply v_b (Functions.addN.apply (Functions.logN.apply v_b v_n) (some ((1) : ℕ)))) v_n) (some false) := qsym_cached% by

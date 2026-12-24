@@ -2249,6 +2249,11 @@ rewrite natural_div_nested(x:ℕ,y:ℕ,z:ℕ):divN(divN(x,y),z)⇒divN(x,y*z);
 rewrite natural_log_power_le(b:ℕ,n:ℕ):powNN(b,logN(b,n))≤n⇒n≠0;
 rewrite natural_log_power_gt(b:ℕ,n:ℕ):n<powNN(b,logN(b,n))⇒n=0;
 rule natural_log_succ_power_gt(b:ℕ,n:ℕ):n<powNN(b,logN(b,n)+1)⇒true;
+rewrite natural_log_nonzero(b:ℕ,n:ℕ):nonzeroN(logN(b,n))⇒b≤n;
+rule natural_mask_log(b:ℕ,n:ℕ):[b≤n]·logN(b,n)⇒logN(b,n) when 2≤b,defined(b);
+# From the base on, a number has one digit more than its quotient by the base.
+rewrite natural_log_quotient(b:ℕ,n:ℕ):logN(b,divN(n,b))+1⇒logN(b,n) when b≤n;
+rewrite natural_log_quotient_power(b:ℕ,n:ℕ):b*powNN(b,logN(b,divN(n,b)))⇒powNN(b,logN(b,n)) when b≤n;
 rule natural_log_succ_power_le(b:ℕ,n:ℕ):powNN(b,logN(b,n)+1)≤n⇒false;
 
 # Expose the two multiples bracketing x. Keep literal factors on the left.

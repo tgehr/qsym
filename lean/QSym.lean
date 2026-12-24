@@ -257,6 +257,7 @@ import QSym.InverseSum
 import QSym.MaskJoin
 import QSym.OrderJoin
 import QSym.OrderArithmetic
+import QSym.NaturalLog
 import QSym.QuotientOrder
 import QSym.UnitPower
 import QSym.PowerComplement
