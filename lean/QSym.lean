@@ -401,7 +401,6 @@ import QSym.BindingCases
 import QSym.GeometricImage
 import QSym.DistributionGraphTranslation
 import QSym.WeightedGraph
-import QSym.GaussianGraph
 import QSym.StrideToll
 import QSym.StrideField
 import QSym.RisingMoment
@@ -461,9 +460,7 @@ import QSym.Projected
 import QSym.AffineRatio
 import QSym.ContinuousOrder
 import QSym.ConditionalUniform
-import QSym.GaussianChain
 import QSym.GaussianComparison
-import QSym.GaussianPosteriorProof
 import QSym.UniformOrder
 import QSym.GaussianIntervalLaw
 import QSym.Ellipsoid
@@ -512,4 +509,5 @@ import QSym.IndexValue
 import QSym.SeriesData
 import QSym.IndexData
 import QSym.CountData
+import QSym.NormalRow
 import QSym.NormalData

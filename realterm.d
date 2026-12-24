@@ -3,6 +3,7 @@ module qsym.realterm;
 import qsym.ir : Rational;
 import qsym.leantext : LeanTerm, readLean;
 import std.array : join;
+import std.bigint : BigInt;
 import std.conv : text, to;
 import std.exception : enforce;
 import std.string : strip;
@@ -487,7 +488,10 @@ struct RealTerms {
         bool zero;
         auto h = sign(subtracted(y,x),zero);
         if (zero && !strict) return "(le_of_eq " ~ equal(x,y) ~ ")";
-        if (!h.length) return bySigns(x,y,strict);
+        if (!h.length) {
+            h = bySigns(x,y,strict);
+            return h.length ? h : byBounds(x,y,strict);
+        }
         auto lt = "(sub_pos.mp " ~ h ~ ")";
         return strict ? lt : "(le_of_lt " ~ lt ~ ")";
     }
@@ -515,6 +519,104 @@ struct RealTerms {
         return "(RealTerm." ~ (strict ? "apart" : "ordered") ~ " " ~ list() ~ " [" ~ signs.join(", ") ~ "] " ~ proof ~ " " ~ x.term ~ " " ~ y.term ~ " rfl)";
     }
 
+    // Rational bounds of the roots and of π in the difference, which become
+    // closer until they decide its sign.
+    private string byBounds(RealForm x, RealForm y, bool strict) const {
+        auto d = subtracted(y,x).poly;
+        for (uint bits = 4; bits <= 256; bits *= 2) {
+            Bounds b;
+            if (!bounded(d,bits,b)) return null;
+            if (!b.known || b.lower <= Rational(0)) continue;
+            auto lt = within(b,x.term,y.term);
+            return strict ? lt : "(le_of_lt " ~ lt ~ ")";
+        }
+        return null;
+    }
+    private static struct Bounds {
+        Rational lower, upper;
+        bool known;         // or a later attempt can find them
+        string atoms, proof; // of the atoms that were used
+    }
+    private string within(Bounds b, string x, string y) const {
+        return "(RealTerm.bounded " ~ list() ~ " [" ~ b.atoms ~ "] " ~ b.proof ~ " " ~ x ~ " " ~ y ~ " rfl)";
+    }
+    // Nothing is found if there are other atoms.
+    private bool bounded(const Polynomial x, uint bits, out Bounds result) const {
+        if (!x.known) return false;
+        auto used = new Bounds[atoms.length];
+        foreach (p; x.parts) foreach (m; p.monomial) {
+            if (m.exponent > 16) return false;
+            if (!used[m.variable/2].known && !boundedAtom(atoms[m.variable/2],bits,used[m.variable/2])) return false;
+        }
+        result.known = true;
+        foreach (p; x.parts) {
+            Rational least = p.factor, greatest = p.factor;
+            bool down = p.factor < Rational(0);
+            foreach (m; p.monomial) {
+                auto b = used[m.variable/2];
+                bool inverse = (m.variable & 1) != 0;
+                // The inverse of a positive bound is one of the inverse.
+                if (!b.known || b.lower < Rational(0) || inverse && b.lower.zero) { result.known = false; return true; }
+                auto lo = inverse ? b.upper.inverse : b.lower, hi = inverse ? b.lower.inverse : b.upper;
+                foreach (_; 0 .. m.exponent) { least = least*(down ? hi : lo); greatest = greatest*(down ? lo : hi); }
+            }
+            result.lower = result.lower+least;
+            result.upper = result.upper+greatest;
+        }
+        string[] all;
+        result.proof = "trivial";
+        foreach (b; used) all ~= b.known ? "some (" ~ b.lower.toString ~ "," ~ b.upper.toString ~ ")" : "none";
+        foreach_reverse (b; used) if (b.known) result.proof = "⟨" ~ b.proof ~ ", " ~ result.proof ~ "⟩";
+        result.atoms = all.join(", ");
+        return true;
+    }
+    private bool boundedAtom(const Atom a, uint bits, out Bounds b) const {
+        static string rational(Rational q) { return "(" ~ q.toString ~ ")"; }
+        auto scale = BigInt(1) << bits;
+        if (a.expression == "Real.pi") {
+            auto digits = BigInt("314159265358979323846"), one = BigInt("100000000000000000000");
+            b.lower = Rational(digits*scale/one,scale);
+            b.upper = Rational((digits+1)*scale/one+1,scale);
+            b.known = true;
+            b.proof = "RealTerm.pi_within " ~ rational(b.lower) ~ " " ~ rational(b.upper) ~ " rfl";
+            return true;
+        }
+        if (a.name != "Real.sqrt") return false;
+        Bounds x;
+        string below, above;
+        if (a.argument.number) {
+            x.lower = x.upper = a.argument.value;
+            x.known = true;
+            auto q = "(.rat " ~ rational(x.lower) ~ ")";
+            below = "(RealTerm.atMost [] " ~ q ~ " " ~ a.argument.term ~ " rfl)";
+            above = "(RealTerm.atMost [] " ~ a.argument.term ~ " " ~ q ~ " rfl)";
+        } else {
+            if (!bounded(a.argument.poly,bits,x)) return false;
+            // Strict bounds outside of these.
+            auto step = Rational(BigInt(1),scale);
+            x.lower = x.lower-step;
+            x.upper = x.upper+step;
+            below = "(le_of_lt " ~ within(x,"(.rat " ~ rational(x.lower) ~ ")",a.argument.term) ~ ")";
+            above = "(le_of_lt " ~ within(x,a.argument.term,"(.rat " ~ rational(x.upper) ~ ")") ~ ")";
+        }
+        if (!x.known || x.lower < Rational(0)) return true;
+        // Neighbouring multiples of 2^-bits, unless the root is one of them.
+        static BigInt root(Rational q, BigInt scale) {
+            auto size = q.numerator*scale*scale, low = BigInt(0), high = size+1;
+            while (high-low > 1) {
+                auto n = (low+high) >> 1;
+                if (n*n*q.denominator <= size) low = n; else high = n;
+            }
+            return low;
+        }
+        auto low = root(x.lower,scale), high = root(x.upper,scale);
+        if (Rational(high*high,scale*scale) != x.upper) ++high;
+        b = Bounds(Rational(low,scale),Rational(high,scale),true);
+        b.proof = "RealTerm.root_within " ~ rational(x.lower) ~ " " ~ rational(x.upper) ~ " " ~ rational(b.lower) ~ " " ~ rational(b.upper) ~
+            " rfl " ~ below ~ " " ~ above;
+        return true;
+    }
+
     /// A proof that two forms of a value are equal.
     string equal(RealForm x, RealForm y) const {
         return "(RealTerm.equal " ~ list() ~ " " ~ x.term ~ " " ~ y.term ~ " rfl)";
@@ -527,28 +629,16 @@ struct Closed {
     static string positive(string x) { return positive(readLean(x)); }
 
     // Strict positivity composes across independently proved factors.
-    // In particular a rational minus a multiple of a root can be decided
-    // using rational comparisons alone, without approximating the root.
     private static string positive(LeanTerm t) {
         RealTerms reals;
-        auto proof = reals.positiveIfKnown(reals.read(t));
+        auto x = reals.read(t);
+        auto proof = reals.positiveIfKnown(x);
+        if (!proof.length) proof = reals.above(x);
         if (proof.length) return proof;
         alias K = LeanTerm.Kind;
-        if (t.kind == K.mul || t.kind == K.add) {
-            auto left = positive(t.args[0]), right = positive(t.args[1]);
-            if (left.length && right.length)
-                return "(" ~ (t.kind == K.mul ? "mul_pos " : "add_pos ") ~ left ~ " " ~ right ~ ")";
-        }
-        if (t.kind != K.sub || t.args[1].kind != K.mul) return null;
-        auto right = t.args[1], root = right.args[1];
-        if (root.kind != K.apply || root.args.length != 2 || root.args[0].token != "Real.sqrt") return null;
-        auto a = reals.read(t.args[0]), k = reals.read(right.args[0]), r = reals.read(root.args[1]);
-        if (!a.number || !k.number || !r.number) return null;
-        auto zero = rationalForm(Rational(0));
-        auto ha = reals.ordered(zero,a,true), hr = reals.ordered(zero,r,false);
-        auto gap = reals.ordered(RealTerms.multiplied(RealTerms.raised(k,2),r),RealTerms.raised(a,2),true);
-        if (!ha.length || !hr.length || !gap.length) return null;
-        return "(Distribution.root_gap_pos (k := " ~ k.expression ~ ") " ~ ha ~ " " ~ hr ~ " " ~ gap ~ ")";
+        if (t.kind != K.mul && t.kind != K.add) return null;
+        auto left = positive(t.args[0]), right = positive(t.args[1]);
+        return left.length && right.length ? "(" ~ (t.kind == K.mul ? "mul_pos " : "add_pos ") ~ left ~ " " ~ right ~ ")" : null;
     }
     static string nonnegative(string x) {
         RealTerms reals;
@@ -613,5 +703,10 @@ unittest {
     assert(variables.summed(variables.read("x * x - x * x")).term == ".zero" && !variables.summed(variables.read("x * x")).term.length);
     assert(Closed.positive("(2 : ℝ) - (1 : ℝ) * Real.sqrt (3)").length);
     assert(!Closed.positive("(2 : ℝ) - (1 : ℝ) * Real.sqrt (4)").length);
+    // Bounds of the roots decide sums of several of them.
+    assert(Closed.less("Real.sqrt 2 + Real.sqrt 3","Real.sqrt 10").length && !Closed.less("Real.sqrt 10","Real.sqrt 2 + Real.sqrt 3").length);
+    assert(Closed.positive("3 - 2 * Real.sqrt 2 * Real.sqrt 5 / Real.sqrt 5").length && !Closed.positive("Real.sqrt 6 - Real.sqrt 2 * Real.sqrt 3").length);
+    assert(Closed.positive("2 - 4 * Real.sqrt Real.pi + 2 * Real.pi").length && Closed.less("Real.sqrt (2 * Real.pi)","1 + Real.sqrt 5 / 2 * Real.sqrt 2").length);
+    assert(!Closed.positive("Real.pi - 157 / 50 - Real.sqrt (1 / 390625)").length && Closed.positive("(Real.pi)⁻¹ - 7 / 22").length);
     assert(grouped("f x") == "(f x)" && grouped("(f x)⁻¹") == "((f x)⁻¹)" && grouped("(a+b)") == "(a+b)" && grouped("-1") == "(-1)");
 }

@@ -499,11 +499,6 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.quadraticproduct : quadraticProduct;
         auto productLaw = quadraticProduct(a,result,normalize);
         if (productLaw.available) return productLaw;
-        import qsym.gaussianchain : gaussianChain;
-        if (normalize) {
-            auto chain = gaussianChain(a,result,axis);
-            if (chain.available) return chain;
-        }
         import qsym.jointaffine : jointAffine;
         auto joint = jointAffine(a,result,axis);
         if (joint.available) return joint;
@@ -522,12 +517,6 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             auto compared = gaussianComparisons(a,result,axis);
             if (compared.available) return compared;
         }
-    }
-    // Prefer existing direct joint laws before eliminating hidden Gaussian draws.
-    if (normalize && !errorOnly && !report.available) {
-        import qsym.gaussianposterior : gaussianPosterior;
-        auto projected = gaussianPosterior(a,result,axis,markers);
-        if (projected.available) return projected;
     }
     if (!mean && !errorOnly && !report.available) {
         if (markers) {
@@ -1733,7 +1722,7 @@ private Report closureReport(Arena a, FunctionResult result, bool markers, bool 
     return report;
 }
 
-private Report markedDensity(Arena a, FunctionResult result, bool normalize = true) {
+private Report markedDensity(Arena a, FunctionResult result, bool normalize = true, string axis = "@axis@") {
     import qsym.sweepreport : sweepReport;
     auto sweep = sweepReport(a,result,true,normalize);
     if (sweep.available) return sweep;
@@ -1752,7 +1741,7 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
         if (marked.available) return marked;
     }
     import qsym.normalreport : normalReport;
-    auto normal = normalReport(a,result,true,normalize);
+    auto normal = normalReport(a,result,true,normalize,axis);
     if (normal.available) return normal;
     import qsym.splinereport : splineReport;
     auto checked = splineReport(a,result,true);
@@ -1974,7 +1963,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
             import qsym.ratios : affineRatioReport;
             auto ratio = affineRatioReport(a,result);
             if (ratio.available) return ratio;
-            auto marked = markedDensity(a,result);
+            auto marked = markedDensity(a,result,true,axis);
             if (marked.available) return marked;
         }
         return probeReport(a,result,true);
@@ -1986,7 +1975,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto sweep = sweepReport(a,result,false,true);
     if (sweep.available) return sweep;
     import qsym.normalreport : normalReport;
-    auto normal = normalReport(a,result,false,true);
+    auto normal = normalReport(a,result,false,true,axis);
     if (normal.available) return normal;
     import qsym.gaussianradius : gaussianRadius;
     auto radius = gaussianRadius(a,result);
@@ -2428,7 +2417,7 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         // A transport preserves mass, including off-support failure
         // markers. The same witness is valid before normalization.
         if (markers && result.bindings !is null && result.bindings.integrateContinuous()) {
-            auto marked = markedDensity(a,result,false);
+            auto marked = markedDensity(a,result,false,axis);
             if (marked.available) return marked;
         }
         if (!markers) {
@@ -2440,7 +2429,7 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto sweep = sweepReport(a,result,false,false);
             if (sweep.available) return sweep;
             import qsym.normalreport : normalReport;
-            auto normal = normalReport(a,result,false,false);
+            auto normal = normalReport(a,result,false,false,axis);
             if (normal.available) return normal;
             import qsym.imagedensity : imageDensity;
             auto image = imageDensity(a,result,false);
