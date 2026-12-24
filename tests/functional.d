@@ -703,6 +703,11 @@ private Case[] cases(){
 		Case("ValuedSumTwo","λ(m:ℕ).λ(g:ℕ→ℝ).λ(n:ℕ).∑(k:ℕ).[k<m]*(g(n)*g(n+1)+k)","λ(m:ℕ). λ(g:ℕ→ℝ). λ(n:ℕ). [m≠0]·(g(n)·g(n+1)·m)+m·(1/2·m-1/2)"),
 		Case("ValuedSumPower","λ(g:ℕ→ℝ).λ(n:ℕ).∑(k:ℕ).[k<n]*((g(n)+k)*(1/2)^k)","λ(g:ℕ→ℝ). λ(n:ℕ). [n≠0]·((-2·g(n)-2·n-2)·(1/2)^n+2·g(n)+2)"),
 		Case("ValuedSumKept","λ(p:ℕ→ℝ).λ(g:ℕ→ℝ).λ(n:ℕ).∑(k:ℕ).[k<n]*(p(k)*(g(n)+k))","λ(p:ℕ→ℝ). λ(g:ℕ→ℝ). λ(n:ℕ). ∑(k:ℕ). [k<n]·(p(k)·(g(n)+k))"),
+		Case("SumKeptNatural","λ(g:ℕ→ℕ).λ(n:ℕ).∑(k:ℕ).[k<n]*(g(k)+k)","λ(g:ℕ→ℕ). λ(n:ℕ). ∑(k:ℕ). [k<n]·(g(k)+k)"),
+		Case("SumKeptInteger","λ(g:ℕ→ℤ).λ(n:ℕ).∑(k:ℕ).[k<n]*(2*g(k)+k)","λ(g:ℕ→ℤ). λ(n:ℕ). ∑(k:ℕ). [k<n]·(2·g(k)+k)"),
+		// So are sums of values in ℕ and ℤ that a term beside them continues.
+		Case("SumExtendedNatural","λ(x:ℕ→ℕ).λ(n:ℕ).(∑(i:ℕ).[i<n]*x(i))+x(n)","λ(x:ℕ→ℕ). λ(n:ℕ). ∑(i:ℕ). [i<n+1]·(x(i))"),
+		Case("SumExtendedInteger","λ(x:ℕ→ℤ).λ(n:ℕ).x(0)+(∑(i:ℕ).[i<n]*x(i+1))","λ(x:ℕ→ℤ). λ(n:ℕ). ∑(i:ℕ). [i<n+1]·(x(i))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

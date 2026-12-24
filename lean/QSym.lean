@@ -197,6 +197,7 @@ import QSym.RecursionProduct
 import QSym.RecursionProductDomain
 import QSym.RecursionCompleted
 import QSym.RecursionVerified
+import QSym.RecursionEmbedding
 import QSym.RecursionBranches
 import QSym.RecursionDifference
 import QSym.RecursionDiagonal

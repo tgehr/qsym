@@ -276,7 +276,7 @@ private Case[] cases(){
 		// Tuples with a component that calls a function or divides: not
 		// everywhere there, as far as their rows tell, they stay.
 		Case("TupleUnknownFactor","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)*g(n),get(f(n sub 1),1)*2)","λ(g:ℕ→ℝ). λ(n:ℕ). (∏(x<n). g(x+1),(2^n:ℝ))"),
-		Case("TupleUnknownSummand","λ(g:ℕ→ℕ).μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)+g(n),get(f(n sub 1),1)*2)","λ(g:ℕ→ℕ). λ(n:ℕ). (1+floorN((∑(x:ℕ). [x<n]·((g(x+1):ℝ)))),2^n)"),
+		Case("TupleUnknownSummand","λ(g:ℕ→ℕ).μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)+g(n),get(f(n sub 1),1)*2)","λ(g:ℕ→ℕ). λ(n:ℕ). (1+(∑(x:ℕ). [x<n]·(g(x+1))),2^n)"),
 		Case("TuplePartialFactor","μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,1) else (get(f(n sub 1),0)/(n-3),get(f(n sub 1),1)*2)","λ(n:ℕ). (∏(x<n). ((x-2)⁻¹:ℝ),(2^n:ℝ))"),
 		Case("ComponentFibonacci","μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n≤1 then (n,n) else (get(f(n sub 1),0)+get(f(n sub 2),0),get(f(n sub 1),1))","λ(n:ℕ). (floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)),([n≠0]:ℕ))"),
 		Case("ComponentHalves","μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,0) else (get(f(n sub 1),0)/2,get(f(n sub 1),0)*n+get(f(n sub 1),1))","λ(n:ℕ). (((1/2)^n:ℝ),((-2·n-4)·(1/2)^n+4:ℝ))"),
@@ -495,6 +495,12 @@ private Case[] cases(){
 		Case("BranchesInteger","μ(f:ℕ→ℤ).λ(n:ℕ).[n≠0]*(2*f(n sub 1)-1)","λ(n:ℕ). -2^n+1"),
 		Case("BranchesRational","μ(f:ℕ→ℚ).λ(n:ℕ).[n≠0]*(1/2*f(n sub 1)+1)","λ(n:ℕ). -2·(1/2)^n+2"),
 		Case("BranchesComplex","μ(f:ℕ→ℂ).λ(n:ℕ).[n≠0]*(2*f(n sub 1)+1)","λ(n:ℕ). (2^n-1:ℂ)"),
+		// Recursions in ℕ and ℤ by their values in ℝ, and sums of values kept there.
+		Case("EmbeddedSumNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)+k)","λ(n:ℕ). floorN([n=0]+[n≠0]·(3·2^(n sub 1)-n-1))"),
+		Case("EmbeddedSumDoubled","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(2*f(k))","λ(n:ℕ). ([n=0]+[n≠0]·(2·3^(n sub 1)):ℕ)"),
+		Case("EmbeddedSumBases","μ(f:ℕ→ℤ).λ(n:ℕ).if n<3 then n+1 else ∑(k:ℕ).[k<n]*(f(k)+k)","λ(n:ℕ). [n≤2]·(n+1)+[3≤n]·(13·2^(n sub 3)-n-1)"),
+		Case("EmbeddedSumParameter","λ(y:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then y else ∑(k:ℕ).[k<n]*(f(k)+k)","λ(y:ℕ). λ(n:ℕ). floorN([n≤1]·y+[2≤n]·((2·y+4)·2^(n sub 2)-n-1))"),
+		Case("EmbeddedSumUpTo","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k≤n sub 1]*(3*f(k))","μ(f:ℕ→ℕ). λ(n:ℕ). [n=0]+[n≠0]·(∑(k:ℕ). [k≤n sub 1]·(3·f(k)))"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),

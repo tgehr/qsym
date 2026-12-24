@@ -43,7 +43,9 @@ private Case[] cases(){ return [
  Case("DilationOffset","floorN((2*n+1)/3)","ℕ","",42),
  Case("DilationLag","3^divN(n sub 1,2)","ℕ","",43),
  Case("DilationMatrixOffset","get(((0,1),(1,1))^divN(n+1,2)@(0,1),0)","ℕ","",44),
- Case("MatrixNonlinear","get(((0,1),(1,1))^(n*n)@(0,1),0)","ℕ","",-1,2,0,false),
+ // Forcing terms that are no linear system of a few states are summed over
+ // the reals.
+ Case("SquareIndexMatrix","get(((0,1),(1,1))^(n*n)@(0,1),0)","ℕ","",53),
  Case("FibonacciProduct","get("~fib~",0)*get("~fib~",1)","ℕ","",7),
  Case("Integer","n*n","ℤ","",0,-2,-3),
  Case("RationalCast","3*n*n","ℚ","",8),
@@ -103,7 +105,7 @@ private Case[] cases(){ return [
  // certificate evaluates them.
  Case("OffsetSeventh","(n+16)^7","ℕ","",49),
  Case("OffsetSigned","(n:ℤ)*(n:ℤ)*(n:ℤ)*70000-90000*(n:ℤ)","ℤ","",51),
- Case("StateBudget","(n*n+1)^8","ℕ","",-1,2,0,false),
+ Case("StateBudget","(n*n+1)^8","ℕ","",52),
  // Powers at an affine index are geometric. A delayed power at a nonzero
  // rational or real is scaled by its inverse past the delay.
  Case("ShiftedGeometric","2^(n+1)","ℕ","",12),
@@ -114,7 +116,7 @@ private Case[] cases(){ return [
  Case("StridedRepeated","3^(n+n+1)","ℕ","",16),
  Case("StridedSigned","(-2)^(2*n+1)","ℤ","",18),
  Case("StridedParameters","a^(b*n+c)","ℕ","a:ℕ,b:ℕ,c:ℕ"),
- Case("NonlinearExponent","2^(n*n)","ℕ","",-1,2,0,false),
+ Case("NonlinearExponent","2^(n*n)","ℕ","",54),
  Case("DelayedRational","(1/3)^(n sub 1)","ℚ","",-1,2,1,true),
  Case("DelayedReal","(-1/2)^(n sub 2)","ℝ","",-1,2,0,true,"n≤1","n","",2,1)
 ]; }
@@ -240,6 +242,9 @@ private long force(int which,uint n){
   case 49:return power(n+16,7);
   case 50:return power(n,8);
   case 51:return cast(long)n*n*n*70000-90000*cast(long)n;
+  case 52:return power(n*n+1,8);
+  case 53:return fibonacci(n*n);
+  case 54:return power(2,n*n);
   case 32:
    long a=0,b=1,c=2;foreach(i;0..2*n+1){auto d=a+b+c;a=b;b=c;c=d;}return a;
   default:assert(0);
@@ -263,7 +268,7 @@ int main(string[] args){
   if(c.name=="PrefixBudget")enforce(proof.indexOf("Recursion.fixed_orbit_down ")>=0,c.name~" missing count from the prefix");
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" tail proof");
-  else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric")enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
+  else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric"&&(c.oracle<52||c.oracle>54))enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
   if(c.name.indexOf("Periodic")==0)
    enforce(proof.indexOf("CFinite.at_residue ")>=0,c.name~" cyclic terms");
   if(c.name.indexOf("Dilation")==0)
