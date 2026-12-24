@@ -605,7 +605,7 @@ private Case[] cases(){
 		Case("BinomialTwoVariables","λ(n:ℕ).λ(x:ℝ).λ(y:ℝ).∑(k:ℕ).if k≤n then choose(n,k)*x^k*y^(n sub k) else 0","λ(n:ℕ). λ(x:ℝ). λ(y:ℝ). (x+y)^n"),
 		Case("QuotientsBackwards","λ(n:ℕ).λ(x:ℝ).∑(k:ℕ).if k<n then x^k*tgamma(n sub k)⁻¹ else 0","λ(n:ℕ). λ(x:ℝ). ∑(k:ℕ). [k<n]·(tgamma(n sub k)⁻¹·x^k)"),
 		// Quotients under a mask by orders, whose sums over one another cancel nothing.
-		Case("MaskedQuotients","λ(n:ℕ).λ(q:ℝ).[-1<q∧q<1]·((1-q)⁻¹·q^(n+1)+(q^n-1)·(q-1)⁻¹)","λ(n:ℕ). λ(q:ℝ). [-1<q∧q<1]·((-q+1)⁻¹·q^(n+1)+(q^n-1)·(q-1)⁻¹)"),
+		Case("MaskedQuotients","λ(n:ℕ).λ(q:ℝ).[-1<q∧q<1]·((1-q)⁻¹·q^(n+1)+(q^n-1)·(q-1)⁻¹)","λ(n:ℕ). λ(q:ℝ). [-1<q∧q<1]·(-q^n-(q-1)⁻¹)"),
 		Case("MaskedQuotientsFloor","λ(a:ℤ).λ(q:ℝ).[-1<q∧q<1]·((1-q)⁻¹·q^floorN(a+1)+(q^floorN(a)-1)·(q-1)⁻¹)","λ(a:ℤ). λ(q:ℝ). [-1<q∧q<1]·((-q+1)⁻¹·q^floorN(a+1)+(q^floorN(a)-1)·(q-1)⁻¹)"),
 		// Logarithms of a quotient by their base.
 		Case("LogQuotient","λ(n:ℕ).[2≤n]*(logN(2,divN(n,2))+1)","λ(n:ℕ). logN(2,n)"),
@@ -639,6 +639,15 @@ private Case[] cases(){
 		// Exponentials of a multiple of a sum that reads the index.
 		Case("SeriesOfExponentials","λ(s:ℝ).λ(x:ℝ).∑(k:ℕ).exp(s*(x+k))*tgamma(k+1)⁻¹","λ(s:ℝ). λ(x:ℝ). exp(s·x+exp(s))"),
 		Case("GeometricExponentials","λ(s:ℝ).λ(x:ℝ).∑(k:ℕ).exp(s*(x+k))*(1/2:ℝ)^k","λ(s:ℝ). λ(x:{x:ℝ | exp(s)<2}). (-1/2·exp(s)+1)⁻¹·exp(s·x)"),
+		// Powers of one base whose exponents differ by a literal.
+		Case("PowerOffsetsCancel","λ(n:ℕ).2*(1/2:ℝ)^(n+1)-(1/2:ℝ)^n","λ(n:ℕ). (0:ℝ)"),
+		Case("PowerOffsetsInteger","λ(n:ℕ).(3:ℤ)^(n+1)-3^n","λ(n:ℕ). (2·3^n:ℤ)"),
+		Case("PowerOffsetsRational","λ(n:ℕ).(1/2)^(n+1)-(1/2)^n","λ(n:ℕ). -1/2·(1/2)^n"),
+		Case("PowerOffsetsNatural","λ(n:ℕ).3*2^(n+1)","λ(n:ℕ). 6·2^n"),
+		Case("PowerOffsetsWeighted","λ(n:ℕ).(n+2)*2^(n+1)-n*2^n","λ(n:ℕ). ((n+4)·2^n:ℤ)"),
+		Case("PowerOffsetsVariable","λ(x:ℝ).λ(n:ℕ).x^(n+2)-x^2*x^n","λ(x:ℝ). λ(n:ℕ). (0:ℝ)"),
+		Case("PowerOffsetsComplex","λ(z:ℂ).λ(n:ℕ).z^(n+1)-z*z^n","λ(z:ℂ). λ(n:ℕ). (0:ℂ)"),
+		Case("PowerOffsetsKept","λ(n:ℕ).2^(n+1)-1","λ(n:ℕ). 2^(n+1)-1"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

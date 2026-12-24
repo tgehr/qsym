@@ -269,6 +269,38 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 			}
 		}catch(Limit e){}
 	}
+	// Powers of one base whose exponents differ by a literal, as in 3^(n+1)-3^n,
+	// and a literal beside a power of a literal base with one in its exponent, as
+	// in 2·(1/2)^(n+1): read with these offsets taken out of the exponents, in ℝ or
+	// in ℂ, and back in the sort of the term, the embeddings being one to one.
+	// Taken where that is smaller, with fewer such powers or offsets.
+	if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&!context&&numeric(a.sort(root))&&offsetPowers(a,result.output)){
+		scope(exit) budget.exhausted=false;
+		try{
+			auto s=a.sort(root),field_=s==Sort.complex?Sort.complex:Sort.real_;
+			auto embeddings=new Embeddings(a,d,budget);
+			auto x=a.castTo(result.output,s),start=a.castTo(x,field_);
+			auto lifted=embeddings.expand(start,context);
+			auto spread=new Engine(a,d,budget,options.maxRewrites,true,options.distributeLogic);
+			auto wide=spread.go(lifted.after,context);
+			auto normalized=engine.go(wide.after,context);
+			auto step=d.trans(d.trans(lifted,wide,context),normalized,context),output=normalized.after;
+			while(numeric(a.sort(output))){
+				auto narrowed=embeddings.narrow(output,context),lower=embeddings.source(narrowed.after);
+				if(a.sort(lower)==a.sort(output)) break;
+				auto q=engine.go(lower,context);
+				auto down=d.trans(narrowed,embeddings.lift(q,a.sort(output),context),context);
+				step=d.trans(step,embeddings.lift(down,field_,context),context);
+				output=q.after;
+			}
+			if(!promotes(a.sort(output),s)) throw new Limit;
+			auto y=a.castTo(output,s); size_t powers_=indexedPowers(a,y,true),before=indexedPowers(a,x,true);
+			if(!budget.exhausted&&step.after==a.castTo(y,field_)&&nodes(a,y)<nodes(a,x)&&(powers_<before||powers_==before&&offsets(a,y)<offsets(a,x))){
+				result.certificate=d.trans(result.certificate,s==field_?step:d.unembed(step,x,y,context),context);
+				result.output=output;
+			}
+		}catch(Limit e){}
+	}
 	// A product of an inverse with a sum whose summands it divides, as
 	// n⁻¹·(n²-n): spread alone, the inverse cancels, and the product reads
 	// n-1. Each such product is read so where its spread has fewer inverses
@@ -645,23 +677,59 @@ private bool embeddedSum(Arena a,Term t) @safe{
 }
 
 // The powers of literal bases at exponents that are not literals, each as
-// often as it occurs.
-private size_t indexedPowers(Arena a,Term t) @safe{
+// often as it occurs, or of any base.
+private size_t indexedPowers(Arena a,Term t,bool any=false) @safe{
 	size_t[uint] memo;
 	size_t count(Term u){
 		if(auto old=u.id in memo) return *old;
 		auto n=a.view(u);
 		size_t k;
 		foreach(i;0..n.arity) k+=count(a.viewChild(u,i));
-		if(indexedPower(a,u)) ++k;
+		if(indexedPower(a,u,any)) ++k;
 		memo[u.id]=k; return k;
 	}
 	return count(t);
 }
-private bool indexedPower(Arena a,Term u) @safe{
+private bool indexedPower(Arena a,Term u,bool any=false) @safe{
 	auto n=a.view(u);
 	if(n.op!=Op.builtin||n.value!=Builtin.powNN&&n.value!=Builtin.powZN&&n.value!=Builtin.powQN&&n.value!=Builtin.powRN&&n.value!=Builtin.powCN) return false;
-	return a.isNumber(a.viewChild(u,0))&&!a.isNumber(a.viewChild(u,1));
+	return (any||a.isNumber(a.viewChild(u,0)))&&!a.isNumber(a.viewChild(u,1));
+}
+// The exponent of such a power without the literal that it adds, if any.
+private Term stem(Arena a,Term e,out bool offset) @safe{
+	auto v=a.view(e); if(v.op==Op.builtin&&v.value==Builtin.addN) foreach(i;0..2) if(a.isNumber(a.viewChild(e,i))){ offset=true; return a.viewChild(e,1-i); }
+	return e;
+}
+// The distinct ones of these powers whose exponents add a literal.
+private size_t offsets(Arena a,Term t) @safe{
+	size_t k; foreach(id;a.viewPostorder(t)){ auto u=a.at(id); bool offset; if(indexedPower(a,u,true)) stem(a,a.viewChild(u,1),offset); if(offset) ++k; }
+	return k;
+}
+// Two such powers of one base whose exponents differ by a literal, or a
+// product of a literal other than one and -1 with a power of a literal base
+// whose exponent adds one, through embeddings.
+private bool offsetPowers(Arena a,Term t) @safe{
+	Term inner(Term v){ while(Embeddings.conversion(a.view(v))) v=a.viewChild(v,0); return v; }
+	bool product(Node n){ return n.op==Op.mul||n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ); }
+	Term[2][] seen;
+	foreach(id;a.viewPostorder(t)){
+		auto u=a.at(id); auto n=a.view(u); bool offset;
+		if(indexedPower(a,u,true)){
+			Term[2] parts=[inner(a.viewChild(u,0)),stem(a,a.viewChild(u,1),offset)];
+			foreach(v;seen) if(v==parts) return true;
+			seen~=parts;
+		}
+		if(!product(n)) continue;
+		bool literal,power; uint fuel=32;
+		void factors(Term f){
+			f=inner(f); auto v=a.view(f); if(!fuel) return; --fuel;
+			if(product(v)) foreach(i;0..v.arity) factors(a.viewChild(f,i));
+			else if(a.isNumber(f)){ auto c=a.number(f); literal|=!c.one&&!(c*Number(-1)).one; }
+			else if(indexedPower(a,f)){ bool adds; stem(a,a.viewChild(f,1),adds); power|=adds; }
+		}
+		factors(u); if(literal&&power) return true;
+	}
+	return false;
 }
 // Two such powers of inverse bases whose exponents differ by a literal.
 private bool inversePowers(Arena a,Term p,Term q) @safe{
