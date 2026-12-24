@@ -46219,6 +46219,8 @@ final class Bindings{
 						return "(Recursion.Pick.below_"~(closedPick&&realComposed(id)?"rdraw":"draw")~"_bound"~(inclusive?"_le":"")~" _ "~b~" (fun _ _ => rfl) (fun ("~v~" : ℕ) ("~h~" : "~v~(inclusive?" ≤ ":" < ")~b~") => "~
 							pickBelow(kernel,index+1,argument+1,shifted,hyps,depth_+1)~"))";
 					}
+					// By any other test, whatever the number drawn.
+					if(drawSum(q.a)) return "(fun ("~v~" : ℕ) _ => "~pickBelow(kernel,index+1,argument+1,shifted,hyps,depth_+1)~")";
 					return "(Recursion.Pick.below_"~(closedPick&&realComposed(id)?"rbind ":"bind ")~pickBelow(q.a,index,argument,picked,hyps,depth_)~" (fun "~v~" => "~
 						pickBelow(kernel,index+1,argument+1,shifted,hyps,depth_+1)~"))";
 				}
