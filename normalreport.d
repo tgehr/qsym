@@ -1512,7 +1512,7 @@ private string display(Place[] places, Amount[] weights, Amount under, out strin
 }
 
 /// The names of the entries of a row.
-private string[] named(string axis, size_t count) {
+package string[] named(string axis, size_t count) {
     import std.array : split;
     auto names = axis.split(",");
     if (names.length == count) return names;

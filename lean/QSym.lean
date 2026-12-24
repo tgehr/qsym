@@ -374,7 +374,6 @@ import QSym.GuardedPoint
 import QSym.UniformPartition
 import QSym.TransitionTable
 import QSym.RefreshTable
-import QSym.UniformGraph
 import QSym.ImageDensity
 import QSym.MixtureObservation
 import QSym.ErrorFunctionBasis
@@ -400,7 +399,6 @@ import QSym.BinomialLaw
 import QSym.BindingCases
 import QSym.GeometricImage
 import QSym.DistributionGraphTranslation
-import QSym.WeightedGraph
 import QSym.StrideToll
 import QSym.StrideField
 import QSym.RisingMoment
@@ -480,7 +478,6 @@ import QSym.GaussianProjection
 import QSym.Extrema
 import QSym.DistributionGraphQuotient
 import QSym.ScoreException
-import QSym.JointCDF
 import QSym.JointFactors
 import QSym.UniformProductSpline
 import QSym.RealTerm
@@ -512,3 +509,4 @@ import QSym.PolyVariables
 import QSym.NormalData
 import QSym.CylinderData
 import QSym.CylinderLaw
+import QSym.CylinderRow

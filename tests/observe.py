@@ -632,7 +632,7 @@ with tempfile.TemporaryDirectory() as directory:
     for flags, source, law in (
             ((), f"scaleD(1/3,{pair})", "([0≤x∧x<1]·x+[1≤x∧x≤2]·(-x+2))·λ[x]"),
             ((), f"scaleD(1/3,{unit})", "[0≤x∧x≤1]·λ[x]"),
-            ((), f"bindD({pair},λ(x:ℝ).δ(((x,):ℝ^1)))", "max(min(1,x)-max(0,x-1),0)·λ[x]"),
+            ((), f"bindD({pair},λ(x:ℝ).δ(((x,):ℝ^1)))", "([0≤x∧x<1]·x+[1≤x∧x≤2]·(-x+2))·λ[x]"),
             (("--markers", "--nested"), returned, f"δ(Λ(x:ℝ). 1/3·{density}+2/3·δ(7)[x])[x]")):
         assert observe(*flags, "--lean", proof, source) == law
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
@@ -697,6 +697,22 @@ with tempfile.TemporaryDirectory() as directory:
             ((), f"bindD({unit},λ(x:ℝ).bindD({after},λ(y:ℝ).δ((x+y<1,2*x<y,[y<1]:ℕ))))",
              "1/6·δ(true,true,1)[x]+1/12·δ(true,false,1)[x]+1/4·δ(false,true,0)[x]"
              "+1/12·δ(false,true,1)[x]+1/4·δ(false,false,0)[x]+1/6·δ(false,false,1)[x]", "(1/4,1/2,1/2)")):
+        assert observe(*flags, "--lean", proof, source) == law, observe(*flags, source)
+        assert observe(*flags, "--expectation", "--lean", proof, source) == average, observe(*flags, "--expectation", source)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
+    # Rows of numbers from such draws: some entries have a joint density, and
+    # the others are points that depend on them.
+    both = f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).BODY))"
+    for flags, source, law, average in (
+            ((), f"bindD({unit},λ(x:ℝ).δ(((3:ℝ),1-2*x,x)))",
+             "([-1≤x₂∧x₂≤1]·(1/2))·δ(3)[x₁]·λ[x₂]·δ(-x₂·(1/2)+1/2)[x₃]", "(3,0,1/2)"),
+            ((), both.replace("BODY", "if x<y then δ((x,y,x+y)) else δ((y,x,x+y))"),
+             "([0≤x₁∧x₁≤x₂∧x₂≤1]·2)·λ[x₁]·λ[x₂]·δ(x₁+x₂)[x₃]", "(1/3,2/3,1)"),
+            (("--nonormalize",), both.replace("BODY", "scaleD([x+y≤1]*x,δ((x+y,x-y)))"),
+             "([x₁≤1∧-x₁≤x₂∧x₂≤x₁]·(x₁·(1/4)+x₂·(1/4)))·λ[x₁]·λ[x₂]", "(1/8,1/24)"),
+            (("--markers",), both.replace("BODY", "if x+y<1/2 then δ(zeroD(ℝ^2)) else if x<1/2 then δ(δ((x,y))) else δ(δ(((1:ℝ),(2:ℝ))))"),
+             "[0≤x₁∧x₁≤1/2∧-x₁+1/2≤x₂∧x₂≤1]·λ[x₁]·λ[x₂]+1/2·δ(1)[x₁]·δ(2)[x₂]", "(29/42,59/42)")):
         assert observe(*flags, "--lean", proof, source) == law, observe(*flags, source)
         assert observe(*flags, "--expectation", "--lean", proof, source) == average, observe(*flags, "--expectation", source)
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))

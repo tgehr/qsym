@@ -191,6 +191,19 @@ is shown, which is such a program, too.
 Truth values and numbers of exact sorts make a finite law. The observation
 `δ((x<y,x+y<1))` of the same draws gives 1/4 for each of its four values.
 
+A row of such numbers has a joint density. The first entries that move
+independently of each other are its coordinates. The others are points that
+depend on them:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(y:ℝ).if x<y then δ((x,y,x+y)) else δ((y,x,x+y))))'
+# ([0≤x₁∧x₁≤x₂∧x₂≤1]·2)·λ[x₁]·λ[x₂]·δ(x₁+x₂)[x₃]
+```
+
+The density is one polynomial on each of the regions that are shown. Branches
+that return the same expressions have common cells. If there are too many of
+these, their densities are added up as they are.
+
 ## Normal draws
 
 A program can draw real numbers with exponentials of quadratic expressions
