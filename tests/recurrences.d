@@ -423,6 +423,9 @@ private Case[] cases(){
 		Case("SteppedDownSum","λ(m:ℕ).λ(x:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n≤m then x(n) else f(n sub 1)+x(n)","λ(m:ℕ). λ(x:ℕ→ℝ). λ(n:ℕ). [m<n]·(x(m)+(∑(x1:ℕ). [x1<n sub m]·(x(m+x1+1))))+[n≤m]·x(n)"),
 		Case("SteppedStride","λ(d:ℕ→ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then d(n) else f(n sub 3)+1","λ(d:ℕ→ℕ). λ(n:ℕ). d(n sub 3·divN(n,3))+divN(n,3)"),
 		Case("SteppedKept","μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else f(x-1)+f(x-2)","μ(f:ℝ→ℝ). λ(x:ℝ). [1<x]·(f(x-1)+f(x-2))+[x≤1]·x"),
+		// Recursions with an affine step and a parameter beside the call.
+		Case("ParameterBeside","λ(y:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(y+n)","λ(y:ℝ). λ(n:ℕ). (y+2)·2^n-y-2-n"),
+		Case("ParameterBesideSquare","λ(y:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then y else 3*f(n sub 1)+(y+n)^2","λ(y:ℝ). λ(n:ℕ). (1/2·y^2+y·(5/2)+3/2)·3^n-1/2·y^2-y·(3/2)-y·n-1/2·n^2-3/2-3/2·n"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -756,7 +759,7 @@ private Case[] cases(){
 		Case("BoundForcingSplit","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (1/3)*f(n sub 1)+(2/3)*f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). p·n"),
 		Case("BoundForcingDoubling","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). p·2^n-p"),
 		Case("BoundForcingHalving","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1/2)*f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). (-2·p+1)·(1/2)^n+2·p"),
-		Case("BoundForcingStart","λ(p:ℝ).λ(q:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then q else 3*f(n sub 1)+p","λ(p:ℝ). λ(q:ℝ). λ(n:ℕ). (p·(1/2)+q)·3^n-p·(1/2)"),
+		Case("BoundForcingStart","λ(p:ℝ).λ(q:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then q else 3*f(n sub 1)+p","λ(p:ℝ). λ(q:ℝ). λ(n:ℕ). p·(1/2·3^n)+q·3^n-p·(1/2)"),
 		Case("BoundForcingRational","λ(p:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+p","λ(p:ℚ). λ(n:ℕ). p·(2^n-1)"),
 		Case("ForcingParameterAtFive","λ(p:ℝ).(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+p)(5)","λ(p:ℝ). 31·p"),
 		// Seeds that read parameters: the seed splits as the sum of its
@@ -884,7 +887,8 @@ private void run(string directory=""){
 		if(c.name.indexOf("PhaseOrderTwo")==0||c.name.indexOf("LaggedPhase")==0) enforce(proof.indexOf("Phase.lt_off")>=0||proof.indexOf("Phase.le_off")>=0,c.name~" missing base test of order two");
 		if(c.name.indexOf("TupleChoice")==0) enforce(proof.indexOf("Recursion.choice_conditional ")>=0,c.name~" missing choice of tuples");
 		if(c.name.indexOf("TupleTotal")==0) enforce(proof.indexOf("SetFixed.defined_choice ")>=0,c.name~" missing domain of a choice of tuples");
-		if(c.name.indexOf("Given")==0) enforce(proof.indexOf("Recursion.given ")>=0,c.name~" missing solution for a given value");
+		// A parameter beside the call alone needs none.
+		if(c.name.indexOf("Given")==0) enforce((proof.indexOf("Recursion.given ")>=0)==(c.name!="GivenStep"),c.name~" missing solution for a given value");
 		if(c.name.indexOf("Diagonal")==0) enforce(proof.indexOf("Recursion.fixed_diagonal ")>=0,c.name~" missing recursions along the differences");
 		if(c.name.indexOf("Affine")==0) enforce(proof.indexOf("Recursion.affine_value ")>=0,c.name~" missing power of the factor");
 		if(c.name.indexOf("Verified")==0) enforce(proof.indexOf("Recursion.verified_value ")>=0,c.name~" missing induction on a measure");

@@ -21923,11 +21923,24 @@ final class Bindings{
 		Table!(uint,uint) affineReadings;
 		// Whether a recursion on the naturals calls itself only at n-1, in sums
 		// and products and under tests, somewhere times a parameter, whose binder
-		// is opened.
+		// is opened, or beside a term that reads one.
 		bool parameterStep(uint fn){
 			auto lam=nodes[nodes[fn].a],field=pool.view(types[nodes[fn].type]).fields[1]; Sort sort;
 			if(lam.op!=BoundOp.lambda||!pool.scalarSort(field,sort)||!numeric(sort)) return false;
-			auto product=arena.view(scalarOperator(field,TensorOp.mul)),plus=arena.view(scalarOperator(field,TensorOp.add)); bool plain=true,scaled;
+			auto product=arena.view(scalarOperator(field,TensorOp.mul)),plus=arena.view(scalarOperator(field,TensorOp.add)); bool plain=true,scaled,beside,raised_;
+			bool readsParameter(uint x){
+				if(bindsVariable(nodes[x].op)) return false;
+				if(nodes[x].op==BoundOp.scalar){ foreach(k;arena.viewPostorder(arena.at(nodes[x].data))) if(arena.view(arena.at(k)).op==Op.variable) return true; return false; }
+				foreach(c;[nodes[x].a,nodes[x].b,nodes[x].c]) if(c!=uint.max&&nodes[x].op!=BoundOp.variable&&readsParameter(c)) return true;
+				return false;
+			}
+			// Powers with parameters in the exponent stay with the matrices.
+			bool parameterExponent(uint x){
+				auto q=nodes[x]; if(q.op==BoundOp.scalar||q.op==BoundOp.variable||bindsVariable(q.op)) return false;
+				if(q.op==BoundOp.primitive&&q.b!=uint.max){ auto f=arena.view(arena.at(q.data)); if(f.op==Op.builtin&&f.value>=Builtin.powNN&&f.value<=Builtin.powCN&&readsParameter(q.b)) return true; }
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&parameterExponent(c)) return true;
+				return false;
+			}
 			void parameter(uint x,ref bool found){
 				if(nodes[x].op==BoundOp.scalar&&arena.isNumber(arena.at(nodes[x].data))) return;
 				auto ctx=context(at(x)); Sort s;
@@ -21935,6 +21948,7 @@ final class Bindings{
 				found=true;
 			}
 			void walk(uint x,bool found){
+				if(plain&&!depends(at(x),1)){ beside|=readsParameter(x); raised_|=parameterExponent(x); }
 				if(!plain||!depends(at(x),1)) return;
 				auto q=nodes[x]; ulong k;
 				if(q.op==BoundOp.apply){
@@ -21951,7 +21965,7 @@ final class Bindings{
 				bool left=depends(at(q.a),1); if(v.op!=product.op||v.value!=product.value||left&&depends(at(q.b),1)){ plain=false; return; }
 				parameter(left?q.b:q.a,found); walk(left?q.a:q.b,found);
 			}
-			walk(lam.a,false); return plain&&scaled;
+			walk(lam.a,false); return plain&&(scaled||beside&&!raised_);
 		}
 		// For the rows `fn` of a recursion on the naturals that has at n+1 the value
 		// a·f(n)+h(n+1), and c at 0: the value c·a^n+∑ k<n, a^k·h(n-k), closed
