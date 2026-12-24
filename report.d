@@ -82,9 +82,9 @@ struct ObservedTerms {
         import std.algorithm.searching : startsWith;
         import std.string : splitLines;
         ObservedTerms x = this;
-        foreach (line; definitions.splitLines) if (line.startsWith("def ","noncomputable def ")) {
+        foreach (line; definitions.splitLines) foreach (head; ["def ","noncomputable def ","theorem "]) if (line.startsWith(head)) {
             import std.string : indexOf;
-            auto name = line[line.indexOf("def ")+"def ".length .. line.indexOf(" :")];
+            auto name = line[head.length .. line.indexOf(" :")];
             foreach (field; [&x.law,&x.mean,&x.failure,&x.unit,&x.value,&x.claim,&x.evaluation,&x.definitions])
                 *field = renameWord(*field,name,name ~ suffix);
         }
@@ -487,9 +487,6 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         }
     }
     if (!mean && !errorOnly && !markers && !report.available) {
-        import qsym.branchspline : branchSpline;
-        auto branches = branchSpline(a,result,normalize);
-        if (branches.available) return branches;
         import qsym.mixedsection : mixedSection;
         auto sections = mixedSection(a,result,normalize);
         if (sections.available) return sections;
@@ -1751,7 +1748,10 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
         if (!normalize) report.terms.mean = null; // the moments give the raw integral
         return report;
     }
-    return sweepReport(a,result,true,normalize,true);
+    auto beside = sweepReport(a,result,true,normalize,true);
+    if (beside.available) return beside;
+    import qsym.cylinder : cylinderReport;
+    return cylinderReport(a,result,true,normalize);
 }
 
 /// Return a law as one point, observing its contents on bounded measurable
@@ -2018,9 +2018,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     }
     auto beside = sweepReport(a,result,false,true,true);
     if (beside.available) return beside;
-    import qsym.polyspline : polynomialImage;
-    auto polynomial = polynomialImage(a,result,true);
-    if (polynomial.available) return polynomial;
+    import qsym.cylinder : cylinderReport;
+    auto cells = cylinderReport(a,result,false,true);
+    if (cells.available) return cells;
     import qsym.mixedreport : mixedReport;
     auto mixed = mixedReport(a,result);
     if (mixed.tactic.length)
@@ -2362,9 +2362,6 @@ private Report zeroDensityReport(Arena a, FunctionResult result, bool markers, b
 Report successReport(Arena a, FunctionResult result) {
     auto report = unnormalizedReport(a,result);
     if (report.available) return report;
-    import qsym.branchspline : branchSpline;
-    report = branchSpline(a,result,false);
-    if (report.available) return report;
     import qsym.powerweight : powerWeight;
     report = powerWeight(a,result,false,false);
     if (report.available) return report;
@@ -2458,9 +2455,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             }
             auto beside = sweepReport(a,result,false,false,true);
             if (beside.available) return beside;
-            import qsym.polyspline : polynomialImage;
-            auto polynomial = polynomialImage(a,result,false);
-            if (polynomial.available) return polynomial;
+            import qsym.cylinder : cylinderReport;
+            auto cells = cylinderReport(a,result,false,false);
+            if (cells.available) return cells;
             auto smooth = smoothLaw(a,result,axis);
             if (smooth.available) return smooth;
             auto rows = supportedRows(a,result,false);
@@ -2660,7 +2657,7 @@ unittest {
     auto session = Session.open(), a = session.arena;
     FunctionSyntax syntax;
     Report filter(string body) {
-        auto result = syntax.run(a,"bindD(weightD(λ(x:ℝ).[0≤x∧x≤2],lebesgueD()),λ(t:ℝ)." ~ body ~ ")");
+        auto result = syntax.run(a,"bindD(weightD(λ(x:ℝ).[0≤x]*exp(-x),lebesgueD()),λ(t:ℝ)." ~ body ~ ")");
         return queryReport(a,result,false,"x",false,false,false,&syntax);
     }
     assert(filter("if t<1 then δ(t) else zeroD(ℝ)").restriction !is null);
@@ -2678,7 +2675,7 @@ unittest {
 unittest {
     import qsym.ir : Session;
     auto session = Session.open(), a = session.arena;
-    auto prior = "weightD(λ(x:ℝ).[0≤x∧x≤1],lebesgueD())";
+    auto prior = "weightD(λ(x:ℝ).[0≤x]*exp(-2*x),lebesgueD())";
     Report law(string step, bool normalize = true) {
         FunctionSyntax syntax;
         auto term = "bindD(" ~ prior ~ ",λ(x:ℝ)." ~ step ~ ")";
@@ -2687,9 +2684,9 @@ unittest {
     }
     auto keep = "scaleD(x,δ(δ(x)))";
     auto raw = law(keep,false);
-    assert(raw.measure("p") == "([0≤p∧p≤1]·p)·λ[p]",raw.measure("p"));
+    assert(raw.measure("p") == "([0≤p]·(p·exp(-2·p)))·λ[p]",raw.measure("p"));
     auto conditioned = law(keep);
-    assert(conditioned.measure("p") == "2·" ~ raw.measure("p"),conditioned.measure("p"));
+    assert(conditioned.measure("p") == "4·" ~ raw.measure("p"),conditioned.measure("p"));
     // The second score cannot be dropped when there is a positive failure
     // component. Nor may a non-identity response be read as the input.
     assert(law("addD(" ~ keep ~ ",scaleD(1-x,δ(zeroD(ℝ))))").relation != "ScoreDensity");

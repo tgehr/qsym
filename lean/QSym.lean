@@ -415,7 +415,6 @@ import QSym.MixtureSpline
 import QSym.OrderedPath
 import QSym.ThresholdBind
 import QSym.PrefixSpline
-import QSym.BranchSpline
 import QSym.MixtureBind
 import QSym.AffinePrefix
 import QSym.CountdownWalk
@@ -455,7 +454,6 @@ import QSym.SummationExtend
 import QSym.SummationOffset
 import QSym.StateProjection
 import QSym.PathSummary
-import QSym.PolySpline
 import QSym.Projected
 import QSym.AffineRatio
 import QSym.ContinuousOrder
@@ -510,4 +508,7 @@ import QSym.SeriesData
 import QSym.IndexData
 import QSym.CountData
 import QSym.NormalRow
+import QSym.PolyVariables
 import QSym.NormalData
+import QSym.CylinderData
+import QSym.CylinderLaw

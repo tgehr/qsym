@@ -18,7 +18,7 @@ import std.conv : text;
 /// where conditions select its parts. A number of an exact sort is read as the
 /// real number that it embeds into (`Known.Reads`).
 struct OpenValue {
-    enum Kind { none, real_, exact, truth, pair, row, function_ }
+    enum Kind { none, real_, exact, truth, pair, row, function_, law }
     Kind kind;
     bool plain;    // a number without conditions
     RealForm form; // of such a number
@@ -86,6 +86,12 @@ struct OpenEvaluation {
     OpenValue[] variables; // the innermost last
     /// The program that a call of a bound function stands for.
     Program delegate(uint) @safe call;
+    /// What a comparison is in the case at hand, with the proof.
+    bool delegate(string, out bool, out string) @safe assumed;
+    /// A value with conditions that an operation needs without them.
+    string blocked;
+    /// Read absolute values by the signs of the numbers, not as atoms.
+    bool signs;
     /// The place of a point that has a certificate of its own.
     OpenValue delegate(uint) @safe place;
     /// The real variables of a program that is data, the outermost first, and
@@ -132,7 +138,7 @@ struct OpenEvaluation {
     private static string typeOf(Sort s) {
         return s == Sort.natural ? "ℕ" : s == Sort.integer ? "ℤ" : "ℚ";
     }
-    private static string castOf(Sort s) {
+    static string castOf(Sort s) {
         return s == Sort.natural ? "Nat.cast" : s == Sort.integer ? "Int.cast" : "Rat.cast";
     }
     private static bool exact(Sort s) { return s == Sort.natural || s == Sort.integer || s == Sort.rational; }
@@ -287,20 +293,32 @@ struct OpenEvaluation {
             foreach (ref y; x) s ~= " " ~ y.proof;
             return s ~ ")";
         }
+        bool plain() {
+            foreach (ref y; x) if (!y.plain) {
+                if (y.numeric && !blocked.length) blocked = y.data;
+                return false;
+            }
+            return true;
+        }
         OpenValue compared(bool strict, string lemma) {
-            if (!x[0].plain || !x[1].plain) return OpenValue.init;
+            if (!plain) return OpenValue.init;
             auto s = x[0].form, t = x[1].form;
             // A comparison that the signs of the atoms decide.
             auto yes = r.ordered(s,t,strict);
             if (yes.length) return OpenValue.decided(true,"(Known.holds " ~ call(lemma) ~ " " ~ yes ~ ")");
             auto no = r.ordered(t,s,!strict);
             if (no.length) return OpenValue.decided(false,"(Known.refuted " ~ call(lemma) ~ " (" ~ (strict ? "not_lt" : "not_le") ~ ".2 " ~ no ~ "))");
+            auto data = (strict ? "(.lt " : "(.le ") ~ s.term ~ " " ~ t.term ~ ")";
+            bool holds;
+            string known;
+            if (assumed !is null && assumed(data,holds,known))
+                return OpenValue.decided(holds,"(" ~ call(lemma) ~ ".trans (congrArg some " ~ known ~ "))");
             cut(s,t);
-            return OpenValue.condition((strict ? "(.lt " : "(.le ") ~ s.term ~ " " ~ t.term ~ ")",call(lemma));
+            return OpenValue.condition(data,call(lemma));
         }
         // Whether a number is not zero, by its sign or by its form, or as a condition.
         OpenValue vanishes(string yes, string no, string open) {
-            if (!x[0].plain) return OpenValue.init;
+            if (!plain) return OpenValue.init;
             auto s = x[0].form, zero = RealForm.numeral("0",".zero",Rational(0));
             if (s.poly.zero) return OpenValue.decided(false,"(Known." ~ no ~ " " ~ x[0].proof ~ " " ~ r.equal(s,zero) ~ ")");
             auto above = r.ordered(zero,s,true), below = above.length ? null : r.ordered(s,zero,true);
@@ -341,7 +359,18 @@ struct OpenEvaluation {
                 if (x[0].plain) return OpenValue.number(Kind.real_,r.raised(x[0].form,value),proof);
                 return OpenValue.pieces(Kind.real_,text("(.pow ",x[0].data," ",value,")"),proof);
             case Op.inv, Op.abs:
-                if (sort != Sort.real_ || !x[0].plain) return OpenValue.init;
+                if (sort != Sort.real_ || !plain) return OpenValue.init;
+                if (op == Op.abs && signs && !x[0].form.number) {
+                    auto t = x[0].form.term;
+                    bool holds;
+                    string known;
+                    if (assumed !is null && assumed("(.le .zero " ~ t ~ ")",holds,known)) {
+                        auto y = holds ? x[0].form : r.negated(x[0].form);
+                        return OpenValue.number(Kind.real_,y,"(Known.abs_" ~ (holds ? "above " : "below ") ~ x[0].proof ~ " " ~ known ~ ")");
+                    }
+                    return OpenValue.pieces(Kind.real_,"(.add (.mask (.le .zero " ~ t ~ ") (.term " ~ t ~ ")) (.mask (.not (.le .zero " ~ t ~ ")) (.term (.neg " ~ t ~ "))))",
+                        "(Known.abs_pieces " ~ x[0].proof ~ ")");
+                }
                 return closed(op,value,sort,x);
             case Op.builtin: break;
             default: return OpenValue.init;
@@ -371,8 +400,7 @@ struct OpenEvaluation {
             case Builtin.nonzeroZ: return vanishes("nonzeroZ","zeroZ","apartZ");
             case Builtin.nonzeroQ: return vanishes("nonzeroQ","zeroQ","apartQ");
             case Builtin.expR, Builtin.sqrtR, Builtin.logR, Builtin.powerR:
-                foreach (ref y; x) if (!y.plain) return OpenValue.init;
-                return closed(op,value,sort,x);
+                return plain ? closed(op,value,sort,x) : OpenValue.init;
             case Builtin.powRN: return raised(x[0],x[1]);
             case Builtin.powNN, Builtin.powZN, Builtin.powQN:
                 auto y = raised(x[0],x[1],"reads_" ~ builtinInfo(f).code);
@@ -591,8 +619,28 @@ struct OpenEvaluation {
                     return OpenValue.init;
                 auto i = Evaluation(a,b,reals).scalar(a.at(at.data));
                 return x.parts[cast(size_t)q.re.integer].at("(Known.entry " ~ x.proof ~ " " ~ i.proof ~ " (of_decide_eq_true rfl) rfl)");
+            case BoundOp.defined:
+                auto x = term(n.a);
+                return x.known ? OpenValue.decided(true,"(Known." ~ (x.kind == Kind.exact ? "present_number " : "present ") ~ x.proof ~ ")") : x;
+            case BoundOp.guard:
+                auto p = term(n.a), x = p.holds ? term(n.b) : OpenValue.init;
+                if (x.known) x.proof = "(Known." ~ (x.kind == Kind.exact ? "guard_number " : "guard ") ~ p.proof ~ " " ~ x.proof ~ ")";
+                return x;
+            case BoundOp.distributionMass:
+                auto x = term(n.a);
+                if (x.kind != Kind.law) return OpenValue.init;
+                return OpenValue.number(Kind.real_,rationalForm(Rational(x.parts.length != 0)),"(Known." ~ (x.parts.length ? "mass_point " : "mass_empty ") ~ x.proof ~ ")");
             default: return OpenValue.init;
         }
+    }
+
+    /// A numeral of an exact sort, as a value.
+    static OpenValue literal(Rational q, Sort s) {
+        auto x = OpenValue.number(Kind.exact,RealForm.numeral("((" ~ q.toString ~ " : " ~ typeOf(s) ~ ") : ℝ)",
+            (s == Sort.natural ? "(.nat " ~ q.toString : (s == Sort.integer ? "(.int (" : "(.rat (") ~ q.toString ~ ")") ~ ")",q),"-");
+        x.value = "(" ~ q.toString ~ " : " ~ typeOf(s) ~ ")";
+        x.reading = "rfl";
+        return x;
     }
 
     /// The number `origin + stride·i` as it is shown, for a natural variable.
@@ -609,10 +657,8 @@ struct OpenEvaluation {
         if (!exact(s) || s != Sort.rational && !(origin.integral && stride.integral)) return x;
         if (s == Sort.natural && (origin < Rational(0) || stride < Rational(0))) return x;
         OpenValue whole(Rational q) {
-            auto y = OpenValue.number(Kind.exact,RealForm.numeral("((" ~ q.toString ~ " : " ~ typeOf(s) ~ ") : ℝ)",
-                (s == Sort.natural ? "(.nat " ~ q.toString : (s == Sort.integer ? "(.int (" : "(.rat (") ~ q.toString ~ ")") ~ ")",q),"-");
+            auto y = literal(q,s);
             y.value = q < Rational(0) || !q.integral ? "(" ~ q.toString ~ ")" : q.toString;
-            y.reading = "rfl";
             return y;
         }
         OpenValue combined(bool sum, OpenValue y, OpenValue z) {

@@ -169,6 +169,28 @@ The argument uses partial scores on the outer carrier. Only total final
 scores pass through the change of real coordinates. See
 [the Lean proof](lean/QSym/FlatObservation.lean).
 
+## Bounded draws
+
+A program can draw real numbers with piecewise polynomial weights that bound
+every draw, test them with affine conditions, choose between branches, fail,
+and return expressions that are affine in the draws on every branch. This
+includes absolute values, minima and maxima. For example,
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(y:ℝ).if y<1/2 then δ(abs(x-y)) else δ(1+x)))'
+# ([0≤x∧x<1]·(-x+1)+[1≤x∧x≤2]·(1/2))·λ[x]
+```
+
+The certificate has the program as data. One coordinate of every result is
+the number that is returned. The space of the others is cut into cells on
+which all conditions are decided and every draw is between two affine
+expressions in the draws outside of it. The certificate names the cells. Lean
+integrates the polynomials on them and compares the sum with the density that
+is shown, which is such a program, too.
+
+Truth values and numbers of exact sorts make a finite law. The observation
+`δ((x<y,x+y<1))` of the same draws gives 1/4 for each of its four values.
+
 ## Normal draws
 
 A program can draw real numbers with exponentials of quadratic expressions
