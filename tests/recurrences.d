@@ -501,6 +501,29 @@ private Case[] cases(){
 		Case("EmbeddedSumBases","μ(f:ℕ→ℤ).λ(n:ℕ).if n<3 then n+1 else ∑(k:ℕ).[k<n]*(f(k)+k)","λ(n:ℕ). [n≤2]·(n+1)+[3≤n]·(13·2^(n sub 3)-n-1)"),
 		Case("EmbeddedSumParameter","λ(y:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then y else ∑(k:ℕ).[k<n]*(f(k)+k)","λ(y:ℕ). λ(n:ℕ). floorN([n≤1]·y+[2≤n]·((2·y+4)·2^(n sub 2)-n-1))"),
 		Case("EmbeddedSumUpTo","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k≤n sub 1]*(3*f(k))","μ(f:ℕ→ℕ). λ(n:ℕ). [n=0]+[n≠0]·(∑(k:ℕ). [k≤n sub 1]·(3·f(k)))"),
+		// Calls below the argument by the ranges and tests around them, beside weights
+		// whose normal form depends on what is known there.
+		Case("CallsBelowGeometricWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*(1/2)^(n sub k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(f(k)·(1/2:ℝ)^(n sub k)))+[n=0]"),
+		Case("CallsBelowPowerWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*2^(n sub 1 sub k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(f(k)·(2:ℝ)^((n sub 1) sub k)))+[n=0]"),
+		Case("CallsBelowExponentialWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*exp(-k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(f(k)·exp(-k)))+[n=0]"),
+		Case("CallsBelowBinomialConvolution","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(choose(n sub 1,k)*f(k)*f(n sub 1 sub k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(f((n sub 1) sub k)·f(k)·choose(n sub 1,k)))+[n=0]"),
+		Case("CallsBelowNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(∑(j:ℕ).[j≤k]*(f(j)*f(k sub j)))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(∑(j:ℕ). [j≤k]·(f(j)·f(k sub j))))+[n=0]"),
+		Case("CallsBelowTestedCall","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(if k=0 then 1 else f(k)/k)","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·([k≠0]·(f(k)·k⁻¹)+[k=0]))+[n=0]"),
+		Case("CallsBelowNaturalConvolution","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*f(n sub 1 sub k))","μ(f:ℕ→ℕ). λ(n:ℕ). [n=0]+[n≠0]·(∑(k:ℕ). [k<n]·(f(k)·f((n sub 1) sub k)))"),
+		Case("CallsBelowRenewal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+(∑(j:ℕ).[1≤j∧j≤n]*(f(n sub j)*(1/2)^j))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·((∑(j:ℕ). [j≠0∧j≤n]·(f(n sub j)·(1/2:ℝ)^j))+1)"),
+		Case("CallsBelowInnerWeight","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 0 else ∑(k:ℕ).[k<n sub 1]*((f(k)+1)/((n sub 1:ℕ):ℝ))","μ(f:ℕ→ℝ). λ(n:ℕ). [1<n]·(∑(k:ℕ). [k<n sub 1]·((f(k)+1)·(n sub 1)⁻¹))"),
+		Case("CallsBelowUnknownWeights","λ(a:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*a(n sub k))","λ(a:ℕ→ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(a(n sub k)·f(k)))+[n=0]"),
+		// At literals, by these proofs.
+		Case("CallsBelowNestedAt","(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(∑(j:ℕ).[j≤k]*(f(j)*f(k sub j))))(2)","3"),
+		Case("CallsBelowRenewalAt","(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+(∑(j:ℕ).[1≤j∧j≤n]*(f(n sub j)*(1/2)^j)))(3)","2"),
+		Case("CallsBelowPairsAt","(μ(f:ℕ×ℕ→ℝ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else ∑(k:ℕ).[k<get(p,0)]*(f((k,get(p,1)+1))*exp(k)))((2,5))","7·e+6"),
+		Case("CallsBelowTestedAt","(μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(if k=0 then 1 else f(k)/k))(3)","3"),
+		Case("CallsBelowComponentsAt","(μ(f:ℕ→ℝ×ℝ).λ(n:ℕ).if n=0 then (1,2) else ((∑(k:ℕ).[k<n]*get(f(k),0)),(∑(k:ℕ).[k<n]*(get(f(k),1)*k))))(2)","((2:ℝ),(0:ℝ))"),
+		// At pairs and functions.
+		Case("CallsBelowPairs","μ(f:ℕ×ℕ→ℝ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else ∑(k:ℕ).[k<get(p,0)]*f((k,get(p,1)))","λ(p:ℕ^2). ([(get(p,0))=0]·(get(p,1))+[(get(p,0))≠0]·((get(p,1))·2^((get(p,0)) sub 1)):ℝ)"),
+		Case("CallsBelowPairsWeighted","μ(f:ℕ×ℕ→ℝ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else ∑(k:ℕ).[k<get(p,0)]*(f((k,get(p,1)+1))*exp(k))","μ(f:ℕ^2→ℝ). λ(p:ℕ^2). [(get(p,0))=0]·(get(p,1))+[(get(p,0))≠0]·(∑(k:ℕ). [k<(get(p,0))]·(f(k,(get(p,1))+1)·exp(k)))",false),
+		Case("CallsBelowFunctions","μ(f:ℕ→ℕ→ℝ).λ(n:ℕ).λ(x:ℕ).if n=0 then x else ∑(k:ℕ).[k<n]*f(k)(x)","λ(n:ℕ). λ(x:ℕ). ([n=0]·x+[n≠0]·(x·2^(n sub 1)):ℝ)"),
+		Case("CallsBelowTestedValue","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n∧f(k)<3]*(k+1)","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). ([k<n∧f(k)<3]·(k+1):ℝ))+[n=0]"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -975,6 +998,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Stepped")==0&&c.name!="SteppedKept") enforce(proof.indexOf(c.name.indexOf("SteppedDown")==0?"Recursion.fixed_orbit_down ":"Recursion.fixed_orbit ")>=0,c.name~" missing number of the calls");
 		if(c.name.indexOf("ProductOf")==0&&c.name.indexOf("Sums")>0) enforce(proof.indexOf("Recursion.join_same (")>=0&&proof.indexOf(" = Value.add)")>=0,c.name~" missing sum of two multiples");
 		if(c.name.indexOf("RangeChoice")==0) enforce(proof.indexOf(".range ")>=0&&proof.indexOf(".eval_range")>=0,c.name~" missing program of a bounded choice");
+		if(c.name.indexOf("CallsBelow")==0&&c.name.indexOf("At")==c.name.length-2) enforce(proof.indexOf("Recursion.history_unfold ")>=0&&proof.indexOf("Recursion.Below.")>=0,c.name~" missing calls below");
 		if(c.name.indexOf("Pascal")==0) enforce(proof.indexOf("Recursion.PascalRows ")>=0,c.name~" missing rows of the triangle");
 		if(c.name.indexOf("Component")==0) enforce(proof.indexOf("Recursion.value_known ")>=0,c.name~" missing recursions on the components");
 		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");

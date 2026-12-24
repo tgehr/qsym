@@ -7476,6 +7476,58 @@ final class Bindings{
 	// Whether the mass or a moment of a random recursion is under way, which
 	// reads those of the other shapes only.
 	private uint observing;
+	// The statements that prove it part by part, for the rows where that is so.
+	private uint[][uint] callsBelow;
+	// For each call in the rows, in their order, that it is at a state of a lesser
+	// measure where it is there and the tests around it hold and the indices of the
+	// sums around it are in their ranges, for all states and values of what is
+	// bound around it: λ s. λ k. ¬(k<s)∨(¬defined(k)∨k<s) for f(k) in ∑_{k<s} f(k).
+	// None where a call is read in another way.
+	private bool callStatements(BoundTerm body,uint measure,out uint[] statements){
+		auto n=node(body),outer=Scope(this,contexts[n.context].parent); auto own=contexts[outer.index].length; auto natural=scalarType(Sort.natural);
+		static struct Fact{ BoundTerm test; bool holds; } Fact[] facts; uint count;
+		BoundTerm raised(BoundTerm x,Scope to){ uint[] up; auto length=contexts[context(x).index].length,by=contexts[to.index].length-length; foreach(i;0..length) up~=cast(uint)(i+by); return rename(x,to,up); }
+		// A part that does not read the recursion, in the scope without it.
+		BoundTerm free(uint x,Scope home){
+			auto length=contexts[nodes[x].context].length,at_=length-own-1; BoundTerm[] values;
+			foreach(i;0..length) values~=i==at_?bottom(home,type(body)):variable(home,cast(uint)(i<at_?i:i-1)); return substitute(at(x),home,values);
+		}
+		BoundTerm not_(BoundTerm p){ return primitive(arena.not_(arena.boolean(true)),[p]); }
+		BoundTerm joined(BoundTerm p,BoundTerm q,bool all){ auto yes=arena.boolean(true); return primitive(all?arena.and_(yes,yes):arena.or_(yes,yes),[p,q]); }
+		BoundTerm below(BoundTerm x,BoundTerm y){ return primitive(arena.call(Builtin.ltN,[arena.natural_(0),arena.natural_(0)]),[x,y]); }
+		bool walk(uint x,Scope home) @safe {
+			auto g=cast(uint)(contexts[nodes[x].context].length-own-1); if(!depends(at(x),g)) return true;
+			if(++count>400) return false;
+			auto q=nodes[x]; bool apart(uint c){ return !depends(at(c),g); }
+			bool under(BoundTerm test,bool holds,uint child,Scope inside) @safe { facts~=Fact(test,holds); scope(exit) --facts.length; return walk(child,inside); }
+			with(BoundOp){
+				if(q.op==apply){
+					if(nodes[q.a].op!=variable||nodes[q.a].data!=g||!apart(q.b)||statements.length>=8) return false;
+					auto state=free(q.b,home); auto length=contexts[home.index].length;
+					BoundTerm measured(BoundTerm s){ BoundTerm[] values=[s]; foreach(i;0..own) values~=this.variable(home,cast(uint)(length-own+i)); return substitute(at(measure),home,values); }
+					auto claim=joined(not_(this.defined(state)),below(measured(state),measured(this.variable(home,cast(uint)(length-own-1)))),false);
+					foreach_reverse(f;facts){ auto p=raised(f.test,home); claim=joined(not_(joined(this.defined(p),f.holds?p:not_(p),true)),claim,false); }
+					foreach(_;own..length) claim=this.lambda(claim);
+					statements~=claim.id; return true;
+				}
+				if(q.op==primitive&&q.b!=uint.max&&apart(q.a)){
+					auto op=arena.view(arena.at(q.data)).op;
+					if(op==Op.mask||op==Op.and_) return under(free(q.a,home),true,q.b,home); if(op==Op.or_) return under(free(q.a,home),false,q.b,home);
+				}
+				if(q.op==BoundOp.guard&&apart(q.a)) return under(free(q.a,home),true,q.b,home);
+				if(q.op==BoundOp.conditional&&apart(q.a)){ auto p=free(q.a,home); return under(p,true,q.b,home)&&under(p,false,q.c,home); }
+				if(q.op==BoundOp.finiteSum||q.op==BoundOp.summation){
+					if(nodes[q.a].op!=BoundOp.lambda) return false; auto terms=nodes[q.a].a,inside=push(home,types[contexts[nodes[terms].context].type]);
+					if(q.op==BoundOp.summation) return walk(terms,inside);
+					return apart(q.b)&&under(below(this.variable(inside,0),raised(free(q.b,home),inside)),true,terms,inside);
+				}
+				if(q.op!=primitive&&q.op!=BoundOp.sequence&&q.op!=BoundOp.conditional&&q.op!=BoundOp.guard&&q.op!=vectorCons&&q.op!=BoundOp.pair&&q.op!=BoundOp.get&&q.op!=BoundOp.first&&q.op!=BoundOp.rest) return false;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!walk(c,home)) return false;
+				return true;
+			}
+		}
+		return walk(n.a,push(outer,pool.view(type(body)).fields[0]))&&statements.length;
+	}
 	private uint historyMeasure(BoundTerm body){
 		auto n=node(body),v=pool.view(type(body)); if(n.op!=BoundOp.lambda||v.kind!=TypeKind.function_) return uint.max;
 		auto known=histories.get(body.id,uint.max-1); if(known!=uint.max-1) return known;
@@ -7501,6 +7553,17 @@ final class Bindings{
 			foreach(i,field;fields) if(field==natural&&measures.length<4){ measures~=get(variable(state,0),scalar(state,arena.natural_(i))).id; places~=cast(uint)i; }
 		}
 		enum work=512;
+		foreach(j,m;measures){
+			uint[] statements;
+			if(callStatements(body,m,statements)){
+				bool all=true; foreach(s;statements){
+					auto yes=at(s); size_t under; while(node(yes).op==BoundOp.lambda){ yes=at(node(yes).a); ++under; }
+					auto shown=searchedFully(at(s),work,true); auto x=shown.output; foreach(_;0..under) x=nodes[x].op==BoundOp.lambda?nodes[x].a:x;
+					if(shown.exhausted||!isTrue(x,true)){ all=false; break; }
+				}
+				if(all){ histories.set(body.id,m); callsBelow[body.id]=statements; if(places.length) historyPlaces.set(body.id,places[j]); return m; }
+			}
+		}
 		foreach(j,m;measures){
 			auto whole=searchedFully(historyRows(body,m,false),work,true); if(whole.exhausted) return uint.max;
 			auto cut=searchedFully(historyRows(body,m,true),work,true);
@@ -36336,13 +36399,13 @@ final class Bindings{
 		// A visit that is to end at the normal form that a search found: of a term
 		// that this one has met before in another place, and left there as it is,
 		// apart from it.
-		Result reaching(BoundTerm t,uint form,uint depth){
+		Result reaching(BoundTerm t,uint form,uint depth,bool fully=false){
 			import std.algorithm.mutation:swap;
-			auto r=visit(t,depth); if(r.output==form||steps>=budget) return r;
+			auto r=fully?visitFully(t,depth):visit(t,depth); if(r.output==form||steps>=budget) return r;
 			Table!(uint,Result) apartMemo; Table!(uint,bool) apartActive,apartOpened;
 			swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened);
 			scope(exit){ swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened); }
-			return visit(t,depth);
+			return fully?visitFully(t,depth):visit(t,depth);
 		}
 		// A term with a scalar as it reads where a test above it holds, and the
 		// proofs of the two readings under that test.
@@ -40164,6 +40227,16 @@ final class Bindings{
 						auto measure=histories.get(node(f).a,uint.max);
 						if(measure<uint.max-1){
 							auto known=historyReadings.get(current.a,uint.max);
+							if(known==uint.max) if(auto statements=node(f).a in callsBelow){
+								// By the statements on its calls, with their proofs.
+								uint[] reading=[uint.max,measure,cast(uint)statements.length]; bool all=true;
+								foreach(s;*statements){
+									auto x=at(s); size_t under; while(node(x).op==BoundOp.lambda){ x=at(node(x).a); ++under; }
+									auto yes=scalar(context(x),arena.boolean(true)); foreach(_;0..under) yes=lambda(yes);
+									auto r=reaching(at(s),yes.id,depth+1,true); all&=r.output==yes.id; reading~=r.proof;
+								}
+								if(all){ known=cast(uint)massReadings.length; massReadings~=reading; historyReadings.set(current.a,known); }
+							}
 							if(known==uint.max){
 								auto rows=at(node(f).a),whole=historyRows(rows,measure,false),cut=historyRows(rows,measure,true); auto p=visitFully(cut,depth+1),q=visitFully(whole,depth+1);
 								if(p.output==q.output){ known=cast(uint)massReadings.length; massReadings~=[cut.id,whole.id,p.proof,q.proof,measure]; historyReadings.set(current.a,known); }
@@ -46330,7 +46403,7 @@ final class Bindings{
 			if(p.rule==BindingRule.rangeBinomial||p.rule==BindingRule.binomialSeries) stack~=p.extra;
 			if(p.rule==BindingRule.sumFactorial) stack~=p.extra;
 			if(p.rule==BindingRule.choiceShared) stack~=result.massReadings[p.extra][1..3];
-			if(p.rule==BindingRule.fixedApp&&p.extra!=uint.max) stack~=result.massReadings[p.extra][4];
+			if(p.rule==BindingRule.fixedApp&&p.extra!=uint.max){ auto r=result.massReadings[p.extra]; stack~=r[r[0]==uint.max?1:4]; }
 			// The terms where the test holds, and with a variable for the test.
 			if(p.rule==BindingRule.sumPoint){ auto r=result.massReadings[p.extra]; stack~=r[3]; if(!r[2]) stack~=r[10]; }
 			if(p.rule==BindingRule.distributionSampledClass){
@@ -49919,6 +49992,38 @@ final class Bindings{
 			id=representative[id]; usedSteps[id]=true;
 			return "(p"~to!string(id)~dimArg~" γ)";
 		}
+		// That the rows of a recursion are the same where it is cut off at states of
+		// no lesser measure, part by part, by the proofs of the statements on its
+		// calls in their order.
+		string rowsBelow(uint rows,uint measure,const(uint)[] proofs_,string state){
+			bool[] facts; string[] bound=["s"]; size_t calls; auto own=contexts[nodes[rows].context].length-2; enum ns="(Recursion.Below.";
+			string part(uint x) @safe {
+				auto g=cast(uint)(contexts[nodes[x].context].length-own-1); if(!depends(at(x),g)) return "rfl";
+				auto q=nodes[x]; bool apart(uint c){ return !depends(at(c),g); }
+				string under(bool holds,uint child) @safe { facts~=holds; scope(exit) --facts.length; auto h="h"~to!string(facts.length-1); return "(fun "~h~" => "~part(child)~")"; }
+				if(q.op==BoundOp.apply){
+					string claim="(Binding.Reduction.sound "~proofName(proofs_[calls++])~" ξ ρ)"; foreach(v;bound) claim="(congrFun (Option.some.inj "~claim~") "~v~")";
+					foreach(j,f;facts) claim=ns~(f?"known ":"refuted ")~claim~" h"~to!string(j)~")";
+					return ns~"call g (A := fun o => "~name(measure)~".eval ξ (Binding.Env.cons (a := "~state~") o ρ)) (fun there => "~ns~"there "~claim~" there)))";
+				}
+				if(q.op==BoundOp.primitive&&q.b!=uint.max&&apart(q.a)){
+					auto op=arena.view(arena.at(q.data)).op;
+					if(op==Op.mask) return ns~"mask "~under(true,q.b)~")"; if(op==Op.and_) return ns~"conj "~under(true,q.b)~")"; if(op==Op.or_) return ns~"disj "~under(false,q.b)~")";
+				}
+				if(q.op==BoundOp.guard&&apart(q.a)) return ns~"guard "~under(true,q.b)~")";
+				if(q.op==BoundOp.conditional&&apart(q.a)){ auto yes=under(true,q.b); return ns~"choice "~yes~" "~under(false,q.c)~")"; }
+				if(q.op==BoundOp.finiteSum||q.op==BoundOp.summation){
+					auto terms=nodes[q.a].a,i="i"~to!string(bound.length); bound~=i; scope(exit) --bound.length;
+					if(q.op==BoundOp.finiteSum) return ns~"range (fun "~i~" => "~under(true,terms)~"))";
+					return "(congrArg "~valueOperation(q)~" (congrArg some (funext (fun "~i~" => "~part(terms)~"))))";
+				}
+				auto op=valueOperation(q);
+				if(q.b==uint.max) return "(congrArg ("~op~") "~part(q.a)~")";
+				if(q.c==uint.max){ auto left=part(q.a); return "(congrArg₂ ("~op~") "~left~" "~part(q.b)~")"; }
+				auto test=part(q.a),yes=part(q.b); return "(Binding.conditional_congr "~test~" "~yes~" "~part(q.c)~")";
+			}
+			return part(rows);
+		}
 		// The states of a counter and an accumulator, as `Accumulate` has them.
 		struct CounterState{ string shape,make,counter,accumulator; }
 		CounterState counterState(TypeId state){
@@ -51949,10 +52054,11 @@ final class Bindings{
 					if(p.extra!=uint.max){
 						auto reading=result.massReadings[p.extra],rows=nodes[n.a].a,own=leanType(types[nodes[n.a].type]);
 						auto g="(Binding.Env.cons (a := "~own~") (some g) ρ)",value=name(n.a)~".eval ξ ρ",state=leanType(pool.view(types[nodes[n.a].type]).fields[0]);
-						auto same="(("~proofName(reading[2])~".sound ξ ρ).trans ("~proofName(reading[3])~".sound ξ ρ).symm)";
+						auto below=reading[0]==uint.max; auto measure=reading[below?1:4];
+						auto same=below?null:"(("~proofName(reading[2])~".sound ξ ρ).trans ("~proofName(reading[3])~".sound ξ ρ).symm)";
 						auto fixed_="(Eq.refl _ : "~value~" = some (fun x => Recursion.settle (fun n => Recursion.iterate (fun g => "~name(rows)~".eval ξ "~g~") n x)))";
-						auto unfolds="(Recursion.history_unfold (fun s => "~name(reading[4])~".eval ξ (Binding.Env.cons (a := "~state~") (some s) ρ)) (fun g s => "~name(body)~".eval ξ (Binding.Env.cons (a := "~state~") (some s) "~g~")) (fun g => "~name(rows)~".eval ξ "~g~") (fun _ => rfl) "~
-							"(fun g s => congrFun (Option.some.inj (congrFun (Option.some.inj "~same~") g)) s))";
+						auto unfolds="(Recursion.history_unfold (fun s => "~name(measure)~".eval ξ (Binding.Env.cons (a := "~state~") (some s) ρ)) (fun g s => "~name(body)~".eval ξ (Binding.Env.cons (a := "~state~") (some s) "~g~")) (fun g => "~name(rows)~".eval ξ "~g~") (fun _ => rfl) "~
+							(below?"(fun g s => "~rowsBelow(body,measure,reading[3..$],state)~")":"(fun g s => congrFun (Option.some.inj (congrFun (Option.some.inj "~same~") g)) s)")~")";
 						proof=".ofEq (fun ξ ρ => "~law~" "~name(n.a)~" "~name(body)~" "~name(n.b)~check~" ξ ρ "~fixed_~" "~unfolds~")"; break;
 					}
 					proof=".ofEq (fun ξ ρ => "~law~" "~name(n.a)~" "~name(body)~" "~name(n.b)~check~

@@ -178,6 +178,7 @@ import QSym.RecursionPick
 import QSym.DistributionSumDraw
 import QSym.RecursionLowerBase
 import QSym.RecursionHistory
+import QSym.RecursionBelow
 import QSym.RecursionExtend
 import QSym.RecursionObserve
 import QSym.RecursionDraw
