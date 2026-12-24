@@ -218,6 +218,14 @@ the first index has finitely many rows of its own. Behind them each of its
 remainders modulo a small number is one case, in which lines such as
 j = 3·t+1 divide the second index. A certificate lists these lines.
 
+The point can also depend on the sum of several independent indices. The
+sum of draws with rates 1/2 and 2/3 has the law
+`∑(i:ℕ). ((2/3)^(i+1)-(1/2)^(i+1))·δ(i)[r]`, and the rates of Poisson draws
+add up. Such a report compares the program with one series. The program has
+every integral that this series has, its mass and its mean among them. For a
+test that changes sign the sum over several indices can also have a value
+where the single series does not converge, and the report leaves that open.
+
 ## Searching an independent row
 
 A Boolean append loop or recursive countdown can describe a product

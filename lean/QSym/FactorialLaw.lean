@@ -9,9 +9,6 @@ noncomputable section
 namespace QSym.Distribution
 open Atomic
 
-def factorialSeries (p q : ℝ) (x : ℕ → α) : Option (D α) :=
-  seriesD fun i => (p * q^i / (i.factorial : ℝ)) •ᵐ δᵐ (x i)
-
 private theorem expSeries_sum (q : ℝ) :
     HasSum (fun n : ℕ => q^n / (n.factorial : ℝ)) (Real.exp q) := by
   rw [Real.exp_eq_exp_ℝ]
@@ -146,13 +143,6 @@ theorem factorial_product :
   | zero => simp
   | succ n ih => rw [Finset.prod_range_succ, Nat.factorial_succ, ih, Nat.mul_comm]
 
-theorem naturalProduct_fold (g : ℕ → Option ℕ) :
-    Recursion.fixedValue (some fun (f : ℕ → Option ℕ) => some fun k =>
-      let pred := Functions.subN.apply (some k) (some 1)
-      Binding.conditionalValue (Functions.nonzeroN.apply (some k))
-        (Functions.mulN.apply (pred.bind f) (pred.bind g)) (some 1)) =
-    naturalProduct g := rfl
-
 theorem factorial_product_rev :
     naturalProduct (fun j => Functions.addN.apply (some j) (some 1)) =
       some (fun n => some n.factorial) := by
@@ -166,13 +156,6 @@ theorem factorial_product_rev :
     shapes, including the empty product. -/
 def realProduct := strictProduct (Value.mul (α := ℝ))
 
-theorem realProduct_fold (g : ℕ → Option ℝ) :
-    Recursion.fixedValue (some fun (f : ℕ → Option ℝ) => some fun k =>
-      let pred := Functions.subN.apply (some k) (some 1)
-      Binding.conditionalValue (Functions.nonzeroN.apply (some k))
-        (Value.mul (pred.bind f) (pred.bind g)) (some 1)) =
-    realProduct g := rfl
-
 theorem rising_choose (k n : ℕ) :
     (∏ j ∈ Finset.range n, (((k+1 : ℕ) : ℝ) + j) / (j+1 : ℝ)) =
       ((n+k).choose k : ℝ) := by
@@ -184,38 +167,5 @@ theorem rising_choose (k n : ℕ) :
     rw [show n+k+1-k = n+1 by omega, show n+k+1 = n+1+k by omega] at h
     rw [show ((k+1 : ℕ) : ℝ) + n = ((n+1+k : ℕ) : ℝ) by push_cast; ring]
     exact_mod_cast h
-
-macro "qsym_eval_products" : tactic => `(tactic| (
-  try simp only [Option.some_bind, Rat.cast_one, Nat.cast_one, Int.cast_one,
-    realProduct_fold, naturalProduct_fold, factorial_product, factorial_product_rev]
-))
-
--- Compare the supplied expression at an arbitrary index. In particular,
--- Γ is used only after proving that its argument is in the positive domain.
-macro "qsym_begin_series " i:ident : tactic => `(tactic| (
-  simp only [factorialSeries, seriesD, Binding.Expr.evalDirect_eq, Readable.sumNatD,
-    Readable.vector, Readable.lam, Readable.app, Readable.chooseN, Readable.choose, Readable.useVar, Readable.δ, Readable.scaleD, Readable.scaleRatD,
-    Readable.unary, Readable.binary, Readable.scalar, Readable.natR, Readable.intR,
-    Readable.fracR, Readable.ratR, Readable.real, Readable.nat, Readable.invR,
-    Readable.castNR, Readable.castQR, Readable.castZQ, Readable.castNZ,
-    evalProbeAdd, evalProbeMul, factorial_nat_add, factorial_nat_mul, Binding.Expr.eval, Binding.Env.cons, Expr.eval]
-  apply congrArg sumNatValue
-  apply congrArg Option.some
-  funext $i
-  qsym_eval_products
-  simp only [Functions.castQR, Functions.castZQ, Functions.castNZ,
-    Functions.addN, Functions.mulN, Functions.powRN, Functions.expR, Function2.apply, if_true,
-    Option.some_bind, Option.bind_some, Value.mul, diracValue, scaleValue,
-    Option.map, Bind.bind, Pure.pure]
-))
-
-macro "qsym_series_rows" : tactic => `(tactic| (
-  qsym_begin_series i
-  norm_num [Function1.apply, Functions.gammaR, Value.inv, Value.add, add_comm _ (i : ℝ), Nat.add_comm 1,
-    factorial_domain i, Real.Gamma_nat_eq_factorial, Nat.factorial_ne_zero,
-    Value.mul, div_eq_mul_inv]
-  all_goals try apply And.intro
-  all_goals first | ring1 | congr 1 <;> first | ring1 | congr 1 <;> ring
-))
 
 end QSym.Distribution

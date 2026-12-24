@@ -150,7 +150,10 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
         auto claim = report.terms.claim.length ? report.terms.claim.replace("@answer@",answer) : answer ~ " = " ~ report.terms.value;
         code ~= "\ntheorem evaluated" ~ args ~ " :\n    " ~ claim ~ " :=\n  " ~ report.terms.evaluation ~ "\n#qsym_check_axioms evaluated\n";
     }
+    // A relation for the tests that the law integrates.
+    bool countable = report.relation == "CountableEq" || report.relation == "CountableNormalized";
     code ~= theorem("reported",(d) => "Distribution." ~ report.relation ~ " " ~ d ~ " " ~ shown,
+        countable ? "Distribution." ~ report.relation ~ ".source ((sourceSound γ ξ ρ).total (fun _ => rfl))" :
         "(sourceSound γ ξ ρ)." ~ (unnormalized || empty ? "total" : "normalized"),evaluated ? finite.law : report.terms.law,
         empty ? " ∧\n    " ~ displayed ~ " = Distribution.zeroValue ∧ errorProbability = 1" : "");
     auto unit = evaluated ? null : report.terms.unit;
@@ -931,10 +934,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             code ~= "\ntheorem reportedError" ~ args ~ " :\n    Distribution." ~
                 (unnormalized ? "FailureMass " : "FailureShare ") ~
                 input.run ~ " " ~ input.run ~ " errorProbability := by\n  unfold errorProbability\n";
-            if (report.relation.startsWith("Counting.Observed ")) {
-                code ~= "  have h := (reported γ ξ ρ).source\n" ~
-                        "  exact ⟨_, _, h, h, by norm_num, le_rfl, by norm_num⟩\n";
-            } else if (unnormalized) {
+            if (unnormalized) {
                 code ~= "  have h : Distribution.massValue (" ~ input.run ~ ") = some (" ~ law.mass ~ ") := by\n" ~
                         "    rw [(reported γ ξ ρ).mass]\n    unfold displayed\n    qsym_collect_pairing\n" ~
                         "  exact ⟨_, _, h, h, by norm_num, le_rfl, by simp⟩\n";
