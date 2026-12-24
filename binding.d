@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -15518,6 +15518,38 @@ final class Bindings{
 		BoundTerm[] holds,fails;
 		foreach(p;parts){ uint yes,no; if(!choiceOn(p,on,yes,no)) yes=no=p; holds~=at(yes); fails~=at(no); }
 		return conditional(at(on),tuple(context(rows),holds,type(rows)),tuple(context(rows),fails,type(rows)));
+	}
+	// A test without the negations around it, and whether their number is odd.
+	private uint bareTest(uint x,out bool negated){ while(primitiveOp(x,Op.not_)){ x=nodes[x].a; negated=!negated; } return x; }
+	private bool writtenSum(uint x){
+		auto q=nodes[x]; if(q.op!=BoundOp.primitive||q.b==uint.max) return false; auto kind=arena.view(arena.at(q.data)),add=arena.view(scalarOperator(types[q.type],TensorOp.add)); return kind.op==add.op&&kind.value==add.value;
+	}
+	// What a sum of parts is where a test holds, or where it does not, without
+	// the parts that it masks there, or nothing if it masks all.
+	private BoundTerm branchOf(uint x,uint test,bool on){
+		auto q=nodes[x];
+		if(writtenSum(x)){ auto a=branchOf(q.a,test,on),b=branchOf(q.b,test,on); return a==BoundTerm.init?b:b==BoundTerm.init?a:primitive(arena.at(q.data),[a,b]); }
+		if(primitiveOp(x,Op.mask)){ bool n,m; if(bareTest(q.a,n)==bareTest(test,m)) return (n==m)==on?at(q.b):BoundTerm.init; }
+		return at(x);
+	}
+	// A recursion whose calls are all in parts [p]·y of a sum, as [n≠0]·y or
+	// n+[n≠0]·y, with its rows as a choice by p, which the solvers read:
+	// [¬p]·0+[p]·y or [¬p]·n+[p]·(n+y). Nothing for other rows.
+	private BoundTerm branchedRows(BoundTerm t,out uint test){
+		auto f=at(node(t).a); if(node(f).op!=BoundOp.lambda||!numericScalar(types[nodes[node(f).a].type])) return BoundTerm.init;
+		auto body=at(node(f).a); uint p,yes,no; bool reverse; if(recurrenceBranches(body.id,p,yes,no,reverse)) return BoundTerm.init;
+		test=uint.max; bool fine=true;
+		void look(uint x) @safe{
+			if(!fine||!depends(at(x),1)) return; auto q=nodes[x]; if(writtenSum(x)){ look(q.a); look(q.b); return; }
+			if(!primitiveOp(x,Op.mask)||depends(at(q.a),1)){ fine=false; return; }
+			bool n,m; if(test==uint.max) test=q.a; else if(bareTest(test,n)!=bareTest(q.a,m)||n!=m) fine=false;
+		}
+		look(body.id); if(!fine||test==uint.max) return BoundTerm.init;
+		BoundTerm not_(BoundTerm p){ return primitive(arena.not_(arena.boolean(false)),[p]); }
+		auto zero=arena.number(Number(0),elementSort(type(body))),mask_=arena.mask(arena.boolean(false),zero);
+		auto on=branchOf(body.id,test,true),off=branchOf(body.id,test,false),first=primitiveOp(test,Op.not_)?at(nodes[test].a):not_(at(test));
+		if(off==BoundTerm.init) off=scalar(context(body),zero);
+		return admittedFixed(inheritHint(f,lambda(primitive(scalarOperator(type(body),TensorOp.add),[primitive(mask_,[first,off]),primitive(mask_,[not_(first),on])]))),false);
 	}
 	private bool recurrenceBranches(uint id,out uint test,out uint yes,out uint no,out bool reverse){
 		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max||!numericScalar(types[q.type])) return false;
@@ -36290,6 +36322,35 @@ final class Bindings{
 			}
 			return target;
 		}
+		// What the solvers of the rows of a recursion give for it, or nothing.
+		BoundTerm solvedRows(uint given,out RecurrenceSolution solution){
+			auto next=solveScalarRecurrence(at(given),solution); if(next!=BoundTerm.init) return next;
+			// Reflect a climb, or read Boolean values through their
+			// indicators, only where the new recursion is solved.
+			foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift,&integerCountdown,&integerClimb,&factoredStep,&exponentialSplit,&choicePowers,&phaseSplit,&decidedChoice,&accumulatorRecursion,&climbAccumulator,&affineCountdown,&thresholdCountdown]){
+				next=reflect(at(given),solution);
+				if(next==BoundTerm.init) continue;
+				bool again=node(next).b==given||holds(Held.reflection,node(next).b);
+				if(again){ next=BoundTerm.init; continue; }
+				reflected~=given; ++reflecting; scope(exit){ --reflecting; reflected=reflected[0..$-1]; }
+				auto solved=tryForward(at(node(next).b));
+				if(solved!=uint.max&&nodes[solved].op==BoundOp.lambda&&!containsFixed(solved)){
+					if(!solution.phase) break;
+					// Above the threshold of a phase, the recursion that reads the
+					// values below it is solved too.
+					auto scope_=context(at(given)); BoundTerm[] lowValues=[at(solved)];
+					foreach(k;0..contexts[scope_.index].length) lowValues~=variable(scope_,cast(uint)k);
+					auto above=tryForward(substitute(at(nodes[node(next).a].a),scope_,lowValues));
+					if(above!=uint.max&&nodes[above].op==BoundOp.lambda&&!containsFixed(above)) break;
+				}
+				next=BoundTerm.init;
+			}
+			return next;
+		}
+		// The readings of recursions by one test, in massReadings, or uint.max:
+		// the recursion with its rows as a choice by the test, its solution, the
+		// record of that, and the test.
+		Table!(uint,uint) branchReadings;
 		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
 			if(preservesIterate(t.id)||integration!=IntegrationLevel.full&&deferred(t.id))
 				return Result(t.id,emit(BindingRule.refl,t.id,t.id));
@@ -40392,27 +40453,22 @@ final class Bindings{
 						if(folded!=at(result.output)){ next=inheritHint(at(result.output),folded); rule=BindingRule.fold; }
 					}
 					if(next==BoundTerm.init){
-						RecurrenceSolution solution; next=solveScalarRecurrence(at(result.output),solution);
-						if(next==BoundTerm.init){
-							// Reflect a climb, or read Boolean values through their
-							// indicators, only where the new recursion is solved.
-							foreach(reflect;[&reflectAscent,&indicatorRecursion,&naturalLift,&integerCountdown,&integerClimb,&factoredStep,&exponentialSplit,&choicePowers,&phaseSplit,&decidedChoice,&accumulatorRecursion,&climbAccumulator,&affineCountdown,&thresholdCountdown]){
-								next=reflect(at(result.output),solution);
-								if(next==BoundTerm.init) continue;
-								bool again=node(next).b==result.output||holds(Held.reflection,node(next).b);
-								if(again){ next=BoundTerm.init; continue; }
-								reflected~=result.output; ++reflecting; scope(exit){ --reflecting; reflected=reflected[0..$-1]; }
-								auto solved=tryForward(at(node(next).b));
-								if(solved!=uint.max&&nodes[solved].op==BoundOp.lambda&&!containsFixed(solved)){
-									if(!solution.phase) break;
-									// Above the threshold of a phase, the recursion that reads the
-									// values below it is solved too.
-									auto scope_=context(at(result.output)); BoundTerm[] lowValues=[at(solved)];
-									foreach(k;0..contexts[scope_.index].length) lowValues~=variable(scope_,cast(uint)k);
-									auto above=tryForward(substitute(at(nodes[node(next).a].a),scope_,lowValues));
-									if(above!=uint.max&&nodes[above].op==BoundOp.lambda&&!containsFixed(above)) break;
-								}
-								next=BoundTerm.init;
+						RecurrenceSolution solution; next=solvedRows(result.output,solution);
+						// One whose calls are all in parts of a sum that one test masks, by
+						// the solvers of rows that are a choice.
+						if(next==BoundTerm.init&&steps<budget&&reflecting<2){
+							auto known=branchReadings.get(result.output,uint.max-1);
+							if(known==uint.max-1){
+								branchReadings.set(result.output,uint.max); known=uint.max; uint test; RecurrenceSolution found; auto whole=branchedRows(at(result.output),test);
+								auto value=whole==BoundTerm.init?whole:solvedRows(whole.id,found);
+								if(value!=BoundTerm.init){ massReadings~=[whole.id,value.id,recordSolution(found),test]; known=cast(uint)(massReadings.length-1); }
+								branchReadings.set(result.output,known);
+							}
+							if(known!=uint.max){
+								auto reading=massReadings[known]; auto rows=current.a,choice=nodes[reading[0]].a; ++steps;
+								auto spelled=emit(BindingRule.congr,result.output,reading[0],emit(BindingRule.congr,rows,choice,emit(BindingRule.rowsBranched,nodes[rows].a,nodes[choice].a,uint.max,uint.max,reading[3])));
+								chain~=RewriteFrame(t.id,result.output,result.proof,emit(BindingRule.trans,result.output,reading[1],spelled,emit(BindingRule.fixedRecurrence,reading[0],reading[1],uint.max,uint.max,reading[2])));
+								return Result(reading[1],uint.max);
 							}
 						}
 						if(next!=BoundTerm.init){ extra=recordSolution(solution); rule=BindingRule.fixedRecurrence; }
@@ -54487,6 +54543,34 @@ final class Bindings{
 					auto ha="("~(up==Sort.real_||up==Sort.complex?"rfl":"AffineRecurrence.add"~letter)~" : "~tensorOperation(field,TensorOp.add)~" = Value.add)";
 					proof=".ofEq (fun ξ ρ => congrArg some (funext (fun s => Recursion.same_beside"~(elementSort(types[nodes[x].type])==Sort.natural?"_nat":"")~" "~ha~" (T := "~T~") (x := "~e(x)~") (y := "~e(y)~") (w := "~e(third)~
 						") (c := "~e(c)~") rfl "~at_(d[3])~" "~at_(d[4])~" "~at_(d[5])~")))"; break;
+				}
+				case BindingRule.rowsBranched:{
+					auto sort=elementSort(types[n.type]),test=p.extra; auto letter=sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":sort==Sort.complex?"C":"R";
+					bool exact=sort==Sort.natural||sort==Sort.integer||sort==Sort.rational,negated=primitiveOp(test,Op.not_); enum ns="(Recursion.Branches.";
+					auto ha=exact?"AffineRecurrence.add"~letter:"rfl",zero=sort==Sort.rational?"(congrArg some (div_one (0 : ℚ)))":exact?"rfl":"AffineRecurrence.zero"~letter;
+					// That a test is the bare one, or its negation, and that it is the
+					// one of the choice, or the negation of that.
+					bool odd(uint q) @safe{ bool o; bareTest(q,o); return o; }
+					string bare(uint q) @safe{ return !primitiveOp(q,Op.not_)||!primitiveOp(nodes[q].a,Op.not_)?"(Eq.refl _)":"((Recursion.Branches.twice _).trans "~bare(nodes[nodes[q].a].a)~")"; }
+					string related(uint q) @safe{
+						auto left=bare(q),right=bare(test); if(odd(q)==odd(test)) return "("~left~".trans "~right~".symm)";
+						return "("~left~".trans "~(odd(test)?"((congrArg Value.not "~right~").trans (Recursion.Branches.twice _)).symm":"(congrArg Value.not "~right~").symm")~")";
+					}
+					bool ours(uint x) @safe{ bool o,u; return primitiveOp(x,Op.mask)&&bareTest(nodes[x].a,o)==bareTest(test,u); }
+					// What a part is under the test, and whether that is zero.
+					string part(uint x,bool on,out bool none) @safe{
+						auto q=nodes[x];
+						if(writtenSum(x)){
+							bool a,b; auto left=part(q.a,on,a),right=part(q.b,on,b); none=a&&b;
+							return ns~(b?"first "~ha:a?"second "~ha:"both _")~" "~left~" "~right~")";
+						}
+						if(!ours(x)) return ns~"same _)"; bool alike=odd(q.a)==odd(test); none=alike!=on;
+						return ns~(none?"dropped":"held")~(alike?" ":"_not ")~related(q.a)~" _)";
+					}
+					bool masked(uint x) @safe{ auto q=nodes[x]; return writtenSum(x)?masked(q.a)||masked(q.b):ours(x)&&odd(q.a)==odd(test); }
+					string missing(uint x) @safe{ auto q=nodes[x]; return !writtenSum(x)?ns~"missing "~related(q.a)~" _)":masked(q.a)?ns~"missing_first "~ha~" _ "~missing(q.a)~")":ns~"missing_second "~ha~" _ "~missing(q.b)~")"; }
+					bool none,all; auto on=part(p.from,true,none),off=part(p.from,false,all);
+					proof=".ofEq (fun ξ ρ => Recursion.Branches.chosen"~(negated?"_not ":" ")~ha~" "~on~" "~(all?"(fun h => ("~off~" h).trans "~zero~".symm)":off)~" "~missing(p.from)~")"; break;
 				}
 				case BindingRule.fixedVerified:{
 					// The rows at the function below the measure of their argument, run by run.

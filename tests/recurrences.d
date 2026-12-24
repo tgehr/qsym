@@ -484,6 +484,17 @@ private Case[] cases(){
 		Case("ArgumentOrderSuccessor","μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (∑(k:ℕ).[k<n]*(E(k)+E(n sub (k+1))+1))/(n:ℝ)","λ(n:ℕ). (n:ℝ)"),
 		Case("ArgumentOrderQuicksort","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).bindD(f((n sub k) sub 1),λ(b:ℕ).δ(a+b+(n sub 1)))))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
 		Case("ArgumentOrderNodes","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).bindD(f(n sub (k+1)),λ(b:ℕ).δ(a+b+1))))))(n)))","λ(n:ℕ). (n:ℝ)"),
+		// Rows that are zero unless a test holds, and sums with parts beside the ones
+		// that the test masks.
+		Case("BranchesZeroBase","μ(f:ℕ→ℝ).λ(n:ℕ).[n≠0]*(2*f(n sub 1)+n)","λ(n:ℕ). (2·2^n-n-2:ℝ)"),
+		Case("BranchesUnmasked","μ(f:ℕ→ℝ).λ(n:ℕ).n+[n≠0]*(2*f(n sub 1))","λ(n:ℕ). (2·2^n-n-2:ℝ)"),
+		Case("BranchesNatural","μ(f:ℕ→ℕ).λ(n:ℕ).[n≠0]*(2*f(n sub 1)+n)","λ(n:ℕ). 2·2^n sub (n+2)"),
+		Case("BranchesThreeParts","μ(f:ℕ→ℝ).λ(n:ℕ).[n=0]*1+[n≠0]*(2*f(n sub 1))+[n≠0]*n","λ(n:ℕ). (-n+3·2^n-2:ℝ)"),
+		Case("BranchesTwoBack","μ(f:ℕ→ℝ).λ(n:ℕ).[n≥2]*(f(n sub 1)+f(n sub 2)+1)","λ(n:ℕ). (-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n-1"),
+		Case("BranchesHalving","μ(f:ℕ→ℝ).λ(n:ℕ).[n≠0]*(f(divN(n,2))+1)","λ(n:ℕ). (logN(2,n)+[n≠0]:ℝ)"),
+		Case("BranchesInteger","μ(f:ℕ→ℤ).λ(n:ℕ).[n≠0]*(2*f(n sub 1)-1)","λ(n:ℕ). -2^n+1"),
+		Case("BranchesRational","μ(f:ℕ→ℚ).λ(n:ℕ).[n≠0]*(1/2*f(n sub 1)+1)","λ(n:ℕ). -2·(1/2)^n+2"),
+		Case("BranchesComplex","μ(f:ℕ→ℂ).λ(n:ℕ).[n≠0]*(2*f(n sub 1)+1)","λ(n:ℕ). (2^n-1:ℂ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
