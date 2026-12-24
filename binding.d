@@ -29616,6 +29616,14 @@ final class Bindings{
 							auto out_=primitive(arena.at(n.data),[at(grouped.output)]);
 							return Result(out_.id,emit(BindingRule.congr,t.id,out_.id,grouped.proof));
 						}
+						// A multiple of a sum that reads the index, as s·(x+k), by its terms.
+						if(primitiveOp(arg.id,Op.mul)) foreach(reverse;0..2){
+							auto sum=nodes[reverse?v.b:v.a],other=at(reverse?v.a:v.b);
+							if(!additive(sum)||depends(other,0)||!depends(at(reverse?v.b:v.a),0)) continue;
+							BoundTerm part(uint x){ return primitive(arena.at(v.data),reverse?[other,at(x)]:[at(x),other]); }
+							auto spread=primitive(arena.at(sum.data),[part(sum.a),part(sum.b)]),out_=primitive(arena.at(n.data),[spread]);
+							return Result(out_.id,emit(BindingRule.congr,t.id,out_.id,emit(BindingRule.sumDistribute,arg.id,spread.id,uint.max,uint.max,reverse)));
+						}
 						if(v.op==BoundOp.primitive&&arena.view(arena.at(v.data)).op==Op.add&&(!depends(at(v.a),0)||!depends(at(v.b),0))){
 							auto x=primitive(arena.at(n.data),[at(v.a)]),y=primitive(arena.at(n.data),[at(v.b)]),z=arena.number(Number(0),elementSort(type(t)));
 							auto out_=primitive(arena.mul(z,z,true),[x,y]);

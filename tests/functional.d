@@ -636,6 +636,9 @@ private Case[] cases(){
 		Case("FiniteTestJoined","λ(n:ℕ).if n≤1 then (n:ℝ) else (n^2-n+n:ℝ)","λ(n:ℕ). (n^2:ℝ)"),
 		Case("FiniteTestThree","λ(n:ℕ).([3≤n]*n*(n-1)*(n-2):ℝ)","λ(n:ℕ). (n·(n-1)·(n-2):ℝ)"),
 		Case("FiniteTestKept","λ(n:ℕ).([2≤n]*(n-1):ℝ)","λ(n:ℕ). ([2≤n]·(n-1):ℝ)"),
+		// Exponentials of a multiple of a sum that reads the index.
+		Case("SeriesOfExponentials","λ(s:ℝ).λ(x:ℝ).∑(k:ℕ).exp(s*(x+k))*tgamma(k+1)⁻¹","λ(s:ℝ). λ(x:ℝ). exp(s·x+exp(s))"),
+		Case("GeometricExponentials","λ(s:ℝ).λ(x:ℝ).∑(k:ℕ).exp(s*(x+k))*(1/2:ℝ)^k","λ(s:ℝ). λ(x:{x:ℝ | exp(s)<2}). (-1/2·exp(s)+1)⁻¹·exp(s·x)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
