@@ -45935,8 +45935,9 @@ final class Bindings{
 		}
 		// The steps compare polynomials by evaluating them, as the scalar
 		// certificates do, and one of degree fifteen is deeper than the
-		// elaborator goes by default.
-		code~="namespace QSym.BindingCertificate\nset_option maxRecDepth 8192\nattribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n";
+		// elaborator goes by default. A step on a large program can take
+		// more work than the default, too.
+		code~="namespace QSym.BindingCertificate\nset_option maxRecDepth 8192\nset_option maxHeartbeats 2000000\nattribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n";
 		foreach(s;result.solutions) if(s.cfinite){ code~="attribute [local semireducible] Nat.div Nat.modCore\n"; break; }
 		// A strict binary primitive can match its arguments together. Inspect
 		// the other optional value so both constructor cases reduce directly.
