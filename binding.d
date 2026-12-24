@@ -1538,6 +1538,10 @@ final class Bindings{
 	// The finite sums that were tried with their calls as parameters: 1 where that
 	// does not solve them, and 2 where it does.
 	private Table!(uint,uint) valuedSums;
+	// What solves the recursions whose rows are solved with their calls read as
+	// values, or uint.max where nothing does, and the bounds of its runs.
+	private Table!(uint,uint) valuedSolutions;
+	private ulong[][uint] valuedBounds;
 	// Above zero while a recursion is tried with its rows normalized.
 	private uint normalizedRows;
 	// The rows that such recursions are solved in, or uint.max.
@@ -22300,28 +22304,18 @@ final class Bindings{
 			}
 			return at(go(t.id,proof,0));
 		}
-		// For a recursion on the naturals, a function of the argument that its
-		// first values suggest and that satisfies its rows where these read it at
-		// arguments of a lesser measure, and are missing where they do not: the
-		// function, its values and the measure, the number of runs of the
-		// arguments between bounds on which the rows decide their tests alike and
-		// the first argument of each after the first, and the proofs that the
-		// values and the measure are there, and for each run that the rows and the
-		// function have one normal form there.
-		uint[] verifiedReading(BoundTerm fn,uint depth){
-			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),arrow=pool.view(type(rows)),nat=scalarType(Sort.natural); Sort sort;
-			if(node(rows).op!=BoundOp.lambda||arrow.fields[0]!=nat||!pool.scalarSort(arrow.fields[1],sort)||!numeric(sort)||sort==Sort.complex||!programBody(rows)) return none;
-			RecursionSamples samples; if(!sampleRecursion(rows,samples)) return none;
-			auto cn=push(ctx,nat),ct=push(cn,nat),zero=arena.natural_(0),n=variable(cn,0); ulong start;
+		// The reading of a recursion by a function `guess` of its argument, in the
+		// scope with it, with the measure of the arguments and the bounds of the
+		// runs, where that satisfies the rows.
+		uint[] verifiedBy(BoundTerm fn,BoundTerm guess,BoundTerm measure,const(ulong)[] bounds,uint depth){
+			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),arrow=pool.view(type(rows)),nat=scalarType(Sort.natural); Sort sort; pool.scalarSort(arrow.fields[1],sort);
+			auto cn=push(ctx,nat),ct=push(cn,nat),zero=arena.natural_(0),n=variable(cn,0);
 			BoundTerm raised(BoundTerm x,Scope c){
 				uint[] shift; auto extra=contexts[c.index].length-contexts[context(x).index].length;
 				foreach(i;0..contexts[context(x).index].length) shift~=cast(uint)(i+extra); return rename(x,c,shift);
 			}
 			BoundTerm natural(Scope c,ulong k){ return scalar(c,arena.natural_(k)); }
 			BoundTerm counted(Builtin f,BoundTerm x,BoundTerm y){ return primitive(arena.call(f,[zero,zero]),[x,y]); }
-			auto guess=guessFunction(samples,n,sort,start); if(guess==BoundTerm.init) return none;
-			auto bounds=samples.runs(start); if(bounds.length>8) return none;
-			auto measure=samples.ceiling?primitive(arena.mask(arena.boolean(false),zero),[counted(Builtin.leN,n,natural(cn,samples.ceiling)),counted(Builtin.subN,natural(cn,samples.ceiling),n)]):n;
 			// The function where the measure falls: at t with 0·(m(n)-(m(t)+1)).
 			auto target=inheritHint(rows,lambda(guess)),m=lambda(measure),t=variable(ct,0);
 			auto less=embedded(counted(Builtin.subN,apply(raised(m,ct),variable(ct,1)),counted(Builtin.addN,apply(raised(m,ct),t),natural(ct,1))),sort);
@@ -22348,6 +22342,99 @@ final class Bindings{
 				if(from!=to) reading[$-2]=emit(BindingRule.trans,from.id,form,emit(BindingRule.congr,from.id,to.id,step),reading[$-2]);
 			}
 			return replayed?reading:none;
+		}
+		// For a recursion on the naturals, a function of the argument that its
+		// first values suggest and that satisfies its rows where these read it at
+		// arguments of a lesser measure, and are missing where they do not: the
+		// function, its values and the measure, the number of runs of the
+		// arguments between bounds on which the rows decide their tests alike and
+		// the first argument of each after the first, and the proofs that the
+		// values and the measure are there, and for each run that the rows and the
+		// function have one normal form there.
+		uint[] verifiedReading(BoundTerm fn,uint depth){
+			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),arrow=pool.view(type(rows)),nat=scalarType(Sort.natural); Sort sort;
+			if(node(rows).op!=BoundOp.lambda||arrow.fields[0]!=nat||!pool.scalarSort(arrow.fields[1],sort)||!numeric(sort)||sort==Sort.complex||!programBody(rows)) return none;
+			RecursionSamples samples; if(!sampleRecursion(rows,samples)) return none;
+			auto cn=push(ctx,nat),zero=arena.natural_(0),n=variable(cn,0); ulong start;
+			BoundTerm natural(Scope c,ulong k){ return scalar(c,arena.natural_(k)); }
+			BoundTerm counted(Builtin f,BoundTerm x,BoundTerm y){ return primitive(arena.call(f,[zero,zero]),[x,y]); }
+			auto guess=guessFunction(samples,n,sort,start); if(guess==BoundTerm.init) return none;
+			auto bounds=samples.runs(start); if(bounds.length>8) return none;
+			auto measure=samples.ceiling?primitive(arena.mask(arena.boolean(false),zero),[counted(Builtin.leN,n,natural(cn,samples.ceiling)),counted(Builtin.subN,natural(cn,samples.ceiling),n)]):n;
+			return verifiedBy(fn,guess,measure,bounds,depth);
+		}
+		// A recursion on the naturals whose rows, with its calls read as values
+		// that are there, are those of one that is solved: a sum of one call over
+		// an index that it does not read is a multiple of the call then, and a
+		// test of a parameter beside it is a factor. The solution, where it
+		// satisfies the rows.
+		uint[] valuedReading(BoundTerm fn,uint depth){
+			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),arrow=pool.view(type(rows)),nat=scalarType(Sort.natural); Sort sort;
+			if(node(rows).op!=BoundOp.lambda||arrow.fields[0]!=nat||!pool.scalarSort(arrow.fields[1],sort)||!numeric(sort)||sort==Sort.complex||!programBody(rows)) return none;
+			auto known=valuedSolutions.get(fn.id,uint.max-1); if(known==uint.max) return none;
+			if(known!=uint.max-1){ auto guess=at(nodes[known].a); return verifiedBy(fn,guess,variable(context(guess),0),valuedBounds[known],depth); }
+			valuedSolutions.set(fn.id,uint.max);
+			auto body=at(node(rows).a),inside=context(body),outer=cast(uint)contexts[ctx.index].length; uint[] calls; ulong[] bounds; bool beneath;
+			void bound(ulong k){ if(!k) return; foreach(b;bounds) if(b==k) return; bounds~=k; }
+			// The calls, at arguments that read no natural summed, and the literals
+			// that the rows compare the argument with.
+			bool scan(uint x,uint k){
+				auto q=nodes[x]; if(q.op==BoundOp.scalar) return true;
+				if(q.op==BoundOp.variable) return q.data!=k+1;
+				bool argument(uint y){ return nodes[y].op==BoundOp.variable&&nodes[y].data==k; } ulong c;
+				if(q.op==BoundOp.primitive){
+					auto f=arena.view(arena.at(q.data));
+					if(f.op==Op.builtin&&f.value==Builtin.nonzeroN&&argument(q.a)) bound(1);
+					if(f.op==Op.builtin&&f.value==Builtin.nonzeroZ&&primitiveOp(q.a,Op.builtin)&&arena.view(arena.at(nodes[q.a].data)).value==Builtin.castNZ&&argument(nodes[q.a].a)) bound(1);
+					if(f.op==Op.builtin&&(f.value==Builtin.leN||f.value==Builtin.ltN)&&q.b!=uint.max){
+						if(argument(q.a)&&naturalLiteral(q.b,c)) bound(f.value==Builtin.leN?c+1:c); else if(argument(q.b)&&naturalLiteral(q.a,c)) bound(f.value==Builtin.leN?c:c+1);
+					}
+					if(f.op==Op.mask&&depends(at(q.b),k+1)&&!depends(at(q.a),k)) beneath=true;
+				}
+				if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+1){
+					foreach(i;0..k) if(depends(at(q.b),i)) return false; if(depends(at(q.b),k+1)) return false;
+					uint[] lower; foreach(i;0..contexts[q.context].length) lower~=cast(uint)(i<k?0:i-k);
+					auto call=apply(variable(inside,1),rename(at(q.b),inside,lower)).id; bool known; foreach(old;calls) known|=old==call;
+					if(!known) calls~=call; if(k) beneath=true; return calls.length<=4;
+				}
+				foreach(y;[q.a,q.b,q.c]) if(y!=uint.max&&!scan(y,bindsVariable(q.op)?k+1:k)) return false;
+				return true;
+			}
+			if(!scan(body.id,0)||!calls.length||!beneath||bounds.length>4) return none;
+			// The rows as a function of the argument and of the values of the calls.
+			auto count=cast(uint)calls.length; auto given=push(ctx,nat); foreach(_;calls) given=push(given,arrow.fields[1]);
+			BoundTerm move(uint x,Scope to,uint k){
+				auto q=nodes[x];
+				if(q.op==BoundOp.variable) return variable(to,q.data<k?q.data:q.data==k?k+count:q.data+count-1);
+				if(q.op==BoundOp.scalar) return scalar(to,arena.at(q.data));
+				if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+1){
+					uint[] lower; foreach(i;0..contexts[q.context].length) lower~=cast(uint)(i<k?0:i-k);
+					auto call=apply(variable(inside,1),rename(at(q.b),inside,lower)).id; foreach(i,old;calls) if(old==call) return variable(to,cast(uint)(k+count-1-i));
+				}
+				if(bindsVariable(q.op)){
+					auto under=move(q.a,push(to,types[contexts[nodes[q.a].context].type]),k+1);
+					return inheritHint(at(x),q.op==BoundOp.lambda?lambda(under):q.op==BoundOp.set?set(under):functionFixed(under,false));
+				}
+				BoundTerm[] children; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) children~=move(c,to,k);
+				return rebuild(at(x),to,children);
+			}
+			// Closed over the parameters, which the scalars beside the calls read.
+			auto valued=move(body.id,given,0); foreach(_;0..count+1+outer) valued=lambda(valued);
+			auto normal=tryForward(valued); if(normal==uint.max||normal==valued.id) return none;
+			foreach(_;0..count+1+outer){ if(nodes[normal].op!=BoundOp.lambda) return none; normal=nodes[normal].a; }
+			BoundTerm[] values; foreach_reverse(c;calls) values~=at(c); values~=variable(inside,0); foreach(i;0..outer) values~=variable(inside,i+2);
+			auto read=substitute(at(normal),inside,values); if(read==body) return none;
+			foreach(form;sort==Sort.real_?[solverRows(read),read]:[read]){
+				auto other=admittedFixed(inheritHint(rows,lambda(form)),false); if(other==BoundTerm.init) continue;
+				auto closed=inheritHint(fn,other); foreach(_;0..outer) closed=lambda(closed);
+				auto solved=tryForward(closed); foreach(_;0..outer) if(solved!=uint.max) solved=nodes[solved].op==BoundOp.lambda?nodes[solved].a:uint.max;
+				if(solved==uint.max||containsFixed(solved)||nodes[solved].op!=BoundOp.lambda) continue;
+				import std.algorithm.sorting:sort;
+				bounds.sort(); auto guess=at(nodes[solved].a);
+				auto reading=verifiedBy(fn,guess,variable(context(guess),0),bounds,depth);
+				if(reading.length){ valuedSolutions.set(fn.id,solved); valuedBounds[solved]=bounds; return reading; }
+			}
+			return none;
 		}
 		// The readings of recursions as products of indexed factors, in
 		// massReadings, or uint.max.
@@ -40190,6 +40277,7 @@ final class Bindings{
 							auto known=verifiedReadings.get(result.output,uint.max-1);
 							if(known==uint.max-1){
 								auto reading=verifiedReading(at(result.output),depth); known=uint.max;
+								if(!reading.length) reading=valuedReading(at(result.output),depth);
 								if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
 								verifiedReadings.set(result.output,known);
 							}
