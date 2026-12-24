@@ -371,5 +371,95 @@ theorem Piece.equal (xs : List ℝ) (k : ℕ) (cs : List ℚ) (f g : Piece) (h :
       simp only [hf, hg, decide_eq_true_eq] at h
       rw [on_value xs k hx hf, on_value xs k hx hg, h]
 
+/-! Functions given piece by piece in the usual notation. -/
+
+/-- What a condition says. -/
+def Cond.statement (xs : List ℝ) : Cond → Prop
+  | truth b => b = true
+  | le a b => a.denote xs ≤ b.denote xs
+  | lt a b => a.denote xs < b.denote xs
+  | not p => ¬ p.statement xs
+  | and p q => p.statement xs ∧ q.statement xs
+  | or p q => p.statement xs ∨ q.statement xs
+
+def Cond.decidable (xs : List ℝ) : ∀ p : Cond, Decidable (p.statement xs)
+  | truth b => inferInstanceAs (Decidable (b = true))
+  | le a b => inferInstanceAs (Decidable (a.denote xs ≤ b.denote xs))
+  | lt a b => inferInstanceAs (Decidable (a.denote xs < b.denote xs))
+  | not p => @instDecidableNot _ (p.decidable xs)
+  | and p q => @instDecidableAnd _ _ (p.decidable xs) (q.decidable xs)
+  | or p q => @instDecidableOr _ _ (p.decidable xs) (q.decidable xs)
+
+theorem Cond.holds_statement (xs : List ℝ) : ∀ p : Cond, p.holds xs = true ↔ p.statement xs
+  | truth _ => Iff.rfl
+  | le _ _ | lt _ _ => decide_eq_true_iff
+  | not p => by simp only [holds, statement, Bool.not_eq_true', ← holds_statement xs p, Bool.not_eq_true]
+  | and p q => by simp only [holds, statement, Bool.and_eq_true, holds_statement xs p, holds_statement xs q]
+  | or p q => by simp only [holds, statement, Bool.or_eq_true, holds_statement xs p, holds_statement xs q]
+
+/-- The function as it is written, with `if` and statements. -/
+def Piece.shown (xs : List ℝ) : Piece → ℝ
+  | term t => t.denote xs
+  | mask p f => @ite ℝ (p.statement xs) (p.decidable xs) (f.shown xs) 0
+  | add f g => f.shown xs + g.shown xs
+  | mul f g => f.shown xs * g.shown xs
+
+theorem Piece.shown_eq (xs : List ℝ) : ∀ f : Piece, f.shown xs = f.denote xs
+  | term _ => rfl
+  | mask p f => by
+    unfold shown denote
+    rw [shown_eq xs f]
+    exact @ite_congr _ _ _ _ _ _ _ (p.decidable xs) _ (propext (Cond.holds_statement xs p).symm) (fun _ => rfl) fun _ => rfl
+  | add f g => congrArg₂ (· + ·) (shown_eq xs f) (shown_eq xs g)
+  | mul f g => congrArg₂ (· * ·) (shown_eq xs f) (shown_eq xs g)
+
+/-- The same polynomials between the numbers `cs`. -/
+def Piece.close (k : ℕ) (cs : List ℚ) (f g : Piece) : Bool :=
+  (cells cs).all fun c => match c with
+    | .point _ => true
+    | c => match f.on k c, g.on k c with
+      | some p, some q => decide (p = q)
+      | _, _ => false
+
+theorem Piece.close_equal (xs : List ℝ) (k : ℕ) (cs : List ℚ) (f g : Piece) (h : f.close k cs g = true) (away : ∀ c ∈ cs, atomAt xs k ≠ (c : ℝ)) :
+    f.denote xs = g.denote xs := by
+  obtain ⟨c, hc, hx⟩ := covered cs (atomAt xs k)
+  have h := List.all_eq_true.1 h c hc
+  have eq : ∀ c : Cell, c.has (atomAt xs k) → (match f.on k c, g.on k c with | some p, some q => decide (p = q) | _, _ => false) = true →
+      f.denote xs = g.denote xs := fun c hx h => by
+    cases hf : f.on k c with
+    | none => simp [hf] at h
+    | some p =>
+      cases hg : g.on k c with
+      | none => simp [hf, hg] at h
+      | some q =>
+        simp only [hf, hg, decide_eq_true_eq] at h
+        rw [on_value xs k hx hf, on_value xs k hx hg, h]
+  cases c with
+  | point c =>
+    refine absurd hx (away c ?_)
+    have above : ∀ (cs : List ℚ) (l : ℚ), Cell.point c ∈ cellsAbove l cs → c ∈ cs := fun cs => by
+      induction cs with
+      | nil => intro l h; simp [cellsAbove] at h
+      | cons u us ih =>
+        intro l h
+        simp only [cellsAbove, List.mem_cons, reduceCtorEq, false_or, Cell.point.injEq] at h
+        rcases h with rfl | h
+        · exact List.mem_cons_self
+        · exact List.mem_cons_of_mem _ (ih u h)
+    cases cs with
+    | nil => simp [cells] at hc
+    | cons u us =>
+      simp only [cells, List.mem_cons, reduceCtorEq, false_or, Cell.point.injEq] at hc
+      rcases hc with rfl | hc
+      · exact List.mem_cons_self
+      · exact List.mem_cons_of_mem _ (above us u hc)
+  | all => exact eq _ hx h
+  | below u => exact eq _ hx h
+  | between l u => exact eq _ hx h
+  | above l => exact eq _ hx h
+
 #qsym_check_axioms Piece.equal
+#qsym_check_axioms Piece.shown_eq
+#qsym_check_axioms Piece.close_equal
 end QSym.RealTerm

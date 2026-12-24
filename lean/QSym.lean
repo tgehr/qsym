@@ -367,9 +367,6 @@ import QSym.RowConcat
 import QSym.RowConstant
 import QSym.RowImage
 import QSym.NestedBounded
-import QSym.IntervalSweep
-import QSym.IntervalImage
-import QSym.FiniteImages
 import QSym.ChooseSupport
 import QSym.IndexedStep
 import QSym.FillStep
@@ -463,7 +460,6 @@ import QSym.GaussianProjection
 import QSym.Extrema
 import QSym.DistributionGraphQuotient
 import QSym.ScoreException
-import QSym.PartitionMixture
 import QSym.JointCDF
 import QSym.JointFactors
 import QSym.UniformProductSpline
@@ -486,3 +482,4 @@ import QSym.DrawLoops
 import QSym.MixtureData
 import QSym.ReportedParts
 import QSym.CutData
+import QSym.SweepData

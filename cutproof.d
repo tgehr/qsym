@@ -21,12 +21,13 @@ package enum cutNames = "Distribution.Uniform.Cuts.";
 /// this for every value of the variable. The coordinates of a discrete point
 /// are truth values and integers, from which `pack` makes the point. With
 /// `marks` every point stands under a second Dirac measure, and a failure has
-/// none.
+/// none. With `partial` the points are data of the type `Option Piece`, also
+/// without marks.
 struct TestedDraw {
     string data, proof, pack;
     bool known() const { return proof.length != 0; }
 
-    static TestedDraw read(Arena a, Bindings b, uint kernel, bool discrete, bool marks) {
+    static TestedDraw read(Arena a, Bindings b, uint kernel, bool discrete, bool marks, bool partial = false) {
         auto k = b.node(b.at(kernel));
         if (k.op != BoundOp.lambda) return TestedDraw.init;
         auto e = OpenEvaluation(a,b,new RealTerms,["x"]);
@@ -95,7 +96,7 @@ struct TestedDraw {
             } else {
                 auto v = e.term(n.a);
                 if (v.kind != OpenValue.Kind.real_) return Part.init;
-                x = Part(v.piece,v.proof);
+                x = Part(partial ? "(some " ~ v.piece ~ ")" : v.piece,v.proof);
             }
             if (!x.proof.length) return x;
             x.proof = "(Known.dirac " ~ x.proof ~ ")";

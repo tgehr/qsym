@@ -572,6 +572,27 @@ with tempfile.TemporaryDirectory() as directory:
         "λ(n:ℕ). ∏(i<n). (" + density.replace("x", "x[i]") + ")")
     assert "theorem observed" in proof.read_text(encoding="utf-8")
 
+    # Sums of draws and of programs that test a draw have one step function,
+    # beside points and failures.
+    low = f"bindD({unit},λ(x:ℝ).if x<1/2 then δ(x) else zeroD(ℝ))"
+    high = f"bindD({unit},λ(x:ℝ).if x<1/2 then δ(1+2*x) else δ((3:ℝ)))"
+    checked = f"bindD({unit},λ(x:ℝ).if x<1/4 then δ(zeroD(ℝ)) else δ(δ(2*x)))"
+    twice = f"addD(bindD({unit},λ(x:ℝ).δ(δ(x))),scaleD(3,bindD({unit},λ(x:ℝ).δ(δ(x+1)))))"
+    for flags, source, law, average in (
+            ((), f"addD(scaleD(1/2,{low}),scaleD(1/2,{unit}))", "(4/3·[0≤x∧x<1/2]+2/3·[1/2≤x∧x≤1])·λ[x]", "5/12"),
+            ((), f"addD(scaleD(1/4,{low}),scaleD(3/4,{high}))", "(2/7·[0≤x∧x<1/2]+3/7·[1≤x∧x<2])·λ[x]+3/7·δ(3)[x]", "55/28"),
+            (("--nonormalize",), f"addD(scaleD(1/4,{low}),scaleD(3/4,{high}))",
+             "(1/4·[0≤x∧x<1/2]+3/8·[1≤x∧x<2])·λ[x]+3/8·δ(3)[x]", "55/32"),
+            (("--markers",), checked, "1/2·[1/2≤x∧x≤2]·λ[x]", "5/4"),
+            (("--markers", "--nonormalize"), twice, "([0≤x∧x≤1]+3·[1≤x∧x≤2])·λ[x]", "5")):
+        assert observe(*flags, "--lean", proof, source) == law, observe(*flags, source)
+        assert observe(*flags, "--expectation", "--lean", proof, source) == average, observe(*flags, "--expectation", source)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+    assert observe("--markers", "--error", checked) == "1/4"
+    assert observe("--markers", "--nested", "--lean", proof, f"δ(δ({twice}))") == (
+        "δ(Λ(x:ℝ). ([0≤x∧x≤1]+3·[1≤x∧x≤2])·λ[x])[x]")
+    assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
     # Two changes of coordinates, each of which has to cite its own map.
     moved = f"bindD(addD(scaleD(1/4,δ((0:ℝ))),scaleD(3/4,δ((1:ℝ)))),λ(m:ℝ).bindD({unit},λ(x:ℝ).δ(m+x-2)))"
     assert observe("--lean", proof, moved) == "(1/4·[-2≤x∧x≤-1]+3/4·[-1≤x∧x≤0])·λ[x]"
@@ -588,5 +609,5 @@ with tempfile.TemporaryDirectory() as directory:
 
 # Every certificate shall be a term. Those of the continuous and the counting
 # families are not yet.
-assert len(tactics) <= 13, tactics
+assert len(tactics) <= 12, tactics
 print("Terminal observation checks passed.")

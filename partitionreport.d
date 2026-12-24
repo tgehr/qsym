@@ -246,7 +246,7 @@ package struct Partition {
 }
 
 /// The numbers where a program divides the range of its draw, or nothing.
-private Rational[] divide(ref Partition partition, uint body) {
+package Rational[] divide(ref Partition partition, uint body) {
     import std.algorithm : sort, uniq;
     import std.array : array;
     partition.cuts = [partition.box.lo,partition.box.hi];

@@ -5,7 +5,6 @@ import qsym.collected : Collected, collected, checkedCollected;
 import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena, Term;
 import qsym.nested : observeNested;
-import qsym.uniformreport : Interval;
 import qsym.product : productCollected;
 import qsym.statistics : Statistics;
 import qsym.realterm : Closed;
@@ -1734,13 +1733,11 @@ private Report closureReport(Arena a, FunctionResult result, bool markers, bool 
     return report;
 }
 
-private Report markedDensity(Arena a, FunctionResult result, bool normalize = true, Interval* box = null) {
+private Report markedDensity(Arena a, FunctionResult result, bool normalize = true) {
+    import qsym.sweepreport : sweepReport;
+    auto sweep = sweepReport(a,result,true,normalize);
+    if (sweep.available) return sweep;
     import qsym.imagedensity : imageDensity;
-    if (!normalize) {
-        import qsym.finiteimages : finiteImages;
-        auto rows = finiteImages(a,result,true,false);
-        if (rows.available) return rows;
-    }
     auto image = imageDensity(a,result,true);
     if (image.available) return image;
     import qsym.slidinglog : slidingLog;
@@ -1758,14 +1755,13 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
     if (normal.available) return normal;
     import qsym.splinereport : splineReport;
     auto checked = splineReport(a,result,true);
-    if (box) *box = checked.box;
     if (checked.terms !is null) {
         auto report = Report(checked.law,"MarkedBoundedEq",null,null,true);
         report.terms = checked.terms;
         if (!normalize) report.terms.mean = null; // the moments give the raw integral
         return report;
     }
-    return Report.init;
+    return sweepReport(a,result,true,normalize,true);
 }
 
 /// Return a law as one point, observing its contents on bounded measurable
@@ -1783,16 +1779,13 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
     result.reduction.output = b.at(marker.a);
     if (outcomeType(result,true) != b.scalarType(Sort.real_)) return Report.init;
 
-    import qsym.intervalsweep : IntervalSweep;
-    IntervalSweep sweep;
-    enum ns = "Distribution.IntervalSweep.";
-    uint budget = 128, intervals, leaves;
+    uint budget = 128, leaves;
     string shown;
     // The proof for a part is a tactic. It is also a term where the reports
     // on all leaves have terms.
     static struct Terms { string value, evaluation, law; }
     string definitions;
-    bool visit(uint id, Rational weight, out string literal, out string proof, out string boxes, out Terms terms) {
+    bool visit(uint id, Rational weight, out string literal, out string proof, out Terms terms) {
         import qsym.evaluation : Evaluation;
         import qsym.realterm : RealTerms;
         import std.conv : text;
@@ -1801,12 +1794,11 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
         --budget;
         auto n = b.node(b.at(id));
         if (n.op == BoundOp.distributionAdd) {
-            string left,right,p,q,u,v;
+            string left,right,p,q;
             Terms s,t;
-            if (!visit(n.a,weight,left,p,u,s) || !visit(n.b,weight,right,q,v,t)) return false;
+            if (!visit(n.a,weight,left,p,s) || !visit(n.b,weight,right,q,t)) return false;
             if (s.law.length && t.law.length) terms = Terms("(Distribution.addValue " ~ s.value ~ " " ~ t.value ~ ")",
                 "(congrArg₂ Distribution.addValue " ~ s.evaluation ~ " " ~ t.evaluation ~ ")","(Distribution.MarkedBoundedEq.add " ~ s.law ~ " " ~ t.law ~ ")");
-            if (u.length && v.length) boxes = "(" ~ ns ~ "add " ~ u ~ " " ~ v ~ ")";
             literal = "Distribution.addValue (" ~ left ~ ") (" ~ right ~ ")";
             proof = "apply Distribution.MarkedBoundedEq.add\n  · " ~ p.replace("\n","\n  ") ~
                     "\n  · " ~ q.replace("\n","\n  ");
@@ -1817,13 +1809,12 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
             Number q;
             if (w.op != BoundOp.scalar || !b.literalNumber(a.at(w.data),q) ||
                 !q.im.zero || q.words > 64 || q.re < Rational(0)) return false;
-            string inner,step,child;
+            string inner,step;
             Terms t;
-            if (!visit(n.b,weight*q.re,inner,step,child,t)) return false;
+            if (!visit(n.b,weight*q.re,inner,step,t)) return false;
             auto factor = closed.scalar(a.at(w.data));
             if (t.law.length) terms = Terms("(Distribution.scaleValue (some (" ~ q.re.toString ~ ")) " ~ t.value ~ ")",
                 "(congrArg₂ Distribution.scaleValue " ~ factor.proof ~ " " ~ t.evaluation ~ ")","(Distribution.MarkedBoundedEq.scale rfl " ~ t.law ~ ")");
-            if (child.length) boxes = "(" ~ ns ~ "scale (" ~ q.re.toString ~ ") " ~ child ~ ")";
             literal = "Distribution.scaleValue (some (" ~ q.re.toString ~ ")) (" ~ inner ~ ")";
             proof = "apply Distribution.MarkedBoundedEq.scale\n  · qsym_collect_casts\n    norm_num\n  " ~ step;
             return true;
@@ -1844,17 +1835,11 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
         } else {
             auto component = result;
             component.reduction.output = b.at(id);
-            Interval box;
-            auto leaf = markedDensity(a,component,false,&box);
+            auto leaf = markedDensity(a,component,false);
             // A TotalEq over the successful samples would not justify testing
             // the marked law. Require a certificate on the actual markers.
             if (leaf.relation != "MarkedBoundedEq" || leaf.law.error != "0" ||
                 !leaf.law.literal.length || leaf.symbolicLaw) return false;
-            if (!box.width.zero) {
-                ++intervals;
-                sweep.add(box.lo,box.hi,weight/box.width);
-                boxes = "(" ~ ns ~ "box" ~ box.arguments ~ " (by norm_num))";
-            }
             item = leaf.measure("x");
             literal = leaf.law.literal;
             proof = leaf.tactic;
@@ -1871,18 +1856,17 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
         shown ~= item;
         return true;
     }
-    string literal,proof,boxes;
+    string literal,proof;
     Terms terms;
-    if (!visit(result.reduction.output.id,Rational(1),literal,proof,boxes,terms)) return Report.init;
-    if (intervals > 1 && boxes.length) if (auto density = sweep.density("x")) {
-        // Replace a sum of densities only after proving the scalar identity
-        // at all points, including endpoints shared by adjacent boxes.
-        shown = density ~ "·λ[x]";
-        literal = "Distribution.Convolution.law " ~ sweep.literal();
-        proof = "refine " ~ ns ~ "marked " ~ boxes ~ " ?_ ?_\n  · " ~
-            sweep.proof().replace("\n","\n  ") ~ "\n  " ~ proof;
-        terms = Terms.init;
-    }
+    // The parts of a sum can share one density.
+    import qsym.sweepreport : sweepReport;
+    auto sweep = sweepReport(a,result,true,false,true);
+    if (sweep.available && sweep.law.error == "0") {
+        shown = sweep.measure("x");
+        literal = sweep.law.literal;
+        terms = Terms("(" ~ sweep.terms.value ~ ")","(" ~ sweep.terms.evaluation ~ ")",sweep.terms.law);
+        definitions = sweep.terms.definitions;
+    } else if (!visit(result.reduction.output.id,Rational(1),literal,proof,terms)) return Report.init;
     auto value = "(Λ(x:ℝ). " ~ shown ~ ")";
     auto law = Collected("δ" ~ value,"(Distribution.D (Distribution.D ℝ))",
         "Distribution.diracValue (Distribution.withFailure (" ~ literal ~ ") 0)","1",null,null,"0","1");
@@ -2040,12 +2024,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         return report;
     }
     if (!result.bindings.integrateContinuous()) return probeReport(a,result,false,true,syntax);
-    import qsym.intervalimage : intervalImage;
-    import qsym.finiteimages : finiteImages;
-    auto finite = finiteImages(a,result,false,true);
-    if (finite.available) return finite;
-    auto intervals = intervalImage(a,result,true);
-    if (intervals.available) return intervals;
+    import qsym.sweepreport : sweepReport;
+    auto sweep = sweepReport(a,result,false,true);
+    if (sweep.available) return sweep;
     import qsym.gaussianreport : gaussianReport;
     auto gaussian = gaussianReport(a,result);
     if (gaussian.tactic.length)
@@ -2091,6 +2072,8 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         report.terms = spline.terms;
         return report;
     }
+    auto beside = sweepReport(a,result,false,true,true);
+    if (beside.available) return beside;
     import qsym.polyspline : polynomialImage;
     auto polynomial = polynomialImage(a,result,true);
     if (polynomial.available) return polynomial;
@@ -2506,23 +2489,13 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         // A transport preserves mass, including off-support failure
         // markers. The same witness is valid before normalization.
         if (markers && result.bindings !is null && result.bindings.integrateContinuous()) {
-            import qsym.imagedensity : imageDensity;
-            auto image = imageDensity(a,result,true);
-            if (image.available) return image;
-            import qsym.slidinglog : slidingLog;
-            auto slid = slidingLog(a,result);
-            if (slid.available) return slid;
-            import qsym.reciprocalquadratic : reciprocalQuadratic;
-            auto reciprocal = reciprocalQuadratic(a,result);
-            if (reciprocal.available) return reciprocal;
+            auto marked = markedDensity(a,result,false);
+            if (marked.available) return marked;
         }
         if (!markers && result.bindings !is null && result.bindings.integrateContinuous()) {
-            import qsym.intervalimage : intervalImage;
-            import qsym.finiteimages : finiteImages;
-            auto finite = finiteImages(a,result,false,false);
-            if (finite.available) return finite;
-            auto intervals = intervalImage(a,result,false);
-            if (intervals.available) return intervals;
+            import qsym.sweepreport : sweepReport;
+            auto sweep = sweepReport(a,result,false,false);
+            if (sweep.available) return sweep;
             import qsym.imagedensity : imageDensity;
             auto image = imageDensity(a,result,false);
             if (image.available) return image;
@@ -2548,6 +2521,8 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
                 report.terms = spline.terms;
                 return report;
             }
+            auto beside = sweepReport(a,result,false,false,true);
+            if (beside.available) return beside;
             import qsym.polyspline : polynomialImage;
             auto polynomial = polynomialImage(a,result,false);
             if (polynomial.available) return polynomial;

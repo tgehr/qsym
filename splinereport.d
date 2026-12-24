@@ -17,7 +17,6 @@ import qsym.uniformreport : Interval, interval;
 struct SplineReport {
     Collected law;
     ObservedTerms* terms;
-    Interval box; // exact support for a single affine image
 }
 
 private struct Knot { Rational x, coefficient; }
@@ -1388,7 +1387,7 @@ SplineReport splineReport(Arena a, FunctionResult result, bool checked = false, 
         law.mean = law.score = null;
         terms.law = marked("bounded","(" ~ ns ~ "Tree.single " ~ boxes[0].range ~ " " ~ model ~ ")");
         terms.unit = "(Distribution.Marks.unit (" ~ ns ~ "Tree.single_unit " ~ boxes[0].range ~ " rfl))";
-        return SplineReport(law,terms,boxes[0]);
+        return SplineReport(law,terms);
     }
     Rational mean;
     foreach (box; boxes) mean = mean + (box.lo+box.hi)/Rational(2);
@@ -1457,7 +1456,6 @@ unittest {
     assert(composed("x+y*y").terms is null);
     auto reflected = syntax.run(a,draw("x","1","δ(δ(2-3*x))"));
     auto single = splineReport(a,reflected,true);
-    assert(single.box.lo == Rational(-1) && single.box.hi == Rational(2));
     assert(single.law.density == "([-1≤@axis@∧@axis@≤2]·(1/3))");
     assert(splineReport(a,reflected).terms is null);
     auto nonlinear = syntax.run(a,draw("x","1","δ(δ(x*x))"));
