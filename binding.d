@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedOrbit,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedOrbit,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -3131,6 +3131,54 @@ final class Bindings{
 			if(t!=Term.init) try{ auto r=simplify(arena,t,Options(DensityMode.preserve,false)); if(!r.exhausted) n=min(n,size(r.output)); }catch(Exception){}
 		}
 		return n;
+	}
+	// The proof that a test is what another negates, and whether it is.
+	private bool negatedTest(uint p,uint q){ string next; return primitiveOp(q,Op.not_)&&nodes[q].a==p||primitiveOp(p,Op.not_)&&nodes[p].a==q||opposite(p)==at(q)||nextTest(p,q,next); }
+	// Whether one is a bound from above by a whole number and the other one from
+	// below by the next, as n≤4 and 5≤n, and the proof of that.
+	private bool nextTest(uint p,uint q,out string proof){
+		bool order(uint x,out bool integer){ if(!primitiveOp(x,Op.builtin)) return false; auto v=arena.view(arena.at(nodes[x].data)).value; integer=v==Builtin.leZ; return integer||v==Builtin.leN; }
+		bool whole(uint x,out Rational k){ auto v=nodes[x]; if(v.op!=BoundOp.scalar||!arena.isNumber(arena.at(v.data))) return false; k=arena.number(arena.at(v.data)).re; return true; }
+		bool zp,zq; if(!order(p,zp)||!order(q,zq)||zp!=zq) return false; auto a=nodes[p],b=nodes[q]; Rational c,d;
+		auto letter=zp?"Z":"N"; string law(string f,Rational k){ return "(Binding.ChoiceShared."~f~letter~" ("~to!string(k.numerator)~") rfl rfl)"; }
+		if(a.a==b.b&&whole(a.b,c)&&whole(b.a,d)&&d==c+Rational(1)){ proof=law("next",c); return true; }
+		if(a.b==b.a&&whole(b.b,c)&&whole(a.a,d)&&d==c+Rational(1)){ proof=law("upto",c); return true; }
+		return false;
+	}
+	private string negatedProof(uint p,uint q,string env="ρ"){
+		if(primitiveOp(q,Op.not_)&&nodes[q].a==p) return "rfl";
+		string v(uint id){ return "("~name(id)~".eval ξ "~env~")"; }
+		if(primitiveOp(p,Op.not_)&&nodes[p].a==q) return "(Binding.not_not_value "~v(q)~").symm";
+		string next; if(nextTest(p,q,next)) return next;
+		Term order; auto test=nodes[p]; return "(Binding.not_"~orderTest(arena.at(test.data),order)~" "~v(test.a)~" "~v(test.b)~").symm";
+	}
+	// What the branches of a choice, masked by a test and its complement, share
+	// of the calls that they read: the summands s of both, or their factors, and
+	// the rests x and y, none where there is nothing else: A is s+x, or s·x.
+	private struct SharedBranches{ bool product; BoundTerm s,x,y; }
+	private bool sharedBranches(BoundTerm t,out SharedBranches r){
+		import std.algorithm.searching:countUntil; Sort sort; auto n=node(t);
+		if(n.op!=BoundOp.primitive||n.b==uint.max||!pool.scalarSort(type(t),sort)||!numeric(sort)) return false;
+		auto plus=arena.view(scalarOperator(type(t),TensorOp.add)),times=arena.view(scalarOperator(type(t),TensorOp.mul));
+		bool joins(uint id,Node f){ auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max) return false; auto v=arena.view(arena.at(q.data)); return v.op==f.op&&v.value==f.value; }
+		if(!joins(t.id,plus)||!primitiveOp(n.a,Op.mask)||!primitiveOp(n.b,Op.mask)||!negatedTest(nodes[n.a].a,nodes[n.b].a)) return false;
+		uint[] parts(uint id,Node f,uint depth=0){ return depth<64&&joins(id,f)?parts(nodes[id].a,f,depth+1)~parts(nodes[id].b,f,depth+1):[id]; }
+		bool calls(uint id,uint depth=0){
+			auto q=nodes[id]; if(q.op==BoundOp.apply) return true; if(q.op==BoundOp.scalar||bindsVariable(q.op)||depth>64) return false;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&calls(c,depth+1)) return true;
+			return false;
+		}
+		BoundTerm joined(uint[] ids,Node f,Term op){ BoundTerm u; foreach(id;ids) u=u==BoundTerm.init?at(id):primitive(op,[u,at(id)]); return u; }
+		foreach(product;[false,true]){
+			auto f=product?times:plus; auto op=scalarOperator(type(t),product?TensorOp.mul:TensorOp.add); uint[] a=parts(nodes[n.a].b,f),b=parts(nodes[n.b].b,f),shared_; bool any;
+			for(size_t i;i<a.length;){
+				auto j=b.countUntil(a[i]); if(j<0){ ++i; continue; }
+				any|=calls(a[i]); shared_~=a[i]; a=a[0..i]~a[i+1..$]; b=b[0..j]~b[j+1..$];
+			}
+			if(!any||!a.length&&!b.length) continue;
+			r=SharedBranches(product,joined(shared_,f,op),joined(a,f,op),joined(b,f,op)); return true;
+		}
+		return false;
 	}
 	// A scalar expression as a function of these leaves.
 	private BoundTerm ofLeaves(uint id,const(uint)[] leaves){
@@ -40734,6 +40782,24 @@ final class Bindings{
 				return form!=uint.max&&isTrue(form,true);
 			}
 			if(current.op==BoundOp.defined&&primitiveOp(current.a,Op.mask)&&(thereWithVariables(nodes[current.a].b)||thereWithVariables(nodes[current.a].a))){ auto next=maskThere(current.a); step=emit(BindingRule.maskThere,t.id,next.id); return next; }
+			SharedBranches branches;
+			if(sharedBranches(t,branches)){
+				auto field=type(t),plus=scalarOperator(field,TensorOp.add),times=scalarOperator(field,TensorOp.mul); BoundTerm next; Sort sort; pool.scalarSort(field,sort);
+				BoundTerm masked(uint side,BoundTerm x){ return primitive(arena.at(nodes[side].data),[at(nodes[side].a),x]); }
+				if(branches.product){
+					auto one=scalar(ctx,arena.number(Number(1),sort)); if(branches.x==BoundTerm.init) branches.x=one; if(branches.y==BoundTerm.init) branches.y=one;
+				}
+				if(branches.x==BoundTerm.init) next=primitive(plus,[branches.s,masked(current.b,branches.y)]);
+				else if(branches.y==BoundTerm.init) next=primitive(plus,[branches.s,masked(current.a,branches.x)]);
+				else next=primitive(branches.product?times:plus,[branches.s,primitive(plus,[masked(current.a,branches.x),masked(current.b,branches.y)])]);
+				// Where the branches read so are the same strict polynomials.
+				BoundTerm whole(BoundTerm x){ return x==BoundTerm.init?branches.s:primitive(branches.product?times:plus,[branches.s,x]); }
+				auto left=whole(branches.x),right=whole(branches.y);
+				if((left.id==nodes[current.a].b||strictPolynomialsAgree(nodes[current.a].b,left.id))&&(right.id==nodes[current.b].b||strictPolynomialsAgree(nodes[current.b].b,right.id))){
+					massReadings~=[branches.product?3u:branches.x==BoundTerm.init?1:branches.y==BoundTerm.init?2:0,left.id,right.id];
+					step=emit(BindingRule.choiceShared,t.id,next.id,uint.max,uint.max,cast(uint)massReadings.length-1); return next;
+				}
+			}
 			// A scalar expression around calls as the normal form of the function
 			// that it is of these, where that is smaller, under guards that the
 			// calls are there that it reads no more: x·f(x)-f(x)·x is zero there.
@@ -45165,6 +45231,7 @@ final class Bindings{
 			stack~=p.from; stack~=p.to;
 			if(p.rule==BindingRule.kernelCheckedAt) stack~=p.extra;
 			if(p.rule==BindingRule.scalarCalls) stack~=result.massReadings[p.extra][0];
+			if(p.rule==BindingRule.choiceShared) stack~=result.massReadings[p.extra][1..3];
 			if(p.rule==BindingRule.fixedApp&&p.extra!=uint.max) stack~=result.massReadings[p.extra][4];
 			// The terms where the test holds, and with a variable for the test.
 			if(p.rule==BindingRule.sumPoint){ auto r=result.massReadings[p.extra]; stack~=r[3]; if(!r[2]) stack~=r[10]; }
@@ -50230,6 +50297,13 @@ final class Bindings{
 						}
 					}
 					proof=".ofEq (fun ξ ρ => "~eq~")"; break;
+				}
+				case BindingRule.choiceShared:{
+					auto reading=result.massReadings[p.extra]; auto a=nodes[n.a],b=nodes[n.b]; auto sort=elementSort(types[n.type]);
+					string law(string f){ return sort==Sort.real_||sort==Sort.complex?"rfl":"AffineRecurrence."~f~(sort==Sort.natural?"N":sort==Sort.integer?"Z":"Q"); }
+					string same(uint from,uint to){ return from==to?"rfl":strictPolynomialIdentity(from,to,"ρ"); }
+					proof=".ofEq (fun ξ ρ => Binding.ChoiceShared."~["sum","sumLeft","sumRight","product"][reading[0]]~" "~law("add")~" "~(reading[0]==3?law("mul")~" ":"")~
+						negatedProof(a.a,b.a)~" "~same(a.b,reading[1])~" "~same(b.b,reading[2])~")"; break;
 				}
 				case BindingRule.scalarCalls:{
 					// Case by case, whether each leaf is there: the expression and what it
