@@ -7106,6 +7106,7 @@ private Case[] cases(){
 	Case("ReservoirAtMost","λ(n:ℕ).massD(weightD(λ(x:ℕ).[x≤5],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/(n:ℝ),δ(n)),scaleD(1-1/(n:ℝ),δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). ([5≤n]·(5·n⁻¹)+[n≤4]:ℝ)"),
 	Case("JumpAtMost","λ(c:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℝ).[x≤c],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(1/2,δ(7:ℝ)),scaleD(1/2,δ(x)))))(n)))","ℝ→ℕ→ℝ","λ(c:ℝ). λ(n:ℕ). [0≤c]·(1/2)^n+[7≤c]·(-(1/2)^n+1)"),
 	Case("JumpFraction","λ(n:ℕ).massD(weightD(λ(x:ℝ).[x=-3/2],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(1/3,δ(-3/2:ℝ)),scaleD(2/3,δ(x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (-(2/3)^n+1:ℝ)"),
+	Case("RunningMeanDirac","λ(x:ℕ→ℝ).μ(m:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0:ℝ) else bindD(m(n sub 1),λ(v:ℝ).δ(v+(x(n)-v)*n⁻¹))","(ℕ→ℝ)→ℕ→Distribution(ℝ)","λ(x:ℕ→ℝ). λ(n:ℕ). δ([n≠0]·((∑(x1:ℕ). [x1<n]·(x(x1+1)))·n⁻¹))"),
 	Case("TerminalFilterReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(guard(0<n,-n))),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalReflection","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if n≤0 then δ(n) else addD(scaleD(1/2,f(-n)),scaleD(1/4,f(0))))((3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(-3)[x]+1/4·δ(0)[x]"),
 	Case("MovingTerminalSquare","(μ(f:ℝ→Distribution(ℝ)).λ(n:ℝ).if 0≤n then δ(n) else addD(scaleD(1/2,f(n^2)),scaleD(1/4,f(0))))((-3:ℝ))","Distribution(ℝ)","Λ(x:ℝ). 1/2·δ(9)[x]+1/4·δ(0)[x]"),
