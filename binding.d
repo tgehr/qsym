@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedOrbit,sumPoint,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,rangeCast,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedOrbit,sumPoint,sumFactorial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -7734,6 +7734,140 @@ final class Bindings{
 		bool lifted; if(geometricRatio(id,lifted)!=BoundTerm.init)
 			return "("~ns~"power"~(exact?"Q ":"R ")~literal(v.a,d.rate)~")";
 		return "("~ns~(exact?"exact "~kind:"real")~" "~polynomial(id)~")";
+	}
+	// The coefficients of a polynomial in the basis of the binomials C(k,j), its
+	// successive differences at zero.
+	private bool newtonDifferences(Rational[] coefficients,out Rational[] differences){
+		Rational[] samples; if(!polynomialSamples(coefficients,samples)) return false;
+		while(samples.length){
+			differences~=samples[0];
+			foreach(i;1..samples.length){ samples[i-1]=samples[i]-samples[i-1]; if(samples[i-1].words>128) return false; }
+			samples.length--;
+		}
+		while(differences.length>1&&differences[$-1].zero) differences.length--;
+		return true;
+	}
+	// A polynomial in the index whose coefficients do not read it, through
+	// embeddings: these in ℝ, from the constant on, none where one is zero.
+	private bool indexPolynomial(uint id,out BoundTerm[] coefficients,uint depth=0) @safe{
+		if(depth>32) return false;
+		auto under=context(at(id)),z=arena.real_(0),one=scalar(under,arena.real_(1)),add=arena.add(z,z,true),mul=arena.mul(z,z,true); uint x=id;
+		bool embedding(uint y){ if(!primitiveOp(y,Op.builtin)) return false; auto v=arena.view(arena.at(nodes[y].data)).value; return v>=Builtin.castNZ&&v<=Builtin.castQR; }
+		while(embedding(x)) x=nodes[x].a;
+		BoundTerm plus(BoundTerm s,BoundTerm t){ return s==BoundTerm.init?t:t==BoundTerm.init?s:primitive(add,[s,t]); }
+		if(!depends(at(x),0)){
+			auto c=at(x); Sort s; if(!pool.scalarSort(type(c),s)||s==Sort.boolean||s==Sort.complex) return false;
+			if(s==Sort.natural) c=indexBuiltin(Builtin.castNZ,c);
+			if(s==Sort.natural||s==Sort.integer) c=indexBuiltin(Builtin.castZQ,c);
+			if(s!=Sort.real_) c=indexBuiltin(Builtin.castQR,c);
+			Number v; if(literalValue(c.id,v)){ if(!v.im.zero) return false; c=v.re.zero?BoundTerm.init:scalar(under,arena.real_(v.re)); }
+			coefficients=[c]; return true;
+		}
+		auto q=nodes[x]; if(q.op==BoundOp.variable){ coefficients=[BoundTerm.init,one]; return true; }
+		if(q.op!=BoundOp.primitive) return false;
+		auto f=arena.view(arena.at(q.data)); BoundTerm[] a,b;
+		if(f.op==Op.pow&&q.b==uint.max&&f.value<=8){
+			if(!indexPolynomial(q.a,a,depth+1)||(a.length-1)*f.value>8) return false;
+			coefficients=[one]; foreach(i;0..f.value) coefficients=indexProduct(coefficients,a); return true;
+		}
+		bool sum=f.op==Op.add||f.op==Op.builtin&&(f.value==Builtin.addN||f.value==Builtin.addZ||f.value==Builtin.addQ);
+		if(q.b==uint.max||!sum&&f.op!=Op.mul&&!(f.op==Op.builtin&&(f.value==Builtin.mulN||f.value==Builtin.mulZ||f.value==Builtin.mulQ))) return false;
+		if(!indexPolynomial(q.a,a,depth+1)||!indexPolynomial(q.b,b,depth+1)||(sum?0:a.length+b.length-1)>9) return false;
+		if(!sum) coefficients=indexProduct(a,b);
+		else{ if(a.length<b.length){ auto t=a; a=b; b=t; } foreach(i,c;b) a[i]=plus(a[i],c); coefficients=a; }
+		return true;
+	}
+	private BoundTerm[] indexProduct(BoundTerm[] a,BoundTerm[] b) @safe{
+		auto z=arena.real_(0),mul=arena.mul(z,z,true),add=arena.add(z,z,true); auto r=new BoundTerm[a.length+b.length-1];
+		bool one(BoundTerm t){ Number v; return literalValue(t.id,v)&&v.one; }
+		foreach(i,s;a) foreach(j,t;b) if(s!=BoundTerm.init&&t!=BoundTerm.init){
+			auto y=one(s)?t:one(t)?s:primitive(mul,[s,t]); r[i+j]=r[i+j]==BoundTerm.init?y:primitive(add,[r[i+j],y]);
+		}
+		return r;
+	}
+	private static string rationalList(Rational[] coefficients){ string text="["; foreach(j,c;coefficients) text~=(j?", ":"")~SourceCertificates.q(c); return text~"]"; }
+	// The parts of a polynomial in the index: that with rational coefficients,
+	// and each other power of the index times its coefficient. A part is that,
+	// or none, the polynomial and its coefficients in the basis of the binomials.
+	private struct IndexPart{ BoundTerm factor,polynomial; Rational[] differences; }
+	private bool indexParts(BoundTerm[] coefficients,out IndexPart[] parts){
+		if(!coefficients.length) return false;
+		BoundTerm first; foreach(c;coefficients) if(c!=BoundTerm.init){ first=c; break; }
+		if(first==BoundTerm.init) return false;
+		auto under=context(first),z=arena.real_(0),add=arena.add(z,z,true),mul=arena.mul(z,z,true),one=scalar(under,arena.real_(1));
+		BoundTerm power(size_t i){ auto k=realIndex(variable(under,0)); return !i?one:i==1?k:primitive(arena.pow(z,cast(uint)i),[k]); }
+		BoundTerm rational; auto exact=new Rational[coefficients.length]; bool any;
+		foreach(i,c;coefficients){
+			Number v; if(c==BoundTerm.init) continue;
+			if(literalValue(c.id,v)){
+				exact[i]=v.re; any=true; auto t=!i?c:v.re.one?power(i):primitive(mul,[c,power(i)]); rational=rational==BoundTerm.init?t:primitive(add,[rational,t]); continue;
+			}
+			auto unit=new Rational[i+1]; unit[i]=Rational(1); Rational[] d; if(!newtonDifferences(unit,d)) return false;
+			parts~=IndexPart(c,power(i),d);
+		}
+		if(any){ Rational[] d; if(!newtonDifferences(exact,d)) return false; parts~=IndexPart(BoundTerm.init,rational,d); }
+		return parts.length<=6;
+	}
+	// The inverse of the factorial of the index, as tgamma(k+1)⁻¹.
+	private bool factorialInverse(uint x){
+		if(!primitiveOp(x,Op.inv)) return false;
+		uint y=nodes[x].a;
+		foreach(f;[Builtin.gammaR,Builtin.castQR,Builtin.castZQ,Builtin.castNZ,Builtin.addN]){
+			if(!primitiveOp(y,Op.builtin)||arena.view(arena.at(nodes[y].data)).value!=f) return false;
+			if(f!=Builtin.addN) y=nodes[y].a;
+		}
+		ulong c; return nodes[nodes[y].a].op==BoundOp.variable&&nodes[nodes[y].a].data==0&&naturalLiteral(nodes[y].b,c)&&c==1;
+	}
+	// The terms of a series of a polynomial in the index times powers over the
+	// factorial of the index, read as c·∑_i a_i·(P_i·(x^k·k!⁻¹)), what the series
+	// is, c·∑_i a_i·((∑ c_j/j!·x^j)·exp(x)) for the coefficients c_j of P_i in
+	// the basis of the binomials, and the proof of that.
+	private struct FactorialSeries{ BoundTerm terms,closed; string proof; }
+	private bool factorialSeries(BoundTerm sum,out FactorialSeries d,bool exporting=false){
+		if(type(sum)!=scalarType(Sort.real_)||!naturalIndex(node(sum).a)) return false;
+		enum ns="GeometricMoments.Newton.";
+		auto fn=at(node(sum).a),body=node(fn).a,under=context(at(body)),z=arena.real_(0),mul=arena.mul(z,z,true),add=arena.add(z,z,true),one=scalar(under,arena.real_(1));
+		uint inverse=uint.max,fuel=64; BoundTerm coefficient,power,base; string powers; BoundTerm[] polynomial=[one]; bool read=true;
+		void factor(uint x) @safe{
+			if(!read||!fuel){ read=false; return; }
+			--fuel;
+			if(primitiveOp(x,Op.mul)){ factor(nodes[x].a); factor(nodes[x].b); return; }
+			if(!depends(at(x),0)){ coefficient=coefficient==BoundTerm.init?at(x):primitive(mul,[coefficient,at(x)]); return; }
+			if(inverse==uint.max&&factorialInverse(x)){ inverse=x; return; }
+			bool lifted; auto r=geometricRatio(x,lifted);
+			if(r!=BoundTerm.init){
+				auto proof=exporting?geometricPowerProof(lifted,dropIndex(r)):""; bool more=power!=BoundTerm.init;
+				powers=more?"("~ns~"product_power "~powers~" "~proof~")":proof; power=more?primitive(mul,[power,at(x)]):at(x); base=more?primitive(mul,[base,r]):r; return;
+			}
+			BoundTerm[] p; if(!indexPolynomial(x,p)||p.length+polynomial.length>10){ read=false; return; }
+			polynomial=indexProduct(p,polynomial);
+		}
+		factor(body); if(!read||inverse==uint.max) return false;
+		if(power==BoundTerm.init){ power=base=one; powers="("~ns~"unit_power AffineRecurrence.oneR)"; }
+		IndexPart[] parts; if(!indexParts(polynomial,parts)) return false;
+		auto ratio=dropIndex(base),weight=primitive(mul,[power,at(inverse)]),exponential=primitive(arena.call(Builtin.expR,[z]),[ratio]); BoundTerm terms,closed; string proof,over;
+		if(exporting){
+			uint y=nodes[inverse].a; while(arena.view(arena.at(nodes[y].data)).value!=Builtin.addN) y=nodes[y].a;
+			over="("~ns~"inverse_factorial (one := n"~to!string(nodes[nodes[y].b].data)~".eval ξ) rfl)";
+		}
+		foreach_reverse(p;parts){
+			Rational[] numerator; auto factorial_=Rational(1); foreach(j,c;p.differences){ if(j) factorial_=factorial_*Rational(cast(long)j); numerator~=c/factorial_; }
+			string horner; auto term=primitive(mul,[p.polynomial,weight]),value=primitive(mul,[momentNumerator(ratio,numerator,exporting,horner),exponential]); string reads;
+			if(exporting){
+				MomentPolynomial test; enforce(momentPolynomial(p.polynomial.id,test,true),"missing polynomial of a series");
+				reads="("~ns~"factorial_reads (cs := "~rationalList(p.differences)~") (ns := "~rationalList(numerator)~") rfl rfl "~test.proof~" "~powers~" "~over~" "~horner~")";
+			}
+			if(p.factor!=BoundTerm.init){
+				auto a=dropIndex(p.factor); term=primitive(mul,[p.factor,term]); value=primitive(mul,[a,value]); if(exporting) reads="("~ns~"Reads.scale ("~name(a.id)~".eval ξ ρ) "~reads~")";
+			}
+			bool more=terms!=BoundTerm.init; proof=more?"("~ns~"Reads.add "~reads~" "~proof~")":reads;
+			terms=more?primitive(add,[term,terms]):term; closed=more?primitive(add,[value,closed]):value;
+		}
+		if(coefficient!=BoundTerm.init){
+			auto c=dropIndex(coefficient); terms=primitive(mul,[coefficient,terms]); closed=primitive(mul,[c,closed]); if(exporting) proof="("~ns~"Reads.scale ("~name(c.id)~".eval ξ ρ) "~proof~")";
+		}
+		d.terms=inheritHint(fn,lambda(terms)); d.closed=closed; d.proof=proof;
+		return d.terms==fn||strictPolynomialsAgree(fn.id,d.terms.id);
 	}
 	private struct NewtonMoment{
 		uint test=uint.max, ratio, witness, grouped=uint.max, constantPower=uint.max;
@@ -38553,6 +38687,8 @@ final class Bindings{
 					next=risingMoment(at(result.output),moment);
 					if(next!=BoundTerm.init) rule=BindingRule.sumRisingMoment;
 				}
+				FactorialSeries factorials;
+				if(next==BoundTerm.init&&factorialSeries(at(result.output),factorials)){ next=factorials.closed; rule=BindingRule.sumFactorial; extra=factorials.terms.id; }
 				if(next==BoundTerm.init) next=plainPolynomialSum(at(result.output),rule,extra);
 				if(next!=BoundTerm.init){}
 				else if(body.op==BoundOp.bottom){
@@ -45231,6 +45367,7 @@ final class Bindings{
 			stack~=p.from; stack~=p.to;
 			if(p.rule==BindingRule.kernelCheckedAt) stack~=p.extra;
 			if(p.rule==BindingRule.scalarCalls) stack~=result.massReadings[p.extra][0];
+			if(p.rule==BindingRule.sumFactorial) stack~=p.extra;
 			if(p.rule==BindingRule.choiceShared) stack~=result.massReadings[p.extra][1..3];
 			if(p.rule==BindingRule.fixedApp&&p.extra!=uint.max) stack~=result.massReadings[p.extra][4];
 			// The terms where the test holds, and with a variable for the test.
@@ -49760,6 +49897,12 @@ final class Bindings{
 					NewtonMoment d; enforce(polynomialGeometric(at(p.from),d));
 					auto rate=at(nodes[nodes[nodes[p.to].a].a].b);
 					proof=".ofEq (fun ξ ρ => "~momentFractionProof(d,rate)~")"; break;
+				}
+				case BindingRule.sumFactorial:{
+					// The terms as they are read, and each part of them.
+					FactorialSeries d; enforce(factorialSeries(at(p.from),d,true)&&d.terms.id==p.extra&&d.closed.id==p.to,"missing series over factorials");
+					auto read=n.a==p.extra?"rfl":strictPolynomialProof(n.a,p.extra);
+					proof=".ofEq (fun ξ ρ => (congrArg (fun f => Summation.value norm f) "~read~").trans "~d.proof~".1)"; break;
 				}
 				case BindingRule.sumShiftedSquare:{
 					auto out_=nodes[p.to],rate=nodes[nodes[out_.a].a].a;

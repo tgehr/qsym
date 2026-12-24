@@ -376,4 +376,22 @@ theorem normalized_fraction (r one minus : Option ℝ) (k : ℕ) {c num : Option
       simp [interval, lo, not_lt_of_gt hi, not_le_of_gt hi, nz, Value.nonzero, Value.lt, Value.le, Value.and,
         Value.mask, Value.mul, Binding.guardValue]
 
+/-- The polynomial at a natural by its Newton coefficients, from the place k on. -/
+def newton : List ℚ → ℕ → ℕ → ℝ
+  | [], _, _ => 0
+  | c :: cs, k, n => (c : ℝ) * (n.choose k : ℝ) + newton cs (k+1) n
+
+private theorem expansion_newton (cs : List ℚ) (k n : ℕ) :
+    (expansion cs k).poly.eval (n : ℝ) = newton cs k n := by
+  induction cs generalizing k with
+  | nil => simp [expansion, newton, SampledPolynomial.constant]
+  | cons c cs ih =>
+    simp only [expansion, newton, SampledPolynomial.add, SampledPolynomial.mul, SampledPolynomial.constant,
+      choosePolynomial, eval_add, eval_mul, eval_C, ← ih, Nat.cast_choose_eq_descPochhammer_div ℝ, div_eq_mul_inv]
+    ring
+
+theorem checks_newton {p : SampledPolynomial} {cs : List ℚ} (h : checks p cs = true) (n : ℕ) :
+    p.poly.eval (n : ℝ) = newton cs 0 n := by
+  rw [samples_equal h, expansion_newton]
+
 end QSym.GeometricMoments.Newton

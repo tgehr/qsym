@@ -621,6 +621,12 @@ private Case[] cases(){
 		Case("SpreadSuccessor","λ(n:ℕ).2*(n+1)+2","λ(n:ℕ). 2·n+4"),
 		Case("SpreadNested","λ(n:ℕ).2*(n+1+n)","λ(n:ℕ). 4·n+2"),
 		Case("SpreadProducts","λ(n:ℕ).((n-1)*(n-2)-n*(n-3):ℝ)","λ(n:ℕ). (2:ℝ)"),
+		// Series of powers over factorials.
+		Case("SeriesOfFactorials","∑(k:ℕ).(tgamma(k+1)⁻¹:ℝ)","e"),
+		Case("SeriesOfPowersOverFactorials","λ(x:ℝ).∑(k:ℕ).x^k*tgamma(k+1)⁻¹","λ(x:ℝ). exp(x)"),
+		Case("SeriesOfSquaresOverFactorials","λ(x:ℝ).∑(k:ℕ).(k:ℝ)^2*x^k*tgamma(k+1)⁻¹","λ(x:ℝ). x·(x+1)·exp(x)"),
+		Case("SeriesWithParameter","λ(x:ℝ).∑(k:ℕ).(tgamma(k+1)⁻¹*(x+k)^2)","λ(x:ℝ). x^2·e+2·x·e+2·e"),
+		Case("SeriesOfTwoPowers","λ(x:ℝ).∑(k:ℕ).(2:ℝ)^k*x^k*tgamma(k+1)⁻¹","λ(x:ℝ). exp(2·x)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -697,6 +703,7 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("SmallerSum")==0&&c.name!="SmallerSumKept") enforce(code.indexOf("_collect_one")>=0||code.indexOf("_common_inverse")>=0,c.name);
 		if(c.name=="LogQuotient"||c.name=="LogQuotientPower") enforce(code.indexOf("natural_log_quotient")>=0,c.name);
 		if(c.name=="SharedAcrossChoice"||c.name=="SharedFactorAcrossChoice") enforce(code.indexOf("Binding.ChoiceShared.")>=0,c.name);
+		if(c.name.indexOf("SeriesOf")==0||c.name=="SeriesWithParameter") enforce(code.indexOf("GeometricMoments.Newton.factorial_reads")>=0,c.name);
 		if(c.name.indexOf("FlatFixed")==0) enforce(code.indexOf("Recursion.fixed_unit_first")>=0,c.name);
 		if(directory.length) write(buildPath(directory,c.name~".lean"),code);
 		names~=c.name;
