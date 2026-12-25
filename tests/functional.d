@@ -887,6 +887,12 @@ private Case[] cases(){
 		Case("ChoosePowersNatural","λ(n:ℕ).∑(x:ℕ).[x<n+1]·((2:ℕ)^x*choose(n,x))","λ(n:ℕ). 3^n"),
 		Case("ChoosePowersInteger","λ(n:ℕ).∑(x:ℕ).[x<n+1]·((-1:ℤ)^x*choose(n,x))","λ(n:ℕ). ([n=0]:ℤ)"),
 		Case("ChoosePowersRest","λ(n:ℕ).∑(x:ℕ).[x<n+1]·((3:ℕ)^(n sub x)*(2^x*choose(n,x)))","λ(n:ℕ). 5^n"),
+		// Walks of two steps that can be taken in any order, by the numbers of these.
+		Case("WalkDistance","λ(n:ℕ).massD(weightD(λ(x:ℤ).(abs(x):ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0:ℤ) else bindD(f(n sub 1),λ(x:ℤ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x-1)))))(n)))","λ(n:ℕ). ∑(x:ℕ). [x<n+1]·(abs(-n+2·x)·(choose(n,x)·(1/2)^n))"),
+		Case("WalkReturns","λ(n:ℕ).massD(weightD(λ(x:ℤ).[x=0],(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0:ℤ) else bindD(f(n sub 1),λ(x:ℤ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x-1)))))(n)))","λ(n:ℕ). ([2·divN(n,2)=n]·(choose(n,divN(n,2))·(1/2)^n):ℝ)"),
+		Case("WalkPoint","λ(k:ℤ).λ(n:ℕ).massD(weightD(λ(x:ℤ).[x=k],(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0:ℤ) else bindD(f(n sub 1),λ(x:ℤ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x-1)))))(n)))","λ(k:ℤ). λ(n:ℕ). ([2·divN(floorN(n+k),2)=n+k]·([divN(floorN(n+k),2)≤n]·(choose(n,divN(floorN(n+k),2))·(1/2)^n)):ℝ)"),
+		Case("WalkPositive","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℝ).max(x,0),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(p,δ(x+1)),scaleD(1-p,δ(x-1)))))(n)))","λ(p:ℝ). λ(n:ℕ). ∑(x:ℕ). [x<n+1]·(choose(n,x)·p^x·(-p+1)^(n sub x)·max(-n+2·x,0))"),
+		Case("WalkReciprocal","λ(n:ℕ).massD(weightD(λ(x:ℕ).(1:ℝ)/(x+1),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x)))))(n)))","λ(n:ℕ). ∑(x:ℕ). [x<n+1]·((choose(n,x)·(1/2)^n·(x+1)⁻¹:ℝ))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
