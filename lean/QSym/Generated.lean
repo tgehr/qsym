@@ -11,6 +11,7 @@ import QSym.FlooredTests
 import QSym.NaturalLog
 import QSym.PowerPredecessor
 import QSym.PowerDistance
+import QSym.QuotientNonzero
 import QSym.QuotientOrder
 import QSym.UnitPower
 import QSym.PowerComplement
@@ -7232,6 +7233,42 @@ theorem r_rational_nonzero_inverse (v_x : Option (Ty.denote .rational)) :
   all_goals qsym_rule
 
 #qsym_check_axioms r_rational_nonzero_inverse
+
+theorem r_rational_quotient_nonzero_left (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) (v_z : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply (Functions.mulQ.apply v_x (Functions.invQ.apply v_y)) v_z)) (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply v_y v_z))) := qsym_cached% by
+  exact Value.refines_rational_quotient_nonzero_left v_x v_y v_z
+
+#qsym_check_axioms r_rational_quotient_nonzero_left
+
+theorem r_rational_quotient_nonzero_right (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) (v_z : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply v_z (Functions.mulQ.apply v_x (Functions.invQ.apply v_y)))) (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply v_y v_z))) := qsym_cached% by
+  exact Value.refines_rational_quotient_nonzero_right v_x v_y v_z
+
+#qsym_check_axioms r_rational_quotient_nonzero_right
+
+theorem r_rational_quotient_nonzero_before (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) (v_z : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply (Functions.mulQ.apply (Functions.invQ.apply v_y) v_x) v_z)) (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply v_y v_z))) := qsym_cached% by
+  exact Value.refines_rational_quotient_nonzero_before v_x v_y v_z
+
+#qsym_check_axioms r_rational_quotient_nonzero_before
+
+theorem r_rational_quotient_nonzero_after (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) (v_z : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply v_z (Functions.mulQ.apply (Functions.invQ.apply v_y) v_x))) (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply v_y v_z))) := qsym_cached% by
+  exact Value.refines_rational_quotient_nonzero_after v_x v_y v_z
+
+#qsym_check_axioms r_rational_quotient_nonzero_after
+
+theorem r_rational_inverse_nonzero_left (v_y : Option (Ty.denote .rational)) (v_z : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply (Functions.invQ.apply v_y) v_z)) (Functions.nonzeroQ.apply (Functions.addQ.apply (some (((1) : ℚ) / (1))) (Functions.mulQ.apply v_y v_z))) := qsym_cached% by
+  exact Value.refines_rational_inverse_nonzero_left v_y v_z
+
+#qsym_check_axioms r_rational_inverse_nonzero_left
+
+theorem r_rational_inverse_nonzero_right (v_y : Option (Ty.denote .rational)) (v_z : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply v_z (Functions.invQ.apply v_y))) (Functions.nonzeroQ.apply (Functions.addQ.apply (some (((1) : ℚ) / (1))) (Functions.mulQ.apply v_y v_z))) := qsym_cached% by
+  exact Value.refines_rational_inverse_nonzero_right v_y v_z
+
+#qsym_check_axioms r_rational_inverse_nonzero_right
 
 theorem r_rational_cancel_factor (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) :
     Value.Refines (Functions.mulQ.apply (Functions.mulQ.apply v_x v_y) (Functions.invQ.apply v_x)) v_y := qsym_cached% by
@@ -15231,6 +15268,22 @@ theorem r_integer_indexed_positive (v_x : Option (Ty.denote .integer)) (v_n : Op
   exact Value.refines_integer_indexed_positive v_x v_n hp0 hp1
 
 #qsym_check_axioms r_integer_indexed_positive
+
+theorem r_rational_positive_nonzero (v_x : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply (some (((0) : ℚ) / (1))) v_x) (some true)) :
+    Value.Refines (Functions.nonzeroQ.apply v_x) (some true) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_positive_nonzero
+
+theorem r_rational_negative_nonzero (v_x : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Functions.ltQ.apply v_x (some (((0) : ℚ) / (1)))) (some true)) :
+    Value.Refines (Functions.nonzeroQ.apply v_x) (some true) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_negative_nonzero
 
 theorem r_rational_indexed_nonnegative (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural))
     (hp0 : Value.Refines (Functions.leQ.apply (some (((0) : ℚ) / (1))) v_x) (some true))

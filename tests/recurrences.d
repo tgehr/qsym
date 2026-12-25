@@ -450,7 +450,7 @@ private Case[] cases(){
 		Case("RangeChoiceLiteralDrawn","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(rangeD(3,λ(k:ℕ).scaleD(1/3,δ(k))),λ(k:ℕ).bindD(f(n sub 1),λ(a:ℕ).δ(a+k))))(n)))","λ(n:ℕ). (n:ℝ)"),
 		Case("RangeChoiceParameterMass","λ(m:ℕ).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(m+1,λ(k:ℕ).scaleD(1/((m:ℝ)+1),bindD(f(n sub 1),λ(a:ℕ).δ(a+k)))))(n))","λ(m:ℕ). λ(n:ℕ). (1:ℝ)"),
 		Case("RangeChoiceRealMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℝ).δ(a/2)))))(n))","λ(n:ℕ). (1:ℝ)"),
-		Case("RangeChoiceRealMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℝ).δ(a/2)))))(n)))","λ(n:ℕ). [n≠0]·((∏(x<n sub 1). (1/2·(x+1)⁻¹+1:ℝ))·(1/2·n⁻¹))+[n=0]",false),
+		Case("RangeChoiceRealMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℝ).δ(a/2)))))(n)))","λ(n:ℕ). [n≠0]·(tgamma(1/2)⁻¹·tgamma(n)⁻¹·(n-1/2)·n⁻¹·tgamma(n-1/2))+[n=0]",false),
 		// Recursions that are solved past a threshold, up to which they have
 		// values of any form: at the last zero of the factor of the call.
 		Case("RunningMean","λ(x:ℕ→ℝ).μ(m:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (1-n⁻¹)*m(n sub 1)+x(n)*n⁻¹","λ(x:ℕ→ℝ). λ(n:ℕ). [n≠0]·((∑(x1:ℕ). [x1<n]·(x(x1+1)))·n⁻¹)"),

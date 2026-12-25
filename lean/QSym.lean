@@ -278,6 +278,7 @@ import QSym.FlooredTests
 import QSym.NaturalLog
 import QSym.PowerPredecessor
 import QSym.PowerDistance
+import QSym.QuotientNonzero
 import QSym.QuotientOrder
 import QSym.UnitPower
 import QSym.PowerComplement

@@ -4348,7 +4348,7 @@ private Case[] cases(){
 	Case("GroupedMomentScaled","λ(q:ℝ).∑(n:ℕ).3*(n:ℝ)*((n:ℝ)-1)*powRN(q,n)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). 6·((-q+1)^3)⁻¹·q^2"),
 	Case("GroupedMomentExactMixed","λ(q:ℝ).∑(n:ℕ).((n+1):ℝ)*(powRN(q,n)*((n^2+2):ℝ))","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). (q·(6·q-2)+2)·((-q+1)^4)⁻¹"),
 	Case("GroupedMomentPartialRatio","λ(h:ℕ→ℝ).∑(n:ℕ).((n:ℝ)+1)*(powRN(h(0),n)*((n:ℝ)+2))","(ℕ→ℝ)→ℝ","λ(h:{h:ℕ→ℝ | -1<h(0)∧h(0)<1}). 2·((-h(0)+1)^3)⁻¹"),
-	Case("GroupedMomentLifted","λ(q:ℚ).∑(n:ℕ).((n:ℝ)+1)*(castQR(powQN(q,n))*((n:ℝ)+2))","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧(q<1∧q≠1)}). (2·((-q+1)⁻¹)^3:ℝ)"),
+	Case("GroupedMomentLifted","λ(q:ℚ).∑(n:ℕ).((n:ℝ)+1)*(castQR(powQN(q,n))*((n:ℝ)+2))","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧q<1}). (2·((-q+1)⁻¹)^3:ℝ)"),
 	Case("GroupedMomentHalf","(λ(q:ℝ).∑(n:ℕ).(n:ℝ)*((n:ℝ)-1)*((n:ℝ)-2)*((n:ℝ)-3)*powRN(q,n))(1/2)","ℝ","48"),
 	Case("GroupedMomentAlternating","(λ(q:ℝ).∑(n:ℕ).(n:ℝ)*((n:ℝ)-1)*((n:ℝ)-2)*((n:ℝ)-3)*powRN(q,n))(-1/2)","ℝ","16/81"),
 	Case("GroupedMomentUnit","(λ(q:ℝ).∑(n:ℕ).(n:ℝ)*((n:ℝ)-1)*((n:ℝ)-2)*((n:ℝ)-3)*powRN(q,n))(1)","ℝ","undefined(ℝ)"),
@@ -4367,7 +4367,7 @@ private Case[] cases(){
 	Case("CombinedMomentAtHalf","(λ(q:ℝ).∑(n:ℕ).(((n:ℝ)+1)^2*powRN(q,n))-(powRN(q,n)*((n*n+2*n):ℝ)))(1/2)","ℝ","2"),
 	Case("CombinedMomentCapturedZero","λ(h:ℕ→ℝ).∑(n:ℕ).(((n:ℝ)+1)^2*powRN(h(0),n))-(powRN(h(0),n)*((n*n+2*n+1):ℝ))","(ℕ→ℝ)→ℝ","λ(h:{h:ℕ→ℝ | (0∈domain(h))}). (0:ℝ)"),
 	Case("CombinedMomentMissingZero","(λ(h:ℕ→ℝ).∑(n:ℕ).(((n:ℝ)+1)^2*powRN(h(0),n))-(powRN(h(0),n)*((n*n+2*n+1):ℝ)))(λ(k:ℕ).undefined(ℝ))","ℝ","undefined(ℝ)"),
-	Case("CombinedMomentLifted","λ(q:ℚ).∑(n:ℕ).(n:ℝ)^2*castQR(powQN(q,n))+powRN(castQR(q),n)*((n:ℝ)+1)","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧(q<1∧q≠1)}). ((q^2+1)·((-q+1)⁻¹)^3:ℝ)"),
+	Case("CombinedMomentLifted","λ(q:ℚ).∑(n:ℕ).(n:ℝ)^2*castQR(powQN(q,n))+powRN(castQR(q),n)*((n:ℝ)+1)","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧q<1}). ((q^2+1)·((-q+1)⁻¹)^3:ℝ)"),
 	Case("CombinedMomentMixedRates","λ(q:ℝ).λ(r:ℝ).∑(n:ℕ).(n:ℝ)^2*powRN(q,n)+powRN(r,n)*((n:ℝ)+1)","ℝ→ℝ→ℝ","λ(q:ℝ). λ(r:ℝ). ∑(n:ℕ). n^2·q^n+(n+1)·r^n"),
 	Case("CombinedMomentPartialProbe","λ(q:ℝ).λ(h:ℕ→ℝ).∑(n:ℕ).(n:ℝ)*powRN(q,n)+powRN(q,n)*h(n)","ℝ→(ℕ→ℝ)→ℝ","λ(q:ℝ). λ(h:ℕ→ℝ). ∑(n:ℕ). (h(n)+n)·q^n"),
 	Case("NewtonMomentSquare","λ(q:ℝ).∑(n:ℕ). ((n:ℝ)^2)*powRN(q,n)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). q·(q+1)·((-q+1)^3)⁻¹"),
@@ -4379,7 +4379,7 @@ private Case[] cases(){
 	Case("NewtonMomentOffsetPower","λ(q:ℝ).∑(n:ℕ). (((n:ℝ)-2)^3)*powRN(q,n)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). (q·(q·(27·q-44)+31)-8)·((-q+1)^4)⁻¹"),
 	Case("NewtonMomentMissingOrigin","λ(q:ℝ).∑(n:ℕ). ((n:ℝ)*((n:ℝ)-1)*((n:ℝ)-2))*powRN(q,n)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). 6·((-q+1)^4)⁻¹·q^3"),
 	Case("NewtonMomentPartial","λ(h:ℕ→ℝ).∑(n:ℕ). ((n:ℝ)^2)*powRN(h(0),n)","(ℕ→ℝ)→ℝ","λ(h:{h:ℕ→ℝ | -1<h(0)∧h(0)<1}). h(0)·(h(0)+1)·((-h(0)+1)^3)⁻¹"),
-	Case("NewtonMomentLifted","λ(q:ℚ).∑(n:ℕ). ((n:ℝ)^2+1)*castQR(powQN(q,n))","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧(q<1∧q≠1)}). ((q·(2·q-1)+1)·((-q+1)⁻¹)^3:ℝ)"),
+	Case("NewtonMomentLifted","λ(q:ℚ).∑(n:ℕ). ((n:ℝ)^2+1)*castQR(powQN(q,n))","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧q<1}). ((q·(2·q-1)+1)·((-q+1)⁻¹)^3:ℝ)"),
 	Case("NewtonMomentShiftSquare","λ(q:ℝ).massD(weightD(λ(n:ℕ).(n:ℝ)^2,(μ(d:Distribution(ℕ)).addD(δ(0),scaleD(q,bindD(d,λ(n:ℕ).δ(n+1)))))))","ℝ→ℝ","λ(q:{q:ℝ | 0≤q∧q<1}). q·(q+1)·((-q+1)^3)⁻¹"),
 	Case("NewtonMomentShiftStride","λ(q:ℝ).massD(weightD(λ(n:ℕ).(n:ℝ),(μ(d:Distribution(ℕ)).addD(δ(3),scaleD(q,bindD(d,λ(n:ℕ).δ(n+2)))))))","ℝ→ℝ","λ(q:{q:ℝ | 0≤q∧q<1}). (-q+3)·((-q+1)^2)⁻¹"),
 	Case("NewtonMomentAtHalf","(λ(q:ℝ).∑(n:ℕ). ((n:ℝ)^2)*powRN(q,n))(1/2)","ℝ","6"),
@@ -4395,7 +4395,7 @@ private Case[] cases(){
 	Case("WeightedMomentPowerFirst","λ(c:ℝ).λ(q:ℝ).∑(n:ℕ). (powRN(q,n)*c)*(n:ℝ)","ℝ→ℝ→ℝ","λ(c:ℝ). λ(q:ℝ). [c≠0]·(guard(-1<q∧q<1,c·q·((-q+1)^2)⁻¹))"),
 	Case("WeightedMomentRight","λ(c:ℝ).λ(q:ℝ).∑(n:ℕ). ((n:ℝ)*powRN(q,n))*c","ℝ→ℝ→ℝ","λ(c:ℝ). λ(q:ℝ). [c≠0]·(guard(-1<q∧q<1,c·q·((-q+1)^2)⁻¹))"),
 	Case("WeightedMomentPartial","λ(h:ℕ→ℝ).λ(q:ℝ).∑(n:ℕ). (n:ℝ)*h(0)*powRN(q,n)","(ℕ→ℝ)→ℝ→ℝ","λ(h:ℕ→ℝ). λ(q:ℝ). [h(0)≠0]·(guard(-1<q∧q<1,q·h(0)·((-q+1)^2)⁻¹))"),
-	Case("WeightedMomentLifted","λ(c:ℝ).λ(q:ℚ).∑(n:ℕ). c*(n:ℝ)*castQR(powQN(q,n))","ℝ→ℚ→ℝ","λ(c:ℝ). λ(q:ℚ). [c≠0]·(guard(-1<q∧(q<1∧q≠1),c·(q·((-q+1)⁻¹)^2)))"),
+	Case("WeightedMomentLifted","λ(c:ℝ).λ(q:ℚ).∑(n:ℕ). c*(n:ℝ)*castQR(powQN(q,n))","ℝ→ℚ→ℝ","λ(c:ℝ). λ(q:ℚ). [c≠0]·(guard(-1<q∧q<1,c·(q·((-q+1)⁻¹)^2)))"),
 	Case("WeightedMomentPolynomial","λ(c:ℝ).λ(q:ℝ).∑(n:ℕ). c*((n:ℝ)^2+2)*powRN(q,n)","ℝ→ℝ→ℝ","λ(c:ℝ). λ(q:ℝ). [c≠0]·(guard(-1<q∧q<1,c·(q·(3·q-3)+2)·((-q+1)^3)⁻¹))"),
 	Case("WeightedMomentNormalizedShift","λ(q:ℝ).massD(weightD(λ(n:ℕ).(n:ℝ),(μ(d:Distribution(ℕ)).addD(scaleD(1-q,δ(0)),scaleD(q,bindD(d,λ(n:ℕ).δ(n+1)))))))","ℝ→ℝ","λ(q:{q:ℝ | q≤1∧0≤q}). [q<1]·(q·(-q+1)⁻¹)"),
 	Case("WeightedMomentWeightedShift","λ(c:ℝ).λ(q:ℝ).massD(weightD(λ(n:ℕ).(n:ℝ),(μ(d:Distribution(ℕ)).addD(scaleD(c,δ(0)),scaleD(q,bindD(d,λ(n:ℕ).δ(n+1)))))))","ℝ→ℝ→ℝ","λ(c:ℝ). λ(q:{q:ℝ | 0≤c∧0≤q}). [c≠0]·(guard(q<1,c·q·((-q+1)^2)⁻¹))"),
@@ -4408,9 +4408,9 @@ private Case[] cases(){
 	Case("GeometricFirstReal","λ(q:ℝ).∑(n:ℕ). (n:ℝ)*powRN(q,n)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). q·((-q+1)^2)⁻¹"),
 	Case("GeometricFirstReverse","λ(q:ℝ).∑(n:ℕ). powRN(q,n)*(n:ℝ)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q<1}). q·((-q+1)^2)⁻¹"),
 	Case("GeometricFirstPartial","λ(h:ℕ→ℝ).∑(n:ℕ). (n:ℝ)*powRN(h(0),n)","(ℕ→ℝ)→ℝ","λ(h:{h:ℕ→ℝ | abs(h(0))<1}). h(0)·((-h(0)+1)⁻¹)^2"),
-	Case("GeometricFirstLifted","λ(q:ℚ).∑(n:ℕ). (n:ℝ)*castQR(powQN(q,n))","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧(q<1∧q≠1)}). (q·((-q+1)⁻¹)^2:ℝ)"),
-	Case("GeometricFirstCastRow","λ(q:ℚ).∑(n:ℕ). castQR((n:ℚ)*powQN(q,n))","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧(q<1∧q≠1)}). (q·((-q+1)⁻¹)^2:ℝ)"),
-	Case("GeometricFirstLiftedRatio","λ(q:ℚ).∑(n:ℕ). (n:ℝ)*powRN(castQR(q),n)","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧(q<1∧q≠1)}). (q·((-q+1)⁻¹)^2:ℝ)"),
+	Case("GeometricFirstLifted","λ(q:ℚ).∑(n:ℕ). (n:ℝ)*castQR(powQN(q,n))","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧q<1}). (q·((-q+1)⁻¹)^2:ℝ)"),
+	Case("GeometricFirstCastRow","λ(q:ℚ).∑(n:ℕ). castQR((n:ℚ)*powQN(q,n))","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧q<1}). (q·((-q+1)⁻¹)^2:ℝ)"),
+	Case("GeometricFirstLiftedRatio","λ(q:ℚ).∑(n:ℕ). (n:ℝ)*powRN(castQR(q),n)","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧q<1}). (q·((-q+1)⁻¹)^2:ℝ)"),
 	Case("GeometricFirstNaturalShift","λ(q:ℝ).massD(weightD(λ(n:ℕ).(n:ℝ),(μ(d:Distribution(ℕ)).addD(δ(0),scaleD(q,bindD(d,λ(n:ℕ).δ(n+1)))))))","ℝ→ℝ","λ(q:{q:ℝ | 0≤q∧q<1}). q·((-q+1)^2)⁻¹"),
 	Case("GeometricFirstNormalizedShift","λ(q:ℝ).massD(weightD(λ(n:ℕ).(n:ℝ),(μ(d:Distribution(ℕ)).addD(scaleD(1-q,δ(0)),scaleD(q,bindD(d,λ(n:ℕ).δ(n+1)))))))","ℝ→ℝ","λ(q:{q:ℝ | q≤1∧0≤q}). [q<1]·(q·(-q+1)⁻¹)"),
 	Case("GeometricFirstAtHalf","(λ(q:ℝ).∑(n:ℕ). (n:ℝ)*powRN(q,n))(1/2)","ℝ","2"),
@@ -4437,7 +4437,7 @@ private Case[] cases(){
 	Case("ScaledSeriesReal","λ(c:ℝ).λ(q:ℝ).∑(i:ℕ). c*powRN(q,i)","ℝ→ℝ→ℝ","λ(c:ℝ). λ(q:ℝ). [c≠0]·(guard(-1<q∧q<1,c·(-q+1)⁻¹))"),
 	Case("ScaledSeriesRight","λ(c:ℝ).λ(q:ℝ).∑(i:ℕ). powRN(q,i)*c","ℝ→ℝ→ℝ","λ(c:ℝ). λ(q:ℝ). [c≠0]·(guard(-1<q∧q<1,c·(-q+1)⁻¹))"),
 	Case("ScaledSeriesComplex","λ(c:ℂ).λ(q:ℂ).∑(i:ℕ). c*powCN(q,i)","ℂ→ℂ→ℂ","λ(c:ℂ). λ(q:ℂ). [c≠0]·(guard(cabs(q)<1,c·(-q+1)⁻¹))"),
-	Case("ScaledSeriesRational","λ(c:ℚ).λ(q:ℚ).∑(i:ℕ). powQN(q,i)*c","ℚ→ℚ→ℚ","λ(c:ℚ). λ(q:ℚ). [c≠0]·(guard(-1<q∧(q<1∧q≠1),c·(-q+1)⁻¹))"),
+	Case("ScaledSeriesRational","λ(c:ℚ).λ(q:ℚ).∑(i:ℕ). powQN(q,i)*c","ℚ→ℚ→ℚ","λ(c:ℚ). λ(q:ℚ). [c≠0]·(guard(-1<q∧q<1,c·(-q+1)⁻¹))"),
 	Case("ScaledSeriesPartialCoefficient","λ(h:ℕ→ℝ).λ(q:ℝ).∑(i:ℕ). h(0)*powRN(q,i)","(ℕ→ℝ)→ℝ→ℝ","λ(h:ℕ→ℝ). λ(q:ℝ). [h(0)≠0]·(guard(-1<q∧q<1,h(0)·(-q+1)⁻¹))"),
 	Case("ScaledSeriesPartialRatio","λ(c:ℝ).λ(h:ℕ→ℝ).∑(i:ℕ). c*powRN(h(0),i)","ℝ→(ℕ→ℝ)→ℝ","λ(c:ℝ). λ(h:{h:ℕ→ℝ | (0∈domain(h))}). [c≠0]·(guard(abs(h(0))<1,c·(-h(0)+1)⁻¹))"),
 	Case("ScaledSeriesZeroDivergent","∑(i:ℕ). (0:ℝ)*powRN(-2,i)","ℝ","0"),
@@ -4447,8 +4447,8 @@ private Case[] cases(){
 	Case("ScaledSeriesNegativeBoundary","∑(i:ℕ). (3:ℝ)*powRN(-1,i)","ℝ","undefined(ℝ)"),
 	Case("ScaledSeriesZeroBoundary","∑(i:ℕ). (0:ℝ)*powRN(-1,i)","ℝ","0"),
 	Case("ScaledSeriesComplement","λ(q:ℝ).∑(i:ℕ). (1-q)*powRN(q,i)","ℝ→ℝ","λ(q:{q:ℝ | -1<q∧q≤1}). [q<1]"),
-	Case("ScaledSeriesCastPower","λ(q:ℚ).∑(i:ℕ). castQR(powQN(q,i))","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧(q<1∧q≠1)}). ((-q+1)⁻¹:ℝ)"),
-	Case("ScaledSeriesCastFactor","λ(c:ℝ).λ(q:ℚ).∑(i:ℕ). c*castQR(powQN(q,i))","ℝ→ℚ→ℝ","λ(c:ℝ). λ(q:ℚ). [c≠0]·(guard(-1<q∧(q<1∧q≠1),c·(-q+1)⁻¹))"),
+	Case("ScaledSeriesCastPower","λ(q:ℚ).∑(i:ℕ). castQR(powQN(q,i))","ℚ→ℝ","λ(q:{q:ℚ | -1<q∧q<1}). ((-q+1)⁻¹:ℝ)"),
+	Case("ScaledSeriesCastFactor","λ(c:ℝ).λ(q:ℚ).∑(i:ℕ). c*castQR(powQN(q,i))","ℝ→ℚ→ℝ","λ(c:ℝ). λ(q:ℚ). [c≠0]·(guard(-1<q∧q<1,c·(-q+1)⁻¹))"),
 	Case("ScaledSeriesCastPartial","λ(h:ℕ→ℝ).∑(i:ℕ). h(0)*castQR(powQN(1/2,i))","(ℕ→ℝ)→ℝ","λ(h:ℕ→ℝ). 2·h(0)"),
 	Case("ScaledSeriesIndexFactor","λ(q:ℝ).λ(h:ℕ→ℝ).∑(i:ℕ). h(i)*powRN(q,i)","ℝ→(ℕ→ℝ)→ℝ","λ(q:ℝ). λ(h:ℕ→ℝ). ∑(i:ℕ). h(i)·q^i"),
 	Case("ParameterShiftRaw","λ(q:ℝ).(μ(d:Distribution(ℕ)).addD(δ(0),scaleD(q,bindD(d,λ(n:ℕ).δ(n+1)))))","ℝ→Distribution(ℕ)","λ(q:ℝ). μ(d:Distribution(ℕ)). δ(0)+q·(Λ(x:ℕ). (∫(n:ℕ). (δ(n+1)[x])·(d[n])))"),
@@ -5834,7 +5834,7 @@ private Case[] cases(){
 	Case("MissingRowFar","∑(i:ℕ).mulR(guard(i≠1000000000,(1:ℝ)),[i=0])","ℝ","undefined(ℝ)"),
 	Case("MissingRowEagerAdd","∑(i:ℕ).addR(mulR(guard(i≠5,(1:ℝ)),[i=0]),([i=0]:ℝ))","ℝ","undefined(ℝ)"),
 	Case("MissingRowNegativeIndex","∑(i:ℤ).mulR(guard(i≠-13,(1:ℝ)),[i=0])","ℝ","undefined(ℝ)"),
-	Case("MissingRowNonintegral","∑(i:ℕ).mulR(guard((i:ℝ)≠1/2,(1:ℝ)),[i=0])","ℝ","∑(i:ℕ). guard(i≠1/2,[i=0])"),
+	Case("MissingRowNonintegral","∑(i:ℕ).mulR(guard((i:ℝ)≠1/2,(1:ℝ)),[i=0])","ℝ","1"),
 	Case("MissingRowFiniteLast","∑(i:ℕ).[i<1000000]·(mulR(guard(i≠999999,(1:ℝ)),[i=0]))","ℝ","undefined(ℝ)"),
 	Case("MissingRowFiniteOutside","∑(i:ℕ).[i<4]·(mulR(guard(i≠4,(1:ℝ)),[i=0]))","ℝ","1"),
 	Case("MissingRowFiniteEmpty","∑(i:ℕ).[i<0]·(mulR(guard(i≠0,(1:ℝ)),[i=0]))","ℝ","0"),
@@ -8288,7 +8288,7 @@ private void run(string directory){
 		if(c.name=="GapPairNatural"||c.name=="GapPairBillion")
 			enforce(certificate.indexOf(c.name=="GapPairNatural"?"Summation.match_rational_shift ":"Summation.match_rational_shift_Q ")>=0,c.name);
 		if(c.name=="PositiveBoundFractionSum"||c.name=="PositiveBoundShiftSum")
-			enforce(certificate.indexOf(c.name=="PositiveBoundFractionSum"?"Summation.match_rational_pair_Q ":"Summation.match_rational_pair ")>=0,c.name);
+			enforce(certificate.indexOf(c.name=="PositiveBoundFractionSum"?"Summation.match_reciprocal_pair_Q ":"Summation.match_reciprocal_pair ")>=0,c.name);
 		if(c.name=="PositiveBoundPartial"||c.name=="PositiveBoundEven")
 			enforce(certificate.indexOf(c.name=="PositiveBoundPartial"?"Grid.Lower.rationalNonzeroAt ":"Grid.Lower.nonzeroAt ")>=0,c.name);
 		if(c.name=="ObservedBranchBalanced"||c.name=="ObservedBranchBind"||c.name=="ObservedBranchBothParameters")

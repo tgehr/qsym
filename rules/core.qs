@@ -977,6 +977,12 @@ rewrite rational_le_common(x:ℚ,a:ℚ,b:ℚ):x+a≤x+b⇒a≤b;
 rule rational_div_self(x:ℚ):x*x⁻¹⇒1;
 rule rational_inv_mul_self(x:ℚ):x⁻¹*x⇒1;
 rule rational_nonzero_inverse(x:ℚ):x⁻¹≠0⇒true;
+rewrite rational_quotient_nonzero_left(x:ℚ,y:ℚ,z:ℚ):x*y⁻¹+z≠0⇒x+y*z≠0;
+rewrite rational_quotient_nonzero_right(x:ℚ,y:ℚ,z:ℚ):z+x*y⁻¹≠0⇒x+y*z≠0;
+rewrite rational_quotient_nonzero_before(x:ℚ,y:ℚ,z:ℚ):y⁻¹*x+z≠0⇒x+y*z≠0;
+rewrite rational_quotient_nonzero_after(x:ℚ,y:ℚ,z:ℚ):z+y⁻¹*x≠0⇒x+y*z≠0;
+rewrite rational_inverse_nonzero_left(y:ℚ,z:ℚ):y⁻¹+z≠0⇒1+y*z≠0;
+rewrite rational_inverse_nonzero_right(y:ℚ,z:ℚ):z+y⁻¹≠0⇒1+y*z≠0;
 rewrite rational_cancel_factor(x:ℚ,y:ℚ):(x*y)*x⁻¹⇒y;
 rewrite rational_cancel_right_factor(x:ℚ,y:ℚ):(x*y)*y⁻¹⇒x;
 rule natural_mask_zero(p:𝔹):[p]*(nat(0))⇒0;
@@ -2126,6 +2132,8 @@ lemma rational_mask_absorbed_reversed(p:𝔹,x:ℚ,y:ℚ):[¬p]*y+[p]*x⇒x when
 # only asked for where the base is a literal too.
 fact integer_indexed_nonnegative(x:ℤ,n:ℕ):0≤powZN(x,n) when 0≤x,defined(n);
 fact integer_indexed_positive(x:ℤ,n:ℕ):0<powZN(x,n) when 0<x,defined(n);
+fact rational_positive_nonzero(x:ℚ):x≠0 when 0<x;
+fact rational_negative_nonzero(x:ℚ):x≠0 when x<0;
 fact rational_indexed_nonnegative(x:ℚ,n:ℕ):0≤powQN(x,n) when 0≤x,defined(n);
 fact rational_indexed_positive(x:ℚ,n:ℕ):0<powQN(x,n) when 0<x,defined(n);
 fact real_indexed_nonnegative(x:ℝ,n:ℕ):0≤powRN(x,n) when 0≤x,defined(n);
