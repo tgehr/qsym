@@ -5,9 +5,11 @@ Laws of programs with finitely many results, such as the truth value of a
 comparison between two draws. The share of every result is the integral of the
 weights that lead to it.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cells
 open MeasureTheory Set RealTerm
+variable [Values] [Knowledge] [Sound]
 open Cylinder
 
 /-- A result with its share of the mass, and how this is found. -/

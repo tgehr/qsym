@@ -9,9 +9,11 @@ with one of its draws, or it is a point of the law, or a failure. The density
 at a number is the sum over the leaves that move, and the masses of the points
 are sums over those that stay.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cylinder
 open MeasureTheory Set RealTerm
+variable [Values] [Knowledge] [Sound]
 
 /-- Their sum as real numbers. -/
 def summed (ps : List (ℕ × Piece)) (xs : List ℝ) : ℝ := (ps.map fun p => over p.1 p.2.denote xs).sum

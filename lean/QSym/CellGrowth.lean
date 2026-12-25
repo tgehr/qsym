@@ -7,9 +7,11 @@ for all values of the draws outside of it, if the test grows at most like a
 power of the draws, and every draw has the moment that this needs. Trees are
 the evidence for the moments, and their values may grow, too.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cells
 open MeasureTheory Set RealTerm
+variable [Values] [Knowledge] [Sound]
 open Range (Between)
 open Cylinder
 

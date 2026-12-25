@@ -4,20 +4,24 @@
 module qsym.choicereport;
 
 import qsym.cellproof : Certificate, NumberProgram, Shares, quotient;
+import qsym.binding : Bindings;
 import qsym.collected : PointDisplay, outcomeType;
 import qsym.cylinder : Reading, grouped;
+import qsym.drawdata : Definitions;
 import qsym.evidence : one, zero;
 import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
 import qsym.openvalue : OpenValue;
+import qsym.parameters : Cases;
 import qsym.product : ProductPrinter;
 import qsym.productmean : describeMeans;
 import qsym.realdata : Bound, Data;
 import qsym.report : ObservedTerms, Report;
 import qsym.shownterm : Shown;
+import qsym.spec : Parameter;
 import qsym.types : TypeId, TypeKind, TypePool;
-import std.algorithm : SwapStrategy, endsWith, sort;
+import std.algorithm : SwapStrategy, canFind, endsWith, sort;
 import std.array : join;
 import std.conv : text;
 import std.range : retro;
@@ -40,12 +44,12 @@ private struct Point {
     string shown, value;
     Data[] scores;
 
-    static Point of(OpenValue x, Shown formula) {
+    static Point of(OpenValue x, Shown formula, const string[] parameters) {
         with (OpenValue.Kind) switch (x.kind) {
             case truth: return Point(x.value,x.value,[x.holds ? one : zero]);
             case real_:
                 auto t = Data.read(x.data);
-                return Point(formula.number(t),t.written(null),[t]);
+                return Point(formula.number(t),t.written(null,parameters),[t]);
             case exact:
                 auto q = x.form.value.toString, natural = x.value.endsWith(" : ℕ)"), whole = x.value.endsWith(" : ℤ)");
                 return Point(q,q,[Data.of(natural ? ".nat" : whole ? ".int" : ".rat",Data(q))]);
@@ -55,7 +59,7 @@ private struct Point {
         string[] shown, pairs, row;
         Data[] scores;
         string add(OpenValue y) {
-            auto p = of(y,formula);
+            auto p = of(y,formula,parameters);
             shown ~= p.shown;
             scores ~= p.scores;
             return p.value;
@@ -71,14 +75,33 @@ private struct Point {
 /// The report on a program with finitely many results, or on one whose
 /// successes and failures are marked. Laws of real numbers have others, too,
 /// that come before this one.
-Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize, bool numbers = false) {
+Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize, const(Parameter)[] variables = null, bool mean = false, bool numbers = false) {
     NumberProgram p;
     OpenValue[string] values;
     Reading reading;
     if (!NumberProgram.finite(a,result,markers,p,values,reading)) return Report.init;
     auto b = result.bindings, type = outcomeType(result,markers);
     if (type == b.scalarType(Sort.real_) && !numbers) return Report.init;
-    auto e = Certificate(new Sums);
+    Definitions definitions;
+    string carrier;
+    if (p.parameters.length) {
+        foreach (t; reading.constants) if (t.written(null,p.parameters).canFind("ξ")) return Report.init;
+        carrier = ProductPrinter(a,b).carrier(type);
+        if (!carrier.length) return Report.init;
+        p.make = maker(definitions,reading,values,carrier);
+    }
+    return Cases.of(a,b,p,variables,normalize,(q,ref e,ref formula) => choiceOf(a,b,q,values,reading,type,normalize,e,formula),carrier,definitions,mean);
+}
+
+// The function that gives the results for their labels.
+private string maker(ref Definitions definitions, ref Reading reading, OpenValue[string] values, string type) {
+    uint digit;
+    return "(fun v _ => " ~ definitions.add("make","Distribution.Cylinder.Label → " ~ type,"(fun v => " ~ reading.made(values.byValue.front,digit) ~ ")",!reading.constants.length) ~ " v)";
+}
+
+/// The same for the parts of a program that are reached in a case of the parameters.
+private Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] values, ref Reading reading, TypeId type, bool normalize, ref Certificate e, ref Shown formula) {
+    auto markers = p.markers;
     auto s = e.a;
     Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("choice: ",e.failure,e.closed.failure); }(); } return Report.init; }
     Shares shares;
@@ -96,11 +119,13 @@ Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize
         all[i].leaves ~= n;
     }
     all.sort!((x,y) => y.label.length ? x.label.length && Reading.order(values[x.label],values[y.label],(t) => s.value(s.read(t,0))) < 0 : x.label.length != 0,SwapStrategy.stable);
-    if (markers && all[$-1].label.length) all ~= Choice.init;
-    auto formula = Shown(a,b);
+    if (markers && (!all.length || all[$-1].label.length)) all ~= Choice.init;
+    Certificate.Total lost;
+    string lostNames;
     foreach (ref x; all) {
         Certificate.Total t;
         string names;
+        scope(exit) { lost = t; lostNames = names; } // The failures are the last ones.
         if (!shares.part(e,x.leaves,t)) return none;
         x.mass = t.value;
         x.weight = shares.share(e,t,names);
@@ -123,7 +148,7 @@ Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize
     string[] literals, terms_;
     foreach (x; all) {
         terms_ ~= x.term;
-        auto y = Point.of(values[x.label],formula);
+        auto y = Point.of(values[x.label],formula,p.parameters);
         points ~= y;
         if (x.weight.head == ".zero") continue;
         auto shown = tuple ? y.shown : "(" ~ y.shown ~ ")";
@@ -131,13 +156,13 @@ Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize
         law.factors ~= x.factor;
         law.atoms ~= x.factor ~ "δ" ~ shown;
         if (tuple) law.coordinates ~= PointDisplay(x.factor,reading.literal(type,values[x.label],(t) => formula.simple(t,b.empty(),0)).id);
-        literals ~= (x.weight == one ? "" : "(" ~ x.weight.written(null) ~ ") •ᵐ ") ~ "δᵐ (" ~ y.value ~ ")";
+        literals ~= (x.weight == one ? "" : "(" ~ x.weight.written(null,p.parameters) ~ ") •ᵐ ") ~ "δᵐ (" ~ y.value ~ ")";
     }
     law.display = law.atoms.length ? law.atoms.join("+") : "0";
     law.literal = literals.length ? "some (" ~ literals.join(" +ᵐ ") ~ ")" : "some .zero";
-    law.mass = law.successMass = shares.M.written(null);
+    law.mass = law.successMass = shares.M.written(null,p.parameters);
     law.error = markers ? formula.number(failure.weight) : "0";
-    if (markers) law.leanError = failure.weight.written(null);
+    if (markers) law.leanError = failure.weight.written(null,p.parameters);
 
     // The means of the coordinates.
     TypeKind[] kinds;
@@ -179,9 +204,8 @@ Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize
     if (e.closed.failure.length) return none;
 
     // The certificate.
-    uint digit;
-    auto made = e.definitions.add("make","Distribution.Cylinder.Label → " ~ law.leanType,"(fun v => " ~ reading.made(values.byValue.front,digit) ~ ")",!reading.constants.length);
-    p.make = "(fun v _ => " ~ made ~ " v)";
+    p.make = maker(e.definitions,reading,values,law.leanType);
+    auto made = p.make["(fun v _ => ".length .. $-" v)".length];
     auto program = e.definitions.add("program","Distribution.Cylinder.Program",p.term);
     auto shown = e.definitions.add("shares","List " ~ ns ~ "Share","[" ~ terms_.join(",\n    ") ~ "]");
     auto facts = shares.massive(e);
@@ -189,7 +213,7 @@ Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize
     auto rule = "(" ~ ns ~ (markers ? "marked_" : "") ~ "choice";
     auto given = " (make := " ~ made ~ ")" ~ (normalize ? " (c := " ~ shares.c.toString ~ ")" : "") ~ " (M := " ~ shares.M.toString ~ ") (ss := " ~ shown ~ ")" ~
         (markers ? " (f := " ~ failure.term ~ ")" : "") ~ (normalize ? " (N := " ~ unitNames ~ ")" : "");
-    auto proof = "\n    " ~ facts ~ "\n    (evaluated γ ξ ρ) rfl " ~ (markers ? "rfl " : "") ~ claimed ~ (normalize ? " rfl rfl" : "");
+    auto proof = "\n    " ~ facts ~ "\n    " ~ e.reads ~ " " ~ (markers ? "rfl " : "") ~ claimed ~ (normalize ? " rfl rfl" : "");
     auto terms = report.terms = new ObservedTerms;
     p.evaluated(terms,program);
     terms.definitions = e.definitions.code;
@@ -198,9 +222,10 @@ Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize
         return rule ~ (normalize ? "_mean" : "_moment") ~ given ~ " (score := (fun (x : " ~ law.leanType ~ ") => " ~ score ~ ")) (xs := " ~ m.scores ~ ") " ~ m.evidence ~ proof ~ " rfl rfl" ~
             (kept.known ? " rfl" : "") ~ ")";
     }
+    if (p.parameters.length && markers) shares.failures(e,failure.weight,lost,lostNames,unitNames,p,report);
     if (!means.length) return report;
     if (kind == TypeKind.tuple || kind == TypeKind.vector) {
-        describeMeans(*law,b.typePool,type,(size_t i, out string shown) { shown = formula.number(means[i].value); return means[i].value.written(null); });
+        describeMeans(*law,b.typePool,type,(size_t i, out string shown) { shown = formula.number(means[i].value); return means[i].value.written(null,p.parameters); });
         terms.mean = "Known.forall_nil";
         foreach_reverse (i, m; means) {
             string index = "0";
@@ -211,7 +236,7 @@ Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize
         auto body = kind == TypeKind.boolean ? "if x then 1 else 0" : "(x : ℝ)";
         law.score = "fun x => " ~ body;
         law.mean = formula.number(means[0].value);
-        report.leanMean = means[0].value.written(null);
+        report.leanMean = means[0].value.written(null,p.parameters);
         terms.mean = mean(body,means[0]);
     }
     return report;
@@ -227,7 +252,7 @@ Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize
     Report law(string term, bool markers = false, bool normalize = true) {
         FunctionSyntax syntax;
         syntax.unfinished = true;
-        return choiceReport(a,syntax.run(a,term),markers,normalize,true);
+        return choiceReport(a,syntax.run(a,term),markers,normalize,null,false,true);
     }
     void check(string term, string shown, string mean, bool markers = false, bool normalize = true, string error = "0", size_t line = __LINE__) {
         auto r = law(term,markers,normalize);

@@ -1,9 +1,11 @@
 import QSym.DensityTerm
 import QSym.DensityLeaf
+import QSym.FactTerm
 
 /-!
 The checks on a leaf whose result moves with a draw.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.RealTerm
 
@@ -14,6 +16,7 @@ end QSym.RealTerm
 
 namespace QSym.Distribution.Cylinder
 open MeasureTheory Set RealTerm
+variable [Values] [Knowledge] [Sound]
 
 /-! One variable among others. -/
 
@@ -81,9 +84,10 @@ theorem first_value {n p : ℕ} (hp : p < n + 1) (y : ℝ) (u : Fin n → ℝ) (
     obtain ⟨j, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
     rfl
 
+/-- This is not zero: a number, or by the facts on the parameters. -/
 def apart (a : Term) : Bool := match a.number with
   | some q => decide (q ≠ 0)
-  | none => false
+  | none => a.sure [] .apart
 
 /-- An expression that is a line in the variable `p` with a number for its slope. -/
 def tilted (a : Term) (p : ℕ) : Bool := match (a.put (first p)).line with
@@ -102,7 +106,7 @@ private theorem apart_spec {a : Term} (h : apart a = true) (xs : List ℝ) : a.d
   split at h
   · rename_i q hq
     rw [number_eq xs hq]; exact_mod_cast of_decide_eq_true h
-  · cases h
+  · exact Term.sure_spec (fun _ h => absurd h List.not_mem_nil) h
 
 private theorem tilted_spec {n p : ℕ} (hp : p < n) {a : Term} (h : tilted a p = true) (cs : List ℝ) : ∀ᵐ u : Fin n → ℝ, a.denote (List.ofFn u ++ cs) ≠ 0 := by
   obtain ⟨n, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩

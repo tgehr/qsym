@@ -2,8 +2,9 @@
 module qsym.shownterm;
 
 import qsym.binding : Bindings, BoundOp, BoundTerm, Scope;
-import qsym.ir : Arena, Builtin, Rational;
-import qsym.realdata : Data;
+import qsym.ir : Arena, Builtin, Rational, Term;
+import qsym.realdata : Data, isParameter, parameterIndex;
+import qsym.spec : Parameter;
 import qsym.text : Syntax;
 import std.conv : to;
 import std.range : retro;
@@ -18,17 +19,25 @@ private Data mul(Data x, Data y) { return Data.of(".mul",x,y); }
 package struct Shown {
     Arena a;
     Bindings b;
+    /// The parameters of the program, and the names of all variables of the scalar language.
+    Term[] parameters;
+    const(Parameter)[] variables;
 
     /// A number.
     string number(Data t) {
         Q q;
         if (rational(t,q)) return q.toString;
-        auto syntax = Syntax(null);
+        auto syntax = Syntax(variables.dup);
         auto s = b.empty();
         // Both parts of a quotient stay sums.
         auto x = t.head == ".div" && !t.args[1].polynomial.known ? b.primitive(a.mul(a.real_(1),a.real_(1),true),
             [simple(t.args[0],s,0),b.primitive(a.inv(a.real_(1)),[simple(t.args[1],s,0)])]) : simple(t,s,0);
         return syntax.format(a,b.lower(x));
+    }
+    /// A condition on the parameters.
+    string condition(Data t) {
+        auto syntax = Syntax(variables.dup);
+        return syntax.format(a,b.lower(simple(t,b.empty(),0)));
     }
     // A fraction, however it is written.
     private static bool rational(Data x, out Q q) {
@@ -78,6 +87,7 @@ package struct Shown {
             case ".fn":
                 auto f = t.args[0].head;
                 if (f == ".pi") return b.scalar(s,a.call(Builtin.pi,[]));
+                if (isParameter(f)) return b.scalar(s,parameters[parameterIndex(f)]);
                 if (f == ".abs") return b.primitive(a.abs(real_),[x(1)]);
                 if (f == ".power") return b.primitive(a.call(Builtin.powerR,[real_,real_]),[x(1),number(t.args[0].numeral)]);
                 return b.primitive(a.call(builtin(f),[real_]),[x(1)]);

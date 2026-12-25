@@ -4,9 +4,11 @@ import QSym.CellGrid
 Means of the results of programs. A result can have both signs, but the
 integral of the results exists. So the antiderivatives of a tree find it.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cells
 open MeasureTheory Set RealTerm
+variable [Values] [Knowledge] [Sound]
 open Cylinder
 
 /-- The results of the leaves that are kept, times the weights. Each leaf has one of them. -/

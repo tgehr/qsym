@@ -8,7 +8,7 @@ import qsym.cellintegral : Tree;
 import qsym.evidence : End, Range, Reasons, Stated, fn, nat, one, pow, zero;
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
-import qsym.realdata : Bound, Data;
+import qsym.realdata : Bound, Data, isParameter;
 import std.algorithm : canFind, map;
 import std.array : join;
 import std.conv : text, to;
@@ -68,7 +68,9 @@ private Data slope(string f, Data a) {
         case ".erfi": return Data.of(".mul",error,fn(".exp",pow(a,2)));
         case ".abs": return Data.of(".div",a,fn(".abs",a));
         case ".pi": return zero;
-        default: assert(0,"no derivative of " ~ f);
+        default:
+            assert(isParameter(f),"no derivative of " ~ f);
+            return zero;
     }
 }
 package Data diff(Data t) {
@@ -449,7 +451,7 @@ package final class Writer {
         Data[] ends;
         foreach (i, c; t.cells) {
             ends ~= c.range.hi.infinite ? Data.init : a.data(c.range.hi.at,n.depth);
-            if (i && !c.range.hi.infinite) n.need(Bound.above,ends[i].minus(ends[i-1]));
+            if (i && !c.range.hi.infinite) n.ordered(ends[i].minus(ends[i-1]));
         }
         string[] parts;
         Data[] values;
@@ -464,7 +466,10 @@ package final class Writer {
                 values ~= zero;
                 continue;
             }
+            auto sought = seeking;
             auto x = written(c.inner,m);
+            // The function is positive somewhere only if there are numbers in the range.
+            if (sought && !seeking && i && !c.range.hi.infinite && !n.tries(Bound.above,ends[i].minus(ends[i-1]))) seeking = true;
             auto f = primitive(c,n.depth);
             foreach (p; poles(f)) m.need(Bound.apart,p);
             auto names = compared(m,diff(f),x);
@@ -473,6 +478,7 @@ package final class Writer {
             auto lo = atEnd(n,m,c.at,f,c.range.lo,left), hi = atEnd(n,m,c.at,f,c.range.hi,right);
             values ~= hi.minus(lo);
             auto plain = !left.length && !right.length;
+            if (!plain && i && !c.range.hi.infinite) n.need(Bound.above,ends[i].minus(ends[i-1]));
             string list(Pole[] zs) { return "[" ~ zs.map!(z => z.toString).join(", ") ~ "]"; }
             parts ~= tree((plain ? "(.whole " : "(.sharp ") ~ definitions.brief("notes","List RealTerm.Note",m.shown) ~ " " ~ definitions.brief("primitive","RealTerm.Term",f.toString) ~ " " ~
                 definitions.brief("names","Option RealTerm.Names",names) ~ " " ~ x.tree ~ (plain ? ")" : " " ~ list(left) ~ " " ~ list(right) ~ ")"));

@@ -7,9 +7,11 @@ bounded, or have the moments that are needed, or there is a tree for every
 integral. A tree is for a function that is not negative, and the test is not
 larger than a multiple of it.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cells
 open MeasureTheory Set RealTerm
+variable [Values] [Knowledge] [Sound]
 open Cylinder
 
 /-! A bound for the absolute value of an expression. -/

@@ -8,11 +8,13 @@ a result with numbers that are affine in the draws. Its law is a sum over the
 results, of integrals over the draws. They are computed on cylinders, where
 every draw is between two affine expressions in the draws before it, and all
 tests are decided. -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cylinder
 open MeasureTheory Set
 open AlgebraCertificate (Monomial)
 open RealTerm
+variable [Values]
 
 /-! Integrals over the first variables of an environment. -/
 
@@ -236,18 +238,27 @@ theorem Local.fn {g : List ℝ → ℝ} (hg : Local g) {f : Fun} (h : f.steady =
     | erfc => exact continuous_const.sub (primitive_continuous (by fun_prop) _)
     | erfi => exact primitive_continuous (by fun_prop) _
     | abs => exact continuous_abs
-    | pi => exact continuous_const
+    | pi | par => exact continuous_const
     | power q => cases h
   obtain ⟨C, hC⟩ := hg R
   obtain ⟨D, hD⟩ := (isCompact_Icc (a := -C) (b := C)).exists_bound_of_continuousOn c.continuousOn
   exact ⟨D, fun xs hx => hD _ (abs_le.1 (hC xs hx))⟩
 
+/-- An expression with the same value whatever the variables are. -/
+def fixed (t : Term) : Bool := t.number.isSome || t.reads fun _ => false
+
+theorem fixed_value {t : Term} (h : fixed t = true) : ∃ r : ℝ, ∀ xs, t.denote xs = r := by
+  rcases Bool.or_eq_true_iff.1 h with h | h
+  · obtain ⟨q, hq⟩ := Option.isSome_iff_exists.1 h
+    exact ⟨q, fun xs => RealTerm.number_eq xs hq⟩
+  · exact ⟨t.denote [], fun xs => Term.reads_value (fun _ h => absurd h Bool.false_ne_true) t h⟩
+
 /-- An expression that is bounded where the variables are, by its form. A quotient is one by a number. -/
 def wholeTerm : Term → Bool
-  | .inv a => a.number.isSome
+  | .inv a => fixed a
   | .neg a | .pow a _ => wholeTerm a
   | .add a b | .sub a b | .mul a b => wholeTerm a && wholeTerm b
-  | .div a b => wholeTerm a && b.number.isSome
+  | .div a b => wholeTerm a && fixed b
   | .fn f a => f.steady && wholeTerm a
   | _ => true
 
@@ -260,18 +271,18 @@ theorem wholeTerm_local : ∀ t : Term, wholeTerm t = true → Local t.denote
   | .atom i, _ => .atom i
   | .neg a, h => (wholeTerm_local a h).neg
   | .inv a, h => by
-    obtain ⟨q, hq⟩ := Option.isSome_iff_exists.1 h
-    have e : (Term.inv a).denote = fun _ => (q : ℝ)⁻¹ := funext fun xs => congrArg (·⁻¹) (RealTerm.number_eq xs hq)
+    obtain ⟨r, hr⟩ := fixed_value h
+    have e : (Term.inv a).denote = fun _ => r⁻¹ := funext fun xs => congrArg (·⁻¹) (hr xs)
     rw [e]; exact .const _
   | .add a b, h => (wholeTerm_local a (Bool.and_eq_true_iff.1 h).1).add (wholeTerm_local b (Bool.and_eq_true_iff.1 h).2)
   | .sub a b, h => by
     simpa only [← sub_eq_add_neg] using (wholeTerm_local a (Bool.and_eq_true_iff.1 h).1).add (wholeTerm_local b (Bool.and_eq_true_iff.1 h).2).neg
   | .mul a b, h => (wholeTerm_local a (Bool.and_eq_true_iff.1 h).1).mul (wholeTerm_local b (Bool.and_eq_true_iff.1 h).2)
   | .div a b, h => by
-    obtain ⟨q, hq⟩ := Option.isSome_iff_exists.1 (Bool.and_eq_true_iff.1 h).2
-    have e : (Term.div a b).denote = fun xs => a.denote xs * (q : ℝ)⁻¹ := funext fun xs => by
+    obtain ⟨r, hr⟩ := fixed_value (Bool.and_eq_true_iff.1 h).2
+    have e : (Term.div a b).denote = fun xs => a.denote xs * r⁻¹ := funext fun xs => by
       show a.denote xs / b.denote xs = _
-      rw [RealTerm.number_eq xs hq, div_eq_mul_inv]
+      rw [hr xs, div_eq_mul_inv]
     rw [e]; exact (wholeTerm_local a (Bool.and_eq_true_iff.1 h).1).mul (.const _)
   | .pow a n, h => (wholeTerm_local a h).pow n
   | .fn _ a, h => (wholeTerm_local a (Bool.and_eq_true_iff.1 h).2).fn (Bool.and_eq_true_iff.1 h).1
@@ -453,7 +464,7 @@ theorem fun_measurable : ∀ f : Fun, Measurable f.at
   | .erfc => measurable_const.sub ((integral_measurable (by fun_prop)).const_mul _)
   | .erfi => (integral_measurable (by fun_prop)).const_mul _
   | .abs => continuous_abs.measurable
-  | .pi => measurable_const
+  | .pi | .par _ => measurable_const
   | .power _ => measurable_id.pow_const _
 
 section

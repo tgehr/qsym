@@ -4,7 +4,7 @@
 /// `cellproof.d` finds.
 module qsym.densityreport;
 
-import qsym.binding : BoundOp, Scope;
+import qsym.binding : Bindings, BoundOp, Scope;
 import qsym.cellintegral : Cells, Integral;
 import qsym.celltree : Writer, up;
 import qsym.cellproof : Certificate, Line, Moved, NumberProgram, Part, Shares, factors, list, mask, mul, quotient, summed;
@@ -15,7 +15,8 @@ import qsym.formalsum : Atom, Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
 import qsym.meanreport : Mean;
-import qsym.realdata : Bound, Data;
+import qsym.parameters : Cases;
+import qsym.realdata : Bound, Data, Fact;
 import qsym.report : ObservedTerms, Report;
 import qsym.shownterm : Shown;
 import qsym.spec : Parameter;
@@ -41,18 +42,18 @@ private struct Move {
 
     /// The simplest ways first. Of the lines the innermost draw is taken first.
     static Move[] of(ref Certificate e, Leaf l) {
-        auto all = lines(l,false);
+        auto all = lines(l,false,e.a.known);
         if (!all.length) all = turns(e,l);
-        if (!all.length) all = lines(l,true);
+        if (!all.length) all = lines(l,true,e.a.known);
         if (all.length) e.failure = null;
         return all;
     }
     /// The result is a line in the draw.
-    private static Move[] lines(Leaf l, bool partial) {
+    private static Move[] lines(Leaf l, bool partial, Fact[] known) {
         Move[] all;
         foreach (i; 0 .. l.k) {
             Line y;
-            if (!Line.of(l.k-1,i,l.results[0],y) || y.partial != partial) continue;
+            if (!Line.of(l.k-1,i,l.results[0],known,y) || y.partial != partial) continue;
             auto d = y.dense(l.ws);
             if (d.w.known) all ~= Move(text("(.moves ",i,")"),[d],y.rank);
         }
@@ -120,7 +121,7 @@ private struct Density {
             uint fuel = 12;
             bool moved(ref Part d, ref string first, size_t depth) {
                 if (found([d])) return true;
-                if (depth) foreach (m; Moved.of(d.w,d.n)) {
+                if (depth) foreach (m; Moved.of(d.w,d.n,a.known)) {
                     if (!fuel) return false;
                     --fuel;
                     auto x = Part(d.n,m.w);
@@ -138,7 +139,9 @@ private struct Density {
         auto factor = a.read(c,0), mass = a.inverse(factor), some = mass.known ? Sums.common(mass) : Sum.none;
         bool apart = factor.parts.length != 1 || !factor.parts[0].powers.all!(x => a.atoms[x.atom].kind == Atom.Kind.function_ && [".sqrt",".pi"].canFind(a.atoms[x.atom].name));
         bool split = apart && some.known && mass.parts.length > 1 && some.parts[0].powers.length;
-        if (apart) d.apart = split ? Data.of(".inv",a.data(a.over(mass,some),0)) : c;
+        auto rest = split ? a.cancelled(a.over(mass,some)) : Sum.none;
+        if (rest.known && a.value(rest) < 0) { rest = a.negated(rest); some = a.negated(some); }
+        if (apart) d.apart = split ? Data.of(".inv",a.data(rest,0)) : c;
         // The value on every cell. Cells with the same one are one piece.
         Sum[] values, whole;
         foreach (x; cells) {
@@ -178,7 +181,7 @@ private struct Density {
         foreach (i, x; cells) {
             ends ~= x.range.hi.infinite ? Data.init : a.data(x.range.hi.at,0);
             a.at = null;
-            if (i && !x.range.hi.infinite) e.closed.need(Bound.above,ends[i].minus(ends[i-1]));
+            if (i && !x.range.hi.infinite) e.closed.ordered(ends[i].minus(ends[i-1]));
         }
         string[] all;
         string named(string s) { return e.definitions.brief("grid","Distribution.Cells.Grid",s); }
@@ -225,14 +228,23 @@ private auto copied(R)(R xs) {
 
 /// The report on a program whose results are numbers, or successes that are
 /// marked.
-Report densityReport(Arena a, FunctionResult result, bool markers, bool normalize) {
+Report densityReport(Arena a, FunctionResult result, bool markers, bool normalize, const(Parameter)[] variables = null, bool mean = false) {
     NumberProgram p;
     if (!NumberProgram.of(a,result,markers,p)) return Report.init;
-    auto b = result.bindings, ctx = b.empty();
-    // A function that is integrated as it is has a report without integrals.
-    if (b.node(result.reduction.output).op == BoundOp.distributionWeight) return Report.init;
+    auto b = result.bindings;
+    if (!p.parameters.length) {
+        // A function that is integrated as it is has a report without integrals.
+        if (b.node(result.reduction.output).op == BoundOp.distributionWeight) return Report.init;
+        // No result moves with a draw, so that there are finitely many of them.
+        import qsym.choicereport : choiceReport;
+        if (p.leaves.all!(l => p.fails(l) || l.results[0].closed)) return choiceReport(a,result,markers,normalize,null,false,true);
+    }
+    return Cases.of(a,b,p,variables,normalize,(q,ref e,ref shown) => densityOf(a,b,q,normalize,e,shown),"ℝ",Definitions.init,mean);
+}
 
-    auto e = Certificate(new Sums);
+/// The same for the parts of a program that are reached in a case of the parameters.
+private Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, ref Certificate e, ref Shown terms_) {
+    auto ctx = b.empty(), markers = p.markers;
     Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("cells: ",e.failure); }(); } return Report.init; }
 
     // Where the leaves go.
@@ -266,21 +278,15 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         fates ~= null;
         if (!moves[$-1].length) return none;
     }
-    if (!moves.length) {
-        // No result moves with a draw, so that there are finitely many of them.
-        import qsym.choicereport : choiceReport;
-        return choiceReport(a,result,markers,normalize,true);
-    }
-
     auto s = e.a;
     Shares shares;
     if (!Shares.of(e,p,normalize,shares)) return none;
     auto M = shares.M, c = shares.c;
     auto unitNames = normalize ? shares.unit(e) : null;
     // The first ways for which all integrals are found.
-    Density density;
+    auto density = Density(null,Data.init,"(.cell [] [] .all none)");
     bool turned;
-    for (size_t attempt;; ++attempt) {
+    for (size_t attempt; moves.length; ++attempt) {
         bool more() { foreach (m; moves) if (attempt < m.length) return true; return false; }
         if (!more && !turned) {
             // A result that is a line in a draw can be solved for another one.
@@ -321,32 +327,33 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     if (e.closed.failure.length) { e.fail(e.closed.failure); return none; }
 
     // As they are shown.
-    auto syntax = Syntax([Parameter("@axis@",Sort.real_)]);
-    auto terms_ = Shown(a,b);
+    auto syntax = Syntax(terms_.variables.dup ~ Parameter("@axis@",Sort.real_));
     string formula(Data t) { return terms_.number(t); }
     auto open = b.push(ctx,b.scalarType(Sort.real_));
-    auto pdf = grouped(syntax.format(a,b.lower(b.substitute(terms_.sum(density.parts,density.apart,open),ctx,[b.scalar(ctx,a.variable(Sort.real_,0))]))));
+    auto pdf = grouped(syntax.format(a,b.lower(b.substitute(terms_.sum(density.parts,density.apart,open),ctx,[b.scalar(ctx,a.variable(Sort.real_,cast(uint)terms_.variables.length))]))));
     Report report;
     auto law = &report.law;
     string[] shown;
     if (density.parts.length) shown ~= pdf ~ "·λ[@axis@]";
     string literal;
+    string written(Data t) { return t.written(["x"],p.parameters); }
     foreach_reverse (i, x; points) {
         atoms = "(" ~ weights[i].toString ~ ", " ~ x.at.toString ~ ")" ~ atoms;
         if (weights[i].head == ".zero") continue;
-        auto atom = "(Distribution.Uniform.Partition.atom (" ~ weights[i].written(null) ~ ") (" ~ x.at.written(null) ~ "))";
+        auto atom = "(Distribution.Uniform.Partition.atom (" ~ written(weights[i]) ~ ") (" ~ written(x.at) ~ "))";
         literal = literal.length ? "(.add " ~ atom ~ " " ~ literal ~ ")" : atom;
     }
     foreach (i, x; points) if (weights[i].head != ".zero") shown ~= (weights[i] == one ? "" : grouped(formula(weights[i])) ~ "·") ~ "δ(" ~ formula(x.at) ~ ")[@axis@]";
     law.display = shown.length ? shown.join("+") : "0";
     if (!literal.length) law.density = pdf;
-    auto expression = density.data.written(["x"]);
-    law.literal = literal.length ? "some (.add (.density (fun x : ℝ => some (" ~ expression ~ ")) some) " ~ literal ~ ")" :
+    auto expression = moves.length ? written(density.data) : null;
+    law.literal = !moves.length ? "some " ~ (literal.length ? literal : ".zero") :
+        literal.length ? "some (.add (.density (fun x : ℝ => some (" ~ expression ~ ")) some) " ~ literal ~ ")" :
         "Distribution.Convolution.law (fun x : ℝ => " ~ expression ~ ")";
     law.leanType = "ℝ";
-    law.mass = law.successMass = M.written(null);
+    law.mass = law.successMass = written(M);
     law.error = markers ? formula(lost) : "0";
-    if (markers) law.leanError = lost.written(null);
+    if (markers) law.leanError = written(lost);
 
     // The certificate.
     enum ns = "Distribution.Cylinder.";
@@ -354,18 +361,18 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     string[] staying;
     foreach (x; points) staying ~= list(x.ds);
     auto parts = e.definitions.add("parts",ns ~ "Sorted","⟨" ~ list(moving) ~ ",\n    [" ~ staying.join(", ") ~ "],\n    " ~ list(failing) ~ "⟩");
-    auto shape = e.definitions.add("density","RealTerm.Piece",density.data.toString);
+    auto shape = moves.length ? "(some " ~ e.definitions.add("density","RealTerm.Piece",density.data.toString) ~ ")" : "none";
     auto grid = e.definitions.add("grid","Distribution.Cells.Grid",density.grid);
     auto terms = new ObservedTerms;
     p.evaluated(terms,name);
-    auto shared_ = (normalize ? " (c := " ~ c.toString ~ ")" : "") ~ " (M := " ~ M.toString ~ ") (y := some " ~ shape ~ ") (bs := [" ~ atoms.join(", ") ~ "]) (x := " ~ parts ~
+    auto shared_ = (normalize ? " (c := " ~ c.toString ~ ")" : "") ~ " (M := " ~ M.toString ~ ") (y := " ~ shape ~ ") (bs := [" ~ atoms.join(", ") ~ "]) (x := " ~ parts ~
         ") (fs := [" ~ fates.join(", ") ~ "])\n    (G := " ~ grid ~ ") (ts := [" ~ pointTrees.join(", ") ~ "])";
     auto sorted = "rfl", dense = "rfl";
     // By the density, where the integral of the results over the draws is not found.
     bool spread(out Mean m) {
         string evidence;
         Certificate.Total t;
-        if (!e.exist(p.data,true,evidence) || !e.total([Part(1,mul(Data.of(".term",Data.atom(0)),density.data))],t)) return false;
+        if (!moves.length || !e.exist(p.data,true,evidence) || !e.total([Part(1,mul(Data.of(".term",Data.atom(0)),density.data))],t)) return false;
         auto raw = zero;
         foreach_reverse (i, x; points) { raw = weights[i].times(x.at).plus(raw); t.value = s.add(t.value,s.read(weights[i].times(x.at),0)); }
         raw = t.raw.plus(raw);
@@ -390,14 +397,14 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         // The law has the same facts.
         sorted = e.definitions.claim("sorted","Distribution.Cylinder.sorted [" ~ (markers ? "(false, 0)" : "") ~ "] [" ~ points.map!(x => x.at.toString).join(", ") ~ "] " ~
             name ~ ".leaves [" ~ fates.join(", ") ~ "] = some " ~ parts);
-        dense = e.definitions.claim("dense","Distribution.Cells.dense (" ~ shares.facts(e) ~ ") " ~ c.toString ~ " " ~ parts ~ ".moving (some " ~ shape ~ ") " ~ grid ~ " = true");
+        dense = e.definitions.claim("dense","Distribution.Cells.dense (" ~ shares.facts(e) ~ ") " ~ c.toString ~ " " ~ parts ~ ".moving " ~ shape ~ " " ~ grid ~ " = true");
         m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ "spread_" ~ (normalize ? "mean" : "moment") ~ shared_ ~ text ~ " (v := " ~ m.value.toString ~ ")\n    " ~ shares.massive(e) ~
-            "\n    (evaluated γ ξ ρ) rfl rfl " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl rfl" ~ (!normalize ? "" : markers ? " rfl rfl rfl" : " rfl rfl") ~ ")";
+            "\n    " ~ e.reads ~ " rfl " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl rfl" ~ (!normalize ? "" : markers ? " rfl rfl rfl" : " rfl rfl") ~ ")";
         return true;
     }
     Mean mean;
-    auto before = e.definitions;
     auto facts = shares.massive(e);
+    auto before = e.definitions;
     auto known = Mean.of(e,p,normalize,shares,mean);
     if (!known) {
         debug(cells) none;
@@ -405,15 +412,20 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         e.failure = e.closed.failure = null;
         known = spread(mean);
         if (known) facts = shares.massive(e);
-        else { debug(cells) none; e.definitions = before; }
+        else {
+            debug(cells) none;
+            e.definitions = before;
+            e.failure = e.closed.failure = null;
+        }
     }
     terms.definitions = e.definitions.code;
     terms.law = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ shared_ ~ (markers ? " (p := " ~ lost.toString ~ ") (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~
-        (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~ "\n    " ~ facts ~ "\n    (evaluated γ ξ ρ) rfl " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
+        (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~ "\n    " ~ facts ~ "\n    " ~ e.reads ~ " " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
     report.relation = (markers ? "Marked" : "") ~ (normalize ? "BoundedNormalized" : "BoundedEq");
     report.indexed = true;
     report.terms = terms;
-    if (known) mean.write(terms_,report);
+    if (known) mean.write(terms_,p.parameters,report);
+    if (p.parameters.length && markers) shares.failures(e,lost,failure,lostNames,unitNames,p,report);
     return report;
 }
 

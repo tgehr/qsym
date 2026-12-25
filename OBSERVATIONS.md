@@ -358,6 +358,29 @@ The certificate has the program as data and a list of the results. Each of them
 has trees for the integrals of the weights that lead to it, and its part of the
 mass. A mean is the sum of these parts times the values of the results.
 
+## Programs with real parameters
+
+A function of real numbers that returns a distribution is observed for all of
+its arguments. What is found can depend on conditions on them:
+
+```sh
+build/qsym observe 'λ(p:ℝ).bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).δ(x<p))'
+# λ(p:ℝ). [0<p∧p<1]·(p·δ(true)[x]+(-p+1)·δ(false)[x])+[1≤p]·δ(true)[x]+[p≤0]·δ(false)[x]
+build/qsym observe 'λ(a:ℝ).λ(b:ℝ).weightD(λ(t:ℝ).[a≤t∧t≤b],lebesgueD())'
+# λ(a:ℝ). λ(b:ℝ). [a<b]·([a≤x∧x≤b]·(-a+b)⁻¹)·λ[x]
+build/qsym observe 'λ(p:ℝ).if 0<p then bindD(weightD(λ(t:ℝ).[0≤t]*p*exp(-p*t),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(y:ℝ).δ(x+y))) else zeroD(ℝ)'
+# λ(p:ℝ). [0<p∧p≠1]·([0≤x]·(p·(-p+1)⁻¹·exp(-p·x)+p·(p-1)⁻¹·exp(-x)))·λ[x]+[p=1]·([0≤x]·(x·exp(-x)))·λ[x]
+```
+
+The conditions are those of the program and the signs that a report needs. Every
+case has its own report. It is about the parts of the program that are reached,
+and a parameter that can only have one value there is replaced by it. Where there
+is no mass, the law is empty, everything has failed, and the mean is zero.
+
+In the certificate the conditions and what follows from them are data. So the
+computations are not about real numbers, and Lean does each of them once.
+[CellCases.lean](lean/QSym/CellCases.lean) puts the cases together.
+
 ## Differentiating an observation
 
 Use `derivR(f)` for the signed derivative of a function `f : ℝ → ℝ`.

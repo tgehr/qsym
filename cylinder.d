@@ -12,11 +12,11 @@ import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
 import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.partitionreport : FiniteDraw;
-import qsym.realdata : Data, spelled;
+import qsym.realdata : Data, parameter, spelled;
 import qsym.realterm : Polynomial, RealForm, RealTerms, rationalForm;
 import qsym.report : ObservedTerms, Report;
 import qsym.types : TypeId, TypeKind;
-import std.algorithm.searching : any, endsWith;
+import std.algorithm.searching : any, endsWith, startsWith;
 import std.algorithm.sorting : sort;
 import std.array : join, replace;
 import std.conv : text, to;
@@ -533,6 +533,15 @@ package struct Reading {
     }
     /// Read functions in weights, conditions and results, and draws without bounds.
     void withFunctions() { functions = e.functions = true; }
+    /// The numbers that are read and not drawn, as Lean writes them.
+    string[] parameters;
+    private Data parameter(string x) {
+        if (!x.startsWith("(ξ.real ")) return Data.init;
+        size_t i;
+        while (i < parameters.length && parameters[i] != x) ++i;
+        if (i == parameters.length) parameters ~= x;
+        return Data.of(".fn",Data(.parameter(i)),Data(".zero"));
+    }
     /// The real numbers that are results, if these are read, too. A label has the place of one.
     Data[] constants;
     bool withConstants;
@@ -545,7 +554,9 @@ package struct Reading {
     private Data overDraws(Data x) { return x.put(&place); }
     private Data place(size_t i) {
         foreach (j, y; draws) if (e.reals.atoms[i].expression == y) return Data.atom(draws.length-1-j);
-        return functions ? overDraws(spelled(e.reals.atoms[i])) : Data.init;
+        if (!functions) return Data.init;
+        auto t = spelled(e.reals.atoms[i]);
+        return t.known ? overDraws(t) : parameter(e.reals.atoms[i].expression);
     }
     private string list() {
         string[] xs;

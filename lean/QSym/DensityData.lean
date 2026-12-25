@@ -6,9 +6,11 @@ its integrals exist, and tests of it are sums over its leaves. A leaf whose
 result is a line in one of the draws has a density: the result takes the place
 of this draw, and the others are integrated.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cylinder
 open MeasureTheory Set RealTerm
+variable [Values]
 
 /-! Integrals over some variables more. -/
 

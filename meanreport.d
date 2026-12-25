@@ -24,8 +24,7 @@ package struct Mean {
         auto markers = p.markers;
         if (markers || !normalize) {
             // The mass is that of the successes, or it is not used.
-            auto x = Certificate(new Sums);
-            x.definitions = e.definitions;
+            auto x = e.another;
             if (!found(x,p,normalize,shares,m)) return false;
             e.definitions = x.definitions;
             return true;
@@ -59,13 +58,13 @@ package struct Mean {
         auto facts = !normalize ? "(Distribution.Cells.known_holds " ~ e.closed.shown ~ ")" : !markers ? shares.massive(e) :
             "(Distribution.Cells.kept_value (M := " ~ M.toString ~ ") (ns := " ~ e.given ~ ") (ks := " ~ e.closed.shown ~ ") (W := " ~ weight ~ ") rfl)";
         m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "mean" : "moment") ~ " " ~ text ~
-            "\n    " ~ facts ~ "\n    (evaluated γ ξ ρ) rfl rfl rfl" ~ (normalize ? " rfl" : "") ~ ")";
+            "\n    " ~ facts ~ "\n    " ~ e.reads ~ " rfl rfl" ~ (normalize ? " rfl" : "") ~ ")";
         return true;
     }
-    void write(Shown shown, ref Report report) {
+    void write(Shown shown, const string[] parameters, ref Report report) {
         report.terms.mean = proof;
         report.law.mean = shown.number(value);
-        report.leanMean = value.written(null);
+        report.leanMean = value.written(null,parameters);
         report.law.score = "fun x => (x : ℝ)";
         report.law.leanType = "ℝ";
     }
@@ -90,7 +89,7 @@ Report meanReport(Arena a, FunctionResult result, bool markers, bool normalize) 
     report.terms = new ObservedTerms;
     p.evaluated(report.terms,e.definitions.add("program","Distribution.Cylinder.Program",p.term));
     report.terms.definitions = e.definitions.code;
-    mean.write(Shown(a,result.bindings),report);
+    mean.write(Shown(a,result.bindings),null,report);
     return report;
 }
 

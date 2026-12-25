@@ -490,12 +490,12 @@ theorem density_amount (w : ℚ) (hg : Test b g) : ∀ {ss : List Part}, (∀ s 
       simp only [points]; ring
 
 /-- Points with their masses as they are shown. -/
-def atoms : List (Term × Term) → D ℝ
+def atoms [RealTerm.Values] : List (Term × Term) → D ℝ
   | [] => .zero
   | [(p, y)] => Partition.atom (p.denote []) (y.denote [])
   | (p, y) :: a :: as => .add (Partition.atom (p.denote []) (y.denote [])) (atoms (a :: as))
 /-- The law that is shown: a density, or points, or both. -/
-def law : Option Piece → List (Term × Term) → D ℝ
+def law [RealTerm.Values] : Option Piece → List (Term × Term) → D ℝ
   | none, as => atoms as
   | some y, [] => .density (fun x => some (y.shown [x])) some
   | some y, a :: as => .add (.density (fun x => some (y.shown [x])) some) (atoms (a :: as))

@@ -111,6 +111,7 @@ struct ProjectedObservation {
 /// its data. Elsewhere `probe` is the reduction that the terms refer to.
 private string lawTheorems(ref Report report, string args, ref SourceEmbedding input, bool checked,
                            bool unnormalized, bool expectation, bool failureQuery, bool cumulative, string probe = null, string coefficients = null) {
+    import std.algorithm.searching : canFind;
     import std.string : replace;
     auto law = report.law, finite = report.finite;
     bool evaluated = finite !is null, empty = !unnormalized && law.mass == "0";
@@ -142,7 +143,9 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
     // The failure share can depend on parameters of the program.
     bool symbolic = report.leanError.length != 0;
     auto failure = symbolic ? "(errorProbability ξ)" : "errorProbability";
-    auto shown = empty ? "Distribution.zeroValue" :
+    // There can be no mass for some values of the parameters.
+    bool cases = !evaluated && report.terms.conditioned;
+    auto shown = empty ? "Distribution.zeroValue" : checked && report.relation.canFind("Conditioned") ? displayed ~ " " ~ failure :
         checked ? "(Distribution.withFailure " ~ displayed ~ " " ~ failure ~ ")" : displayed;
     auto code = evaluated ? finite.declarations : report.terms.definitions;
     if (!evaluated && report.terms.evaluation.length) {
@@ -161,12 +164,12 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
         code ~= "\ntheorem conserved" ~ args ~ " : Distribution.massValue " ~ input.run ~ " = some 1 :=\n" ~
             "  (reported γ ξ ρ).mass.trans " ~ unit ~ "\n#qsym_check_axioms conserved\n";
     }
-    if (symbolic) code ~= theorem("reportedError",(d) => "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~ d ~
+    if (symbolic && checked) code ~= theorem("reportedError",(d) => "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~ d ~
         " (Distribution.bindValue " ~ d ~ " (some some)) " ~ failure,null,report.terms.failure);
     // Without markers the whole mass succeeds.
     if (failureQuery && !checked)
         code ~= theorem("reportedError",(d) => "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~
-            d ~ " " ~ d ~ " errorProbability",null,evaluated ? finite.failure : report.terms.failure.length ? report.terms.failure :
+            d ~ " " ~ d ~ " " ~ failure,null,evaluated ? finite.failure : report.terms.failure.length ? report.terms.failure :
             unit.length ? "(Distribution.Reported." ~ (unnormalized ? "wholeMass (conserved γ ξ ρ) zero_le_one)" : "wholeShare (conserved γ ξ ρ))") :
             empty ? "(Distribution.Reported.allFailure (reported γ ξ ρ).1)" :
             unnormalized ? null : "(Distribution.Reported.noFailure (reported γ ξ ρ))");
@@ -184,7 +187,8 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
         auto average = report.leanMean.length ? "(average ξ)" : "average";
         auto claim(string relation) {
             // The mean is that of the results, where the parameters are valid.
-            return (string d) => (symbolic && !unnormalized ? failure ~ " = 0 →\n    " : "") ~ (rows ?
+            if (cases && relation == "ConditionalMean") relation = "ConditionedMean";
+            return (string d) => (symbolic && !unnormalized && !cases ? failure ~ " = 0 →\n    " : "") ~ (rows ?
                 text("∀ i : Fin ",law.componentMeans.length,", Distribution.",relation," ",success(d)," (fun x => scores x i) (",average," i)") :
                 "Distribution." ~ relation ~ " " ~ success(d) ~ " (" ~ law.score ~ ") " ~ average);
         }

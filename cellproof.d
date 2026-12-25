@@ -15,10 +15,10 @@ import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
 import qsym.openvalue : OpenValue;
 import qsym.primitive : Primitive;
-import qsym.realdata : Bound, Data, facts, nonnegative, nonzero, sure;
-import qsym.report : ObservedTerms;
+import qsym.realdata : Bound, Data, Fact, facts, nonnegative, nonzero, sure;
+import qsym.report : ObservedTerms, Report;
 import qsym.types : TypeId;
-import std.algorithm : all, any, canFind, max;
+import std.algorithm : any, canFind, max;
 import std.array : join;
 import std.conv : text, to;
 import std.range : retro;
@@ -53,17 +53,19 @@ package Data factors(Leaf.Factor[] ws, scope Data delegate(size_t) @safe at) {
     return y.known ? mul(x,y) : y;
 }
 
-/// `Cylinder.sloped`: a number is not zero for almost all values of the first variables.
-package bool sloped(size_t n, Data t) {
+/// `Cylinder.sloped`: a number is not zero for almost all values of the first
+/// variables, where this is known of the parameters.
+package bool sloped(size_t n, Data t, Fact[] known) {
     switch (t.head) {
-        case ".mul", ".div": if (sloped(n,t.args[0]) && sloped(n,t.args[1])) return true; break;
-        case ".neg", ".inv", ".pow": if (sloped(n,t.args[0])) return true; break;
+        case ".mul", ".div": if (sloped(n,t.args[0],known) && sloped(n,t.args[1],known)) return true; break;
+        case ".neg", ".inv", ".pow": if (sloped(n,t.args[0],known)) return true; break;
         case ".fn": if (t.args[0].head == ".exp" || t.args[0].head == ".cosh" || t.args[0].head == ".pi") return true; break;
         default: break;
     }
     bool number(Data x) {
         auto p = x.polynomial;
-        return p.known && p.parts.length == 1 && !p.parts[0].monomial.length;
+        if (p.known && p.parts.length <= 1 && (!p.parts.length || !p.parts[0].monomial.length)) return p.parts.length != 0;
+        return sure(known,x,Bound.apart);
     }
     if (number(t)) return true;
     foreach (p; 0 .. n) {
@@ -78,12 +80,12 @@ package struct Line {
     size_t n, p;
     Data slope, rest;
 
-    static bool of(size_t n, size_t p, Data r, out Line x) {
+    static bool of(size_t n, size_t p, Data r, Fact[] known, out Line x) {
         x.n = n;
         x.p = p;
         auto behind = (size_t i) => Data.atom(i < p ? i+1 : i == p ? 0 : i <= n ? i : i+1);
         bool free(Data t) { return t.reads((i) => i != n); }
-        return r.put(behind).line(x.slope,x.rest) && x.slope.known && free(x.slope) && free(x.rest) && sloped(n,x.slope);
+        return r.put(behind).line(x.slope,x.rest) && x.slope.known && free(x.slope) && free(x.rest) && sloped(n,x.slope,known);
     }
     /// `Cylinder.dense`: the density of the result at the variable `n`, before the others are integrated.
     Part dense(Leaf.Factor[] ws) {
@@ -119,11 +121,11 @@ package struct Moved {
     Data w;
     string before; // of the tree
 
-    static Moved[] of(Data w, size_t n) {
+    static Moved[] of(Data w, size_t n, Fact[] known) {
         Moved[] all;
         foreach (r; lines(w,n)) foreach (p; 0 .. n) {
             Line y;
-            if (!Line.of(n-1,p,r,y) || !y.slope.closed) continue;
+            if (!Line.of(n-1,p,r,known,y) || !y.slope.closed) continue;
             all ~= Moved(y.dense([Leaf.Factor(0,w)]).w,text("(.line ",p," ",r," "));
             break;
         }
@@ -171,7 +173,7 @@ package bool summed(Sums a, Data w, size_t n, out Moved x) {
     x.w = w;
     void take(size_t p, Data r) {
         Line y;
-        if (!Line.of(n-1,p,r,y)) { x.w = Data.init; return; }
+        if (!Line.of(n-1,p,r,a.known,y)) { x.w = Data.init; return; }
         x.w = y.dense([Leaf.Factor(0,x.w)]).w;
         x.before ~= text("(.line ",p," ",r," ");
         // This one is the last now.
@@ -215,13 +217,14 @@ package struct NumberProgram {
     Data data;                    // of the term
     string make = ns ~ "number";  // what a result is
     bool everywhere;              // Tests are defined for all values.
+    string[] parameters;          // the numbers that are read and not drawn, as Lean writes them
 
     static bool of(Arena a, FunctionResult result, bool markers, out NumberProgram p) {
         auto b = result.bindings;
         if (b is null || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_)) return false;
         auto r = Reading(a,b);
         r.withFunctions;
-        return read(r.program(result.reduction.output.id,markers),markers,p);
+        return read(r.program(result.reduction.output.id,markers),markers,r.parameters,p);
     }
     /// The same for finitely many results: truth values, numbers of exact sorts, constants, and tuples of them.
     static bool finite(Arena a, FunctionResult result, bool markers, out NumberProgram p, out OpenValue[string] values, out Reading done) {
@@ -230,17 +233,83 @@ package struct NumberProgram {
         auto r = Reading(a,b); // It has a pointer to itself while it reads.
         r.withFunctions;
         r.withConstants = true;
-        if (!read(r.finite(result.reduction.output.id,markers,values),markers,p) || !values.length) return false;
+        if (!read(r.finite(result.reduction.output.id,markers,values),markers,r.parameters,p) || !values.length) return false;
         done = r;
         p.everywhere = !markers;
         return true;
     }
-    private static bool read(Node x, bool markers, out NumberProgram p) {
+    private static bool read(Node x, bool markers, ref string[] parameters, out NumberProgram p) {
         if (!x.known || !x.leaves.length) return false;
         foreach (l; x.leaves) if (l.k > 12) return false; // as many integrals are too much
-        foreach (l; x.leaves) foreach (f; l.ws) if (!nonnegative(null,f.data)) return false;
         p = NumberProgram(markers,x.leaves,x.term,x.proof,spelled(Data.read(x.term)));
+        p.parameters = parameters;
+        return parameters.length || p.positive(null);
+    }
+    /// `Program.nonneg`: no weight is negative, by its form and what is known of the parameters.
+    bool positive(Fact[] known) {
+        foreach (l; leaves) foreach (f; l.ws) if (!nonnegative(known,f.data)) return false;
         return true;
+    }
+    /// The same. A sign that does not follow is one that has to be known.
+    bool positive(ref Certificate e) {
+        if (positive(e.a.known)) return true;
+        void visit(Data w) {
+            if (w.head == ".term" && w.args[0].closed) e.closed.tries(Bound.least,w.args[0]);
+            else if (w.head != ".term") foreach (x; w.args[w.head == ".mask" .. $]) visit(x);
+        }
+        foreach (l; leaves) foreach (f; l.ws) if (!nonnegative(e.a.known,f.data)) visit(f.data);
+        return e.fail("a weight can be negative");
+    }
+    /// `Program.pruned`: without the parts that are not reached, where some conditions are decided.
+    NumberProgram pruned(scope int delegate(Data) @safe holds) {
+        Data weight(Data w) {
+            if (w.head == ".term") return w;
+            if (w.head == ".mask") {
+                auto k = holds(w.args[0]);
+                return k < 0 ? mask(w.args[0],weight(w.args[1])) : k ? weight(w.args[1]) : Data.of(".term",zero);
+            }
+            return Data.of(w.head,weight(w.args[0]),weight(w.args[1]));
+        }
+        Data visit(Data e) {
+            switch (e.head) {
+                case ".scale", ".draw": return Data.of(e.head,weight(e.args[0]),visit(e.args[1]));
+                case ".add": return Data.of(e.head,visit(e.args[0]),visit(e.args[1]));
+                case ".choose":
+                    auto k = holds(e.args[0]);
+                    return k < 0 ? Data.of(e.head,e.args[0],visit(e.args[1]),visit(e.args[2])) : visit(e.args[k ? 1 : 2]);
+                default: return e;
+            }
+        }
+        return with_(visit(data));
+    }
+    /// `Program.fixed`: with a number in the place of a parameter.
+    NumberProgram fixed(size_t i, Data u) { return with_(data.fixed(i,u)); }
+    private NumberProgram with_(Data e) {
+        if (e == data) return this;
+        auto p = this;
+        p.data = e;
+        p.term = e.toString;
+        p.leaves = all(e);
+        return p;
+    }
+    // `Program.leaves`
+    private static Leaf[] all(Data e) {
+        Leaf[] times(Leaf[] ls, Data w) { foreach (ref l; ls) l = l.times(Leaf.Factor(0,w)); return ls; }
+        Data when(Data c) { return mask(c,Data.of(".term",one)); }
+        switch (e.head) {
+            case ".point":
+                string[] label;
+                foreach (x; e.args[0].args) label ~= "(" ~ x.head ~ ", " ~ x.args[0].head ~ ")";
+                return [Leaf(0,null,label,e.args[1].args)];
+            case ".scale": return times(all(e.args[1]),e.args[0]);
+            case ".choose": return times(all(e.args[1]),when(e.args[0])) ~ times(all(e.args[2]),when(Data.of(".not",e.args[0])));
+            case ".add": return all(e.args[0]) ~ all(e.args[1]);
+            case ".draw":
+                auto ls = all(e.args[1]);
+                foreach (ref l; ls) l = l.drawn(Leaf.Factor(0,e.args[0]));
+                return ls;
+            default: return null;
+        }
     }
     // `Cylinder.when` is a weight that is one or zero.
     private static Data spelled(Data x) {
@@ -257,6 +326,10 @@ package struct NumberProgram {
     void evaluated(ObservedTerms* terms, string program) const {
         terms.claim = (everywhere ? "Distribution.Cells.Meets (" : ns ~ "Reads (") ~ (markers ? ns ~ "flagged " : "") ~ make ~ ") @answer@ " ~ program ~ " []";
         terms.evaluation = "(fun t F " ~ (everywhere ? "hy " : "") ~ "hF ht =>\n    " ~ proof ~ ")";
+        if (!parameters.length) return;
+        auto values = "(letI : RealTerm.Values := .of [" ~ parameters.join(", ") ~ "]; ";
+        terms.claim = values ~ terms.claim ~ ")";
+        terms.evaluation = values ~ terms.evaluation ~ ")";
     }
 }
 
@@ -278,9 +351,10 @@ private struct Compact {
             default: return true;
         }
     }
+    // `fixed`
     private bool number(Data t) {
         auto p = t.polynomial;
-        return p.known && (!p.parts.length || p.parts.length == 1 && !p.parts[0].monomial.length);
+        return p.known && (!p.parts.length || p.parts.length == 1 && !p.parts[0].monomial.length) || t.closed;
     }
     // An end of the innermost variable where `d` is not negative.
     private bool linear(Data d, bool upper) {
@@ -315,9 +389,9 @@ private struct Compact {
 
 /// `Term.growth` and `Piece.growth`: the power of the variables like which this
 /// can grow, or -1 where none is known.
-private int growth(Data t) {
-    if (capped(t)) return 0;
-    int x(size_t i) { return growth(t.args[i]); }
+private int growth(Data t, Fact[] known) {
+    if (capped(t,known)) return 0;
+    int x(size_t i) { return growth(t.args[i],known); }
     int both(int delegate(int,int) @safe f) {
         auto m = x(0), n = m < 0 ? m : x(1);
         return n < 0 ? n : f(m,n);
@@ -335,15 +409,15 @@ private int growth(Data t) {
     }
 }
 // `Term.capped`: bounded for all values of the variables.
-private bool capped(Data t) {
+private bool capped(Data t, Fact[] known) {
     if (t.closed && t.head != ".mask" && t.head != ".term") return true;
     switch (t.head) {
-        case ".mask": return capped(t.args[1]);
-        case ".term", ".neg", ".pow": return capped(t.args[0]);
-        case ".add", ".sub", ".mul": return capped(t.args[0]) && capped(t.args[1]);
-        case ".div": return capped(t.args[0]) && t.args[1].closed;
+        case ".mask": return capped(t.args[1],known);
+        case ".term", ".neg", ".pow": return capped(t.args[0],known);
+        case ".add", ".sub", ".mul": return capped(t.args[0],known) && capped(t.args[1],known);
+        case ".div": return capped(t.args[0],known) && t.args[1].closed;
         case ".fn":
-            if (t.args[0].head == ".exp") return sure(null,Data.of(".neg",t.args[1]),Bound.least);
+            if (t.args[0].head == ".exp") return sure(known,Data.of(".neg",t.args[1]),Bound.least);
             return [".sin",".cos",".tanh",".atan",".erf",".erfc",".pi"].canFind(t.args[0].head);
         default: return false;
     }
@@ -356,12 +430,34 @@ package struct Certificate {
     Definitions definitions;
     Reasons closed; // facts about numbers
     string failure;
+    /// A mass that can be zero in this case of the parameters, and the proof for it.
+    Data undecided;
+    string massive;
+    /// The share of the successes if the mean depends on its sign, and the proof for the mean if it is zero.
+    Data successes;
+    string unsuccessful;
+    /// The name of the program, if it is the part of another one for a case of the parameters.
+    string program;
+    /// What the certificate says of the program, and that no weight is negative.
+    string reads() {
+        return program.length ? "reads " ~ definitions.claim("positive",program ~ ".nonneg = true") : "(evaluated γ ξ ρ) rfl";
+    }
 
     this(Sums a) {
         this.a = a;
         closed = new Reasons(a,null,null);
     }
     bool fail(string s) { if (!failure.length) failure = s; return false; }
+    /// For the same program and the same case of its parameters, without facts from other integrals.
+    Certificate another() {
+        auto s = new Sums;
+        s.parameters = a.parameters;
+        s.known = a.known;
+        auto e = Certificate(s);
+        e.definitions = definitions;
+        e.program = program;
+        return e;
+    }
 
     /// A sum of integrals.
     static struct Total {
@@ -377,7 +473,7 @@ package struct Certificate {
             Course c;
             if (!course(d.w,0,d.n,closed,positive,c)) return false;
             t.trees ~= c.tree;
-            t.value = a.add(t.value,c.value);
+            t.value = a.shortened(a.add(t.value,c.value));
             raws ~= c.raw;
         }
         foreach (x; raws.retro) t.raw = x.plus(t.raw);
@@ -421,7 +517,7 @@ package struct Certificate {
         n.notes = notes;
         n.failure = missing;
         n.fuel = steps;
-        if (moves > 1) foreach (m; Moved.of(w,total-k)) {
+        if (moves > 1) foreach (m; Moved.of(w,total-k,a.known)) {
             if (!fuel) return false;
             --fuel;
             Course d;
@@ -541,7 +637,7 @@ package struct Certificate {
     /// integrals that do not depend on the sign of the draw.
     bool grows(Data e, size_t k, bool results, ref string[] ds, out int n) {
         int x, y;
-        bool power(Data t, out int n) { n = growth(t); return n >= 0 || fail("no power like which this grows: " ~ t.toString); }
+        bool power(Data t, out int n) { n = growth(t,a.known); return n >= 0 || fail("no power like which this grows: " ~ t.toString); }
         switch (e.head) {
             case ".point": return !results || !e.args[1].args.length || power(e.args[1].args[0],n);
             case ".void": return true;
@@ -783,15 +879,53 @@ package struct Shares {
         s.M = e.a.data(s.all.value,0);
         s.c = one;
         Q total;
-        if (normalize && !e.closed.need(Bound.apart,s.M)) return e.fail("the mass can be zero");
+        if (normalize && !e.closed.need(Bound.apart,s.M)) {
+            e.undecided = s.M;
+            e.massive = s.massive(e);
+            return e.fail("the mass can be zero");
+        }
         if (normalize) s.c = s.all.value.number(total) ? Data.number(total.inverse) : Data.of(".inv",s.M);
         return true;
+    }
+    /// The share of the failures, where a report is about a case of the
+    /// parameters. If there are no successes, the mean is zero.
+    void failures(ref Certificate e, Data lost, ref Certificate.Total t, string names, string unit, NumberProgram p, ref Report report) {
+        enum ns = "(Distribution.Cells.";
+        auto evidence = massive(e) ~ "\n    " ~ e.reads ~ " rfl";
+        report.leanError = report.law.leanError;
+        report.terms.failure = ns ~ "failure_" ~ (normalize ? "share (c := " ~ c.toString ~ ")" : "mass") ~ " (p := " ~ lost.toString ~ ") (Ts := [" ~ t.trees.join(", ") ~ "]) (N := " ~ names ~ ")" ~
+            (normalize ? " (N' := " ~ unit ~ ")" : "") ~ "\n    " ~ evidence ~ (normalize ? " rfl)" : ")");
+        if (!normalize || report.law.mean.length) return;
+        size_t[] kept;
+        foreach (i, l; p.leaves) if (!p.fails(l)) kept ~= i;
+        auto rule = "no_success ";
+        auto K = zero;
+        if (kept.length) {
+            Certificate.Total all_;
+            string same;
+            if (!part(e,kept,all_)) return;
+            K = share(e,all_,same);
+            auto none = K.head == ".zero" || e.closed.tries(Bound.least,zero.minus(K));
+            if (e.closed.failure.length) return;
+            if (!none) e.successes = K;
+            rule = "no_success_share (c := " ~ c.toString ~ ") (K := " ~ K.toString ~ ") (Ts := [" ~ all_.trees.join(", ") ~ "]) (N := " ~ same ~ ") (N' := " ~ unit ~ ")\n    ";
+            evidence = massive(e) ~ "\n    " ~ e.reads ~ " rfl rfl rfl";
+        }
+        e.unsuccessful = "(Or.inr ⟨" ~ ns[1 .. $] ~ rule ~ evidence ~ ", rfl⟩)";
+        if (!e.successes.known) meaningless(e,report);
+    }
+    /// Nothing succeeds.
+    static void meaningless(ref Certificate e, ref Report report) {
+        report.law.mean = report.leanMean = "0";
+        report.terms.mean = e.unsuccessful;
+        report.terms.conditioned = true;
     }
     /// The names for `c*M = 1`.
     string unit(ref Certificate e) { return e.same(c.times(M),one); }
     /// `mass_value`: the mass of the answer, with the facts that others use.
     string massive(ref Certificate e) {
-        return "(Distribution.Cells.mass_" ~ (everywhere ? "met" : "value") ~ " (M := " ~ M.toString ~ ") (ns := " ~ e.given ~ ") (ks := " ~ e.closed.shown ~ ") (W := " ~ mass ~ ") (evaluated γ ξ ρ) rfl rfl)";
+        return "(Distribution.Cells.mass_" ~ (everywhere ? "met" : "value") ~ " (M := " ~ M.toString ~ ") (ns := " ~ e.given ~ ") (ks := " ~ e.closed.shown ~ ") (W := " ~ mass ~ ") " ~ e.reads ~ " " ~
+            (e.program.length ? e.definitions.claim("weighed",mass ~ ".shows (Distribution.Cells.known " ~ e.given ~ ") " ~ e.program ~ " " ~ M.toString ~ " = true") : "rfl") ~ ")";
     }
     string facts(ref Certificate e) { return mass ~ ".facts " ~ M.toString ~ " " ~ e.given ~ " " ~ e.closed.shown; }
     /// The integrals of some of the leaves. They can be known from the mass.

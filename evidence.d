@@ -9,7 +9,7 @@ module qsym.evidence;
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.naming : Naming, size;
 import qsym.ir : Rational;
-import qsym.realdata : Bound, Data;
+import qsym.realdata : Bound, Data, Fact, combined, isParameter;
 import std.algorithm : all, canFind, map, min;
 import std.array : join;
 import std.conv : text, to;
@@ -147,6 +147,8 @@ package final class Reasons {
         this.a = a;
         this.ranges = ranges;
         this.hs = hs;
+        // Those on the parameters hold everywhere.
+        foreach (f; a.known) if (!hs.canFind(Stated(f.bound,f.t))) this.hs ~= Stated(f.bound,f.t);
         depth = ranges.length;
     }
     string shown() const { return "[" ~ notes.join(", ") ~ "]"; }
@@ -176,12 +178,17 @@ package final class Reasons {
             }
         }
         if (!e.known) e = prove(s,g);
-        if (!e.known || !evident(hs,e,g)) return fail("no reason for the sign of " ~ t.toString);
+        if (!e.known || !given(g,t,e)) return fail("no reason for the sign of " ~ t.toString);
+        failure = old; // of ways that were tried before
+        return true;
+    }
+    /// The same for an expression of the same number for which it is evident.
+    bool given(Bound g, Data t, Data e) {
+        if (!evident(hs,e,g)) return false;
         auto names = same(t,e);
         if (!names.length) return false;
         notes ~= text("(.as .",g," ",t.toString," ",e.toString," ",names,")");
         hs = Stated(g,t) ~ hs;
-        failure = old; // of ways that were tried before
         return true;
     }
     /// The same, where it is no failure if there is no reason.
@@ -195,6 +202,11 @@ package final class Reasons {
         hs = facts;
         notes = names;
         return false;
+    }
+    /// The length of a range. It can be zero if nothing else is known.
+    void ordered(Data t) {
+        auto before = a.open.length;
+        if (!tries(Bound.above,t) && need(Bound.least,t)) a.open = a.open[0 .. before];
     }
     // By the operations in it.
     private bool parts(Bound g, Data t) {
@@ -223,6 +235,17 @@ package final class Reasons {
 
     /// An expression for a number whose sign is evident.
     private Data prove(Sum s, Bound g) {
+        s = a.shortened(s);
+        auto e = proved(s,g);
+        if (!e.known && a.parametric(s) && a.sign(s) > 0) {
+            Fact[] fs;
+            foreach (h; hs) fs ~= Fact.of(h.bound,h.t);
+            e = combined(fs,data(s),g);
+        }
+        if (!e.known && a.parametric(s) && a.sign(s) > 0) a.open ~= s;
+        return e;
+    }
+    private Data proved(Sum s, Bound g) {
         Q q;
         auto none = Data.init;
         if (!s.known || !fuel || nested > 24) return none;
@@ -425,7 +448,10 @@ package final class Reasons {
                 return need(Bound.above,y) ? fn(x.name,y) : Data.init;
             }
             if (x.name == ".sqrt" && !negative) return need(Bound.above,y) ? t : Data.init;
-            return Data.init;
+            if (!isParameter(x.name)) return Data.init;
+            auto s = Sum([Part([Power(i,1)],Q(negative ? -1 : 1))]);
+            auto fact = direct(s,Bound.above);
+            return fact.known ? fact : partly(s,Bound.above);
         }
         if (x.kind != Atom.Kind.variable) return Data.init;
         auto v = x.variable;

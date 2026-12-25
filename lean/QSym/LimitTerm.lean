@@ -6,9 +6,11 @@ The limits of an expression at the ends of the range of its first variable:
 at a number where it is continuous, and at infinity. There, functions that
 grow at least like a line decide the values of others.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.RealTerm
 open Set Filter Topology
+variable [Values] [Knowledge] [Sound]
 
 /-! Values. -/
 
@@ -43,8 +45,7 @@ theorem Fun.of_value (f : Fun) (a : Term) (xs : List ℝ) : (f.of a).denote xs =
     | erfc => exact ((congrArg (1 - ·) (origin _)).trans (sub_zero 1)).symm
     | erfi => exact (origin _).symm
     | abs => exact abs_zero.symm
-    | pi => rfl
-    | power q => rfl
+    | pi | power | par => rfl
   | one =>
     show _ = f.at 1
     cases f with
@@ -110,7 +111,7 @@ theorem Fun.smooth_value {f : Fun} (h : f.smooth = true) : Continuous f.at := by
   | erfc => exact continuous_iff_continuousAt.2 fun x => ((Fun.slope_value .erfc (a := .atom 0) (xs := [x]) fun h => by cases h).continuousAt)
   | erfi => exact continuous_iff_continuousAt.2 fun x => ((Fun.slope_value .erfi (a := .atom 0) (xs := [x]) fun h => by cases h).continuousAt)
   | abs => exact continuous_abs
-  | pi => exact continuous_const
+  | pi | par => exact continuous_const
   | power q => exact Real.continuous_rpow_const (by exact_mod_cast of_decide_eq_true h)
 
 /-- What has to be different from zero for continuity. A product `a·log a` is continuous, also where `a` is zero. -/
@@ -423,7 +424,7 @@ theorem Term.steep_value {up : Bool} {hs : List Fact} {us : List ℝ} (h : ∀ f
 
 /-- Bounded functions. -/
 def Fun.flat : Fun → Bool
-  | .sin | .cos | .tanh | .atan | .erf | .erfc | .pi => true
+  | .sin | .cos | .tanh | .atan | .erf | .erfc | .pi | .par _ => true
   | _ => false
 
 theorem Fun.flat_value {f : Fun} (h : f.flat = true) : ∃ C, ∀ x, |f.at x| ≤ C := by
@@ -441,6 +442,7 @@ theorem Fun.flat_value {f : Fun} (h : f.flat = true) : ∃ C, ∀ x, |f.at x| �
   | erf => exact ⟨1, erf⟩
   | erfc => exact ⟨2, fun x => by have := abs_le.1 (erf x); show |1 - Functions.erfR.value x| ≤ 2; rw [abs_le]; constructor <;> linarith [this.1, this.2]⟩
   | pi => exact ⟨|Real.pi|, fun _ => le_rfl⟩
+  | par i => exact ⟨|Values.value i|, fun _ => le_rfl⟩
   | _ => cases h
 
 /-- At most as large as a polynomial. -/

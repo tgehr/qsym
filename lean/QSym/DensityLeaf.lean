@@ -4,9 +4,11 @@ import QSym.DensityData
 A result that is a line in one of the draws, with coefficients that read the
 others, takes the place of this draw.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cylinder
 open MeasureTheory Set RealTerm
+variable [Values]
 
 /-! The image of a line. -/
 
