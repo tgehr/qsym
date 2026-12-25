@@ -806,6 +806,13 @@ private Case[] cases(){
 		Case("ChooseSeriesReal","λ(x:ℝ).λ(z:ℕ).∑(k:ℕ).(choose(k+z,z)*(1/4)^k*x:ℝ)","λ(x:ℝ). λ(z:ℕ). x·(4/3)^(z+1)"),
 		Case("ChooseSeriesAlternating","λ(z:ℕ).∑(k:ℕ).choose(z+k,k)*(-1/2)^k","λ(z:ℕ). (2/3)^(z+1)"),
 		Case("ChooseSeriesKept","λ(r:ℝ).λ(z:ℕ).∑(k:ℕ).choose(z+k,k)*r^k","λ(r:ℝ). λ(z:ℕ). ∑(k:ℕ). choose(z+k,k)·r^k"),
+		// Conjuncts that stand before in a nested conjunction.
+		Case("RepeatedConjunct","λ(p:ℕ→𝔹).λ(q:ℕ→𝔹).λ(n:ℕ).(p(n)∧q(n))∧(p(n)∧q(n+1))","λ(p:ℕ→𝔹). λ(q:ℕ→𝔹). λ(n:ℕ). p(n)∧q(n)∧q(n+1)"),
+		Case("RepeatedConjunctSecond","λ(p:ℕ→𝔹).λ(a:ℝ).λ(n:ℕ).(0≤a∧p(n))∧(p(n+1)∧0≤a)","λ(p:ℕ→𝔹). λ(a:ℝ). λ(n:ℕ). 0≤a∧p(n)∧p(n+1)"),
+		Case("RepeatedConjunctsAll","λ(p:ℕ→𝔹).λ(q:ℕ→𝔹).λ(n:ℕ).((p(n)∧q(n))∧p(n+1))∧(q(n)∧p(n+1))","λ(p:ℕ→𝔹). λ(q:ℕ→𝔹). λ(n:ℕ). p(n)∧q(n)∧p(n+1)"),
+		Case("RepeatedConjunctsInner","λ(p:ℕ→𝔹).λ(q:ℕ→𝔹).λ(n:ℕ).(p(n)∧q(n))∧((p(n+1)∧p(n))∧(q(n+1)∧q(n)))","λ(p:ℕ→𝔹). λ(q:ℕ→𝔹). λ(n:ℕ). p(n)∧q(n)∧(p(n+1)∧q(n+1))"),
+		Case("RepeatedDisjunct","λ(p:ℕ→𝔹).λ(q:ℕ→𝔹).λ(n:ℕ).(p(n)∨q(n))∧(p(n)∧q(n+1))","λ(p:ℕ→𝔹). λ(q:ℕ→𝔹). λ(n:ℕ). (p(n)∨q(n))∧(p(n)∧q(n+1))"),
+		Case("RepeatedConjunctHolds","λ(p:ℕ→𝔹).λ(q:ℕ→𝔹).λ(n:ℕ).(p(n)∧q(n))∧holds(q(n))","λ(p:ℕ→𝔹). λ(q:ℕ→𝔹). λ(n:ℕ). p(n)∧q(n)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

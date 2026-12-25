@@ -226,6 +226,7 @@ import QSym.SummationStrictNested
 import QSym.DefinedDifference
 import QSym.RecursionVarianceReal
 import QSym.GuardMember
+import QSym.RepeatedConjuncts
 import QSym.MaskOneProducts
 import QSym.NonzeroFactor
 import QSym.RecursionPickBranch

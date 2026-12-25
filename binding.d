@@ -9094,7 +9094,24 @@ final class Bindings{
 			auto l=nodes[q.a];
 			if(l.a==q.b||l.b==q.b){ next=at(q.a); return true; }
 		}
-		return false;
+		// Those inside the second part that stand anywhere in the first one.
+		bool any; string proof; auto rest=withoutRepeated(q.a,q.b,any,proof); if(!any) return false;
+		next=rest==uint.max?at(q.a):primitive(arena.at(q.data),[at(q.a),at(rest)]); return true;
+	}
+	// A condition without its conjuncts that stand in another one, or uint.max
+	// where all do, with the proof that it is the same where the other one holds.
+	private uint withoutRepeated(uint held,uint id,out bool any,out string proof,uint fuel=24){
+		enum ns="Binding.SameWhere.";
+		string holds_(uint x,string h,uint fuel){
+			if(x==id) return h; if(nodes[id].op==BoundOp.holds&&nodes[id].a==x) return "("~ns~"holding "~h~")"; if(nodes[x].op==BoundOp.holds&&nodes[x].a==id) return "(Binding.truth_of_holds "~h~")"; if(!fuel||!primitiveOp(x,Op.and_)) return null;
+			auto l=holds_(nodes[x].a,"("~ns~"left "~h~")",fuel-1); return l.length?l:holds_(nodes[x].b,"("~ns~"right "~h~")",fuel-1);
+		}
+		auto h=holds_(held,"h",24); if(h.length){ any=true; proof="(fun h => "~h~")"; return uint.max; }
+		proof="("~ns~"refl _ _)"; if(!fuel||!primitiveOp(id,Op.and_)) return id;
+		auto q=nodes[id]; bool inFirst,inSecond; string p1,p2; auto a=withoutRepeated(held,q.a,inFirst,p1,fuel-1),b=withoutRepeated(held,q.b,inSecond,p2,fuel-1);
+		any=inFirst||inSecond; if(!any) return id;
+		proof="("~ns~(a!=uint.max?b!=uint.max?"both ":"second ":b!=uint.max?"first ":"and_true ")~p1~" "~p2~")";
+		return a==uint.max?b:b==uint.max?a:primitive(arena.at(q.data),[at(a),at(b)]).id;
 	}
 	// A value that is one term for the scalar simplifier.
 	private bool scalarTree(uint id){
@@ -56433,8 +56450,10 @@ final class Bindings{
 					if(primitiveOp(n.b,Op.and_)&&nodes[n.b].a==n.a) law="Binding.and_absorb_left "~v(n.a)~" "~v(nodes[n.b].b);
 					else if(primitiveOp(n.b,Op.and_)&&nodes[n.b].b==n.a) law="Binding.and_absorb_left_swap "~v(n.a)~" "~v(nodes[n.b].a);
 					else if(primitiveOp(n.a,Op.and_)&&nodes[n.a].a==n.b) law="Binding.and_absorb_right "~v(n.b)~" "~v(nodes[n.a].b);
-					else{
-						enforce(primitiveOp(n.a,Op.and_)&&nodes[n.a].b==n.b,"missing absorbed conjunct");
+					else if(!primitiveOp(n.a,Op.and_)||nodes[n.a].b!=n.b){
+						bool any; string same; auto rest=withoutRepeated(n.a,n.b,any,same); enforce(any,"missing absorbed conjunct");
+						law="Binding.SameWhere."~(rest==uint.max?"held ":"conjunction ")~same;
+					}else{
 						law="Binding.and_absorb_right_self "~v(nodes[n.a].a)~" "~v(n.b);
 					}
 					proof=".ofEq (fun ξ ρ => "~law~")";
