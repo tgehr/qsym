@@ -94,6 +94,9 @@ package struct Shown {
     }
     /// In the form in which the engine leaves it.
     BoundTerm simple(Data t, Scope s, size_t variables) {
+        // The parts of long sums, which are collected.
+        if ((t.head == ".add" || t.head == ".sub") && t.toString.length > 2000)
+            return b.primitive(a.add(a.real_(1),a.real_(1),true),[simple(t.args[0],s,variables),simple(t.head == ".add" ? t.args[1] : Data.of(".neg",t.args[1]),s,variables)]);
         auto x = of(t,s);
         foreach (_; 0 .. variables) x = b.lambda(x);
         auto y = b.normalize(x,1024);

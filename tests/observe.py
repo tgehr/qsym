@@ -555,6 +555,18 @@ with tempfile.TemporaryDirectory() as directory:
         code = proof.read_text(encoding="utf-8")
         assert "Distribution.Cells.mean" in code and "(.line " in code and not FORBIDDEN.search(code)
 
+    # The partial sums take the places of the draws from ranges.
+    for n, density in ((4, "((1/12·x^3+x·(1/2))·erf(x·(1/2))+(1/3·x^3-3·x^2+11·x-15)·erf(-x·(1/2)+3/2)-"),
+                       (6, "((1/240·x^5+1/12·x^3+x·(1/4))·erf(x·(1/2))-(1/16·x^5-5/4·x^4")):
+        total = "+".join(f"u{i}" for i in range(n))
+        law = f"weightD(λ(t:ℝ).exp(-(t-({total}))^2/4),lebesgueD())"
+        for i in reversed(range(n)):
+            law = f"bindD({unit},λ(u{i}:ℝ).{law})"
+        assert observe("--lean", proof, law).startswith(density), observe(law)
+        code = proof.read_text(encoding="utf-8")
+        assert code.count("(.line ") >= 2*n-1 and not FORBIDDEN.search(code)
+        assert observe("--expectation", law) == f"{n//2}"
+
     # Results that are not a line in any of the draws are solved for one. A
     # result has to be defined everywhere.
     for law, density in (

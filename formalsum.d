@@ -789,6 +789,40 @@ package final class Sums {
         }
         return all;
     }
+    /// The same, where long sums have polynomials as the factors of the functions.
+    Data collected(Sum s, size_t depth) {
+        if (s.parts.length <= 12) return data(s,depth,true);
+        Part[] fs;
+        Sum[] ps;
+        foreach (p; s.parts) {
+            Power[] xs, gs;
+            foreach (x; p.powers) if (atoms[x.atom].kind == Atom.Kind.variable) xs ~= x; else gs ~= x;
+            size_t i;
+            while (i < fs.length && !(fs[i].powers == gs && same(Sum(fs[i].exponent),Sum(p.exponent)))) ++i;
+            if (i == fs.length) { fs ~= Part(gs,Q(1),p.exponent); ps ~= Sum.init; }
+            ps[i] = add(ps[i],Sum([Part(xs,p.factor)]));
+        }
+        Data[] above, below;
+        foreach (i, p; ps) {
+            lowered(fs[i]);
+            if (fs[i].factor < Q(0)) p = negated(p);
+            // The highest power has no sign.
+            auto degree = (ref Part x) { int n; foreach (y; x.powers) n += y.n; return n; };
+            size_t top;
+            foreach (j, ref x; p.parts) if (degree(x) > degree(p.parts[top])) top = j;
+            auto negative = p.parts[top].factor < Q(0);
+            auto x = data(negative ? negated(p) : p,depth);
+            if (fs[i].powers.length || fs[i].exponent.length) {
+                auto f = data(fs[i],depth,true);
+                x = x.head == ".one" ? f : Data.of(".mul",x,f);
+            }
+            if (negative) below ~= x; else above ~= x;
+        }
+        auto all = above.length ? above[0] : below[0].negated;
+        foreach (x; above.length ? above[1 .. $] : null) all = Data.of(".add",all,x);
+        foreach (x; above.length ? below : below[1 .. $]) all = Data.of(".sub",all,x);
+        return all;
+    }
     // Without its sign.
     private Data data(Part p, size_t depth, bool squares) {
         Data above, below;

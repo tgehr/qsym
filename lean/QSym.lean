@@ -105,7 +105,6 @@ import QSym.PairTransport
 import QSym.NormalProduct
 import QSym.UniformScale
 import QSym.ConditionalVariance
-import QSym.SmoothConvolution
 import QSym.BoundedImage
 import QSym.GaussianAffine
 import QSym.GaussianOrder
@@ -389,7 +388,6 @@ import QSym.MixtureBind
 import QSym.AffinePrefix
 import QSym.CountdownWalk
 import QSym.GaussianWalk
-import QSym.SmoothEndpoints
 import QSym.ProjectedWalk
 import QSym.OrbitInput
 import QSym.BlockWalk
