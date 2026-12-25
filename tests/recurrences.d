@@ -500,17 +500,17 @@ private Case[] cases(){
 		Case("EmbeddedSumDoubled","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(2*f(k))","λ(n:ℕ). ([n=0]+[n≠0]·(2·3^(n sub 1)):ℕ)"),
 		Case("EmbeddedSumBases","μ(f:ℕ→ℤ).λ(n:ℕ).if n<3 then n+1 else ∑(k:ℕ).[k<n]*(f(k)+k)","λ(n:ℕ). [n≤2]·(n+1)+[3≤n]·(13·2^(n sub 3)-n-1)"),
 		Case("EmbeddedSumParameter","λ(y:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then y else ∑(k:ℕ).[k<n]*(f(k)+k)","λ(y:ℕ). λ(n:ℕ). floorN([n≤1]·y+[2≤n]·((2·y+4)·2^(n sub 2)-n-1))"),
-		Case("EmbeddedSumUpTo","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k≤n sub 1]*(3*f(k))","μ(f:ℕ→ℕ). λ(n:ℕ). [n=0]+[n≠0]·(∑(k:ℕ). [k≤n sub 1]·(3·f(k)))"),
+		Case("EmbeddedSumUpTo","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k≤n sub 1]*(3*f(k))","λ(n:ℕ). ([n=0]+[n≠0]·(3·4^(n sub 1)):ℕ)"),
 		// Calls below the argument by the ranges and tests around them, beside weights
 		// whose normal form depends on what is known there.
-		Case("CallsBelowGeometricWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*(1/2)^(n sub k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(f(k)·(1/2:ℝ)^(n sub k)))+[n=0]"),
-		Case("CallsBelowPowerWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*2^(n sub 1 sub k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(f(k)·(2:ℝ)^((n sub 1) sub k)))+[n=0]"),
+		Case("CallsBelowGeometricWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*(1/2)^(n sub k))","λ(n:ℕ). [n≠0]·(1/2)+[n=0]"),
+		Case("CallsBelowPowerWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*2^(n sub 1 sub k))","λ(n:ℕ). [n=0]+[n≠0]·3^(n sub 1)"),
 		Case("CallsBelowExponentialWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*exp(-k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(f(k)·exp(-k)))+[n=0]"),
 		Case("CallsBelowBinomialConvolution","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(choose(n sub 1,k)*f(k)*f(n sub 1 sub k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(f((n sub 1) sub k)·f(k)·choose(n sub 1,k)))+[n=0]"),
 		Case("CallsBelowNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(∑(j:ℕ).[j≤k]*(f(j)*f(k sub j)))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(∑(j:ℕ). [j≤k]·(f(j)·f(k sub j))))+[n=0]"),
-		Case("CallsBelowTestedCall","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(if k=0 then 1 else f(k)/k)","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·([k≠0]·(f(k)·k⁻¹)+[k=0]))+[n=0]"),
+		Case("CallsBelowTestedCall","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(if k=0 then 1 else f(k)/k)","λ(n:ℕ). (n+[n=0]:ℝ)"),
 		Case("CallsBelowNaturalConvolution","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*f(n sub 1 sub k))","μ(f:ℕ→ℕ). λ(n:ℕ). [n=0]+[n≠0]·(∑(k:ℕ). [k<n]·(f(k)·f((n sub 1) sub k)))"),
-		Case("CallsBelowRenewal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+(∑(j:ℕ).[1≤j∧j≤n]*(f(n sub j)*(1/2)^j))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·((∑(j:ℕ). [j≠0∧j≤n]·(f(n sub j)·(1/2:ℝ)^j))+1)"),
+		Case("CallsBelowRenewal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+(∑(j:ℕ).[1≤j∧j≤n]*(f(n sub j)*(1/2)^j))","λ(n:ℕ). ([n≠0]·(1/2·n+1/2):ℝ)"),
 		Case("CallsBelowInnerWeight","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 0 else ∑(k:ℕ).[k<n sub 1]*((f(k)+1)/((n sub 1:ℕ):ℝ))","μ(f:ℕ→ℝ). λ(n:ℕ). [1<n]·(∑(k:ℕ). [k<n sub 1]·((f(k)+1)·(n sub 1)⁻¹))"),
 		Case("CallsBelowUnknownWeights","λ(a:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*a(n sub k))","λ(a:ℕ→ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(a(n sub k)·f(k)))+[n=0]"),
 		// At literals, by these proofs.
@@ -527,6 +527,18 @@ private Case[] cases(){
 		// Values up to a threshold that are 0 or 1 in another sort.
 		Case("LiteralBasesFibonacci","μ(s:ℕ→ℝ).λ(m:ℕ).[m≠0]*(s(m sub 1)+[m=1]+[2≤m]*s(m sub 2))","λ(m:ℕ). -1/5·(-1/2·sqrt(5)+1/2)^m·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^m·sqrt(5)"),
 		Case("LiteralBasesThreshold","μ(s:ℕ→ℝ).λ(m:ℕ).[m≠0]*(s(m sub 1)+[m≤2]+[3≤m]*s(m sub 2))","λ(m:ℕ). (-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^m+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^m+[m=0]·-1"),
+		// Recursions that read sums of all their values below, also weighted by powers
+		// of the distance.
+		Case("TotalsPlain","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(j:ℕ).[1≤j∧j≤n]*f(n sub j)","λ(n:ℕ). [n≠0]·2^(n sub 1)+[n=0]"),
+		Case("TotalsGeometric","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*(1/2)^(n sub k))","λ(n:ℕ). [n≠0]·(1/2)+[n=0]"),
+		Case("TotalsDoubling","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*2^(n sub 1 sub k))","λ(n:ℕ). [n=0]+[n≠0]·3^(n sub 1)"),
+		Case("TotalsParameter","λ(x:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*x^(n sub k))","λ(x:ℝ). λ(n:ℕ). [n≠0]·(x·(2·x)^(n sub 1))+[n=0]"),
+		Case("TotalsWeighted","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (∑(k:ℕ).[k<n]*(f(k)*(k+1)))/(n*(n+1)/2)","λ(n:ℕ). (1:ℝ)"),
+		Case("TotalsSkippedFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(if k=0 then 1 else f(k)/k)","λ(n:ℕ). (n+[n=0]:ℝ)"),
+		Case("TotalsFromTheOtherEnd","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(j:ℕ).[j<n]*(f(n sub 1 sub j)*(1/2)^j)","λ(n:ℕ). [n=0]+[n≠0]·(3/2)^(n sub 1)"),
+		Case("TotalsRenewal","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+(∑(j:ℕ).[1≤j∧j≤n]*(f(n sub j)*(p*(1-p)^(j sub 1))))","λ(p:ℝ). λ(n:ℕ). [n≠0]·(p·(n-1)+1)"),
+		Case("TotalsRenewalHalf","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+(∑(j:ℕ).[1≤j∧j≤n]*(f(n sub j)*(1/2)^j))","λ(n:ℕ). ([n≠0]·(1/2·n+1/2):ℝ)"),
+		Case("TotalsNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*2^(n sub k))","λ(n:ℕ). ([n=0]+[n≠0]·(2·4^(n sub 1)):ℕ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
