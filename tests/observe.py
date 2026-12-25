@@ -569,6 +569,18 @@ with tempfile.TemporaryDirectory() as directory:
         (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if x+y=0 then δ(0:ℝ) else δ(x/(x+y))))",
          "([0≤x∧x<1/2]·(((-x+1)^2)⁻¹·(1/2))+[1/2≤x∧x≤1]·((x^2)⁻¹·(1/2)))·λ[x]"),
         (f"bindD({rate},λ(x:ℝ).δ(1/(1+exp(-x))))", "([1/2≤x∧x≤1]·(x^2)⁻¹)·λ[x]"),
+        # Here the weight is a multiple of the slope of the result.
+        (f"bindD({normal},λ(x:ℝ).δ(erf(x/sqrt(2))))", "([-1≤x∧x≤1]·(1/2))·λ[x]"),
+        (f"bindD({normal},λ(x:ℝ).δ(erfc(x/sqrt(2))/2))", "[0≤x∧x≤1]·λ[x]"),
+        ("bindD(weightD(λ(t:ℝ).((1+t^2)*π)⁻¹,lebesgueD()),λ(x:ℝ).δ(atan(x)))", "([-1/2·π≤x∧x≤1/2·π]·π⁻¹)·λ[x]"),
+        ("bindD(weightD(λ(t:ℝ).[0≤t∧t≤1]*(3*t^2+1)/2,lebesgueD()),λ(x:ℝ).δ(x^3+x))", "([0≤x∧x≤2]·(1/2))·λ[x]"),
+        # The result is a line in y, but it is solved for x.
+        (f"bindD(weightD(λ(t:ℝ).exp(-t^2),lebesgueD()),λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(erf(x)+y)))",
+         "([-1≤x∧x<0]·(x·(1/2)+1/2)+[0≤x∧x<1]·(1/2)+[1≤x∧x≤2]·(-x·(1/2)+1))·λ[x]"),
+        (f"bindD(weightD(λ(t:ℝ).exp(-t^2),lebesgueD()),λ(x:ℝ).bindD({unit},λ(y:ℝ).if y<1/3 then δ(erf(x)) else δ(3:ℝ)))",
+         "([-1≤x∧x≤1]·(1/6))·λ[x]+(2/3)·δ(3)[x]"),
+        ("bindD(weightD(λ(t:ℝ).[-1≤t∧t≤2]*exp(t^2),lebesgueD()),λ(x:ℝ).δ(erfi(x)))",
+         "([-erfi(1)≤x∧x≤erfi(2)]·((1/2·erfi(1)+1/2·erfi(2))⁻¹·(1/2)))·λ[x]"),
     ):
         assert observe("--lean", proof, law) == density, observe(law)
         code = proof.read_text(encoding="utf-8")

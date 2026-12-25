@@ -95,7 +95,7 @@ package abstract class Cutting {
                     if (t.kind == Atom.Kind.function_) switch (t.name) {
                         case ".pi", ".sqrt", ".cosh": continue;
                         case ".log": y = a.minus(t.argument,a.number(1)); break;
-                        case ".erf", ".atan", ".sinh", ".tanh": y = t.argument; break;
+                        case ".erf", ".erfi", ".atan", ".sinh", ".tanh": y = t.argument; break;
                         default: break;
                     }
                     if (t.kind == Atom.Kind.variable) add(all,y);

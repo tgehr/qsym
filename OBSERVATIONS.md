@@ -298,6 +298,17 @@ although x=0 has the probability zero. The certificate has both directions for
 every range. Lean checks that they are inverse to each other and differentiates
 the way back.
 
+No way back is needed if the weight is a multiple of the slope of the result. So
+a distribution function of a draw has a uniform law:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(x:ℝ).δ(erf(x/sqrt(2))))'
+# ([-1≤x∧x≤1]·(1/2))·λ[x]
+```
+
+A result such as `erf(x)+y` is a line in the draw `y`, but the integral over `x`
+is not elementary then. So it is solved for `x`.
+
 Two expressions are equal if their difference is zero with the functions in
 the place of variables. The certificate names the functions, and rules for
 those that are products or sums of others. Lean computes the difference at one

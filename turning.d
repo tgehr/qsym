@@ -14,7 +14,7 @@ import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
 import qsym.primitive : Primitive;
 import qsym.realdata : Bound, Data;
-import std.algorithm : canFind, sort;
+import std.algorithm : canFind, map, sort;
 import std.array : join;
 import std.conv : text;
 import std.math : abs, isNaN;
@@ -199,6 +199,7 @@ package struct Turning {
             string s;
             if (zero_ && vanishes(facts,at,b,s)) { texts ~= s; continue; }
             Data d;
+            if (b.flat && level(at,b,y,s,d)) { texts ~= s; t.parts ~= d; continue; }
             if (b.flat) {
                 // Perhaps there are different reasons for different values of the others.
                 a.at = at ~ y;
@@ -234,14 +235,14 @@ package struct Turning {
     }
     private Data data(End e) { return e.infinite ? Data.init : a.data(e.at,n); }
 
-    // A condition on the other draws that does not hold at the sample, and that can hold for others.
-    private void undecided(Data t) {
+    // A condition on the other draws that does not hold at the sample and that can hold for others, or also the other way around.
+    private void undecided(Data t, bool both = false) {
         if (open.known) return;
-        if (t.head != ".le" && t.head != ".lt") { foreach (x; t.args) undecided(x); return; }
+        if (t.head != ".le" && t.head != ".lt") { foreach (x; t.args) undecided(x,both); return; }
         if (!t.reads((i) => i != 0)) return;
         auto s = a.minus(a.read(t.args[1],n+1),a.read(t.args[0],n+1));
         Q q;
-        if (s.known && !s.number(q) && a.sign(s) < 0 && !known(s)) open = s;
+        if (s.known && !s.number(q) && (both || a.sign(s) < 0) && !known(s)) open = s;
     }
     // The weights are zero in a range. Which condition fails everywhere is not known: a reason is one that fails at the sample.
     private bool vanishes(Stated[] facts, real[] at, Branch b, out string s) {
@@ -263,6 +264,42 @@ package struct Turning {
             at = a.at.dup;
         }
         return false;
+    }
+    // The weight is a multiple of the slope of the result, for which no inverse is needed.
+    private bool level(real[] at, Branch b, real y, out string s, out Data d) {
+        a.at = at ~ y;
+        auto m = inside(Range(b.lo,b.hi)), old = [others.failure,open.known ? "open" : null];
+        auto t = new Writer(a,w,n+1,definitions);
+        string way;
+        auto weight = t.along(m,w,way);
+        if (t.failure.length || m.failure.length) { undecided(w,true); return false; }
+        auto slope = a.read(diff(r),n+1), k = slope.known ? a.sign(slope) : 0;
+        if (!k) return false;
+        if (k < 0) slope = a.negated(slope);
+        auto q = a.cancelled(a.over(a.read(weight,n+1),slope));
+        if (!q.known || a.has(q,n)) return false;
+        auto e = a.data(slope,n+1,true), f = a.data(q,n);
+        m.need(Bound.above,e);
+        foreach (p; poles(r)) m.need(Bound.apart,p);
+        auto first = m.same(weight,up(f).times(e)), second = m.same(diff(r),k > 0 ? e : e.negated);
+        // Where the result begins and ends.
+        a.at = at.dup;
+        others.need(Bound.least,f);
+        if (!b.lo.infinite && !b.hi.infinite) others.need(Bound.above,data(b.hi).minus(data(b.lo)));
+        Writer.Pole[] left, right;
+        auto lo = t.atEnd(others,m,y,r,b.lo,left), hi = t.atEnd(others,m,y,r,b.hi,right);
+        if (t.failure.length || m.failure.length || others.failure.length) return false;
+        if (k < 0) { auto x = lo; lo = hi; hi = x; }
+        auto u = a.read(lo,n), v = a.read(hi,n);
+        if (!u.known || !v.known) return false;
+        auto from = a.data(u,n), to = a.data(v,n);
+        auto third = others.same(lo,from), fourth = others.same(hi,to);
+        if (others.failure.length) return false;
+        s = "(.level " ~ m.shown ~ " " ~ from.toString ~ " " ~ to.toString ~ " " ~ f.toString ~ " " ~ e.toString ~ " " ~ (k > 0 ? "true" : "false") ~ " " ~ way ~ " " ~
+            first ~ " " ~ second ~ " " ~ third ~ " " ~ fourth ~ text(" [",left.map!(z => z.toString).join(", "),"] [",right.map!(z => z.toString).join(", "),"])");
+        auto x = Data.atom(0);
+        d = mask(Data.of(".and",Data.of(".lt",up(from),x),Data.of(".lt",x,up(to))),Data.of(".term",up(f)));
+        return true;
     }
     private static Data placed(Data t, Data g) { return t.put((i) => i ? Data.atom(i) : g); }
 
@@ -336,6 +373,11 @@ unittest {
     check(unit(x),"(.fn .abs (.sub " ~ x ~ " (.div .one (.nat 3))))",0,["if (0 < z) ∧ (z < 1 / 3) then 1 * 1 else 0","if (0 < z) ∧ (z < 2 / 3) then 1 * 1 else 0"]);
     // The logarithm is not defined where the weights are zero.
     check(unit(x),"(.fn .log " ~ x ~ ")",0,["if z < 0 then (Real.exp z) * 1 else 0"]);
+    // The weight is a multiple of the slope of the result or of its negation.
+    check(bell(x),"(.fn .erf " ~ x ~ ")",0,["if (-1 < z) ∧ (z < 1) then (Real.sqrt Real.pi) / 2 else 0"]);
+    check(bell("(.mul (.nat 2) " ~ x ~ ")"),"(.fn .erfc (.mul (.nat 2) " ~ x ~ "))",0,["if (0 < z) ∧ (z < 2) then (Real.sqrt Real.pi) / 4 else 0"]);
+    check("(.term (.inv (.add .one (.pow " ~ x ~ " 2))))","(.fn .atan " ~ x ~ ")",0,["if (-(Real.pi / 2) < z) ∧ (z < Real.pi / 2) then 1 else 0"]);
+    check("(.mul " ~ bell(x) ~ " " ~ bell(y) ~ ")","(.add (.fn .erf " ~ x ~ ") " ~ y ~ ")",1,["if ((-1) + y < z) ∧ (z < 1 + y) then ((Real.sqrt Real.pi) * (Real.exp (-(y ^ 2)))) / 2 else 0"]);
     // With another draw, and without a value for one of the signs.
     check("(.mul " ~ bell(x) ~ " " ~ bell(y) ~ ")","(.add (.pow " ~ x ~ " 2) " ~ y ~ ")",1,[
         "if y < z then (1 / (2 * (Real.sqrt (z - y)))) * ((Real.exp (-((-(Real.sqrt (z - y))) ^ 2))) * (Real.exp (-(y ^ 2)))) else 0",

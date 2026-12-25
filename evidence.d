@@ -296,21 +296,8 @@ package final class Reasons {
             if (!e.known || !r.known) continue;
             return e.times(pow(data(a.add(Sum([Part([Power(i,1)],Q(1))]),h)),2)).plus(r);
         }
-        // A part of the sum that is known.
-        foreach (h; hs) if (h.bound != Bound.apart) {
-            auto f = read(h.t);
-            if (!f.known || f.parts.length < 2) continue;
-            foreach (ref p; f.parts) if (p.powers.length || p.exponent.length) {
-                foreach (ref m; n.parts) if (Sums.alike(m,p) && ((m.factor > Q(0)) == (p.factor > Q(0)))) {
-                    auto c = m.factor/p.factor, rest = a.minus(n,a.scale(f,c));
-                    if (!(c > Q(0)) || a.sign(rest) < 0) continue;
-                    auto left = g == Bound.above && h.bound == Bound.above ? Bound.least : g;
-                    auto r = rest.zero ? zero : simpler(rest,n) ? prove(rest,left) : direct(rest,left);
-                    if (rest.zero && g == Bound.above && h.bound == Bound.least || !r.known) continue;
-                    return (c.one ? h.t : Data.of(".mul",Data.number(c),h.t)).plus(r);
-                }
-            }
-        }
+        auto fact = partly(n,g);
+        if (fact.known) return fact;
         // For w·√r + u, where w and u have different signs, the difference of the squares over that of the numbers.
         Sum w, r, u;
         if (a.root(n,w,r,u) && a.sign(w)*a.sign(u) < 0) {
@@ -329,6 +316,24 @@ package final class Reasons {
             sum = sum.known ? Data.of(".add",sum,e) : e;
         }
         return sum;
+    }
+    // A part of the sum is known.
+    private Data partly(Sum s, Bound g) {
+        foreach (h; hs) if (h.bound != Bound.apart) {
+            auto f = read(h.t);
+            if (!f.known || f.parts.length < 2) continue;
+            foreach (ref p; f.parts) if (p.powers.length || p.exponent.length) {
+                foreach (ref m; s.parts) if (Sums.alike(m,p) && ((m.factor > Q(0)) == (p.factor > Q(0)))) {
+                    auto c = m.factor/p.factor, rest = a.minus(s,a.scale(f,c));
+                    if (!(c > Q(0)) || a.sign(rest) < 0) continue;
+                    auto left = g == Bound.above && h.bound == Bound.above ? Bound.least : g;
+                    auto r = rest.zero ? zero : simpler(rest,s) ? prove(rest,left) : direct(rest,left);
+                    if (rest.zero && g == Bound.above && h.bound == Bound.least || !r.known) continue;
+                    return (c.one ? h.t : Data.of(".mul",Data.number(c),h.t)).plus(r);
+                }
+            }
+        }
+        return Data.init;
     }
     // The atoms in the parts of a sum, the innermost variables first.
     private size_t[] atoms(Sum s) {
@@ -425,7 +430,7 @@ package final class Reasons {
         if (x.kind != Atom.Kind.variable) return Data.init;
         auto v = x.variable;
         auto end = negative ? ranges[v].hi : ranges[v].lo;
-        if (end.infinite) return Data.init;
+        if (end.infinite) return partly(Sum([Part([Power(i,1)],Q(negative ? -1 : 1))]),Bound.above);
         auto e = data(end.at);
         auto gap = negative ? e.minus(t) : t.minus(e), rest = negative ? a.negated(end.at) : end.at;
         auto r = rest.zero ? zero : prove(rest,Bound.least);
