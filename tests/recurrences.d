@@ -671,6 +671,7 @@ private Case[] cases(){
 		Case("ForcingFactor","λ(a:ℝ).λ(b:ℝ).λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else a*f(n sub 1)+c*b^(n sub 1)","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). λ(n:ℕ). [n≠0]·(c·([b≠a]·((-a^n+b^n)·(-a+b)⁻¹)+[b=a]·(n·b^(n sub 1))))+a^n"),
 		Case("ForcingSquare","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 2*p*f(n sub 1)+2*p*(4*p^2)^(n sub 1)","λ(p:ℝ). λ(n:ℕ). [n≠0]·(2·p·([p≠0∧p≠1/2]·((-(2·p)^n+(4·p^2)^n)·(4·p^2-2·p)⁻¹)+[p=0∨p=1/2]·(n·(4·p^2)^(n sub 1))))+(2·p)^n"),
 		Case("ReachedRecursion","λ(a:ℝ).λ(b:ℝ).λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then c else if n=1 then b else a*f(n sub 1)+f(n sub 2)","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). λ(n:ℕ). get((((((0:ℝ),(1:ℝ)),((1:ℝ),a))^n)@(c,b)),0)"),
+		Case("StagesRecursion","λ(a:ℝ).λ(b:ℝ).μ(f:ℕ→ℝ^2).λ(n:ℕ).if n=0 then ((1:ℝ),(1:ℝ)) else (a*get(f(n sub 1),0)+get(f(n sub 1),1),b*get(f(n sub 1),1))","λ(a:ℝ). λ(b:ℝ). λ(n:ℕ). ([n≠0]·([b≠a]·((-a^n+b^n)·(-a+b)⁻¹)+[b=a]·(n·b^(n sub 1)))+a^n,b^n)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
