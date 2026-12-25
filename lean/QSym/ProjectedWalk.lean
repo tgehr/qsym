@@ -109,7 +109,7 @@ private theorem orbit_succ (n : ℕ) (s m d : ℝ) :
   rw [drift_succ,pow_succ]
   ring
 
-private theorem affine_test {μ : Option (D ℝ)} {x : ℝ}
+theorem affine_test {μ : Option (D ℝ)} {x : ℝ}
     (hx : Tree.observe μ id = some x) (hm : massValue μ = some 1) (c d : ℝ) :
     Tree.observe μ (fun y => c*y+d) = some (c*x+d) := by
   cases μ with

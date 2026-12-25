@@ -388,6 +388,7 @@ import QSym.MixtureBind
 import QSym.AffinePrefix
 import QSym.CountdownWalk
 import QSym.GaussianWalk
+import QSym.NormalLoops
 import QSym.ProjectedWalk
 import QSym.OrbitInput
 import QSym.BlockWalk

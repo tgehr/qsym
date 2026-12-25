@@ -799,6 +799,22 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, "δ(sqrt(2))") == "δ(sqrt(2))[x]"
     assert "#qsym_check_axioms reported" in proof.read_text(encoding="utf-8")
 
+    # The rounds of a loop move its state by normal draws, and so does the loop.
+    draw = "weightD(λ(t:ℝ).exp(-(t-{0})^2/4)/sqrt(4*π),lebesgueD())"
+    down = "λ(n:ℕ).(μ₀(k:(ℕ×ℝ)→Distribution(ℝ)).λ(s:ℕ×ℝ).if get(s,0)=0 then {0} else {1})(n,1)"
+    up = "λ(n:ℕ).(μ(k:(ℤ×ℝ)→Distribution(ℝ)).λ(s:ℤ×ℝ).if get(s,0)<n then {1} else {0})(0:ℤ,0:ℝ)"
+    for law, density, mean in (
+        (down.format("δ(get(s,1))", f"bindD({draw.format('(2*get(s,1)+1)')},λ(y:ℝ).k(get(s,0) sub 1,y))"),
+         "if n=0 then δ(1)[x] else (sqrt(π·(4/3·4^n-4/3))⁻¹·exp(-(x-(2^(n+1)-1))^2/(4/3·4^n-4/3)))·λ[x]", "2^(n+1)-1"),
+        # Two draws in a round, where the second one reads the first, and one at the end.
+        (up.format(draw.format("(get(s,1)+3)"), f"bindD({draw.format('1')},λ(y:ℝ).bindD({draw.format('y')},λ(z:ℝ).k(get(s,0)+1,get(s,1)+z/2)))"),
+         "(sqrt(π·(2·n+4))⁻¹·exp(-(x-(1/2·n+3))^2/(2·n+4)))·λ[x]", "1/2·n+3"),
+    ):
+        assert observe("--lean", proof, law) == "λ(n:ℕ). " + density, observe(law)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+        assert observe("--lean", proof, "--expectation", law) == "λ(n:ℕ). " + mean, observe("--expectation", law)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
     # A point-valued recursive kernel should specialize at a literal
     # before simplifying the unrestricted scalar recurrence. The
     # intermediate lambdas also exercise guards on partial arguments.
