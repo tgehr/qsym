@@ -491,9 +491,24 @@ with tempfile.TemporaryDirectory() as directory:
         assert "Distribution.Cells.mean" in code and "QSym.Moment" not in code
         assert "#qsym_check_axioms expected" in code
 
+    rate = "weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD())"
+    for law, mean, by in (
+        # For every value of the draws before, the integral of the absolute value exists.
+        (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if 0<x∧0<y then δ(log(x)-log(y)) else zeroD(ℝ)))", "0", "mean"),
+        (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if 0<x∧x<y then δ(1/y) else zeroD(ℝ)))", "2", "mean"),
+        (f"bindD({unit},λ(x:ℝ).bindD({rate},λ(y:ℝ).if x<1/2 then δ(exp(x-y)) else zeroD(ℝ)))", "exp(1/2)-1", "mean"),
+        # The integral over the draws is not elementary, but the density is known.
+        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(sqrt(x^2+y^2))))", "sqrt(2)⁻¹·sqrt(π)", "spread_mean"),
+        (f"bindD({rate},λ(x:ℝ).bindD({rate},λ(y:ℝ).if 0<x∧0<y then δ(x/(x+y)) else zeroD(ℝ)))", "1/2", "spread_mean"),
+        (f"bindD({rate},λ(x:ℝ).if 0<x then if x<1 then δ(3:ℝ) else δ(sqrt(x)) else zeroD(ℝ))",
+         "-1/2·sqrt(π)·erf(1)+1/2·sqrt(π)-2·exp(-1)+3", "spread_mean"),
+    ):
+        assert observe("--lean", proof, "--expectation", law) == mean, observe("--expectation", law)
+        code = proof.read_text(encoding="utf-8")
+        assert f"Distribution.Cells.{by} " in code and not FORBIDDEN.search(code)
+
     # Results that are not a line in any of the draws are solved for one. A
     # result has to be defined everywhere.
-    rate = "weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD())"
     for law, density in (
         (f"bindD({normal},λ(x:ℝ).δ(x^2))", "([0<x]·((sqrt(x)·sqrt(2·π))⁻¹·exp(-x·(1/2))))·λ[x]"),
         (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(x^2+y^2)))", "([0≤x]·(1/2·exp(-x·(1/2))))·λ[x]"),

@@ -9,7 +9,7 @@ import qsym.cellintegral : Choices;
 import qsym.celltree : Writer, diff, poles, up;
 import qsym.cellproof : mask, mul, sloped;
 import qsym.drawdata : Definitions;
-import qsym.evidence : End, Range, Reasons, Stated, zero;
+import qsym.evidence : End, Range, Reasons, Stated, sample, zero;
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
 import qsym.primitive : Primitive;
@@ -47,20 +47,6 @@ package struct Turning {
     bool of(out Turned t) {
         scope(exit) a.at = null;
         return build(null,t);
-    }
-
-    // Values of the other draws where the facts hold, one after the other.
-    private bool sample(Stated[] facts, ref uint t) {
-        enum real[] some = [0.3141L,0.7712L,-0.6180L,1.4142L,-1.7320L,2.2360L,0.1331L,-0.2679L,3.1622L];
-        for (; t < 400;) {
-            a.at = null;
-            auto k = t++;
-            foreach (i; 0 .. n) { a.at ~= some[(k+4*i)%$]*(1+0.01L*(i+t/9)); k /= 3; }
-            bool good = true;
-            foreach (f; facts) if (a.sign(a.read(f.t,n)) <= 0) { good = false; break; }
-            if (good) return true;
-        }
-        return false;
     }
 
     private bool build(Stated[] facts, out Turned t) {
@@ -178,7 +164,7 @@ package struct Turning {
         real[] at;
         Choices choices;
         bool dead = true;
-        for (uint t_; dead && sample(facts,t_);) {
+        for (uint t_; dead && sample(a,n,facts,t_);) {
             at = a.at.dup;
             choices = new Choices(a,w,Data.init,n+1);
             if (!choices.cells.length && !n) return fail("the weights: " ~ choices.trouble);
@@ -193,7 +179,7 @@ package struct Turning {
         bs.sort!((x,y) => x.lo.value < y.lo.value);
         End[] cuts;
         Q q;
-        if (!dead) foreach (c; choices.cells) if (!c.range.lo.infinite && (!n || c.range.lo.at.number(q))) cuts ~= c.range.lo;
+        foreach (c; choices.cells) if (!c.range.lo.infinite && (!n || c.range.lo.at.number(q))) cuts ~= c.range.lo;
         Branch[] all;
         foreach (b; bs) {
             foreach (e; cuts) if (between(e,b)) {
@@ -273,7 +259,7 @@ package struct Turning {
                 s = "(.void " ~ m.shown ~ " " ~ way ~ ")";
                 return true;
             }
-            if (!sample(facts,t)) return false;
+            if (!sample(a,n,facts,t)) return false;
             at = a.at.dup;
         }
         return false;

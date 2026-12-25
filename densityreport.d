@@ -21,7 +21,7 @@ import qsym.shownterm : Shown;
 import qsym.spec : Parameter;
 import qsym.text : Syntax;
 import qsym.turning : Turned, Turning;
-import std.algorithm : SwapStrategy, all, canFind, min, sort;
+import std.algorithm : SwapStrategy, all, canFind, map, min, sort;
 import std.array : join;
 import std.conv : text, to;
 import std.math : isFinite;
@@ -350,21 +350,64 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     auto shape = e.definitions.add("density","RealTerm.Piece",density.data.toString);
     auto grid = e.definitions.add("grid","Distribution.Cells.Grid",density.grid);
     auto terms = new ObservedTerms;
-    terms.definitions = e.definitions.code;
     p.evaluated(terms,name);
-    terms.law = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ (normalize ? " (c := " ~ c.toString ~ ")" : "") ~ " (M := " ~ M.toString ~
-        ") (y := some " ~ shape ~ ") (bs := [" ~ atoms.join(", ") ~ "]) (x := " ~ parts ~ ") (fs := [" ~ fates.join(", ") ~ "])" ~ (markers ? " (p := " ~ lost.toString ~ ")" : "") ~
-        "\n    (G := " ~ grid ~ ") (ts := [" ~ pointTrees.join(", ") ~ "])" ~
-        (markers ? " (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~ (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~
-        "\n    " ~ e.massive(all_,mass) ~ "\n    (evaluated γ ξ ρ) rfl rfl" ~ (markers ? "" : " rfl") ~ " rfl rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
+    auto shared_ = (normalize ? " (c := " ~ c.toString ~ ")" : "") ~ " (M := " ~ M.toString ~ ") (y := some " ~ shape ~ ") (bs := [" ~ atoms.join(", ") ~ "]) (x := " ~ parts ~
+        ") (fs := [" ~ fates.join(", ") ~ "])\n    (G := " ~ grid ~ ") (ts := [" ~ pointTrees.join(", ") ~ "])";
+    auto sorted = "rfl", dense = "rfl";
+    // By the density, where the integral of the results over the draws is not found.
+    bool spread(out Mean m) {
+        string evidence;
+        Certificate.Total t;
+        if (!e.exist(p.data,true,evidence) || !e.total([Part(1,mul(Data.of(".term",Data.atom(0)),density.data))],t)) return false;
+        auto raw = zero;
+        foreach_reverse (i, x; points) { raw = weights[i].times(x.at).plus(raw); t.value = s.add(t.value,s.read(weights[i].times(x.at),0)); }
+        raw = t.raw.plus(raw);
+        auto w = m.value = s.data(t.value,0);
+        auto text = " (E := " ~ evidence ~ ") (T := " ~ t.trees[0] ~ ") (N := " ~ e.same(raw,w) ~ ")";
+        if (normalize && markers) {
+            // The part of the successes.
+            Certificate.Total kept;
+            string names;
+            size_t[] ns;
+            foreach (n, l; p.leaves) if (!p.fails(l)) ns ~= n;
+            if (!part(ns,kept)) return false;
+            auto K = share(kept,names);
+            if (!e.closed.need(Bound.above,c) || !e.closed.need(Bound.above,K)) return false;
+            m.value = quotient(s,t.value,s.read(K,0));
+            text ~= " (w := " ~ w.toString ~ ") (K := " ~ K.toString ~ ") (t := ([" ~ kept.trees.join(", ") ~ "], " ~ names ~ ")) (N' := " ~ e.same(K.times(m.value),w) ~ ")";
+        } else if (normalize) {
+            if (!e.closed.need(Bound.above,M)) return false;
+            text ~= " (N' := " ~ unitNames ~ ")";
+        }
+        if (e.closed.failure.length || e.failure.length) return false;
+        // The law has the same facts.
+        auto facts = mass ~ ".facts " ~ M.toString ~ " " ~ e.given ~ " " ~ e.closed.shown;
+        sorted = e.definitions.claim("sorted","Distribution.Cylinder.sorted [" ~ (markers ? "(false, 0)" : "") ~ "] [" ~ points.map!(x => x.at.toString).join(", ") ~ "] " ~
+            name ~ ".leaves [" ~ fates.join(", ") ~ "] = some " ~ parts);
+        dense = e.definitions.claim("dense","Distribution.Cells.dense (" ~ facts ~ ") " ~ c.toString ~ " " ~ parts ~ ".moving (some " ~ shape ~ ") " ~ grid ~ " = true");
+        m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ "spread_" ~ (normalize ? "mean" : "moment") ~ shared_ ~ text ~ " (v := " ~ m.value.toString ~ ")\n    " ~ e.massive(all_,mass) ~
+            "\n    (evaluated γ ξ ρ) rfl rfl " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl rfl" ~ (!normalize ? "" : markers ? " rfl rfl rfl" : " rfl rfl") ~ ")";
+        return true;
+    }
+    Mean mean;
+    auto before = e.definitions;
+    auto facts = e.massive(all_,mass);
+    auto known = Mean.of(e,p,normalize,all_,mass,mean);
+    if (!known) {
+        debug(cells) none;
+        e.definitions = before;
+        e.failure = e.closed.failure = null;
+        known = spread(mean);
+        if (known) facts = e.massive(all_,mass);
+        else { debug(cells) none; e.definitions = before; }
+    }
+    terms.definitions = e.definitions.code;
+    terms.law = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ shared_ ~ (markers ? " (p := " ~ lost.toString ~ ") (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~
+        (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~ "\n    " ~ facts ~ "\n    (evaluated γ ξ ρ) rfl " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
     report.relation = (markers ? "Marked" : "") ~ (normalize ? "BoundedNormalized" : "BoundedEq");
     report.indexed = true;
     report.terms = terms;
-    Mean mean;
-    if (Mean.of(e,p,normalize,all_,mass,mean)) {
-        terms.definitions = e.definitions.code;
-        mean.write(terms_,report);
-    }
+    if (known) mean.write(terms_,report);
     return report;
 }
 
@@ -417,16 +460,24 @@ private string grouped(string s) {
     check(draw("x","δ(exp(x))"),"([1≤z∧z≤e]·z⁻¹)·λ[z]","e-1");
     check(draw("x","if x=0 then zeroD(ℝ) else δ(1/x)",rate),"([0<z]·((z^2)⁻¹·exp(-z⁻¹)))·λ[z]");
     check(draw("x","if 0<x then δ(-log(x)) else δ(-1:ℝ)"),"([0≤z]·exp(-z))·λ[z]","1");
-    check(draw("x","δ(1/(1+exp(-x)))",rate),"([1/2≤z∧z≤1]·(z^2)⁻¹)·λ[z]");
+    check(draw("x","δ(1/(1+exp(-x)))",rate),"([1/2≤z∧z≤1]·(z^2)⁻¹)·λ[z]","log(2)");
     check(draw("x","if 0<x then if x<1 then δ(log(x/(1-x))) else δ(0:ℝ) else δ(0:ℝ)"),"(((exp(z)+1)^2)⁻¹·exp(z))·λ[z]");
     check(draw("x",draw("y","δ(x^2+y^2)",normal),normal),"([0≤z]·(1/2·exp(-z·(1/2))))·λ[z]","2");
     check(draw("x",draw("y","δ(x^2+y^2)")),"([1<z∧z≤2]·(1/2·atan(sqrt(z-1)⁻¹)-1/2·atan(sqrt(z-1)))+[0≤z∧z<1]·(1/4·π))·λ[z]","2/3");
-    check(draw("x",draw("y","δ(sqrt(x^2+y^2))",normal),normal),"([0≤z]·(z·exp(-1/2·z^2)))·λ[z]");
+    check(draw("x",draw("y","δ(sqrt(x^2+y^2))",normal),normal),"([0≤z]·(z·exp(-1/2·z^2)))·λ[z]","sqrt(2)⁻¹·sqrt(π)");
     check(draw("x",draw("y","if y=0 then zeroD(ℝ) else δ(x/y)",normal),normal),"((z^2+1)·π)⁻¹·λ[z]");
     check(draw("x",draw("y","if x+y=0 then zeroD(ℝ) else δ(x/(x+y))",rate),rate),"[0≤z∧z≤1]·λ[z]");
     check(draw("x",draw("y","δ(abs(x-y))")),"([0≤z∧z≤1]·(-2·z+2))·λ[z]","1/3");
     check(draw("x",draw("y","δ(exp(x+y))")),"([1≤z∧z<e]·(z⁻¹·log(z))+[e≤z∧z≤exp(2)]·(-z⁻¹·log(z)+2·z⁻¹))·λ[z]","-2·e+exp(2)+1");
     check(draw("x",draw("y",draw("w","δ(x^2+y^2+w^2)",normal),normal),normal),"([0≤z]·(sqrt(2·π)⁻¹·sqrt(z)·exp(-z·(1/2))))·λ[z]","3");
+    // The mean by the density, also with points and with paths that are lost or fail.
+    check(draw("x",draw("y","if 0<x∧0<y then δ(x/(x+y)) else zeroD(ℝ)",rate),rate),"[0≤z∧z≤1]·λ[z]","1/2");
+    enum root = "if 0<x then if x<1 then ONE else δ(sqrt(x)) else zeroD(ℝ)", some = "if 0<x then if x<1 then ONE else δ(δ(sqrt(x))) else δ(zeroD(ℝ))";
+    check(draw("x",root.replace("ONE","zeroD(ℝ)"),rate),"([1≤z]·(2·z·exp(-z^2+1)))·λ[z]","-1/2·sqrt(π)·e·erf(1)+1/2·sqrt(π)·e+1");
+    check(draw("x",root.replace("ONE","zeroD(ℝ)"),rate),"([1≤z]·(2·z·exp(-z^2)))·λ[z]","-1/2·sqrt(π)·erf(1)+1/2·sqrt(π)+exp(-1)",false,false);
+    check(draw("x",root.replace("ONE","δ(3:ℝ)"),rate),"([1≤z]·(2·z·exp(-z^2)))·λ[z]+(-exp(-1)+1)·δ(3)[z]","-1/2·sqrt(π)·erf(1)+1/2·sqrt(π)-2·exp(-1)+3");
+    check(draw("x",some.replace("ONE","δ(zeroD(ℝ))"),rate),"([1≤z]·(2·z·exp(-z^2)))·λ[z]","-1/2·sqrt(π)·e·erf(1)+1/2·sqrt(π)·e+1",true,true,"-exp(-1)+1");
+    check(draw("x",some.replace("ONE","δ(zeroD(ℝ))"),rate),"([1≤z]·(2·z·exp(-z^2)))·λ[z]","-1/2·sqrt(π)·erf(1)+1/2·sqrt(π)+exp(-1)",true,false,"-exp(-1)+1");
     // Nothing beside the density, or no density.
     check(draw("x",draw("y","if x*y<0 then δ(x) else zeroD(ℝ)")),"0","0",false,false);
     check(draw("x",draw("y","if x*y<0 then δ(x) else δ((3:ℝ))")),"δ(3)[z]","3");

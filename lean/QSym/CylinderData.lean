@@ -210,13 +210,45 @@ theorem guarded (p : List ℝ → Prop) [∀ xs, Decidable (p xs)] (hg : Local g
   · rw [abs_zero]; exact le_max_right _ _
 end Local
 
-/-- A polynomial. A quotient is one by a number. -/
+/-- Functions that are bounded on bounded sets. -/
+def _root_.QSym.RealTerm.Fun.steady : Fun → Bool
+  | .log | .power _ => false
+  | _ => true
+
+private theorem primitive_continuous {g : ℝ → ℝ} (hg : Continuous g) (c : ℝ) : Continuous fun x => c * ∫ t in (0 : ℝ)..x, g t :=
+  continuous_const.mul (intervalIntegral.continuous_primitive (fun a b => hg.intervalIntegrable a b) 0)
+
+theorem Local.fn {g : List ℝ → ℝ} (hg : Local g) {f : Fun} (h : f.steady = true) : Local fun xs => f.at (g xs) := fun R => by
+  have c : Continuous f.at := by
+    cases f with
+    | exp => exact Real.continuous_exp
+    | log => cases h
+    | sqrt => exact Real.continuous_sqrt
+    | sin => exact Real.continuous_sin
+    | cos => exact Real.continuous_cos
+    | sinh => exact Real.continuous_sinh
+    | cosh => exact Real.continuous_cosh
+    | tanh =>
+      have e : Fun.tanh.at = fun x => Real.sinh x / Real.cosh x := funext Real.tanh_eq_sinh_div_cosh
+      rw [e]; exact Real.continuous_sinh.div Real.continuous_cosh fun x => (Real.cosh_pos x).ne'
+    | atan => exact Real.continuous_arctan
+    | erf => exact primitive_continuous (by fun_prop) _
+    | erfc => exact continuous_const.sub (primitive_continuous (by fun_prop) _)
+    | erfi => exact primitive_continuous (by fun_prop) _
+    | abs => exact continuous_abs
+    | pi => exact continuous_const
+    | power q => cases h
+  obtain ⟨C, hC⟩ := hg R
+  obtain ⟨D, hD⟩ := (isCompact_Icc (a := -C) (b := C)).exists_bound_of_continuousOn c.continuousOn
+  exact ⟨D, fun xs hx => hD _ (abs_le.1 (hC xs hx))⟩
+
+/-- An expression that is bounded where the variables are, by its form. A quotient is one by a number. -/
 def wholeTerm : Term → Bool
   | .inv a => a.number.isSome
   | .neg a | .pow a _ => wholeTerm a
   | .add a b | .sub a b | .mul a b => wholeTerm a && wholeTerm b
   | .div a b => wholeTerm a && b.number.isSome
-  | .fn _ _ => false
+  | .fn f a => f.steady && wholeTerm a
   | _ => true
 
 theorem wholeTerm_local : ∀ t : Term, wholeTerm t = true → Local t.denote
@@ -242,7 +274,7 @@ theorem wholeTerm_local : ∀ t : Term, wholeTerm t = true → Local t.denote
       rw [RealTerm.number_eq xs hq, div_eq_mul_inv]
     rw [e]; exact (wholeTerm_local a (Bool.and_eq_true_iff.1 h).1).mul (.const _)
   | .pow a n, h => (wholeTerm_local a h).pow n
-  | .fn _ _, h => by cases h
+  | .fn _ a, h => (wholeTerm_local a (Bool.and_eq_true_iff.1 h).2).fn (Bool.and_eq_true_iff.1 h).1
 
 def wholePiece : Piece → Bool
   | .term t => wholeTerm t

@@ -130,7 +130,7 @@ private theorem moved (m : Moves n p r a b cs) (z : ℝ) (u : Fin n → ℝ) :
     show |_|⁻¹ * (weigh ws _ * f v (numbers [r] _)) = (if (nonzero a).holds _ = true then |a.denote _|⁻¹ * (factors _ ws).denote _ else 0) * f v _
     rw [hn, hw, nonzero_holds, ha, if_pos (by simpa using h0), mul_assoc]
 
-private theorem leaf_image (m : Moves n p r a b cs) (pos : ∀ vs, 0 ≤ weigh ws vs) (good : Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value one) cs) (hf : Mild f) :
+private theorem leaf_image (m : Moves n p r a b cs) (hf : Tame f) (good : Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value f) cs) :
     Integrable (fun q : ℝ × (Fin n → ℝ) => (dense n p a b ws).denote (List.ofFn q.2 ++ q.1 :: cs) * single f v q.1) (volume.prod volume) ∧
       over (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value f) cs =
         ∫ q : ℝ × (Fin n → ℝ), (dense n p a b ws).denote (List.ofFn q.2 ++ q.1 :: cs) * single f v q.1 ∂(volume.prod volume) := by
@@ -142,10 +142,10 @@ private theorem leaf_image (m : Moves n p r a b cs) (pos : ∀ vs, 0 ≤ weigh w
   have same : (fun x : Fin (n + 1) → ℝ => l.value f (List.ofFn x ++ cs)) = g ∘ e := by
     funext x
     exact congrArg (fun y : Fin (n + 1) → ℝ => l.value f (List.ofFn y ++ cs)) (e.symm_apply_apply x).symm
-  have hi : Integrable fun x : Fin (n + 1) → ℝ => l.value f (List.ofFn x ++ cs) := good_test hf pos good
+  have hi : Integrable fun x : Fin (n + 1) → ℝ => l.value f (List.ofFn x ++ cs) := good
   have hg : Integrable g (volume.prod volume) := by
     rw [same] at hi; exact (mp.integrable_comp_emb e.measurableEmbedding).1 hi
-  have mg : Measurable g := (leaf_measurable hf.tame l (n + 1) cs).comp e.symm.measurable
+  have mg : Measurable g := (leaf_measurable hf l (n + 1) cs).comp e.symm.measurable
   have mt : ∀ t : Term, Measurable fun u : Fin n → ℝ => t.denote (List.ofFn u ++ 0 :: cs) := term_measurable (front_measurable n (0 :: cs))
   obtain ⟨i, v'⟩ := shear (mt a) (mt b) m.steep mg hg
   refine ⟨i.congr (.of_forall fun q => moved m q.1 q.2), ?_⟩
@@ -155,16 +155,16 @@ private theorem leaf_image (m : Moves n p r a b cs) (pos : ∀ vs, 0 ≤ weigh w
   exact integral_congr_ae (.of_forall fun q : ℝ × (Fin n → ℝ) => moved m q.1 q.2)
 
 /-- The density of a leaf that moves with a draw. -/
-theorem leaf_law (m : Moves n p r a b cs) (pos : ∀ vs, 0 ≤ weigh ws vs) (good : Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value one) cs) (hf : Mild f) :
+theorem leaf_law (m : Moves n p r a b cs) (hf : Tame f) (good : Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value f) cs) :
     Integrable (fun z => over n (dense n p a b ws).denote (z :: cs) * single f v z) ∧
       over (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value f) cs = ∫ z, over n (dense n p a b ws).denote (z :: cs) * single f v z := by
-  obtain ⟨i, e⟩ := leaf_image m pos good hf
+  obtain ⟨i, e⟩ := leaf_image m hf good
   have inner : ∀ z, ∫ u : Fin n → ℝ, (dense n p a b ws).denote (List.ofFn u ++ z :: cs) * single f v z = over n (dense n p a b ws).denote (z :: cs) * single f v z :=
     fun z => integral_mul_const _ _
   exact ⟨i.integral_prod_left.congr (.of_forall inner), e.trans ((integral_prod _ i).trans (integral_congr_ae (.of_forall inner)))⟩
 
-theorem leaf_good (m : Moves n p r a b cs) (pos : ∀ vs, 0 ≤ weigh ws vs) (good : Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value one) cs) : ∀ᵐ z, Good n (dense n p a b ws).denote (z :: cs) :=
-  (leaf_image m pos good mild_one).1.prod_right_ae.mono fun _ h => h.congr (.of_forall fun _ => mul_one _)
+theorem leaf_good (m : Moves n p r a b cs) (good : Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value one) cs) : ∀ᵐ z, Good n (dense n p a b ws).denote (z :: cs) :=
+  (leaf_image m mild_one.tame good).1.prod_right_ae.mono fun _ h => h.congr (.of_forall fun _ => mul_one _)
 end
 #qsym_check_axioms leaf_law
 

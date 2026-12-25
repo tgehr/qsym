@@ -317,7 +317,7 @@ private theorem inner_sum {U : Type} [MeasureSpace U] : ∀ {qs : List (U → �
     exact ⟨fun p hp => (List.mem_cons.1 hp).elim (fun e => e ▸ here) (j p), (integral_add here there).trans (congrArg (_ + ·) v)⟩
 
 theorem turn_law {n p : ℕ} {T : Turn} {r : Term} {ws : List (ℕ × Piece)} {v : Label} {ps : List Piece} {cs : List ℝ} {f : Label → (ℕ → ℝ) → ℝ} (h : turned n p T r ws = some ps)
-    (pos : ∀ vs, 0 ≤ weigh ws vs) (good : Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value one) cs) (hf : Mild f) :
+    (pos : ∀ vs, 0 ≤ weigh ws vs) (mass : Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value one) cs) (hf : Tame f) (good : Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value f) cs) :
     Integrable (fun z => (ps.map fun w => over n w.denote (z :: cs)).sum * single f v z) ∧
       over (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value f) cs = ∫ z, (ps.map fun w => over n w.denote (z :: cs)).sum * single f v z ∧
       ∀ᵐ z, ∀ w ∈ ps, Good n w.denote (z :: cs) := by
@@ -351,8 +351,7 @@ theorem turn_law {n p : ℕ} {T : Turn} {r : Term} {ws : List (ℕ × Piece)} {v
       show r.denote _ = (r.put (first p)).denote _
       rw [Term.put_value (env (e x)) r, here]
     | succ i => rfl
-  have product : ∀ {f : Label → (ℕ → ℝ) → ℝ}, Mild f → Integrable (fun q => φ q * single f v (R q)) (volume.prod volume) := fun {f} hf => by
-    have i := good_test hf (l := ⟨n + 1, ws, v, [r]⟩) pos good
+  have product : ∀ {f : Label → (ℕ → ℝ) → ℝ}, Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value f) cs → Integrable (fun q => φ q * single f v (R q)) (volume.prod volume) := fun {f} i => by
     unfold Good at i
     rw [split_] at i; exact (mp.integrable_comp_emb e.measurableEmbedding).1 i
   have laws : ∀ᵐ u : Fin n → ℝ, Pushes (fun y => φ (y, u)) (fun y => R (y, u)) univ (fun z => D (z, u)) ∧ ∀ w ∈ qs, ∀ z, 0 ≤ w.denote (z :: rest u) := by
@@ -367,14 +366,14 @@ theorem turn_law {n p : ℕ} {T : Turn} {r : Term} {ws : List (ℕ × Piece)} {v
       | nil => exact measurable_const
       | cons w qs ih => exact (piece_measurable (ρ := fun q : ℝ × (Fin n → ℝ) => q.1 :: rest q.2) atoms w).add ih
     exact this qs
-  have mt : ∀ {f : Label → (ℕ → ℝ) → ℝ}, Mild f → Measurable (single f v) := fun {f} hf => (hf.measurable v).comp (measurable_pi_lambda _ fun i => by
+  have mt : ∀ {f : Label → (ℕ → ℝ) → ℝ}, Tame f → Measurable (single f v) := fun {f} hf => (hf.measurable v).comp (measurable_pi_lambda _ fun i => by
     cases i with
     | zero => exact measurable_id
     | succ i => exact measurable_const)
-  have image : ∀ {f : Label → (ℕ → ℝ) → ℝ}, Mild f → Integrable (fun q : ℝ × (Fin n → ℝ) => D q * single f v q.1) (volume.prod volume) ∧ ∫ q : ℝ × (Fin n → ℝ), D q * single f v q.1 ∂(volume.prod volume) = _ :=
-    fun hf => pushed mD nonneg (laws.mono fun _ h => h.1) (mt hf) (product hf)
+  have image : ∀ {f : Label → (ℕ → ℝ) → ℝ}, Tame f → Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value f) cs → Integrable (fun q : ℝ × (Fin n → ℝ) => D q * single f v q.1) (volume.prod volume) ∧ ∫ q : ℝ × (Fin n → ℝ), D q * single f v q.1 ∂(volume.prod volume) = _ :=
+    fun hf g => pushed mD nonneg (laws.mono fun _ h => h.1) (mt hf) (product g)
   -- The parts of the density are integrated one by one.
-  have dens : Integrable D (volume.prod volume) := (image mild_one).1.congr (.of_forall fun q => mul_one _)
+  have dens : Integrable D (volume.prod volume) := (image mild_one.tame mass).1.congr (.of_forall fun q => mul_one _)
   have inner : ∀ᵐ z, ((qs.map (Piece.put (behind n))).map fun w => over n w.denote (z :: cs)).sum = ∫ u, D (z, u) ∧ ∀ w ∈ qs.map (Piece.put (behind n)), Good n w.denote (z :: cs) := by
     filter_upwards [dens.prod_right_ae] with z hz
     obtain ⟨g, this⟩ := (inner_sum (qs := qs.map fun w u => w.denote (z :: rest u)) (fun q hq => by
@@ -390,7 +389,7 @@ theorem turn_law {n p : ℕ} {T : Turn} {r : Term} {ws : List (ℕ × Piece)} {v
     rw [List.map_map]
     refine congrArg List.sum (List.map_congr_left fun w _ => integral_congr_ae (.of_forall fun u => ?_))
     exact Piece.put_value (behind_value z u cs) w
-  obtain ⟨i, value⟩ := image hf
+  obtain ⟨i, value⟩ := image hf good
   have swap : (fun z => ∫ u, D (z, u) * single f v z) =ᵐ[volume] fun z => ((qs.map (Piece.put (behind n))).map fun w => over n w.denote (z :: cs)).sum * single f v z := by
     filter_upwards [inner] with z hz
     rw [hz.1]; exact integral_mul_const _ _

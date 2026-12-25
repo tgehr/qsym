@@ -111,6 +111,23 @@ private void denominators(Data t, ref Data[] all) {
     foreach (x; t.args) denominators(x,all);
 }
 
+/// Values of the first variables at which these facts hold, one after the other.
+package bool sample(Sums a, size_t n, Stated[] facts, ref uint t) {
+    enum real[] some = [0.3141L,0.7712L,-0.6180L,1.4142L,-1.7320L,2.2360L,0.1331L,-0.2679L,3.1622L];
+    for (; t < 400;) {
+        a.at = null;
+        auto k = t++;
+        foreach (i; 0 .. n) { a.at ~= some[(k+4*i)%$]*(1+0.01L*(i+t/9)); k /= 3; }
+        bool good = true;
+        foreach (f; facts) {
+            auto side = a.sign(a.read(f.t,n));
+            if (!side || side < 0 && f.bound != Bound.apart) { good = false; break; }
+        }
+        if (good) return true;
+    }
+    return false;
+}
+
 /// Facts about the first variables, and the notes that give them.
 package final class Reasons {
     Sums a;
@@ -143,20 +160,27 @@ package final class Reasons {
         if (evident(hs,t,g)) return true;
         if (!fuel) return fail("too many steps");
         --fuel;
-        if (parts(g,t) && evident(hs,t,g)) return true;
+        auto old = failure;
+        if (parts(g,t) && evident(hs,t,g)) { failure = old; return true; }
         auto s = read(t);
         auto k = a.sign(s);
         if (g == Bound.least ? k < 0 || !k && !s.zero : !k || k < 0 && g == Bound.above) return fail("the sign of " ~ t.toString);
+        Data e;
         if (g == Bound.apart) {
-            if (k < 0) { t = Data.of(".neg",t); s = a.negated(s); }
-            g = Bound.above;
+            Q c;
+            foreach (h; hs) if (h.bound == g && !e.known && Sums.multiple(s,read(h.t),c)) e = c.one ? h.t : Data.of(".mul",Data.number(c),h.t);
+            if (!e.known) {
+                if (k < 0) { t = Data.of(".neg",t); s = a.negated(s); }
+                g = Bound.above;
+            }
         }
-        auto e = prove(s,g);
+        if (!e.known) e = prove(s,g);
         if (!e.known || !evident(hs,e,g)) return fail("no reason for the sign of " ~ t.toString);
         auto names = same(t,e);
         if (!names.length) return false;
         notes ~= text("(.as .",g," ",t.toString," ",e.toString," ",names,")");
         hs = Stated(g,t) ~ hs;
+        failure = old; // of ways that were tried before
         return true;
     }
     /// The same, where it is no failure if there is no reason.

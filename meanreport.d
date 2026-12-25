@@ -120,6 +120,13 @@ Report meanReport(Arena a, FunctionResult result, bool markers, bool normalize) 
     // Results that are bounded only where they are needed, or that have no density.
     check(draw("x",rate,"δ([0≤x]*exp(-x))"),"1/2","(.trees");
     check(draw("x",unit,"if x<2 then δ(x) else δ(1/x)"),"1/2","(.trees");
+    // Functions that are bounded on bounded sets.
+    check(draw("x",unit,draw("y",unit,"δ(exp(x+y))")),"-2·e+exp(2)+1",".bounds");
+    // Factors of the draws outside do not matter, and most of the conditions on them.
+    check(draw("x",unit,draw("y",unit,"if 0<x then if 0<y then δ(log(x)*log(y)) else zeroD(ℝ) else zeroD(ℝ)")),"1","(.trees [(.free [false, true] (.tree ");
+    check(draw("x",unit,draw("y",unit,"if 0<x then if x<y then δ(1/y) else zeroD(ℝ) else zeroD(ℝ)")),"2","(.trees [(.split ");
+    // The result is bounded where there are weights, although the integral of the bound is not found.
+    check(draw("x",rate,draw("y",rate,"if 0<x∧0<y then δ(x/(x+y)) else zeroD(ℝ)")),null,null);
     // A mass that is not one, and paths that fail.
     check(draw("x","[0≤t]*exp(-2*t)","δ(x)"),"1/2","(.moments");
     check(draw("x","[0≤t]*exp(-2*t)","δ(x)"),"1/4","(.moments",false,false);
