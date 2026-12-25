@@ -22795,6 +22795,8 @@ final class Bindings{
 			BoundTerm lift(uint x,Scope to,uint k){
 				auto q=nodes[x]; if(!depends(at(x),k+1)) return embedded(same(x,to),Sort.real_);
 				if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+1&&!depends(at(q.b),k+1)) return apply(variable(to,k+1),same(q.b,to));
+				if(q.op==BoundOp.conditional&&!depends(at(q.a),k+1)) return conditional(same(q.a,to),lift(q.b,to,k),lift(q.c,to,k));
+				if(primitiveOp(x,Op.pow)&&q.b==uint.max) return primitive(arena.pow(arena.real_(0),cast(uint)arena.view(arena.at(q.data)).value),[lift(q.a,to,k)]);
 				if(q.op==BoundOp.primitive&&q.b!=uint.max){
 					auto op=arena.view(arena.at(q.data)); auto f=op.op==Op.builtin?cast(Builtin)op.value:Builtin.floorN;
 					if(f==Builtin.addN||f==Builtin.addZ) return primitive(scalarOperator(reals,TensorOp.add),[lift(q.a,to,k),lift(q.b,to,k)]);
@@ -56420,7 +56422,9 @@ final class Bindings{
 							uint bound; bool inclusive; enforce(sumBelow(nodes[q.a].a,bound,inclusive),"a sum of calls below a bound");
 							return ns~(inclusive?"upto ":"below ")~phi~" "~(natural?"Summation.nat_weight_zero":"norm_zero")~" (fun i"~to!string(k)~" => "~part(nodes[nodes[q.a].a].b,k+1)~") _)";
 						}
+						if(q.op==BoundOp.conditional) return ns~"tests "~phi~" _ "~part(q.b,k)~" "~part(q.c,k)~")";
 						auto op=arena.view(arena.at(q.data)); if(op.op==Op.mask) return ns~"mask "~phi~" _ "~part(q.b,k)~")";
+						if(op.op==Op.pow) return ns~"pow "~phi~" "~to!string(op.value)~" "~part(q.a,k)~")";
 						bool sum=op.value==Builtin.addN||op.value==Builtin.addZ;
 						return ns~(sum?"add ":"mul ")~phi~" AffineRecurrence."~(sum?"add":"mul")~letter~" "~part(q.a,k)~" "~part(q.b,k)~")";
 					}

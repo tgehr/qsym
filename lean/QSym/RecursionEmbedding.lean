@@ -22,6 +22,13 @@ theorem mul {op : Option R → Option R → Option R} (ho : op = Value.mul) {a b
 theorem mask (p : Option Bool) {a : Option R} {a' : Option ℝ} (ha : a' = a.map φ) : Value.mask p a' = (Value.mask p a).map φ := by
   subst ha; rcases p with _ | _ | _ <;> simp [Value.mask]
 
+theorem pow (n : ℕ) {a : Option R} {a' : Option ℝ} (ha : a' = a.map φ) : a'.map (fun v => v^n) = (a.map (fun v => v^n)).map φ := by
+  subst ha; cases a <;> simp
+
+theorem tests (p : Option Bool) {a b : Option R} {a' b' : Option ℝ} (ha : a' = a.map φ) (hb : b' = b.map φ) :
+    Binding.conditionalValue p a' b' = (Binding.conditionalValue p a b).map φ := by
+  subst ha hb; rcases p with _ | _ | _ <;> rfl
+
 theorem call (g : α → Option R) (x : Option α) : (some fun y => (g y).map φ).bind (fun h => x.bind h) = ((some g).bind (fun h => x.bind h)).map φ := by
   cases x <;> rfl
 
