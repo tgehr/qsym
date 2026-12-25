@@ -1155,18 +1155,28 @@ package final class Engine{
 	}
 	// A law with its premises read by the simplifier, its work given back where
 	// one does not hold. Also with the embeddings spread, as of 2^n in ℝ.
-	private bool premised(Law law,Term[] bindings,uint ctx,out Proof q){
+	// With `plain`, those that hold by algebra alone are read without the facts
+	// first, whose terms are long where they are the states of a loop.
+	private bool premised(Law law,Term[] bindings,uint ctx,out Proof q,bool plain=false){
 		auto i=instantiate(a,law,bindings);
 		foreach(c;i.conditions) if(c.defined&&!d.domain(i.before,c.term,ctx).found) return false;
 		auto before=budget.remaining,rewrites=rewritesLeft; auto exhausted=budget.exhausted;
 		Proof[] premises; bool holds=true;
 		foreach(c;i.conditions) if(!c.defined&&!c.literal){
-			auto one=go(c.term,ctx);
+			auto one=plain?algebraic(c.term,ctx):go(c.term,ctx);
+			if(plain&&one.after!=a.boolean(true)) one=go(c.term,ctx);
 			if(one.after!=a.boolean(true)){ auto wide=embeddings.expand(c.term,ctx); if(wide.after!=c.term) one=d.trans(wide,go(wide.after,ctx),ctx); }
 			premises~=one; if(one.after!=a.boolean(true)){ holds=false; break; }
 		}
 		if(!holds||budget.exhausted&&!exhausted){ budget.remaining=before; rewritesLeft=rewrites; budget.exhausted=exhausted; return false; }
 		q=d.rule(i,premises,ctx); return true;
+	}
+	// An equation read without the facts of the context, also with its
+	// embeddings spread; another term as it is.
+	private Proof algebraic(Term t,uint ctx){
+		auto n=a.view(t); if(n.op==Op.not_) n=a.view(a.at(n.a)); if(n.op!=Op.nonzero) return d.refl(t,ctx);
+		auto one=go(t,ctx,true); if(one.after==a.boolean(true)) return one;
+		auto wide=embeddings.expand(t,ctx); return wide.after==t?one:d.trans(wide,go(wide.after,ctx,true),ctx);
 	}
 	// Two terms of a sum under tests that rule each other out and that are one
 	// test together, as n≤4 and n=5 or 5≤n, are one term under that test: where
@@ -1398,7 +1408,7 @@ package final class Engine{
 		if(!have.length) return false;
 		Term real_(Term x){ return a.castTo(x,Sort.real_); }
 		// A sign that a known test and a natural give.
-		bool from(Term e,ref const Sign s,Term rest,out Proof q){ Term[] bindings=[e]; foreach(x;s.args) bindings~=a.at(x); return premised(s.law,bindings~rest,ctx,q); }
+		bool from(Term e,ref const Sign s,Term rest,out Proof q){ Term[] bindings=[e]; foreach(x;s.args) bindings~=a.at(x); return premised(s.law,bindings~rest,ctx,q,true); }
 		// The difference of which a known test says it.
 		Term difference(ref const Sign s){
 			auto x=real_(a.at(s.args[0])),minus=a.real_(-1);
@@ -1427,7 +1437,9 @@ package final class Engine{
 				if(!from(x,s,a.natural_(0),p)||!from(y,u,rest,q)) continue;
 				bool there=true; foreach(c;k.conditions) if(c.defined&&!d.domain(k.before,c.term,ctx).found) there=false;
 				if(!there||p.before!=k.conditions[0].term||q.before!=k.conditions[1].term) continue;
-				auto wide=embeddings.expand(k.conditions[2].term,ctx),equal=d.trans(wide,go(wide.after,ctx),ctx); if(equal.after!=a.boolean(true)) continue;
+				auto equal=algebraic(k.conditions[2].term,ctx);
+				if(equal.after!=a.boolean(true)){ auto wide=embeddings.expand(k.conditions[2].term,ctx); equal=d.trans(wide,go(wide.after,ctx),ctx); }
+				if(equal.after!=a.boolean(true)) continue;
 				sign=d.rule(k,[p,q,equal],ctx); found=true; break search;
 			}
 			if(!found||sign.before!=i.conditions[0].term) continue;
