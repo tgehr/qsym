@@ -42,17 +42,14 @@ package struct GaussianPlan {
     Gaussian image;
     string proof;
     bool sampled;
-    Rational slope;
 }
 
-package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianPlan plan, bool state = false) {
-    import qsym.randomwalkchecked : Walk;
+package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianPlan plan) {
     import std.string : replace;
     auto b = result.bindings;
     auto reader = Reader(a,b);
     BoundNode node(uint i) { return reader.node(i); }
-    auto w = Walk(a,b);
-    auto ns = state ? "Distribution.Gaussian.Walk." : "Distribution.Gaussian.Affine.";
+    enum ns = "Distribution.Gaussian.Affine.";
     struct Row {
         Affine center;
         Rational variance;
@@ -60,30 +57,20 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianP
         bool sampled;
     }
     bool visit(uint current, uint depth, out Row row) {
-        // The state is an extra affine coordinate outside the local draws.
-        // Its counter and recursive function are never affine coordinates.
-        uint coordinate(uint i, uint live) {
-            if (state && w.parameter(i,live)) return live;
-            auto t = node(i);
-            return t.op == BoundOp.variable && t.data < live ? t.data : uint.max;
-        }
-        uint valueSlot(uint i) { return coordinate(i,depth); }
-        uint scoreSlot(uint i) { return coordinate(i,depth+1); }
-        auto dimensions = depth + state;
         auto n = node(current);
         if (n.op == BoundOp.distributionWeight) {
             if (node(n.a).op != BoundOp.lambda || node(n.b).op != BoundOp.distributionLebesgue)
                 return false;
             Gaussian g;
             auto center = new Affine;
-            if (!kernel(a,b,node(node(n.a).a),g,dimensions+1,center,&scoreSlot)) return false;
+            if (!kernel(a,b,node(node(n.a).a),g,depth+1,center)) return false;
             row = Row(*center,g.variance,"apply " ~ ns ~
                 "normal (by norm_num)\nintro z\nqsym_gauss_weight",true);
             return true;
         }
         if (n.op == BoundOp.distributionDirac) {
             if (b.typePool.view(b.type(b.at(n.a))).kind != TypeKind.real_ ||
-                !reader.affine(n.a,dimensions,row.center,false,&valueSlot)) return false;
+                !reader.affine(n.a,depth,row.center)) return false;
             row.proof = "apply " ~ ns ~ "point\n" ~
                 "norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply] <;> ring_nf <;> rfl";
             return true;
@@ -93,11 +80,11 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianP
         if (!visit(n.a,depth,draw) || !visit(node(n.b).a,depth+1,body)) return false;
         auto c = body.center.slope[0];
         auto offset = drop(body.center);
-        row.proof = "refine " ~ ns ~ "realCompose " ~ formula(draw.center,dimensions) ~ " " ~ literal(draw.variance) ~
-            " " ~ literal(c) ~ " " ~ formula(offset,dimensions) ~ " " ~ literal(body.variance) ~
+        row.proof = "refine " ~ ns ~ "realCompose " ~ formula(draw.center,depth) ~ " " ~ literal(draw.variance) ~
+            " " ~ literal(c) ~ " " ~ formula(offset,depth) ~ " " ~ literal(body.variance) ~
             " (by norm_num) (by norm_num) (by ring) (by ring) ?_ ?_\n" ~
             "· " ~ draw.proof.replace("\n","\n  ") ~
-            "\n· intro " ~ variable(dimensions) ~ "\n  " ~ body.proof.replace("\n","\n  ");
+            "\n· intro " ~ variable(depth) ~ "\n  " ~ body.proof.replace("\n","\n  ");
         row.center = combine(offset,draw.center,c);
         row.variance = body.variance + c*c*draw.variance;
         row.sampled = body.sampled || draw.sampled;
@@ -106,10 +93,6 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianP
     Row row;
     if (!visit(id,0,row)) return false;
     plan = GaussianPlan(Gaussian(row.center.offset,row.variance),row.proof,row.sampled);
-    if (state) {
-        plan.slope = row.center.slope[0];
-        plan.proof = row.proof.replace(variable(0),"x");
-    }
     return true;
 }
 

@@ -8,6 +8,7 @@ import qsym.binding : Bindings, BoundNode, BoundOp;
 import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Builtin, Rational, Sort, Term;
+import qsym.loopproof : RankedLoop;
 import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.radicals : Radicals;
 import qsym.realterm : Polynomial, RealForm, RealTerms, rationalForm;
@@ -332,6 +333,8 @@ private struct Reading {
     uint width;          // of a row, unless numbers are returned
     uint draws, budget = 1024;
     bool factors;        // there are some beside the draws
+    /// In a loop, which is called at every result: the state there, and the proof.
+    string delegate(uint, out OpenValue) @safe called;
 
     this(Arena a, Bindings b, bool marked, uint width) {
         this.b = b;
@@ -426,11 +429,17 @@ private struct Reading {
         if (!budget) return Program.init;
         --budget;
         auto n = node(id);
-        bool inside = tail && (marked || width);
+        bool inside = tail && (marked || width), calls = tail && called !is null;
         Program x;
         switch (n.op) {
+            case BoundOp.apply:
+                OpenValue y;
+                auto proof = calls ? called(id,y) : null;
+                if (!proof.length) return x;
+                auto z = at.over(y.form.expression);
+                return z.poly.known ? Program(Program.Kind.point,"(.point " ~ z.term ~ ")",proof,"trivial",RealForm.init,z.poly) : x;
             case BoundOp.distributionWeight:
-                if (inside || node(n.a).op != BoundOp.lambda || node(n.b).op != BoundOp.distributionLebesgue) return x;
+                if (inside || calls || node(n.a).op != BoundOp.lambda || node(n.b).op != BoundOp.distributionLebesgue) return x;
                 auto y = open;
                 bool found = weight(node(n.a).a,x);
                 close;
@@ -441,6 +450,7 @@ private struct Reading {
                 x.proof = "(Known.density (fun " ~ y ~ " => " ~ x.proof ~ "))";
                 return x;
             case BoundOp.distributionDirac:
+                if (calls) return x;
                 auto value = n.a;
                 if (tail && marked) {
                     if (failure(n)) return Program(Program.Kind.fail,".fail","(Known.dirac rfl)","trivial");
@@ -532,6 +542,37 @@ private struct Reading {
         e.variables.length--;
         e.reals.forget(scopes[$-1]);
         scopes.length--;
+    }
+}
+
+/// The body of a loop with a real number as its state, at one rank. The program
+/// moves this number `x` to `slope·x + offset`, and by a normal draw.
+package struct Round {
+    string term, proof, moves; // the program, that it is the body, and that it moves the state
+    Rational slope, offset, variance;
+
+    static bool of(ref RankedLoop loop, RankedLoop.Rank rank, out Round r) {
+        auto reading = Reading(loop.a,loop.b,false,0);
+        reading.e = loop.within(rank);
+        reading.at.variables = ["x"];
+        if (rank != RankedLoop.Rank.last) reading.called = (uint id, out OpenValue y) => loop.called(reading.e,rank,id,y);
+        auto p = reading.read(loop.body);
+        auto leaves = [Leaf.here];
+        // It has one leaf, whose weight is one.
+        if (!p.known || !p.collapse(false,leaves) || leaves.length != 1 || leaves[0].r.parts.length || reading.at.constants.length) return false;
+        auto l = &leaves[0];
+        Amount w;
+        string none, proof;
+        if (!Numbers(reading.at,reading.closed).weight(*l,w,none,proof) || !w.isOne) return false;
+        foreach (t; l.c[0].parts) (t.monomial.length ? r.slope : r.offset) = t.factor;
+        if (l.c[0] != Polynomial.number(r.offset).plus(Polynomial([Polynomial.Part([Polynomial.Power(0,1)],one)],true).scaled(r.slope))) return false;
+        auto v = l.covariance(0,0);
+        if (v.parts.length) r.variance = v.parts[0].factor;
+        if (v != Polynomial.number(r.variance)) return false;
+        r.term = p.term;
+        r.proof = p.proof;
+        r.moves = ns ~ "Moves.of (" ~ l.q.toString ~ ") " ~ text(l.n) ~ " rfl rfl " ~ proof;
+        return true;
     }
 }
 

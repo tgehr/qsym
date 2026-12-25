@@ -22,12 +22,24 @@ struct RankedLoop {
     Term[] lengths; // natural numbers with certified domains
     bool upward;
     DrawData stop, step;
-    private uint input, body; // nodes of the initial state and of the loop
+    uint body;                // the node of the loop
+    private uint input;       // and that of the initial state
     private string N, bound;  // the number of steps, and the end of an upward loop
     private string last, next;
 
-    /// Read the application of a loop that `CountedPath` has recognized.
+    /// Read the application of a loop that `CountedPath` has recognized, with its two programs.
     bool read(Arena a, Bindings b, uint application, Term count, Term[] lengths) {
+        if (!open(a,b,application,count,lengths)) return false;
+        auto x = evaluate(Rank.last), y = evaluate(Rank.next);
+        stop = x.data;
+        step = y.data;
+        last = x.proof;
+        next = y.proof;
+        return stop.known && step.known;
+    }
+
+    /// The same without the programs.
+    bool open(Arena a, Bindings b, uint application, Term count, Term[] lengths) {
         this.a = a; this.b = b; this.count = count; this.lengths = lengths;
         auto app = b.node(b.at(application));
         uint inside(uint id, BoundOp op) {
@@ -45,12 +57,7 @@ struct RankedLoop {
         if (!steps.known) return false;
         N = steps.value;
         bound = "((" ~ N ~ " : ℕ) : ℤ)";
-        auto x = evaluate(Rank.last), y = evaluate(Rank.next);
-        stop = x.data;
-        step = y.data;
-        last = "(fun g x => Known.same " ~ x.proof ~ " rfl)";
-        next = "(fun i g x => Known.same " ~ y.proof ~ " rfl)";
-        return stop.known && step.known;
+        return true;
     }
 
     /// The states of a rank, as a function of the rank.
@@ -62,7 +69,7 @@ struct RankedLoop {
         return e;
     }
 
-    private enum Rank { last, next, previous, first }
+    enum Rank { last, next, previous, first }
 
     // The state at a rank, with its real part.
     private OpenValue state(ref OpenEvaluation e, Rank rank, OpenValue x) {
@@ -99,17 +106,25 @@ struct RankedLoop {
     /// What `Counts` says of the loop, from the state `s` as it is written, and
     /// the proof, or nothing. The loop can stand below binders of real variables.
     string counts(string s, ref Definitions definitions, out string claim, string[] outer = null) {
+        auto start = started(s,outer);
+        if (!start.length) return null;
+        // A loop that returns its state has the same program at the end as all others.
+        auto end = plain ? splineNames ~ "Draws.state" : definitions.add(stop);
+        claim = "(" ~ N ~ ") " ~ s ~ " " ~ end ~ " " ~ definitions.add(step);
+        return counted(splineNames ~ "Counts.of",start,last,next);
+    }
+    /// The proof by a rule, from those of the start and of the body at both ranks.
+    string counted(string rule, string start, string last, string next) const {
+        return "(" ~ rule ~ " " ~ sigma ~ " rfl " ~ start ~ "\n      (fun g x => Known.same " ~ last ~ " rfl)\n      (fun i g x => Known.same " ~ next ~ " rfl))";
+    }
+    /// That the loop starts in the state `s`.
+    string started(string s, string[] outer = null) {
         auto reals = new RealTerms;
         auto e = evaluation(reals);
         foreach (y; outer) e.variables ~= e.realVariable(y);
         auto x = OpenValue.number(OpenValue.Kind.real_,reals.read(s),null);
         x.value = s;
-        auto start = e.evaluates(input,state(e,Rank.first,x));
-        if (!start.length) return null;
-        // A loop that returns its state has the same program at the end as all others.
-        auto end = plain ? splineNames ~ "Draws.state" : definitions.add(stop);
-        claim = "(" ~ N ~ ") " ~ s ~ " " ~ end ~ " " ~ definitions.add(step);
-        return "(" ~ splineNames ~ "Counts.of " ~ sigma ~ " rfl " ~ start ~ "\n      " ~ last ~ "\n      " ~ next ~ ")";
+        return e.evaluates(input,state(e,Rank.first,x));
     }
 
     /// The loop returns its state.
@@ -129,25 +144,35 @@ struct RankedLoop {
         return terms;
     }
 
+    /// The scope of the loop body at a rank, where the state is `x`.
+    OpenEvaluation within(Rank rank) {
+        auto e = evaluation(new RealTerms);
+        auto x = e.realVariable("x");
+        e.variables = [OpenEvaluation.functionVariable("g"),OpenEvaluation.bound(state(e,rank,x))];
+        return e;
+    }
+    /// The state with which such a body calls the loop, and the proof, or nothing.
+    string called(ref OpenEvaluation e, Rank rank, uint id, out OpenValue y) {
+        auto n = b.node(b.at(id)), f = e.term(n.a), next = b.node(b.at(n.b));
+        if (rank != Rank.next || f.kind != OpenValue.Kind.function_ || next.op != BoundOp.pair) return null;
+        auto row = b.node(b.at(next.b));
+        if (row.op != BoundOp.vectorCons) return null;
+        y = e.term(row.a);
+        if (y.kind != OpenValue.Kind.real_ || !y.plain) return null;
+        y.value = y.form.expression;
+        auto proof = e.evaluates(n.b,state(e,Rank.previous,y));
+        return proof.length ? "(Known.called (g := g) " ~ f.proof ~ " " ~ proof ~ ")" : null;
+    }
+
     // The loop body at a rank.
     private Program evaluate(Rank rank) {
-        auto reals = new RealTerms;
         auto e = new OpenEvaluation;
-        *e = evaluation(reals);
-        auto x = e.realVariable("x");
+        *e = within(rank);
         e.places = ["x"];
-        e.variables = [OpenEvaluation.functionVariable("g"),OpenEvaluation.bound(state(*e,rank,x))];
         e.call = (uint id) {
-            auto n = b.node(b.at(id)), f = e.term(n.a), next = b.node(b.at(n.b));
-            if (rank != Rank.next || f.kind != OpenValue.Kind.function_ || next.op != BoundOp.pair) return Program.init;
-            auto row = b.node(b.at(next.b));
-            if (row.op != BoundOp.vectorCons) return Program.init;
-            auto y = e.term(row.a);
-            if (y.kind != OpenValue.Kind.real_ || !y.plain) return Program.init;
-            y.value = y.form.expression;
-            auto proof = e.evaluates(n.b,state(*e,Rank.previous,y));
-            return !proof.length ? Program.init :
-                Program(DrawData.point(y.value,e.places,e.constants),"(Known.called (g := g) " ~ f.proof ~ " " ~ proof ~ ")");
+            OpenValue y;
+            auto proof = called(*e,rank,id,y);
+            return proof.length ? Program(DrawData.point(y.value,e.places,e.constants),proof) : Program.init;
         };
         auto p = e.program(body);
         return e.constants.length ? Program.init : p;
