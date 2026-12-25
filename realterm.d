@@ -46,6 +46,7 @@ struct Polynomial {
 
     Polynomial plus(Polynomial other, Rational q = Rational(1)) {
         if (!known || !other.known || parts.length + other.parts.length > limit) return Polynomial.init;
+        if (q.zero) return this;
         Part[] z;
         size_t i, j;
         while (i < parts.length || j < other.parts.length) {
@@ -237,7 +238,10 @@ struct RealTerms {
         return RealForm.numeral(t.text,"(." ~ sort ~ " (" ~ x.value.toString ~ "))",x.value);
     }
 
-    private static bool known(string f) { return f == "Real.exp" || f == "Real.sqrt" || f == "Real.log" || f == "abs"; }
+    private static bool known(string f) {
+        import qsym.realdata : isFunction;
+        return isFunction(f);
+    }
 
     /// An elementary function of an expression. An atom keeps the argument
     /// that it was met with first.

@@ -1,0 +1,322 @@
+/// Antiderivatives of sums of products, for `cellintegral.d`.
+module qsym.primitive;
+
+import qsym.formalsum : Atom, Part, Power, Sum, Sums;
+import qsym.ir : Rational;
+
+@safe:
+
+private alias Q = Rational;
+
+/// Integrals over one variable.
+package final class Primitive {
+    Sums a;
+    size_t v;
+    Sum x;
+    uint fuel = 200;
+
+    this(Sums a, size_t v) { this.a = a; this.v = v; x = a.variable(v); }
+
+    /// The derivative.
+    Sum slope(Sum s) {
+        if (!s.known || !a.has(s,v)) return s.known ? Sum.init : s;
+        auto all = Sum.init;
+        foreach (ref p; s.parts) {
+            auto whole = Sum([p]);
+            if (a.has(p.exponent,v)) all = a.add(all,a.mul(whole,slope(Sum(p.exponent))));
+            foreach (f; p.powers) if (a.has(f.atom,v))
+                all = a.add(all,a.scale(a.mul(a.mul(whole,Sum([Part([Power(f.atom,-1)],Q(1))])),slope(f.atom)),Q(f.n)));
+        }
+        return all;
+    }
+    private Sum slope(size_t i) {
+        auto t = a.atoms[i];
+        auto u = t.argument, y = Sum([Part([Power(i,1)],Q(1))]);
+        if (t.kind == Atom.Kind.variable) return a.number(1);
+        auto d = slope(u);
+        if (t.kind == Atom.Kind.inverse) return a.negated(a.mul(d,a.mul(y,y)));
+        switch (t.name) {
+            case ".log": return a.over(d,u);
+            case ".sqrt": return a.scale(a.mul(d,a.inverse(y)),Q(1)/Q(2));
+            case ".erf": return a.mul(d,a.mul(a.over(a.number(2),a.sqrt(a.pi)),a.exp(a.negated(a.mul(u,u)))));
+            case ".sin": return a.mul(d,a.function_(".cos",u));
+            case ".cos": return a.negated(a.mul(d,a.function_(".sin",u)));
+            case ".sinh": return a.mul(d,a.function_(".cosh",u));
+            case ".cosh": return a.mul(d,a.function_(".sinh",u));
+            case ".tanh": return a.mul(d,a.minus(a.number(1),a.mul(y,y)));
+            case ".atan": return a.over(d,a.add(a.number(1),a.mul(u,u)));
+            default: return Sum.none;
+        }
+    }
+
+    /// `s = slope·x + rest`, where neither depends on the variable.
+    bool line(Sum s, out Sum slope, out Sum rest) {
+        Sum[] c;
+        if (!a.polynomial(s,v,c) || c.length != 2) return false;
+        slope = c[1];
+        rest = c[0];
+        return true;
+    }
+
+    // Partial fractions: products of several denominators that are lines are
+    // sums over each of them, and only numbers are above a power of one.
+    private Sum fractions(Sum s) {
+        for (;;) {
+            if (!s.known || !fuel) return Sum.none;
+            bool changed;
+            foreach (i, ref p; s.parts) {
+                // The denominators, of which the variable itself can be one.
+                Sum[] ws;
+                size_t[] at;
+                int over;
+                foreach (j, f; p.powers) {
+                    auto t = a.atoms[f.atom];
+                    if (t.kind == Atom.Kind.variable && t.variable == v) {
+                        if (f.n < 0) { ws ~= x; at ~= j; } else over = f.n;
+                    } else if (t.kind == Atom.Kind.inverse && a.has(t.argument,v)) {
+                        Sum k, r;
+                        if (!line(t.argument,k,r)) continue;
+                        ws ~= t.argument;
+                        at ~= j;
+                    }
+                }
+                Sum other;
+                Part drop(Part q, size_t j, int by) {
+                    q.powers = q.powers.dup;
+                    q.powers[j].n -= by;
+                    if (!q.powers[j].n) q.powers = q.powers[0 .. j] ~ q.powers[j+1 .. $];
+                    return q;
+                }
+                if (ws.length > 1) {
+                    // 1/(w·u) = (a/w - c/u)/(a·d - c·b) for w = a·x + b and u = c·x + d.
+                    Sum k, r, m, q;
+                    line(ws[0],k,r);
+                    line(ws[1],m,q);
+                    auto d = a.inverse(a.minus(a.mul(k,q),a.mul(m,r)));
+                    auto sign = (size_t n) => p.powers[at[n]].n > 0 ? 1 : -1;
+                    other = a.mul(d,a.minus(a.mul(k,Sum([drop(p,at[1],sign(1))])),a.mul(m,Sum([drop(p,at[0],sign(0))]))));
+                } else if (ws.length == 1 && over) {
+                    // x/w = (1 - b/w)/a
+                    Sum k, r;
+                    line(ws[0],k,r);
+                    auto j = at[0];
+                    size_t place;
+                    foreach (n, f; p.powers) if (a.atoms[f.atom].kind == Atom.Kind.variable && a.atoms[f.atom].variable == v) place = n;
+                    auto less = drop(p,place,1);
+                    size_t moved = less.powers.length < p.powers.length && place < j ? j-1 : j;
+                    other = a.over(a.minus(Sum([drop(less,moved,1)]),a.mul(r,Sum([less]))),k);
+                } else continue;
+                --fuel;
+                s = a.add(Sum(s.parts[0 .. i] ~ s.parts[i+1 .. $]),other);
+                changed = true;
+                break;
+            }
+            if (!changed) return s;
+        }
+    }
+
+    Sum of(Sum s) {
+        s = fractions(s);
+        auto all = Sum.init;
+        if (!s.known) return s;
+        foreach (ref p; s.parts) {
+            all = a.add(all,of(p));
+            if (!all.known) return all;
+        }
+        return all;
+    }
+    private Sum of(Part p) {
+        if (!fuel) return Sum.none;
+        --fuel;
+        // What does not depend on the variable stands in front.
+        Part front = Part(null,p.factor), rest = Part(null,Q(1));
+        int k;
+        Power[] fs;
+        foreach (f; p.powers) {
+            auto t = a.atoms[f.atom];
+            if (!a.has(f.atom,v)) front.powers ~= f;
+            else if (t.kind == Atom.Kind.variable) { k = f.n; rest.powers ~= f; }
+            else { fs ~= f; rest.powers ~= f; }
+        }
+        Sum[] e;
+        if (a.has(p.exponent,v)) {
+            if (!a.polynomial(Sum(p.exponent),v,e)) return Sum.none;
+            rest.exponent = p.exponent;
+        } else front.exponent = p.exponent;
+        auto done(Sum s) { return a.mul(Sum([front]),s); }
+        Sum[] ofKind(string name, out Power f) {
+            foreach (g; fs) if (a.atoms[g.atom].kind == Atom.Kind.function_ && a.atoms[g.atom].name == name) { f = g; return [a.atoms[g.atom].argument]; }
+            return null;
+        }
+        Part without(Power f) {
+            Part q = Part(null,Q(1),rest.exponent);
+            foreach (g; rest.powers) if (g.atom != f.atom) q.powers ~= g;
+            return q;
+        }
+        Power f;
+        if (!fs.length) {
+            if (!e.length) return done(k == -1 ? a.log(a.sign(x) < 0 ? a.negated(x) : x) : a.scale(a.pow(x,k+1),Q(1)/Q(k+1)));
+            return k < 0 ? Sum.none : done(exponential(k,e));
+        }
+        if (auto u = ofKind(".erf",f)) {
+            Sum c, b;
+            auto y = Sum([Part([Power(f.atom,1)],Q(1))]);
+            if (f.n < 0 || fs.length > 1 || !line(u[0],c,b)) return Sum.none;
+            auto root = a.sqrt(a.pi);
+            if (e.length) {
+                // The derivative of a power of erf.
+                auto d = a.add(Sum(rest.exponent),a.mul(u[0],u[0]));
+                if (k || a.has(d,v)) return Sum.none;
+                return done(a.mul(a.over(root,a.scale(c,Q(2*(f.n+1)))),a.mul(a.exp(d),a.pow(y,f.n+1))));
+            }
+            if (f.n != 1 || k < 0) return Sum.none;
+            // By parts.
+            auto q = a.scale(a.pow(x,k+1),Q(1)/Q(k+1));
+            return done(a.minus(a.mul(q,y),of(a.mul(q,slope(f.atom)))));
+        }
+        if (auto w = ofKind(".log",f)) {
+            if (f.n < 0 || e.length) return Sum.none;
+            auto y = Sum([Part([Power(f.atom,1)],Q(1))]);
+            auto d = fractions(a.over(slope(w[0]),w[0])), other = Sum([without(f)]);
+            // A multiple of the derivative of the logarithm.
+            if (d.known && d.parts.length == 1) {
+                auto c = a.over(other,d);
+                if (c.known && !a.has(c,v)) return done(a.scale(a.mul(c,a.pow(y,f.n+1)),Q(1)/Q(f.n+1)));
+            }
+            auto q = of(other);
+            Sum m, r;
+            Sum[] cs;
+            if (!q.known) return q;
+            // The integral that is zero where the argument is.
+            if (line(w[0],m,r) && a.polynomial(q,v,cs)) q = a.minus(q,a.put(q,v,a.negated(a.over(r,m))));
+            return done(a.minus(a.mul(q,a.pow(y,f.n)),of(a.scale(a.mul(fractions(a.mul(q,d)),a.pow(y,f.n-1)),Q(f.n)))));
+        }
+        if (auto w = ofKind(".sqrt",f)) {
+            Sum m, r;
+            if (e.length || f.n != 1 || !line(w[0],m,r)) return Sum.none;
+            // Powers of the argument, times its root.
+            int j;
+            foreach (g; fs) if (g.atom != f.atom) {
+                auto t = a.atoms[g.atom];
+                Q c;
+                if (t.kind != Atom.Kind.inverse) return Sum.none;
+                auto ratio = a.over(t.argument,w[0]);
+                if (!ratio.number(c)) return Sum.none;
+                front.factor = front.factor*c.inverse;
+                j -= g.n;
+            }
+            if (k < 0) {
+                Q c;
+                if (!r.zero) return Sum.none;
+                j += k;
+                front = a.mul(Sum([front]),a.pow(m,-k)).parts[0];
+                k = 0;
+            }
+            auto y = Sum([Part([Power(f.atom,1)],Q(1))]), all = Sum.init;
+            // x = (w - r)/m
+            Q choose = Q(1);
+            foreach (i; 0 .. k+1) {
+                auto c = a.scale(a.mul(a.pow(a.negated(r),k-i),a.pow(a.inverse(m),k)),choose);
+                auto n = Q(2*(i+j)+3)/Q(2);
+                all = a.add(all,a.scale(a.mul(a.over(c,m),a.mul(a.pow(w[0],i+j+1),y)),n.inverse));
+                choose = choose*Q(k-i)/Q(i+1);
+            }
+            return done(all);
+        }
+        if (fs.length == 1 && a.atoms[fs[0].atom].kind == Atom.Kind.inverse && !e.length) {
+            auto w = a.atoms[fs[0].atom].argument;
+            auto n = fs[0].n;
+            Sum m, r;
+            if (line(w,m,r)) {
+                if (k) return Sum.none;
+                if (n == 1) return done(a.over(a.log(a.sign(w) < 0 ? a.negated(w) : w),m));
+                return done(a.negated(a.over(a.pow(a.inverse(w),n-1),a.scale(m,Q(n-1)))));
+            }
+            Sum[] c;
+            if (!a.polynomial(w,v,c) || c.length != 3 || n != 1 || k < 0 || k > 1) return Sum.none;
+            // c₂·((x + h)² + d)
+            auto h = a.over(c[1],a.scale(c[2],Q(2))), d = a.minus(a.over(c[0],c[2]),a.mul(h,h));
+            if (a.sign(d) <= 0) return Sum.none;
+            auto root = a.sqrt(d), y = a.function_(".atan",a.over(a.add(x,h),root));
+            auto arc = a.over(y,a.mul(root,c[2]));
+            if (!k) return done(arc);
+            return done(a.minus(a.over(a.log(w),a.scale(c[2],Q(2))),a.mul(h,arc)));
+        }
+        return Sum.none;
+    }
+
+    // Of xᵏ·exp(c₀ + c₁·x + c₂·x²)
+    private Sum exponential(int k, Sum[] c) {
+        if (c.length > 3) return Sum.none;
+        auto e = c[0];
+        foreach (i; 1 .. c.length) e = a.add(e,a.mul(c[i],a.pow(x,cast(int)i)));
+        auto y = a.exp(e);
+        if (c.length == 2) {
+            auto all = Sum.init, t = a.over(y,c[1]);
+            foreach (i; 0 .. k+1) {
+                all = a.add(all,a.mul(t,a.pow(x,k-i)));
+                t = a.negated(a.scale(a.over(t,c[1]),Q(k-i)));
+            }
+            return all;
+        }
+        auto r = a.negated(c[2]);
+        if (a.sign(r) <= 0) return Sum.none;
+        auto root = a.sqrt(r), s = a.over(c[1],a.scale(r,Q(2)));
+        auto first = a.mul(a.over(a.sqrt(a.pi),a.scale(root,Q(2))),a.mul(a.exp(a.add(c[0],a.mul(r,a.mul(s,s)))),a.function_(".erf",a.mul(root,a.minus(x,s)))));
+        auto before = Sum.init, now = first;
+        foreach (i; 1 .. k+1) {
+            auto next = a.over(a.add(a.scale(before,Q(i-1)),a.minus(a.mul(c[1],now),a.mul(a.pow(x,i-1),y))),a.scale(r,Q(2)));
+            before = now;
+            now = next;
+        }
+        return now;
+    }
+}
+
+unittest {
+    import qsym.realdata : Data;
+    import std.conv : text;
+    import std.exception : enforce;
+    import std.math : abs;
+    // Two variables: the innermost one is integrated.
+    void check(string s, real y = 0.7L, real x = 0.3L) {
+        auto a = new Sums;
+        a.at = [y,x];
+        auto w = a.read(Data.read(s),2);
+        auto p = new Primitive(a,1);
+        auto f = p.of(w);
+        enforce(w.known && f.known,"no antiderivative of " ~ s);
+        foreach (at; [x,x*1.01L]) {
+            a.at = [y,at];
+            auto d = a.value(p.slope(f)), e = a.value(w);
+            enforce(abs(d-e) <= 1e-9L*(1+abs(e)),text("wrong antiderivative of ",s,": ",d," for ",e));
+        }
+        a.at = [y,x];
+        // The tree has the same value.
+        auto g = a.read(a.data(f,2,true),2);
+        enforce(abs(a.value(g)-a.value(f)) <= 1e-9L*(1+abs(a.value(f))),"wrong tree of the antiderivative of " ~ s);
+    }
+    enum x = "(.atom 0)", y = "(.atom 1)";
+    check("(.pow (.atom 0) 3)");
+    check("(.inv " ~ x ~ ")");
+    check("(.inv " ~ x ~ ")",0.7L,-0.4L);
+    check("(.div (.pow " ~ y ~ " 2) (.mul " ~ x ~ " (.add " ~ x ~ " " ~ y ~ ")))");
+    check("(.div (.pow " ~ x ~ " 3) (.pow (.add (.mul (.nat 2) " ~ x ~ ") .one) 2))");
+    check("(.fn .log " ~ x ~ ")");
+    check("(.mul " ~ x ~ " (.fn .log (.add " ~ x ~ " " ~ y ~ ")))");
+    check("(.div (.fn .log (.div " ~ y ~ " " ~ x ~ ")) " ~ x ~ ")");
+    check("(.div (.pow (.fn .log " ~ x ~ ") 2) " ~ x ~ ")");
+    check("(.mul " ~ x ~ " (.pow (.fn .log " ~ x ~ ") 2))");
+    check("(.fn .sqrt (.sub " ~ y ~ " " ~ x ~ "))");
+    check("(.mul (.pow " ~ x ~ " 2) (.fn .sqrt (.add " ~ y ~ " (.mul (.nat 3) " ~ x ~ "))))");
+    check("(.div (.add .one " ~ x ~ ") (.fn .sqrt " ~ x ~ "))");
+    check("(.fn .exp (.sub " ~ y ~ " (.mul (.nat 2) " ~ x ~ ")))");
+    check("(.mul (.pow " ~ x ~ " 2) (.fn .exp (.mul " ~ y ~ " " ~ x ~ ")))");
+    check("(.fn .exp (.neg (.div (.pow (.sub " ~ x ~ " " ~ y ~ ") 2) (.nat 2))))");
+    check("(.mul (.pow " ~ x ~ " 3) (.fn .exp (.neg (.pow (.sub (.mul " ~ x ~ " " ~ y ~ ") .one) 2))))");
+    check("(.fn .erf (.sub (.mul (.nat 3) " ~ x ~ ") " ~ y ~ "))");
+    check("(.mul " ~ x ~ " (.fn .erfc (.sub " ~ y ~ " " ~ x ~ ")))");
+    check("(.mul (.fn .erf (.div " ~ x ~ " (.nat 2))) (.fn .exp (.neg (.div (.pow " ~ x ~ " 2) (.nat 4)))))");
+    check("(.div .one (.add (.pow " ~ x ~ " 2) (.add " ~ x ~ " (.nat 5))))");
+    check("(.div " ~ x ~ " (.add (.mul (.nat 3) (.pow " ~ x ~ " 2)) .one))");
+}

@@ -42167,6 +42167,16 @@ final class Bindings{
 		return true;
 	}
 
+	/// Whether only scalar operations lead to numbers and variables.
+	package bool scalarOnly(BoundTerm term){
+		Table!(uint,bool) seen;
+		bool visit(uint id){
+			if(id==uint.max||seen.get(id,false)) return true;
+			seen.set(id,true); auto n=nodes[id];
+			return n.op==BoundOp.scalar||n.op==BoundOp.variable||n.op==BoundOp.primitive&&visit(n.a)&&visit(n.b);
+		}
+		return visit(term.id);
+	}
 	Term lower(BoundTerm term){
 		enforce(context(term)==empty(),"cannot lower an open binding");
 		Table!(uint,uint) memo;

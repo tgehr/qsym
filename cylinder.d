@@ -12,6 +12,7 @@ import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
 import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.partitionreport : FiniteDraw;
+import qsym.realdata : Data, spelled;
 import qsym.realterm : Polynomial, RealForm, RealTerms, rationalForm;
 import qsym.report : ObservedTerms, Report;
 import qsym.types : TypeId, TypeKind;
@@ -206,128 +207,45 @@ package struct Piece {
     }
 }
 
-/// The data of `RealTerm` that the evaluation of a term returns, as a tree.
-private struct Data {
-    string head; // a constructor or a number
-    Data[] args;
-
-    static Data read(string s) {
-        size_t i;
-        return read(s,i);
-    }
-    private static Data read(string s, ref size_t i) {
-        while (i < s.length && s[i] == ' ') ++i;
-        if (i < s.length && s[i] == '(') {
-            ++i;
-            auto x = read(s,i);
-            for (;;) {
-                while (i < s.length && s[i] == ' ') ++i;
-                if (i >= s.length || s[i] == ')') break;
-                x.args ~= read(s,i);
+private bool condition(Data t, out Cond c) {
+    switch (t.head) {
+        case ".truth":
+            c = Cond(Cond.Kind.truth,t.args[0].head == "true");
+            return true;
+        case ".le", ".lt":
+            c = Cond(Cond.Kind.compare,t.head == ".lt",minus(t.args[1].polynomial,t.args[0].polynomial));
+            return c.gap.known;
+        case ".not", ".and", ".or":
+            c.kind = t.head == ".not" ? Cond.Kind.not : t.head == ".and" ? Cond.Kind.and : Cond.Kind.or;
+            foreach (a; t.args) {
+                Cond x;
+                if (!a.condition(x)) return false;
+                c.parts ~= x;
             }
-            ++i;
-            return x;
-        }
-        auto from = i;
-        while (i < s.length && s[i] != ' ' && s[i] != ')' && s[i] != '(') ++i;
-        return Data(s[from .. i]);
+            return true;
+        default: return false;
     }
-    /// With other numbers of the atoms. The last ones are not variables.
-    Data renamed(size_t[] to) {
-        Data x = Data(head);
-        if (head == ".atom") {
-            auto i = args[0].head.to!size_t;
-            return i >= to.length || to[i] == size_t.max ? Data.init : Data(head,[Data(text(to[i]))]);
-        }
-        foreach (a; args) {
-            auto y = a.renamed(to);
-            if (!y.head.length) return y;
-            x.args ~= y;
-        }
-        return x;
-    }
-    string toString() {
-        if (!args.length) return head.length && (head[0] == '-' || slash) ? "(" ~ head ~ ")" : head;
-        auto s = "(" ~ head;
-        foreach (a; args) s ~= " " ~ a.toString;
-        return s ~ ")";
-    }
-    private bool slash() {
-        foreach (c; head) if (c == '/') return true;
-        return false;
-    }
-
-    Polynomial polynomial() {
-        switch (head) {
-            case ".zero": return zero;
-            case ".one": return Polynomial.number(one);
-            case ".nat", ".int", ".rat": return Polynomial.number(Q(BigInt(numerator),BigInt(denominator)));
-            case ".atom": return variable(args[0].head.to!size_t);
-            case ".neg": return args[0].polynomial.scaled(Q(-1));
-            case ".inv": return args[0].polynomial.inverse;
-            case ".add": return args[0].polynomial.plus(args[1].polynomial);
-            case ".sub": return minus(args[0].polynomial,args[1].polynomial);
-            case ".mul": return args[0].polynomial.times(args[1].polynomial);
-            case ".div": return args[0].polynomial.times(args[1].polynomial.inverse);
-            case ".pow": return args[0].polynomial.power(args[1].head.to!uint);
-            default: return Polynomial.init;
-        }
-    }
-    import std.bigint : BigInt;
-    private string numerator() {
-        foreach (i, c; args[0].head) if (c == '/') return args[0].head[0 .. i];
-        return args[0].head;
-    }
-    private string denominator() {
-        foreach (i, c; args[0].head) if (c == '/') return args[0].head[i+1 .. $];
-        return "1";
-    }
-    bool condition(out Cond c) {
-        switch (head) {
-            case ".truth":
-                c = Cond(Cond.Kind.truth,args[0].head == "true");
-                return true;
-            case ".le", ".lt":
-                c = Cond(Cond.Kind.compare,head == ".lt",minus(args[1].polynomial,args[0].polynomial));
-                return c.gap.known;
-            case ".not", ".and", ".or":
-                c.kind = head == ".not" ? Cond.Kind.not : head == ".and" ? Cond.Kind.and : Cond.Kind.or;
-                foreach (a; args) {
-                    Cond x;
-                    if (!a.condition(x)) return false;
-                    c.parts ~= x;
-                }
-                return true;
-            default: return false;
-        }
-    }
-    bool piece(out Piece x) {
-        switch (head) {
-            case ".term":
-                x.p = args[0].polynomial;
-                return x.p.known;
-            case ".mask":
-                x.kind = Piece.Kind.mask;
-                x.parts = [Piece.init];
-                return args[0].condition(x.c) && args[1].piece(x.parts[0]);
-            case ".add", ".mul":
-                x.kind = head == ".add" ? Piece.Kind.add : Piece.Kind.mul;
-                x.parts = [Piece.init,Piece.init];
-                return args[0].piece(x.parts[0]) && args[1].piece(x.parts[1]);
-            case ".pow":
-                Piece y;
-                if (!args[0].piece(y)) return false;
-                x = Piece.number(one);
-                foreach (_; 0 .. args[1].head.to!uint) x = Piece(Piece.Kind.mul,zero,Cond.init,[y,x]);
-                return true;
-            default: return false;
-        }
-    }
-    /// The first comparison in it.
-    bool comparison(out Data c) {
-        if (head == ".le" || head == ".lt") { c = this; return true; }
-        foreach (a; args) if (a.comparison(c)) return true;
-        return false;
+}
+private bool piece(Data t, out Piece x) {
+    switch (t.head) {
+        case ".term":
+            x.p = t.args[0].polynomial;
+            return x.p.known;
+        case ".mask":
+            x.kind = Piece.Kind.mask;
+            x.parts = [Piece.init];
+            return t.args[0].condition(x.c) && t.args[1].piece(x.parts[0]);
+        case ".add", ".mul":
+            x.kind = t.head == ".add" ? Piece.Kind.add : Piece.Kind.mul;
+            x.parts = [Piece.init,Piece.init];
+            return t.args[0].piece(x.parts[0]) && t.args[1].piece(x.parts[1]);
+        case ".pow":
+            Piece y;
+            if (!t.args[0].piece(y)) return false;
+            x = Piece.number(one);
+            foreach (_; 0 .. t.args[1].head.to!uint) x = Piece(Piece.Kind.mul,zero,Cond.init,[y,x]);
+            return true;
+        default: return false;
     }
 }
 
@@ -556,14 +474,22 @@ package struct Search {
 /// A result of a program, `Cylinder.Leaf`: behind `k` draws, with factors
 /// that read the variables behind the first ones.
 package struct Leaf {
-    static struct Factor { size_t behind; Piece w; }
+    static struct Factor { size_t behind; Data data; Piece w; }
     size_t k;
     Factor[] ws;
     string[] label;
-    Polynomial[] numbers;
+    Data[] results;
+    Polynomial[] numbers; // the same
 
-    Leaf times(Piece w) { return Leaf(k,Factor(k,w) ~ ws,label,numbers); }
-    Leaf drawn(Piece w) { return Leaf(k+1,Factor(k,w) ~ ws,label,numbers); }
+    package Leaf times(Factor f) {
+        f.behind = k;
+        return Leaf(k,f ~ ws,label,results,numbers);
+    }
+    package Leaf drawn(Factor f) {
+        auto x = times(f);
+        ++x.k;
+        return x;
+    }
     /// The factors over all variables, which these polynomials replace.
     Piece[] factors(Polynomial[] s) {
         Piece[] x;
@@ -592,6 +518,7 @@ package struct Reading {
     Bindings b;
     OpenEvaluation e;
     string[] draws; // the names of the variables, the outermost first
+    private bool functions;
     private uint budget = 2048;
     private enum limit = 64; // of results
     private static struct Case { Data condition; bool holds; string proof; }
@@ -604,15 +531,18 @@ package struct Reading {
         e.assumed = &assumed;
         e.signs = true;
     }
+    /// Read functions in weights, conditions and results, and draws without bounds.
+    void withFunctions() { functions = e.functions = true; }
     private BoundNode node(uint id) { return b.node(b.at(id)); }
     private TypeKind kind(uint id) { return b.typePool.view(b.type(b.at(id))).kind; }
 
-    /// The numbers of the atoms as variables, of which the innermost is the first.
-    private size_t[] numbers() {
-        auto to = new size_t[e.reals.atoms.length];
-        to[] = size_t.max;
-        foreach (i, ref x; e.reals.atoms) foreach (j, y; draws) if (x.expression == y) to[i] = draws.length-1-j;
-        return to;
+    /// An expression over the atoms as one in the variables, of which the
+    /// innermost is the first.
+    private Data overDraws(string data) { return overDraws(Data.read(data)); }
+    private Data overDraws(Data x) { return x.put(&place); }
+    private Data place(size_t i) {
+        foreach (j, y; draws) if (e.reals.atoms[i].expression == y) return Data.atom(draws.length-1-j);
+        return functions ? overDraws(spelled(e.reals.atoms[i])) : Data.init;
     }
     private string list() {
         string[] xs;
@@ -643,23 +573,35 @@ package struct Reading {
         }
         return false;
     }
+    // In the scope of a condition, whose proof has this name.
+    private Node under(Data c, bool holds, string proof, scope Node delegate() @safe f) {
+        auto before = cases;
+        auto given = e.given;
+        assume(c,holds,proof);
+        if (functions) e.given ~= OpenEvaluation.Given(c.toString,holds,proof);
+        ++depth;
+        auto x = f();
+        --depth;
+        cases = before.dup;
+        e.given = given.dup;
+        return x;
+    }
+    private size_t depth; // of the conditions
     // Both cases of a condition.
     private Node split(Data c, scope Node delegate(string) @safe yes, scope Node delegate(string) @safe no, string rule) {
-        auto data = c.renamed(numbers);
-        Cond x;
-        if (!data.head.length || !data.condition(x)) return Node.init;
-        auto h = text("h",cases.length), first = cases.length;
-        assume(c,true,h);
-        auto l = yes(h);
-        cases = cases[0 .. first].dup;
-        if (!l.known) return l;
-        assume(c,false,h);
-        auto r = no(h);
-        cases = cases[0 .. first].dup;
-        if (!r.known) return r;
+        auto data = overDraws(c);
+        Leaf.Factor[2] cases_;
+        foreach (i, ref x; cases_) if (!factor(when(i ? Data.of(".not",data) : data),x)) return Node.init;
+        auto h = text("h",depth);
+        Node[2] both;
+        foreach (i, ref x; both) {
+            x = under(c,!i,h,() => i ? no(h) : yes(h));
+            if (!x.known) return x;
+        }
+        auto l = both[0], r = both[1];
         Node y;
-        foreach (z; l.leaves) y.leaves ~= z.times(Piece.when(x));
-        foreach (z; r.leaves) y.leaves ~= z.times(Piece.when(Cond(Cond.Kind.not,false,Polynomial.init,[x])));
+        foreach (z; l.leaves) y.leaves ~= z.times(cases_[0]);
+        foreach (z; r.leaves) y.leaves ~= z.times(cases_[1]);
         if (y.leaves.length > limit) return Node.init;
         y.term = "(.choose " ~ data.toString ~ " " ~ l.term ~ " " ~ r.term ~ ")";
         y.proof = "(" ~ ns ~ "Obs." ~ rule ~ " (fun " ~ h ~ " => " ~ l.proof ~ ") (fun " ~ h ~ " => " ~ r.proof ~ "))";
@@ -667,7 +609,7 @@ package struct Reading {
     }
     // The cases of a value that depends on a condition.
     private Node either(Data c, scope Node delegate() @safe again) {
-        return split(c,(h) => again(),(h) => again(),"split " ~ c.renamed(numbers).toString);
+        return split(c,(h) => again(),(h) => again(),"split " ~ overDraws(c).toString);
     }
 
     /* Values, as they are written out. */
@@ -760,35 +702,29 @@ package struct Reading {
     }
 
     // A weight. Conditions that others depend on stand in front of its cases.
-    private bool weight(uint id, out Piece w, out string data, out string proof) {
+    private bool weight(uint id, out Leaf.Factor w, out string proof) {
         Data c;
         auto x = term(id,c);
-        if (c.head.length) {
-            auto test = c.renamed(numbers);
-            Cond k;
-            if (!budget || !test.head.length || !test.condition(k)) return false;
+        if (c.known) {
+            auto test = overDraws(c);
+            if (!budget || !test.known) return false;
             --budget;
-            auto h = text("h",cases.length), first = cases.length;
-            Piece[2] ws;
-            string[2] terms, proofs;
-            foreach (i; 0 .. 2) {
-                assume(c,!i,h);
-                bool found = weight(id,ws[i],terms[i],proofs[i]);
-                cases = cases[0 .. first].dup;
-                if (!found) return false;
-            }
-            w = Piece(Piece.Kind.add,zero,Cond.init,[Piece(Piece.Kind.mask,zero,k,[ws[0]]),Piece(Piece.Kind.mask,zero,Cond(Cond.Kind.not,false,Polynomial.init,[k]),[ws[1]])]);
-            data = "(.add (.mask " ~ test.toString ~ " " ~ terms[0] ~ ") (.mask (.not " ~ test.toString ~ ") " ~ terms[1] ~ "))";
+            auto h = text("h",depth);
+            Leaf.Factor[2] ws;
+            string[2] proofs;
+            foreach (i; 0 .. 2) if (!under(c,!i,h,() => Node(weight(id,ws[i],proofs[i]) ? "-" : null)).known) return false;
             proof = "(Known.either " ~ test.toString ~ " (fun " ~ h ~ " => " ~ proofs[0] ~ ") (fun " ~ h ~ " => " ~ proofs[1] ~ "))";
-            return true;
+            return factor(Data.of(".add",Data.of(".mask",test,ws[0].data),Data.of(".mask",Data.of(".not",test),ws[1].data)),w);
         }
-        if (x.kind != OpenValue.Kind.real_) return false;
-        auto y = Data.read(x.piece).renamed(numbers);
-        if (!y.head.length || !y.piece(w)) return false;
-        data = y.toString;
         proof = x.proof;
-        return true;
+        return x.kind == OpenValue.Kind.real_ && factor(overDraws(x.piece),w);
     }
+    // It is a polynomial on every piece, unless there are functions.
+    private bool factor(Data t, out Leaf.Factor w) {
+        w.data = t.expanded;
+        return t.known && (functions || t.piece(w.w));
+    }
+    private static Data when(Data c) { return Data.of(".mask",c,Data.of(".term",Data(".one"))); }
 
     /* Laws. */
 
@@ -828,40 +764,36 @@ package struct Reading {
                 if (!y.known || x.leaves.length+y.leaves.length > limit) return Node.init;
                 return Node("(.add " ~ x.term ~ " " ~ y.term ~ ")","(" ~ ns ~ "Obs.add " ~ x.proof ~ " " ~ y.proof ~ ")",x.leaves ~ y.leaves);
             case BoundOp.distributionScale:
-                Piece w;
-                string data, proof;
-                if (!weight(n.a,w,data,proof)) return Node.init;
+                Leaf.Factor w;
+                string proof;
+                if (!weight(n.a,w,proof)) return Node.init;
                 auto x = rule("scale " ~ proof,run(n.b,next));
-                x.term = x.known ? "(.scale " ~ data ~ " " ~ x.term ~ ")" : null;
+                x.term = x.known ? "(.scale " ~ w.data.toString ~ " " ~ x.term ~ ")" : null;
                 foreach (ref l; x.leaves) l = l.times(w);
                 return x;
             case BoundOp.distributionWeight:
                 if (node(n.a).op != BoundOp.lambda) return Node.init;
-                Piece w;
-                string data, proof;
+                Leaf.Factor w;
+                string proof;
                 bool weighed(OpenValue v) {
-                    return within(environment(v),() { return Node(weight(node(n.a).a,w,data,proof) ? "-" : null); }).known;
+                    return within(environment(v),() { return Node(weight(node(n.a).a,w,proof) ? "-" : null); }).known;
                 }
                 if (node(n.b).op != BoundOp.distributionLebesgue) return rule("weight",run(n.b,after((OpenValue v) {
                     auto x = weighed(v) ? next.run(v) : Node.init;
                     if (!x.known) return x;
                     foreach (ref l; x.leaves) l = l.times(w);
-                    return Node("(.scale " ~ data ~ " " ~ x.term ~ ")","(" ~ ns ~ "Obs.factor " ~ proof ~ " " ~ x.proof ~ ")",x.leaves);
+                    return Node("(.scale " ~ w.data.toString ~ " " ~ x.term ~ ")","(" ~ ns ~ "Obs.factor " ~ proof ~ " " ~ x.proof ~ ")",x.leaves);
                 })));
-                return scoped((string name, OpenValue v) => weighed(v) ? drawn(name,"draw",w,data,proof,next.run(v)) : Node.init);
+                return scoped((string name, OpenValue v) => weighed(v) ? drawn(name,"draw",w,w.data.toString,proof,next.run(v)) : Node.init);
             case BoundOp.distributionPushforwardOn:
                 if (node(n.a).op != BoundOp.lambda || node(n.b).op != BoundOp.lambda) return Node.init;
                 return onAxis(id,"real_push ",next,scoped((string name, OpenValue v) => within(environment(v),() {
                     Data unused;
                     auto p = term(node(n.a).a,unused);
                     if (p.kind != OpenValue.Kind.truth) return Node.init;
-                    auto c = Data.read(p.data).renamed(numbers);
-                    Cond x;
-                    if (!c.head.length || !c.condition(x)) return Node.init;
-                    auto y = point(node(n.b).a,next);
-                    y = drawn(name,"push",Piece.when(x),c.toString,p.proof,y);
-                    if (y.known) y.term = y.term.replace("(.draw " ~ c.toString,"(.draw (" ~ ns ~ "when " ~ c.toString ~ ")");
-                    return y;
+                    auto c = overDraws(p.data);
+                    Leaf.Factor w;
+                    return factor(when(c),w) ? drawn(name,"push",w,"(" ~ ns ~ "when " ~ c.toString ~ ")",p.proof,point(node(n.b).a,next)) : Node.init;
                 })));
             case BoundOp.distributionBind:
                 auto k = node(n.b);
@@ -909,8 +841,8 @@ package struct Reading {
             }).proof;
         });
     }
-    private static Node drawn(string name, string rule, Piece w, string data, string proof, Node x) {
-        if (!x.known || !w.ended(false) || !w.ended(true)) return Node.init;
+    private Node drawn(string name, string rule, Leaf.Factor w, string data, string proof, Node x) {
+        if (!x.known || !functions && !(w.w.ended(false) && w.w.ended(true))) return Node.init;
         foreach (ref l; x.leaves) l = l.drawn(w);
         return Node("(.draw " ~ data ~ " " ~ x.term ~ ")","(" ~ ns ~ "Obs." ~ rule ~ " (fun " ~ name ~ " => " ~ proof ~ ") (fun " ~ name ~ " => " ~ x.proof ~ "))",x.leaves);
     }
@@ -922,27 +854,25 @@ package struct Reading {
     /// The whole program, whose results are numbers, perhaps marked.
     Node program(uint id, bool marked) {
         return whole(id,marked,(OpenValue x, ref Leaf l, ref string[] rs) {
-            if (x.kind != OpenValue.Kind.real_) return false;
-            auto t = Data.read(x.form.term).renamed(numbers);
-            if (!t.head.length) return false;
-            l.numbers = [t.polynomial];
-            rs = [t.toString];
-            return true;
+            return number(x,l,rs);
         },["(false, 0)"],() => "(fun y => ⟨_, ht [] (fun _ => y)⟩)");
     }
     /// The same for rows of numbers.
     Node rows(uint id, bool marked, size_t width) {
         return whole(id,marked,(OpenValue x, ref Leaf l, ref string[] rs) {
             if (x.kind != OpenValue.Kind.row || x.parts.length != width) return false;
-            foreach (y; x.parts) {
-                if (y.kind != OpenValue.Kind.real_) return false;
-                auto t = Data.read(y.form.term).renamed(numbers);
-                if (!t.head.length) return false;
-                l.numbers ~= t.polynomial;
-                rs ~= t.toString;
-            }
+            foreach (y; x.parts) if (!number(y,l,rs)) return false;
             return true;
         },["(false, 0)"],() => string.init);
+    }
+    private bool number(OpenValue x, ref Leaf l, ref string[] rs) {
+        if (x.kind != OpenValue.Kind.real_) return false;
+        auto t = overDraws(x.form.term);
+        if (!t.known) return false;
+        l.results ~= t;
+        l.numbers ~= t.polynomial;
+        rs ~= t.toString;
+        return true;
     }
     /// The same with results that consist of truth values and numbers of exact
     /// sorts. They are kept for their labels.
