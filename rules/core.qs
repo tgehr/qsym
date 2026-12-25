@@ -2277,6 +2277,22 @@ rewrite real_power_truncated(x:ℝ,n:ℕ,c:ℕ):x*powRN(x,n sub c)⇒powRN(x,(n 
 rewrite real_powers_truncated(x:ℝ,n:ℕ,c:ℕ,j:NatParam):x^j*powRN(x,n sub c)⇒powRN(x,(n sub c)+nat(j)) when c≤n,literal(c);
 rewrite complex_power_truncated(x:ℂ,n:ℕ,c:ℕ):x*powCN(x,n sub c)⇒powCN(x,(n sub c)+1) when c≤n,literal(c);
 rewrite complex_powers_truncated(x:ℂ,n:ℕ,c:ℕ,j:NatParam):x^j*powCN(x,n sub c)⇒powCN(x,(n sub c)+nat(j)) when c≤n,literal(c);
+# So one at the distance of two numbers, and a power beside that at the smaller one.
+rewrite natural_power_beyond(x:ℕ,n:ℕ,k:ℕ,c:ℕ):x*powNN(x,n sub (k+c))⇒powNN(x,(n sub (k+c))+1) when k+c≤n,literal(c);
+rewrite natural_powers_beyond(x:ℕ,n:ℕ,k:ℕ,c:ℕ,j:NatParam):x^j*powNN(x,n sub (k+c))⇒powNN(x,(n sub (k+c))+nat(j)) when k+c≤n,literal(c);
+rewrite natural_power_distance(x:ℕ,n:ℕ,k:ℕ):powNN(x,k)*powNN(x,n sub k)⇒powNN(x,n);
+rewrite integer_power_beyond(x:ℤ,n:ℕ,k:ℕ,c:ℕ):x*powZN(x,n sub (k+c))⇒powZN(x,(n sub (k+c))+1) when k+c≤n,literal(c);
+rewrite integer_powers_beyond(x:ℤ,n:ℕ,k:ℕ,c:ℕ,j:NatParam):x^j*powZN(x,n sub (k+c))⇒powZN(x,(n sub (k+c))+nat(j)) when k+c≤n,literal(c);
+rewrite integer_power_distance(x:ℤ,n:ℕ,k:ℕ):powZN(x,k)*powZN(x,n sub k)⇒powZN(x,n);
+rewrite rational_power_beyond(x:ℚ,n:ℕ,k:ℕ,c:ℕ):x*powQN(x,n sub (k+c))⇒powQN(x,(n sub (k+c))+1) when k+c≤n,literal(c);
+rewrite rational_powers_beyond(x:ℚ,n:ℕ,k:ℕ,c:ℕ,j:NatParam):x^j*powQN(x,n sub (k+c))⇒powQN(x,(n sub (k+c))+nat(j)) when k+c≤n,literal(c);
+rewrite rational_power_distance(x:ℚ,n:ℕ,k:ℕ):powQN(x,k)*powQN(x,n sub k)⇒powQN(x,n);
+rewrite real_power_beyond(x:ℝ,n:ℕ,k:ℕ,c:ℕ):x*powRN(x,n sub (k+c))⇒powRN(x,(n sub (k+c))+1) when k+c≤n,literal(c);
+rewrite real_powers_beyond(x:ℝ,n:ℕ,k:ℕ,c:ℕ,j:NatParam):x^j*powRN(x,n sub (k+c))⇒powRN(x,(n sub (k+c))+nat(j)) when k+c≤n,literal(c);
+rewrite real_power_distance(x:ℝ,n:ℕ,k:ℕ):powRN(x,k)*powRN(x,n sub k)⇒powRN(x,n);
+rewrite complex_power_beyond(x:ℂ,n:ℕ,k:ℕ,c:ℕ):x*powCN(x,n sub (k+c))⇒powCN(x,(n sub (k+c))+1) when k+c≤n,literal(c);
+rewrite complex_powers_beyond(x:ℂ,n:ℕ,k:ℕ,c:ℕ,j:NatParam):x^j*powCN(x,n sub (k+c))⇒powCN(x,(n sub (k+c))+nat(j)) when k+c≤n,literal(c);
+rewrite complex_power_distance(x:ℂ,n:ℕ,k:ℕ):powCN(x,k)*powCN(x,n sub k)⇒powCN(x,n);
 rewrite natural_log_nonzero(b:ℕ,n:ℕ):nonzeroN(logN(b,n))⇒b≤n;
 rule natural_mask_log(b:ℕ,n:ℕ):[b≤n]·logN(b,n)⇒logN(b,n) when 2≤b,defined(b);
 # From the base on, a number has one digit more than its quotient by the base.

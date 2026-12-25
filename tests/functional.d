@@ -727,6 +727,13 @@ private Case[] cases(){
 		Case("LiteralFactorNatural","λ(m:ℕ).λ(n:ℕ).m*(2*n)*3","λ(m:ℕ). λ(n:ℕ). 6·m·n"),
 		Case("LiteralFactorInteger","λ(x:ℤ).λ(y:ℤ).x*(-2*y)","λ(x:ℤ). λ(y:ℤ). -2·x·y"),
 		Case("LiteralFactorPower","λ(n:ℕ).floorN(n*(1/2*2^n))","λ(n:ℕ). divN(2^n·n,2)"),
+		// Powers of one base at the distance of two numbers.
+		Case("PowersBeyondDistance","λ(x:ℝ).λ(k:ℕ).λ(n:ℕ).[k<n]*(x*x^(n sub (k+1)))","λ(x:ℝ). λ(k:ℕ). λ(n:ℕ). [k<n]·x^(n sub k)"),
+		Case("PowersAtDistance","λ(x:ℝ).λ(k:ℕ).λ(n:ℕ).[k≤n]*(x^k*x^(n sub k))","λ(x:ℝ). λ(k:ℕ). λ(n:ℕ). [k≤n]·x^n"),
+		Case("PowersAtDistanceRational","λ(x:ℚ).λ(k:ℕ).λ(n:ℕ).[k≤n]*(x^k*x^(n sub k))","λ(x:ℚ). λ(k:ℕ). λ(n:ℕ). [k≤n]·x^n"),
+		Case("PowersBeyondDistanceNatural","λ(x:ℕ).λ(k:ℕ).λ(n:ℕ).[k<n]*(x*x^(n sub (k+1)))","λ(x:ℕ). λ(k:ℕ). λ(n:ℕ). [k<n]·x^(n sub k)"),
+		Case("PowersBeyondDistanceComplex","λ(x:ℂ).λ(k:ℕ).λ(n:ℕ).[k<n]*(x*x^(n sub (k+1)))","λ(x:ℂ). λ(k:ℕ). λ(n:ℕ). [k<n]·x^(n sub k)"),
+		Case("PowersBeyondPredecessor","λ(x:ℝ).λ(n:ℕ).[1≤n]*(x*x^(n sub 1))","λ(x:ℝ). λ(n:ℕ). [n≠0]·x^n"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

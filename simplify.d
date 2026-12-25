@@ -717,11 +717,21 @@ private bool indexedPower(Arena a,Term u,bool any=false) @safe{
 // The exponent of such a power without the literal that it adds or subtracts, if any.
 private Term stem(Arena a,Term e,out bool offset) @safe{
 	auto v=a.view(e); if(v.op==Op.builtin&&v.value==Builtin.addN) foreach(i;0..2) if(a.isNumber(a.viewChild(e,i))){ offset=true; return a.viewChild(e,1-i); }
-	if(truncated(a,e)){ offset=true; return a.viewChild(e,0); }
+	if(truncated(a,e)){
+		offset=true; auto n=a.viewChild(e,0),s=a.viewChild(e,1); if(a.isNumber(s)) return n; bool literal;
+		return a.call(Builtin.subN,[n,stem(a,s,literal)]);
+	}
 	return e;
 }
-// Whether an exponent is a number less a literal.
-private bool truncated(Arena a,Term e) @safe{ auto v=a.view(e); return v.op==Op.builtin&&v.value==Builtin.subN&&a.isNumber(a.viewChild(e,1)); }
+// Whether an exponent is a number less a literal, or its distance to another
+// one less a literal.
+private bool truncated(Arena a,Term e) @safe{
+	auto v=a.view(e); if(v.op!=Op.builtin||v.value!=Builtin.subN) return false;
+	auto s=a.viewChild(e,1); if(a.isNumber(s)) return true;
+	auto w=a.view(s); if(w.op!=Op.builtin||w.value!=Builtin.addN) return false;
+	foreach(i;0..2) if(a.isNumber(a.viewChild(s,i))) return true;
+	return false;
+}
 // The size of a term without its embeddings.
 private size_t unembedded(Arena a,Term t) @safe{
 	size_t k; foreach(id;a.viewPostorder(t)) if(!Embeddings.conversion(a.view(a.at(id)))) ++k; return k;
