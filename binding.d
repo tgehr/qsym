@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -35795,8 +35795,10 @@ final class Bindings{
 			{
 				auto known=at(nodes[nodes[node(at(node(at(plan.read)).a)).a].a].b),fctx=context(lam);
 				foreach(k;0..c+1){
-					auto r=visit(apply(lambda(known),scalar(fctx,arena.natural_(k))),depth+1);
-					if(r.output!=lowered(plan.values[k],fctx).id) return none;
+					auto call=apply(lambda(known),scalar(fctx,arena.natural_(k))),r=visit(call,depth+1);
+					// Zero can come as the embedding of the natural one.
+					auto value=lowered(plan.values[k],fctx).id;
+					if(r.output!=value){ if(!sameNumber(r.output,value)) return none; r.proof=emit(BindingRule.trans,call.id,value,r.proof,emit(BindingRule.literalSame,r.output,value)); }
 					chainProofs~=r.proof;
 				}
 			}
@@ -50797,6 +50799,10 @@ final class Bindings{
 					auto law=p.right==uint.max?"SummationExtend.sum_end "~ha~" "~b~" (n := "~bound~") "~last:
 						"SummationExtend.sum_front "~ha~" "~b~" (b' := "~term(nodes[p.to].a)~") "~last~" (fun i => congrFun (Option.some.inj "~sound(p.right)~") i) "~bound;
 					proof=".ofEq (fun ξ ρ => "~(first?"(SummationExtend.flipped "~ha~" _ _).trans ("~law~")":law)~")"; break;
+				}
+				case BindingRule.literalSame:{
+					Number z; enforce(literalNumber(arena.at(n.data),z),"a literal"); auto v=SourceCertificates.q(z.re);
+					proof=".ofEq (fun ξ ρ => (Numeric.calculate_sound ξ n"~to!string(n.data)~" "~v~" rfl).trans (Numeric.calculate_sound ξ n"~to!string(nodes[p.to].data)~" "~v~" rfl).symm)"; break;
 				}
 				case BindingRule.sumOffsetBound:{
 					auto body=nodes[n.a],test=nodes[body.a]; auto env="(Binding.Env.cons (a := .scalar .natural) (some x) ρ)"; string shape; string value(uint id) @safe{ return "("~name(id)~".eval ξ "~env~")"; }
