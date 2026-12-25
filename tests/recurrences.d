@@ -670,6 +670,7 @@ private Case[] cases(){
 		Case("OffsetRotating","λ(a:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then a else if n=1 then 1 else f(n sub 1)-f(n sub 2)+a","λ(a:ℝ). λ(n:ℕ). (-a+1)·(2/3)·sqrt(3)·cimag((1/2·ⅈ·sqrt(3)+1/2)^n)+a"),
 		Case("ForcingFactor","λ(a:ℝ).λ(b:ℝ).λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else a*f(n sub 1)+c*b^(n sub 1)","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). λ(n:ℕ). [n≠0]·(c·([b≠a]·((-a^n+b^n)·(-a+b)⁻¹)+[b=a]·(n·b^(n sub 1))))+a^n"),
 		Case("ForcingSquare","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 2*p*f(n sub 1)+2*p*(4*p^2)^(n sub 1)","λ(p:ℝ). λ(n:ℕ). [n≠0]·(2·p·([p≠0∧p≠1/2]·((-(2·p)^n+(4·p^2)^n)·(4·p^2-2·p)⁻¹)+[p=0∨p=1/2]·(n·(4·p^2)^(n sub 1))))+(2·p)^n"),
+		Case("ReachedRecursion","λ(a:ℝ).λ(b:ℝ).λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then c else if n=1 then b else a*f(n sub 1)+f(n sub 2)","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). λ(n:ℕ). get((((((0:ℝ),(1:ℝ)),((1:ℝ),a))^n)@(c,b)),0)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -801,7 +802,7 @@ private Case[] cases(){
 		Case("LaggedFlippedFibonacci","μ(f:ℤ→ℤ).λ(n:ℤ).if 0<n then f(n-1)+f(n-2) else 1","λ(n:ℤ). [1≤n]·floor((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(n+1)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(n+1))+[n≤0]"),
 		Case("LaggedPhase","μ(f:ℤ→ℝ).λ(n:ℤ).if n<2 then 1 else (if n≤5 then f(n-1)+f(n-2) else 2*f(n-1))","λ(n:ℤ). [2≤n]·([floorN(n)≤4]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(n)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(n))+[5≤floorN(n)]·(8·2^(floorN(n) sub 5)))+[n≤1]"),
 		Case("LaggedAbove","μ(f:ℤ→ℝ).λ(n:ℤ).if 0<n then 2*f(n-2) else 1","λ(n:ℤ). [1≤n]·2^divN(floorN(n+1),2)+[n≤0]"),
-		Case("LaggedRational","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤-1 then 1 else f(n-2)/2+f(n-1)","λ(n:ℤ). [n≤-1]+[0≤n]·(get((((((0:ℚ),(1:ℚ),(0:ℚ)),(1/2,(1:ℚ),(0:ℚ)),((0:ℚ),(0:ℚ),(1:ℚ)))^(floorN(n+2)))@((1:ℚ),(1:ℚ),(1:ℚ))),0))"),
+		Case("LaggedRational","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤-1 then 1 else f(n-2)/2+f(n-1)","λ(n:ℤ). [n≤-1]+[0≤n]·(get((((((0:ℚ),(1:ℚ)),(1/2,(1:ℚ)))^(floorN(n+2)))@((1:ℚ),(1:ℚ))),0))"),
 		// Up by up to K steps to a ceiling c, from s = c+K-1 down.
 		Case("LaggedClimbStride","μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+2)+1","λ(n:ℤ). ([5≤n]+[n≤4]·(divN(floorN(-n+6),2)+1):ℝ)"),
 		Case("LaggedClimbFibonacci","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥3 then 1 else f(n+1)+f(n+2)","λ(n:ℤ). [n≤2]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(-n+4)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(-n+4))+[3≤n]"),

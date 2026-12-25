@@ -939,6 +939,11 @@ private Case[] cases(){
 		// Sums of the powers of two values with other factors.
 		Case("PowersFactor","λ(a:ℝ).λ(b:ℝ).λ(c:ℝ).λ(k:ℕ).∑(x:ℕ).[x<k]·(c·a^x·b^((k sub x) sub 1))","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). λ(k:ℕ). [k≠0]·(c·([b≠a]·((-a^k+b^k)·(-a+b)⁻¹)+[b=a]·(k·b^(k sub 1))))"),
 		Case("PowersNumber","λ(a:ℚ).λ(b:ℚ).λ(k:ℕ).∑(x:ℕ).[x<k]·(7·a^x·b^((k sub x) sub 1))","λ(a:ℚ). λ(b:ℚ). λ(k:ℕ). [k≠0]·(7·([b≠a]·((b^k-a^k)·(b-a)⁻¹)+[b=a]·(k·b^(k sub 1))))"),
+		// Components of matrix powers that do not read all states.
+		Case("ReachedStates","λ(a:ℝ).λ(b:ℝ).λ(n:ℕ).get(((a,(1:ℝ),(0:ℝ)),((1:ℝ),b,(0:ℝ)),((1:ℝ),(0:ℝ),(1:ℝ)))^n@((1:ℝ),(1:ℝ),(1:ℝ)),0)","λ(a:ℝ). λ(b:ℝ). λ(n:ℕ). get(((((a,(1:ℝ)),((1:ℝ),b))^n)@((1:ℝ),(1:ℝ))),0)"),
+		Case("ReachedLast","λ(a:ℝ).λ(n:ℕ).get(((a,(1:ℝ)),((0:ℝ),a^2))^n@((1:ℝ),a),1)","λ(a:ℝ). λ(n:ℕ). a·(a^2)^n"),
+		Case("ReachedApart","λ(b:ℚ).λ(n:ℕ).get((((1:ℚ),b,(0:ℚ),(2:ℚ)),((0:ℚ),b,(0:ℚ),(0:ℚ)),((0:ℚ),b,(1:ℚ),(0:ℚ)),((3:ℚ),(0:ℚ),(0:ℚ),(0:ℚ)))^n@((1:ℚ),(0:ℚ),(1:ℚ),(2:ℚ)),2)","λ(b:ℚ). λ(n:ℕ). get(((((b,(0:ℚ)),(b,(1:ℚ)))^n)@((0:ℚ),(1:ℚ))),1)"),
+		Case("ReachedKept","λ(f:ℕ→ℝ).λ(n:ℕ).get(((f(0),(0:ℝ)),((1:ℝ),(1:ℝ)))^n@((1:ℝ),(1:ℝ)),0)","λ(f:ℕ→ℝ). λ(n:ℕ). get(((((f(0),(0:ℝ)),((1:ℝ),(1:ℝ)))^n)@((1:ℝ),(1:ℝ))),0)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

@@ -147,7 +147,7 @@ private LagCase[] lagCases(){ return [
  LagCase("LagRegisterMixed","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+n*(n sub 1)","ℕ",13,true,true),
  LagCase("LagRegisterAffine","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+2^(2*(n sub 1)+1)","ℝ",14,true,true),
  LagCase("LagRegisterGuarded","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+guard(defined(n sub 1)∧defined(n sub 2),(n sub 1)*(n sub 2))","ℕ",12,true,true),
- LagCase("LagRegisterZero","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+0^(n sub 2)","ℕ",15),
+ LagCase("LagRegisterZero","μ(f:ℕ→ℕ).λ(n:ℕ).if n≤1 then n else f(n sub 1)+f(n sub 2)+0^(n sub 2)","ℕ",15,true,true),
  // Calls at naturals offset by literals one after the other are calls at
  // their normal form: (n-1)-1 is n-2, and (n+0)-1 and (n+1)-3 are n-1 and n-2.
  LagCase("LagNested","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f((n sub 1) sub 1)+2^(n+1)","ℕ",6,true,true),

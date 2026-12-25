@@ -167,6 +167,7 @@ import QSym.Tensor
 import QSym.TensorDomains
 import QSym.MatrixBlocks
 import QSym.MatrixSteps
+import QSym.MatrixStates
 import QSym.AffineRecurrence
 import QSym.IndexedRecurrence
 import QSym.RankedRecurrence

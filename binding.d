@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,maskMissingGuard,maskGuardZero,notNot,notOrder,appScalarUndefined,memberDomain,
 	affineTest,
-	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,tensorFirstStep,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumShiftedSquare,sumWeightedShiftedSquare,sumInvariantGuard,sumPolynomialGeometric,sumRisingMoment,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumPositiveNatural,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
+	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,tensorFirstStep,tensorReached,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumShiftedSquare,sumWeightedShiftedSquare,sumInvariantGuard,sumPolynomialGeometric,sumRisingMoment,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumPositiveNatural,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
 	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionWeightedTranslate,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionMissingCoefficient,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
@@ -15366,13 +15366,15 @@ final class Bindings{
 		auto p=nodes[x],q=nodes[y]; foreach(k,u;[p.a,p.b,p.c]) if(u!=uint.max&&smallerScalars(u,[q.a,q.b,q.c][k],depth+1)) return true;
 		return false;
 	}
-	// Count retained sums, over the naturals or up to a bound, and distribution
-	// observations that depend on this binder, including each occurrence of a
+	// A power of a matrix applied to a vector.
+	private bool matrixPower(uint id){ auto q=nodes[id]; return q.op==BoundOp.tensor&&q.data==TensorOp.matvec&&nodes[q.a].op==BoundOp.tensor&&nodes[q.a].data==TensorOp.power; }
+	// Count retained sums, over the naturals or up to a bound, powers of matrices
+	// and distribution observations that depend on this binder, including each occurrence of a
 	// shared term.
 	private size_t keptObservations(uint id,bool includeMass,bool includeSums=true,uint index=0,uint depth=0){
 		auto q=nodes[id]; if(depth>64||!depends(at(id),index)) return 0;
 		auto below=q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed?index+1:index;
-		size_t count=includeSums&&(q.op==BoundOp.summation||q.op==BoundOp.finiteSum)||includeMass&&q.op==BoundOp.distributionMass;
+		size_t count=includeSums&&(q.op==BoundOp.summation||q.op==BoundOp.finiteSum||matrixPower(id))||includeMass&&q.op==BoundOp.distributionMass;
 		// A mass under a weight that does not read its point but reads this
 		// binder, as a probability that reads the argument of a recursion
 		// does: opened, the weight is a scalar that a test of being nonzero
@@ -20715,6 +20717,29 @@ final class Bindings{
 			if((((x-t)*x+p)*x-d).zero){ root=x; return true; }
 		}
 		return false;
+	}
+	// The states that a component of a power of a matrix applied to a vector reads,
+	// directly or through others, by the entries that are not the number 0, with its
+	// place among them and the entries of both; none where it is none.
+	private uint[] matrixReached(BoundTerm t,out uint place,out uint[][] cells,out uint[] start){
+		uint[] none; auto n=node(t); ulong i; if(n.op!=BoundOp.get||!naturalLiteral(n.b,i)) return none;
+		if(!matrixPower(n.a)) return none; auto q=nodes[n.a],p=nodes[q.a];
+		auto mt=pool.view(types[nodes[p.a].type]),row=pool.view(mt.fields[0]); if(!mt.dimension.constant||!row.dimension.constant||mt.length<2||mt.length>16||mt.length!=row.length||i>=mt.length) return none;
+		auto size=cast(uint)mt.length; bool entries(uint id,out uint[] values){ foreach(_;0..size){ auto v=nodes[id]; if(v.op!=BoundOp.vectorCons) return false; values~=v.a; id=v.b; } return nodes[id].op==BoundOp.vectorNil; }
+		uint[] rows; if(!entries(p.a,rows)||!entries(q.b,start)) return none; foreach(r;rows){ uint[] c; if(!entries(r,c)) return none; cells~=c; }
+		auto seen=new bool[size]; auto stack=[cast(uint)i]; seen[stack[0]]=true;
+		while(stack.length){ auto k=stack[$-1]; stack=stack[0..$-1]; foreach(j;0..size) if(!seen[j]&&!zeroCell(cells[k][j])){ seen[j]=true; stack~=j; } }
+		uint[] states; foreach(j;0..size) if(seen[j]){ if(j==i) place=cast(uint)states.length; states~=j; }
+		return states;
+	}
+	private bool zeroCell(uint id){ Number v; return nodes[id].op==BoundOp.scalar&&literalNumber(arena.at(nodes[id].data),v)&&v.zero; }
+	// Such a component by the power of the matrix of these states only, where there
+	// are others, with the reading: its place and the states.
+	private BoundTerm matrixStates(BoundTerm t,out uint[] reading){
+		uint place; uint[][] cells; uint[] start; auto states=matrixReached(t,place,cells,start); if(!states.length||states.length==start.length) return BoundTerm.init;
+		auto q=nodes[node(t).a],p=nodes[q.a],ctx=context(t),field=pool.view(types[nodes[q.b].type]).fields[0],count=cast(uint)states.length,vec=pool.vector(field,count),mat=pool.vector(vec,count);
+		BoundTerm[] rows,seed; foreach(i;states){ BoundTerm[] row; foreach(j;states) row~=at(cells[i][j]); rows~=tuple(ctx,row,vec); seed~=at(start[i]); }
+		reading=place~states; return get(tensor(TensorOp.matvec,tensor(TensorOp.power,tuple(ctx,rows,mat),at(p.b)),tuple(ctx,seed,vec)),scalar(ctx,arena.natural_(place)));
 	}
 	// Such a power of a matrix of numbers, with a seed whose part along the root 0
 	// at most four steps take to 0, by the first step and the power below: the seed
@@ -42304,6 +42329,15 @@ final class Bindings{
 					}
 					}
 				}
+				if(next==BoundTerm.init&&current.op==BoundOp.get){
+					uint[] reading; next=matrixStates(at(result.output),reading);
+					if(next!=BoundTerm.init){
+						// Where the matrix and the vector are there.
+						auto product=nodes[current.a]; auto there=visit(defined(at(nodes[product.a].a)),depth+1),seeded=visit(defined(at(product.b)),depth+1);
+						if(!isTrue(there.output,true)||!isTrue(seeded.output,true)) next=BoundTerm.init;
+						else{ rule=BindingRule.tensorReached; predicateDomain=there.proof; excludedZero=seeded.proof; massReadings~=reading; extra=cast(uint)(massReadings.length-1); }
+					}
+				}
 				if(next==BoundTerm.init&&current.op==BoundOp.fixed){
 					auto body=at(current.a),v=pool.view(type(body)),inner=push(ctx,v.fields[0]);
 					if(!depends(body,0)){
@@ -44470,6 +44504,28 @@ final class Bindings{
 		if(v.kind==TypeKind.vector) return "(Tensor.zipValue "~tensorOperation(v.fields[0],op)~" "~v.dimension.lean~")";
 		return leanValueOperation(arena,scalarOperator(t,op));
 	}
+	// The proofs that addition and multiplication are those of the values of a type,
+	// and that the literals of the powers of its matrices are 0 and 1.
+	private string[4] tensorIdentities(TypeId t){
+		auto sort=elementSort(t); if(sort==Sort.rational) return ["AffineRecurrence.addQ","AffineRecurrence.mulQ","(div_one (0 : ℚ))","(div_one (1 : ℚ))"];
+		if(sort==Sort.natural||sort==Sort.integer){ auto tag=sort==Sort.natural?"N":"Z"; return ["AffineRecurrence.add"~tag,"AffineRecurrence.mul"~tag,"rfl","rfl"]; }
+		auto tag=sort==Sort.real_?"R":"C"; return ["rfl","rfl","(Option.some.inj AffineRecurrence.zero"~tag~")","(Option.some.inj AffineRecurrence.one"~tag~")"];
+	}
+	// An entry of a tuple that is there, or of a row of a matrix, from the proof that
+	// the whole is, and a tuple from the proofs of its entries.
+	private string consParts(uint id){ return "(x := "~name(nodes[id].a)~".eval ξ ρ) (xs := "~name(nodes[id].b)~".eval ξ ρ)"; }
+	private string tupleEntry(uint id,uint i,string whole){ foreach(_;0..i){ whole="(MatrixStates.rest_of "~consParts(id)~" "~whole~")"; id=nodes[id].b; } return "(MatrixStates.head_of "~consParts(id)~" "~whole~")"; }
+	private string matrixEntry(uint id,uint i,uint j,string whole){ auto row=tupleEntry(id,i,whole); foreach(_;0..i) id=nodes[id].b; return tupleEntry(nodes[id].a,j,row); }
+	// That an entry whose number is 0 is that, by its literal or by computing it.
+	private string zeroEntry(uint id,uint i,uint j){
+		auto entry=matrixEntry(id,i,j,"hm"); foreach(_;0..i) id=nodes[id].b; id=nodes[id].a; foreach(_;0..j) id=nodes[id].b; id=nodes[id].a; auto t=arena.at(nodes[id].data); auto sort=arena.sort(t);
+		if(arena.isNumber(t)||sort==Sort.natural) return "(MatrixStates.zero_of "~tensorIdentities(types[nodes[id].type])[2]~" "~entry~" rfl)";
+		auto computed="(Numeric.calculate_sound ξ n"~to!string(t.id)~" "; if(sort==Sort.real_) return "(MatrixStates.zero_real "~entry~" "~computed~"(0 : ℚ) rfl))"; if(sort==Sort.complex) return "(MatrixStates.zero_complex "~entry~" "~computed~"((0, 0) : ℚ × ℚ) rfl))";
+		return "(MatrixStates.zero_of (z := (0 : "~(sort==Sort.integer?"ℤ":"ℚ")~")) rfl "~entry~" "~computed~"(0 : "~(sort==Sort.integer?"ℤ":"ℚ")~") rfl))";
+	}
+	private string tupleProof(uint id,string[] entries){ return entries.length?"(MatrixStates.cons_of "~consParts(id)~" "~entries[0]~" "~tupleProof(nodes[id].b,entries[1..$])~")":"MatrixStates.nil_of"; }
+	private string finCases(string[] cases){ auto r="(fun i => i.elim0)"; foreach_reverse(c;cases) r="(Fin.cases "~c~" "~r~")"; return r; }
+	private string finTuple(uint[] values){ auto r="(fun i : Fin 0 => i.elim0)"; foreach_reverse(v;values) r="(Fin.cons "~to!string(v)~" "~r~")"; return r; }
 	private string tensorDomainOperation(TypeId t,TensorOp op){
 		auto v=pool.view(t);
 		if(v.kind==TypeKind.vector) return "(TensorDomains.zip "~tensorOperation(v.fields[0],op)~" "~tensorDomainOperation(v.fields[0],op)~" "~v.dimension.lean~")";
@@ -57060,6 +57116,21 @@ final class Bindings{
 						" (fun j => congrFun (Option.some.inj (("~proofName(p.left)~".sound ξ ρ).trans ("~proofName(p.right)~".sound ξ ρ).symm)) j))"; break;
 				}
 				case BindingRule.reordered:proof=".ofEq (fun ξ ρ => "~termReordering(p.from,p.to,"ρ")~")"; break;
+				case BindingRule.tensorReached:{
+					import std.algorithm.searching:countUntil;
+					auto product=nodes[n.a],power=nodes[product.a],field=pool.view(types[nodes[product.b].type]).fields[0]; auto size=cast(uint)pool.view(types[nodes[product.b].type]).length,reading=result.massReadings[p.extra],states=reading[1..$];
+					auto target=nodes[nodes[p.to].a],below=nodes[target.a].a,laws=tensorIdentities(field); string[] rows,zeros,seeds,same; auto back=new uint[size]; uint row=below;
+					foreach(k,r;states){
+						string[] cells,none; foreach(j;states) cells~=matrixEntry(power.a,r,j,"hm"); rows~=tupleProof(nodes[row].a,cells); row=nodes[row].b; seeds~=tupleEntry(product.b,r,"hx"); back[r]=cast(uint)k; same~="rfl";
+						foreach(j;0..size){ auto at_=states.countUntil(j); none~=at_>=0?"(fun h => False.elim (h "~to!string(at_)~" rfl))":"(fun _ => "~zeroEntry(power.a,r,j)~")"; } zeros~=finCases(none);
+					}
+					string there(uint q){ return "(Binding.ne_none_of_defined (Binding.Reduction.sound "~proofName(q)~" ξ ρ) rfl)"; }
+					proof=".ofEq (fun ξ ρ => MatrixStates.reached "~tensorOperation(field,TensorOp.add)~" "~tensorOperation(field,TensorOp.mul)~" "~laws[0]~" "~laws[1]~" "~tensorLiteral(field,0)~" "~tensorLiteral(field,1)~" "~laws[2]~" "~laws[3]~
+						" (d := "~to!string(size)~") (e := "~to!string(states.length)~") "~finTuple(states)~" (Function.LeftInverse.injective (g := "~finTuple(back)~") "~finCases(same)~")"~
+						" (m := "~name(power.a)~".eval ξ ρ) (x := "~name(product.b)~".eval ξ ρ) (m' := "~name(below)~".eval ξ ρ) (x' := "~name(target.b)~".eval ξ ρ) "~there(p.left)~" "~there(p.right)~
+						"\n    (fun a hm => "~tupleProof(below,rows)~")\n    (fun a hm => "~finCases(zeros)~")\n    (fun v hx => "~tupleProof(target.b,seeds)~
+						")\n    (k := "~to!string(reading[0])~") (l := "~to!string(states[reading[0]])~") rfl rfl rfl ("~name(power.b)~".eval ξ ρ))"; break;
+				}
 				case BindingRule.tensorFirstStep:{
 					auto power=nodes[n.a],mt=pool.view(types[nodes[power.a].type]),field=pool.view(mt.fields[0]).fields[0]; auto sort=elementSort(field); bool rational=sort==Sort.rational; auto suffix=rational?"Q":sort==Sort.real_?"R":"C";
 					proof=".ofEq (fun ξ ρ => MatrixSteps.first_step "~tensorOperation(field,TensorOp.add)~" "~tensorOperation(field,TensorOp.mul)~(rational?" AffineRecurrence.addQ AffineRecurrence.mulQ ":" rfl rfl ")~tensorLiteral(field,0)~" "~tensorLiteral(field,1)~
