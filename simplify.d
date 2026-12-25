@@ -278,7 +278,7 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 	// in 2·(1/2)^(n+1): read with these offsets taken out of the exponents, in ℝ or
 	// in ℂ, and back in the sort of the term, the embeddings being one to one.
 	// Taken where that is smaller, with fewer such powers or offsets.
-	if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&!context&&numeric(a.sort(root))&&offsetPowers(a,result.output)){
+	if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&!context&&numeric(a.sort(root))&&(offsetPowers(a,result.output)||literalPowers(a,result.output))){
 		scope(exit) budget.exhausted=false;
 		try{
 			auto s=a.sort(root),field_=s==Sort.complex?Sort.complex:Sort.real_;
@@ -768,6 +768,25 @@ private bool offsetPowers(Arena a,Term t) @safe{
 		}
 		factors(u); if(literal&&power) return true;
 		foreach(x;bases) foreach(y;beside) if(x==y) return true;
+	}
+	return false;
+}
+// A product of powers of distinct literal bases at one exponent, or at such
+// that differ by a literal, through embeddings.
+private bool literalPowers(Arena a,Term t) @safe{
+	Term inner(Term v){ while(Embeddings.conversion(a.view(v))) v=a.viewChild(v,0); return v; }
+	bool product(Node n){ return n.op==Op.mul||n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ); }
+	foreach(id;a.viewPostorder(t)){
+		auto u=a.at(id); if(!product(a.view(u))) continue;
+		Term[2][] seen; uint fuel=32; bool found;
+		void factors(Term f){
+			f=inner(f); if(!fuel||found) return; --fuel; auto v=a.view(f);
+			if(product(v)){ foreach(i;0..v.arity) factors(a.viewChild(f,i)); return; }
+			if(!indexedPower(a,f)) return; bool offset; Term[2] parts=[a.viewChild(f,0),stem(a,a.viewChild(f,1),offset)];
+			foreach(s;seen) if(s[1]==parts[1]&&s[0]!=parts[0]) found=true;
+			seen~=parts;
+		}
+		factors(u); if(found) return true;
 	}
 	return false;
 }

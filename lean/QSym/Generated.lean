@@ -10,6 +10,7 @@ import QSym.FlooredExtremes
 import QSym.FlooredTests
 import QSym.NaturalLog
 import QSym.PowerPredecessor
+import QSym.PowerLiterals
 import QSym.PowerDistance
 import QSym.QuotientNonzero
 import QSym.QuotientOrder
@@ -7612,6 +7613,153 @@ theorem r_complex_indexed_one (v_n : Option (Ty.denote .natural)) :
   all_goals qsym_rule
 
 #qsym_check_axioms r_complex_indexed_one
+
+theorem r_natural_indexed_literal_product (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_y)))) (some true)) :
+    Value.Refines (Functions.mulN.apply (Functions.powNN.apply v_x v_n) (Functions.powNN.apply v_y v_n)) (Functions.powNN.apply (Functions.mulN.apply v_x v_y) v_n) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_indexed_literal_product
+
+theorem r_integer_indexed_literal_product (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_y))) (some true)) :
+    Value.Refines (Functions.mulZ.apply (Functions.powZN.apply v_x v_n) (Functions.powZN.apply v_y v_n)) (Functions.powZN.apply (Functions.mulZ.apply v_x v_y) v_n) := qsym_cached% by
+  cases v_x <;> cases v_y <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_indexed_literal_product
+
+theorem r_natural_indexed_literal_square (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powNN.apply v_x v_n).map (fun x => x ^ (2))) (Functions.powNN.apply (v_x.map (fun x => x ^ (2))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_indexed_literal_square
+
+theorem r_natural_indexed_literal_cube (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powNN.apply v_x v_n).map (fun x => x ^ (3))) (Functions.powNN.apply (v_x.map (fun x => x ^ (3))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_indexed_literal_cube
+
+theorem r_natural_indexed_literal_fourth (v_x : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powNN.apply v_x v_n).map (fun x => x ^ (4))) (Functions.powNN.apply (v_x.map (fun x => x ^ (4))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_indexed_literal_fourth
+
+theorem r_natural_indexed_literal_multiple (v_x : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.leN.apply v_k (some ((8) : ℕ))) (some true)) :
+    Value.Refines (Functions.powNN.apply v_x (Functions.mulN.apply v_k v_n)) (Functions.powNN.apply (Functions.powNN.apply v_x v_k) v_n) := qsym_cached% by
+  cases v_x <;> cases v_k <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_indexed_literal_multiple
+
+theorem r_integer_indexed_literal_square (v_x : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powZN.apply v_x v_n).map (fun x => x ^ (2))) (Functions.powZN.apply (v_x.map (fun x => x ^ (2))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_indexed_literal_square
+
+theorem r_integer_indexed_literal_cube (v_x : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powZN.apply v_x v_n).map (fun x => x ^ (3))) (Functions.powZN.apply (v_x.map (fun x => x ^ (3))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_indexed_literal_cube
+
+theorem r_integer_indexed_literal_fourth (v_x : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powZN.apply v_x v_n).map (fun x => x ^ (4))) (Functions.powZN.apply (v_x.map (fun x => x ^ (4))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_indexed_literal_fourth
+
+theorem r_integer_indexed_literal_multiple (v_x : Option (Ty.denote .integer)) (v_k : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.leN.apply v_k (some ((8) : ℕ))) (some true)) :
+    Value.Refines (Functions.powZN.apply v_x (Functions.mulN.apply v_k v_n)) (Functions.powZN.apply (Functions.powZN.apply v_x v_k) v_n) := qsym_cached% by
+  cases v_x <;> cases v_k <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_indexed_literal_multiple
+
+theorem r_rational_indexed_literal_square (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powQN.apply v_x v_n).map (fun x => x ^ (2))) (Functions.powQN.apply (v_x.map (fun x => x ^ (2))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_indexed_literal_square
+
+theorem r_rational_indexed_literal_cube (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powQN.apply v_x v_n).map (fun x => x ^ (3))) (Functions.powQN.apply (v_x.map (fun x => x ^ (3))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_indexed_literal_cube
+
+theorem r_rational_indexed_literal_fourth (v_x : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powQN.apply v_x v_n).map (fun x => x ^ (4))) (Functions.powQN.apply (v_x.map (fun x => x ^ (4))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_indexed_literal_fourth
+
+theorem r_rational_indexed_literal_multiple (v_x : Option (Ty.denote .rational)) (v_k : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.leN.apply v_k (some ((8) : ℕ))) (some true)) :
+    Value.Refines (Functions.powQN.apply v_x (Functions.mulN.apply v_k v_n)) (Functions.powQN.apply (Functions.powQN.apply v_x v_k) v_n) := qsym_cached% by
+  cases v_x <;> cases v_k <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_indexed_literal_multiple
+
+theorem r_real_indexed_literal_square (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powRN.apply v_x v_n).map (fun x => x ^ (2))) (Functions.powRN.apply (v_x.map (fun x => x ^ (2))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_indexed_literal_square
+
+theorem r_real_indexed_literal_cube (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powRN.apply v_x v_n).map (fun x => x ^ (3))) (Functions.powRN.apply (v_x.map (fun x => x ^ (3))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_indexed_literal_cube
+
+theorem r_real_indexed_literal_fourth (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines ((Functions.powRN.apply v_x v_n).map (fun x => x ^ (4))) (Functions.powRN.apply (v_x.map (fun x => x ^ (4))) v_n) := qsym_cached% by
+  cases v_x <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_indexed_literal_fourth
+
+theorem r_real_indexed_literal_multiple (v_x : Option (Ty.denote .real)) (v_k : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.leN.apply v_k (some ((8) : ℕ))) (some true)) :
+    Value.Refines (Functions.powRN.apply v_x (Functions.mulN.apply v_k v_n)) (Functions.powRN.apply (Functions.powRN.apply v_x v_k) v_n) := qsym_cached% by
+  cases v_x <;> cases v_k <;> cases v_n
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_indexed_literal_multiple
+
+theorem r_real_literal_powers_truncated (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.ltN.apply v_a v_b) (some true))
+    (hp1 : Value.Refines (Functions.leN.apply v_b v_n) (some true)) :
+    Value.Refines (Value.mul (Functions.powRN.apply v_x (Functions.subN.apply v_n v_a)) (Functions.powRN.apply v_y (Functions.subN.apply v_n v_b))) (Value.mul (Functions.powRN.apply v_x (Functions.subN.apply v_b v_a)) (Functions.powRN.apply (Value.mul v_x v_y) (Functions.subN.apply v_n v_b))) := qsym_cached% by
+  exact Value.refines_real_literal_powers_truncated v_x v_y v_n v_a v_b hp0 hp1
+
+#qsym_check_axioms r_real_literal_powers_truncated
+
+theorem r_real_literal_whole_powers_truncated (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_b v_n) (some true)) :
+    Value.Refines (Value.mul (Functions.powRN.apply v_x v_n) (Functions.powRN.apply v_y (Functions.subN.apply v_n v_b))) (Value.mul (Functions.powRN.apply v_x v_b) (Functions.powRN.apply (Value.mul v_x v_y) (Functions.subN.apply v_n v_b))) := qsym_cached% by
+  exact Value.refines_real_literal_whole_powers_truncated v_x v_y v_n v_b hp0
+
+#qsym_check_axioms r_real_literal_whole_powers_truncated
 
 theorem r_rational_indexed_literal_product (v_x : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) (v_n : Option (Ty.denote .natural))
     (hp2 : Value.Refines (Functions.nonzeroQ.apply (Functions.addQ.apply v_x (Functions.mulQ.apply (some (((-1) : ℚ) / (1))) v_y))) (some true)) :

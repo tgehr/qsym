@@ -546,7 +546,7 @@ private Case[] cases(){
 		// Recursions on a counter and a value that moves with it: with a factor, with
 		// another term, with both, and without a base.
 		Case("MovingExponential","μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then t else exp(t)*g(n sub 1)(t/2)","λ(n:ℕ). λ(t:ℝ). t·(1/2)^n·exp(t·(-2·(1/2)^n+2))"),
-		Case("MovingGaussian","λ(b:ℝ).μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then exp(b*t) else exp(t^2/2)*g(n sub 1)(t/2)","λ(b:ℝ). λ(n:ℕ). λ(t:ℝ). exp(b·t·(1/2)^n-2/3·t^2·((1/2)^n)^2+2/3·t^2)"),
+		Case("MovingGaussian","λ(b:ℝ).μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then exp(b*t) else exp(t^2/2)*g(n sub 1)(t/2)","λ(b:ℝ). λ(n:ℕ). λ(t:ℝ). exp(b·t·(1/2)^n-2/3·t^2·(1/4)^n+2/3·t^2)"),
 		Case("MovingProduct","μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then t else (1+t)*g(n sub 1)(t/2)","λ(n:ℕ). λ(t:ℝ). t·(∏(x<n). t·(1/2)^x+1)·(1/2)^n",false),
 		Case("MovingSum","μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then t else exp(t)+g(n sub 1)(t+1)","λ(n:ℕ). λ(t:ℝ). t+n+(exp(n)-1)·(e-1)⁻¹·exp(t)"),
 		Case("MovingBoth","μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then 1 else exp(t)*g(n sub 1)(t/2)+exp(t)","λ(n:ℕ). λ(t:ℝ). [n≠0]·((∑(x:ℕ). [x<n]·(exp(-t·(1/2)^x)))·exp(2·t))+exp(t·(-2·(1/2)^n+2))",false),

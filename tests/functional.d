@@ -786,6 +786,15 @@ private Case[] cases(){
 		Case("RationalTestInverse","λ(n:ℕ).[1/(n+1)≠-1]*[1/(n+2)≠1]","λ(n:ℕ). (1:ℝ)"),
 		Case("RationalTestTwoQuotients","λ(m:ℕ).λ(n:ℕ).[m≠0∧n≠0]*[(1:ℚ)/m+(1:ℚ)/n≠0]","λ(m:ℕ). λ(n:ℕ). [m≠0∧n≠0]"),
 		Case("RationalTestKept","λ(m:ℕ).λ(n:ℕ).[n≠0]*[m/n≠2]","λ(m:ℕ). λ(n:ℕ). [n≠0∧m≠2·n]"),
+		// Powers of literals.
+		Case("LiteralPowerSquare","λ(n:ℕ).((2:ℝ)^n)^2/(4:ℝ)^n","λ(n:ℕ). (1:ℝ)"),
+		Case("LiteralPowerMultiple","λ(n:ℕ).(2:ℝ)^n*(2:ℝ)^(2*n)","λ(n:ℕ). (8^n:ℝ)"),
+		Case("LiteralPowerCancel","λ(n:ℕ).((2:ℝ)^n+1)^2-(4:ℝ)^n","λ(n:ℕ). (2·2^n+1:ℝ)"),
+		Case("LiteralPowerNatural","λ(n:ℕ).((2:ℕ)^n)^3","λ(n:ℕ). 8^n"),
+		Case("LiteralPowerProduct","λ(n:ℕ).(3:ℕ)^n*(2:ℕ)^n","λ(n:ℕ). 6^n"),
+		Case("LiteralPowerOffset","λ(n:ℕ).(3/2:ℝ)^(n+1)*(1/3:ℝ)^n","λ(n:ℕ). (3/2·(1/2)^n:ℝ)"),
+		Case("LiteralPowerRational","λ(n:ℕ).(1/2:ℚ)^n*(2:ℚ)^(n+1)","λ(n:ℕ). (2:ℚ)"),
+		Case("LiteralPowerTruncated","λ(n:ℕ).[2≤n]*(((2:ℝ)^(n sub 1))^2/(2:ℝ)^(n sub 2))","λ(n:ℕ). [2≤n]·(4·2^(n sub 2))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
@@ -858,7 +867,8 @@ private string[] run(string directory=""){
 		if(c.name.indexOf("DefinedMask")==0) enforce((code.indexOf("Binding.defined_mask_parts ")>=0)==(c.name!="DefinedMaskKept"),c.name);
 		if(c.name.indexOf("LiteralMember")==0) enforce((code.indexOf("Binding.holds_member_domain ")>=0)==(c.name!="LiteralMemberKept"),c.name);
 		if(c.name.indexOf("StrideOrder")==0) enforce((code.indexOf("quotient_")>=0)==(c.name!="StrideOrderKept"),c.name);
-		if(c.name.indexOf("Parity")==0) enforce((code.indexOf("_unit_power_parity")>=0)==(c.name!="ParityKept"),c.name);
+		// A literal multiple of the index is read as the power of the base before.
+		if(c.name.indexOf("Parity")==0) enforce((code.indexOf("_unit_power_parity")>=0)==(c.name!="ParityKept"&&c.name!="ParityMultiple"&&c.name!="ParityEven"),c.name);
 		if(c.name.indexOf("SmallerSum")==0&&c.name!="SmallerSumKept") enforce(code.indexOf("_collect_one")>=0||code.indexOf("_common_inverse")>=0,c.name);
 		if(c.name.indexOf("TruncatedPower")==0&&c.name!="TruncatedPowerFree") enforce(code.indexOf("_truncated ")>=0,c.name);
 		if(c.name=="LogQuotient"||c.name=="LogQuotientPower") enforce(code.indexOf("natural_log_quotient")>=0,c.name);
