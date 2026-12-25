@@ -493,6 +493,50 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 			}
 		}catch(Limit e){}
 	}
+	// Sums of naturals, integers or rationals inside of a term, as an exponent,
+	// an index or the two sides of an equation are, two of whose summands are
+	// still multiples of one term, in a result or in a test: n+1+n reads 2·n+1,
+	// and x=n-x reads 2·x=n.
+	if(!options.expandScalarEmbeddings&&!budget.exhausted){
+		scope(exit) budget.exhausted=false;
+		try{
+			auto embeddings=new Embeddings(a,d,budget);
+			Proof collected(Term t,uint depth,bool within){
+				if(depth>=128) throw new Limit;
+				auto n=a.view(t),s=a.sort(t);
+				if(within&&likeSummands(a,t)){
+					auto start=a.castTo(t,Sort.real_),wide=embeddings.expand(start,context),normalized=engine.go(wide.after,context);
+					auto step=d.trans(wide,normalized,context),output=normalized.after;
+					while(numeric(a.sort(output))){
+						auto narrowed=embeddings.narrow(output,context),lower=embeddings.source(narrowed.after);
+						if(a.sort(lower)==a.sort(output)) break;
+						auto q=engine.go(lower,context);
+						auto down=d.trans(narrowed,embeddings.lift(q,a.sort(output),context),context);
+						step=d.trans(step,embeddings.lift(down,Sort.real_,context),context);
+						output=q.after;
+					}
+					if(promotes(a.sort(output),s)){
+						auto y=a.castTo(output,s);
+						if(!budget.exhausted&&step.after==a.castTo(y,Sort.real_)&&allSummands(a,y)<allSummands(a,t)&&occurrences(a,y)<occurrences(a,t)) return d.unembed(step,t,y,context);
+					}
+				}
+				Proof[] children; bool any;
+				foreach(i;0..n.arity){ auto p=collected(a.viewChild(t,i),depth+1,within||s==Sort.boolean); any=any||p.after!=p.before; children~=p; }
+				return any?d.congr(t,children,context):d.refl(t,context);
+			}
+			bool apart; foreach(id;a.viewPostorder(result.output)) if(likeSummands(a,a.at(id))) apart=true;
+			if(apart){
+				auto step=collected(result.output,0,options.compact);
+				if(step.after!=step.before){
+					auto normalized=engine.go(step.after,context); step=d.trans(step,normalized,context);
+					if(!budget.exhausted&&allSummands(a,step.after)<allSummands(a,result.output)&&occurrences(a,step.after)<occurrences(a,result.output)){
+						result.certificate=d.trans(result.certificate,embeddings.lift(step,a.sort(root),context),context);
+						result.output=step.after;
+					}
+				}
+			}
+		}catch(Limit e){}
+	}
 	// A large power can be a useful intermediate in an exact cancellation
 	// or comparison. Retry with the same work limits, taking the proof only
 	// if the whole expression reduces to a small literal.
@@ -670,6 +714,25 @@ private bool discreteLiterals(Arena a,Term t) @safe{
 		foreach(i;0..2) if(a.isNumber(a.viewChild(u,i))&&literal(a.viewChild(u,1-i),false)) return true;
 	}
 	return false;
+}
+// A sum of naturals, integers or rationals two of whose summands are multiples
+// of one term, through literal factors, the sums among its operands and
+// embeddings.
+private bool likeSummands(Arena a,Term t) @safe{
+	bool add(Node n){ return n.op==Op.builtin&&(n.value==Builtin.addN||n.value==Builtin.addZ||n.value==Builtin.addQ); }
+	bool mul(Node n){ return n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ); }
+	if(!add(a.view(t))) return false;
+	bool[uint] met; bool twice;
+	void walk(Term u){
+		while(Embeddings.conversion(a.view(u))) u=a.viewChild(u,0);
+		if(twice||a.isNumber(u)) return;
+		auto n=a.view(u);
+		if(add(n)){ foreach(i;0..n.arity) walk(a.viewChild(u,i)); return; }
+		if(mul(n)) foreach(i;0..2) if(a.isNumber(a.viewChild(u,i))) return walk(a.viewChild(u,1-i));
+		if(u.id in met) twice=true;
+		met[u.id]=true;
+	}
+	walk(t); return twice;
 }
 // The summands of all the sums inside a term, each as often as it occurs.
 private size_t allSummands(Arena a,Term t) @safe{

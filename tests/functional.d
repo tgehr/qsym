@@ -840,6 +840,14 @@ private Case[] cases(){
 		Case("ConnectiveMasses","λ(d:Distribution(𝔹)).massD(bindD(d,λ(a:𝔹).bindD(d,λ(b:𝔹).δ(a∧b))))","λ(d:Distribution(𝔹)). ∫(a:𝔹). (∫(x:𝔹). d[x])·d[a]"),
 		// A recursion that draws whether both of two draws hold.
 		Case("DrawnBoth","λ(n:ℕ).massD(weightD(λ(b:𝔹).[b],(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then addD(scaleD(1/3,δ(true)),scaleD(2/3,δ(false))) else bindD(f(n sub 1),λ(a:𝔹).bindD(f(n sub 1),λ(b:𝔹).δ(a∧b))))(n)))","λ(n:ℕ). ((1/3)^(2^n):ℝ)"),
+		// Like summands apart in sums of naturals, integers and rationals.
+		Case("LikeSummandsNatural","λ(m:ℕ).λ(n:ℕ).m+n+m","λ(m:ℕ). λ(n:ℕ). n+2·m"),
+		Case("LikeSummandsInteger","λ(x:ℤ).λ(n:ℤ).x-(n-x)","λ(x:ℤ). λ(n:ℤ). -n+2·x"),
+		Case("LikeSummandsRational","λ(q:ℚ).λ(r:ℚ).q+r+q","λ(q:ℚ). λ(r:ℚ). r+2·q"),
+		Case("LikeSummandsEquation","λ(n:ℕ).λ(x:ℕ).λ(k:ℤ).[(x:ℤ)=(n-x)+k]","λ(n:ℕ). λ(x:ℕ). λ(k:ℤ). [2·x=k+n]"),
+		Case("LikeSummandsPower","λ(x:ℝ).λ(n:ℕ).x^(n+1+n)","λ(x:ℝ). λ(n:ℕ). x^(2·n+1)"),
+		Case("LikeSummandsIndex","λ(f:ℕ→ℝ).λ(n:ℕ).f(n+1+n)-f(2*n+1)","λ(f:ℕ→ℝ). λ(n:{n:ℕ | (2·n+1∈domain(f))}). (0:ℝ)"),
+		Case("LikeSummandsBoth","λ(n:ℕ).λ(m:ℕ).[n+m+n=m+3]","λ(n:ℕ). λ(m:ℕ). (0:ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
