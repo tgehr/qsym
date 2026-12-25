@@ -7,7 +7,7 @@ module qsym.densityreport;
 import qsym.binding : BoundOp, Scope;
 import qsym.cellintegral : Cells, Integral;
 import qsym.celltree : Writer, up;
-import qsym.cellproof : Certificate, Line, Moved, NumberProgram, Part, Shares, factors, list, mask, mul, quotient;
+import qsym.cellproof : Certificate, Line, Moved, NumberProgram, Part, Shares, factors, list, mask, mul, quotient, summed;
 import qsym.cylinder : Leaf;
 import qsym.drawdata : Definitions;
 import qsym.evidence : Reasons, Stated, one, zero;
@@ -100,7 +100,21 @@ private struct Density {
             grid = new Cells(a,is_);
             return grid.cells.length != 0;
         }
-        if (!found(ds)) {
+        // Functions of sums are the simplest in the coordinates of the partial sums.
+        auto others = ds.dup;
+        bool sums;
+        foreach (i, ref x; others) {
+            Moved m;
+            foreach (k; 0 .. x.n+1) a.at ~= 0.3141L+0.1L*k;
+            if (summed(a,x.w,x.n,m)) { x.w = m.w; before[i] = m.before; sums = true; }
+            a.at = null;
+        }
+        if (sums && found(others)) ds = others;
+        else {
+            before[] = null;
+            sums = false;
+        }
+        if (!sums && !found(ds)) {
             e.fail("no density: " ~ grid.trouble);
             // Lines take the places of some of the other variables.
             uint fuel = 12;
@@ -148,7 +162,7 @@ private struct Density {
                 Data above, below;
                 if (!hi.infinite) below = Data.of(!next && finite(values[i],hi.at) ? ".le" : ".lt",x,a.data(hi.at,0));
                 if (!lo.infinite) above = Data.of(finite(values[i],lo.at) ? ".le" : ".lt",a.data(lo.at,0),x);
-                d.parts ~= Shown.Part(!above.known ? below : below.known ? Data.of(".and",above,below) : above,a.data(values[i],1,true));
+                d.parts ~= Shown.Part(!above.known ? below : below.known ? Data.of(".and",above,below) : above,a.collected(values[i],1));
             }
             i = j+1;
         }

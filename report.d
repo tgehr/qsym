@@ -1947,13 +1947,8 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.densityreport : densityReport;
     auto density = densityReport(a,result,false,true);
     if (density.available) return density;
-    import qsym.mixedreport : mixedReport;
-    auto mixed = mixedReport(a,result);
-    if (mixed.tactic.length)
-        return Report(mixed.law,"BoundedEq",mixed.tactic,mixed.tactic,true,
-                      "apply Distribution.Mixed.sum_mass_one <;> norm_num");
-    auto smooth = smoothLaw(a,result,axis);
-    return smooth.available ? smooth : probeReport(a,result,false,true,syntax);
+    auto row = rowReport(a,result);
+    return row.available ? row : probeReport(a,result,false,true,syntax);
 }
 
 /// A singleton vector introduces no second coordinate. Lift an existing
@@ -2050,13 +2045,6 @@ private Report rowReport(Arena a, FunctionResult result, bool normalized = false
                   "simp only [Distribution.ImageEq.image_mass]\n  " ~ unit);
     if (scalar.terms !is null) report.definitions = scalar.terms.definitions;
     return report;
-}
-
-private Report smoothLaw(Arena a, FunctionResult result, string axis) {
-    import qsym.mixedreport : smoothReport;
-    auto smooth = smoothReport(a,result,axis);
-    if (!smooth.tactic.length) return rowReport(a,result);
-    return Report(smooth.law,"BoundedEq",smooth.tactic,null,true,smooth.massTactic);
 }
 
 private bool constantRow(FunctionResult result, out BoundTerm source, out BoundTerm row,
@@ -2373,8 +2361,8 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.densityreport : densityReport;
             auto density = densityReport(a,result,false,false);
             if (density.available) return density;
-            auto smooth = smoothLaw(a,result,axis);
-            if (smooth.available) return smooth;
+            auto row = rowReport(a,result);
+            if (row.available) return row;
             auto rows = supportedRows(a,result,false);
             if (rows.available) return rows;
             auto supported = pointSupport(a,result,false);

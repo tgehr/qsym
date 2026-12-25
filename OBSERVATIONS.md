@@ -281,6 +281,10 @@ build/qsym observe 'bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(x:ℝ).b
 # (sqrt(π)⁻¹·(1/2)·exp(-1/4·(x-1)^2))·λ[x]
 ```
 
+Partial sums take the places of draws from ranges if they are only added to
+another draw. Then every integral is one of a function of a single variable, and
+the density of a sum of seven such draws and a normal one can be found.
+
 A result that is a line in one of the draws is solved for it. Other results
 are solved on ranges on which they are rising or falling, such as squares,
 reciprocals, roots, exponentials, logarithms and absolute values of lines and

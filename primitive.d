@@ -13,7 +13,7 @@ package final class Primitive {
     Sums a;
     size_t v;
     Sum x;
-    uint fuel = 200;
+    uint fuel = 600;
 
     this(Sums a, size_t v) { this.a = a; this.v = v; x = a.variable(v); }
 
@@ -188,6 +188,12 @@ package final class Primitive {
             if (!e[1].zero) all = a.minus(all,a.mul(e[1],of(a.mul(t,high))));
             if (k > 1) all = a.minus(all,a.scale(of(a.mul(a.mul(a.pow(x,k-2),z),high)),Q(k-1)));
             return done(a.over(all,a.scale(e[2],Q(2))));
+        }
+        if (ofKind(".atan",f).length) {
+            // By parts.
+            if (f.n != 1 || k < 0 || fs.length > 1 || e.length) return Sum.none;
+            auto y = Sum([Part([Power(f.atom,1)],Q(1))]), q = a.scale(a.pow(x,k+1),Q(1)/Q(k+1));
+            return done(a.minus(a.mul(q,y),of(a.mul(q,slope(f.atom)))));
         }
         if (auto w = ofKind(".log",f)) {
             if (f.n < 0 || e.length) return Sum.none;
@@ -417,6 +423,8 @@ unittest {
     check("(.mul (.pow " ~ x ~ " 3) (.fn .exp (.add (.pow " ~ x ~ " 2) (.sub " ~ x ~ " " ~ y ~ "))))");
     check("(.mul " ~ x ~ " (.fn .erfi (.sub (.mul (.nat 2) " ~ x ~ ") " ~ y ~ ")))");
     check("(.mul (.fn .erfi " ~ x ~ ") (.fn .exp (.pow " ~ x ~ " 2)))");
+    check("(.mul (.pow " ~ x ~ " 2) (.fn .atan (.sub (.mul (.nat 2) " ~ x ~ ") " ~ y ~ ")))");
+    check("(.mul " ~ x ~ " (.fn .log (.add .one (.pow (.sub " ~ x ~ " " ~ y ~ ") 2))))");
     check("(.mul (.fn .erf (.div " ~ x ~ " (.nat 2))) (.fn .exp (.neg (.div (.pow " ~ x ~ " 2) (.nat 4)))))");
     enum bell = "(.fn .exp (.neg (.div (.pow " ~ x ~ " 2) (.nat 2))))", step = "(.fn .erf (.div " ~ x ~ " (.fn .sqrt (.nat 2))))";
     check("(.mul (.pow " ~ x ~ " 2) (.mul " ~ bell ~ " (.pow " ~ step ~ " 2)))");

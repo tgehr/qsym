@@ -14,6 +14,7 @@ import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
 import qsym.openvalue : OpenValue;
+import qsym.primitive : Primitive;
 import qsym.realdata : Bound, Data, facts, nonnegative, nonzero, sure;
 import qsym.report : ObservedTerms;
 import qsym.types : TypeId;
@@ -128,6 +129,63 @@ package struct Moved {
         }
         return all;
     }
+}
+/// A function of a sum of at least three variables, each of which is between
+/// numbers. With the partial sums in the place of the variables, every
+/// integral is one of a function of a single variable.
+package bool summed(Sums a, Data w, size_t n, out Moved x) {
+    // The product of the terms, if every condition is on one variable.
+    auto whole = a.number(1);
+    bool single(Data c) {
+        if ([".and",".or",".not"].canFind(c.head)) {
+            foreach (x; c.args) if (!single(x)) return false;
+            return true;
+        }
+        size_t some;
+        foreach (i; 0 .. n+1) if (!c.reads((j) => j != i)) some += i < n ? 1 : 2;
+        return some <= 1;
+    }
+    bool visit(Data t) {
+        if (t.head == ".mask") return single(t.args[0]) && visit(t.args[1]);
+        if (t.head == ".mul") return visit(t.args[0]) && visit(t.args[1]);
+        if (t.head != ".term") return false;
+        whole = a.mul(whole,a.read(t.args[0],n+1));
+        return whole.known;
+    }
+    if (n < 3 || !visit(w)) return false;
+    // The slopes of the sum, up to a factor.
+    Data[] slopes;
+    size_t[] vs;
+    Sum first;
+    foreach (i; 0 .. n+1) {
+        auto v = n-i;
+        Q c;
+        if (!a.has(whole,v)) { if (i == n) return false; continue; }
+        auto d = (new Primitive(a,v)).slope(whole);
+        if (!d.known || first.known && first.parts.length && !Sums.multiple(d,first,c)) return false;
+        if (!first.parts.length) { first = d; c = Q(1); }
+        slopes ~= Data.number(c);
+        vs ~= i;
+    }
+    if (vs.length < 4) return false;
+    x.w = w;
+    void take(size_t p, Data r) {
+        Line y;
+        if (!Line.of(n-1,p,r,y)) { x.w = Data.init; return; }
+        x.w = y.dense([Leaf.Factor(0,x.w)]).w;
+        x.before ~= text("(.line ",p," ",r," ");
+        // This one is the last now.
+        foreach (ref v; vs[0 .. $-1]) if (v == p) v = n-1; else if (v > p && v < n) --v;
+    }
+    auto sum = slopes[$-1].times(Data.atom(n));
+    foreach_reverse (j; 0 .. vs.length-1) {
+        if (!x.w.known) return false;
+        take(vs[j],sum.plus(slopes[j].times(Data.atom(vs[j]))));
+        sum = Data.atom(n-1);
+    }
+    // The first sums are the outer variables.
+    foreach (j; 1 .. vs.length-1) if (x.w.known) take(vs[j],Data.atom(vs[j]));
+    return x.w.known;
 }
 private Data[] lines(Data w, size_t n) {
     Data[] all;
