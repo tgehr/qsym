@@ -10,7 +10,7 @@ import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.naming : Naming, size;
 import qsym.ir : Rational;
 import qsym.realdata : Bound, Data;
-import std.algorithm : all, canFind, map;
+import std.algorithm : all, canFind, map, min;
 import std.array : join;
 import std.conv : text, to;
 
@@ -139,7 +139,7 @@ package final class Reasons {
     string failure;
     /// The length of the numbers in the last comparison.
     real bits = 0;
-    private uint fuel = 400;
+    package uint fuel = 400;
 
     /// The facts say what the ranges are.
     this(Sums a, Range[] ranges, Stated[] hs) {
@@ -185,8 +185,11 @@ package final class Reasons {
     }
     /// The same, where it is no failure if there is no reason.
     bool tries(Bound g, Data t) {
-        auto old = failure, facts = hs, names = notes;
-        if (need(g,t)) return true;
+        auto old = failure, facts = hs, names = notes, steps = fuel;
+        fuel = min(fuel,120);
+        auto good = need(g,t);
+        fuel = steps ? steps-1 : 0;
+        if (good) return true;
         failure = old;
         hs = facts;
         notes = names;
@@ -345,6 +348,17 @@ package final class Reasons {
             Q c;
             if (Sums.multiple(s,read(h.t),c) && c > Q(0)) return c.one ? h.t : Data.of(".mul",Data.number(c),h.t);
         }
+        // Another factor is one of roots and other numbers.
+        if (s.parts.length > 1) foreach (h; hs) if (h.bound == Bound.above || h.bound == g) {
+            auto f = read(h.t);
+            if (f.parts.length != s.parts.length) continue;
+            foreach (p; f.parts) {
+                auto q = a.over(Sum([s.parts[0]]),Sum([p]));
+                if (!q.known || q.parts.length != 1 || a.sign(q) <= 0 || !Sums.same(a.mul(f,q),s)) continue;
+                auto x = prove(q,Bound.above);
+                if (x.known) return Data.of(".mul",x,h.t);
+            }
+        }
         return Data.init;
     }
     private Data product(Part p, Bound g) {
@@ -426,7 +440,7 @@ package final class Reasons {
     private bool carried(Sum s, Bound g, out Data e) {
         // The other way leads back to the first one.
         Q q;
-        if (carrying.length > 2) return false;
+        if (carrying.length > 2 || s.parts.length > 4) return false;
         foreach (x; carrying) if (Sums.multiple(s,x,q)) return false;
         carrying ~= s;
         scope(exit) carrying = carrying[0 .. $-1];

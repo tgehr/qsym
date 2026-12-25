@@ -104,7 +104,7 @@ variable {n p : ℕ} {r a b : Term} {cs : List ℝ} {v : Label} {ws : List (ℕ 
 /-- A test of a single number. -/
 def single (f : Label → (ℕ → ℝ) → ℝ) (v : Label) (z : ℝ) : ℝ := f v (numbers [.atom 0] [z])
 
-private theorem moved (m : Moves n p r a b cs) (z : ℝ) (u : Fin n → ℝ) :
+theorem moved (m : Moves n p r a b cs) (z : ℝ) (u : Fin n → ℝ) :
     |a.denote (List.ofFn u ++ 0 :: cs)|⁻¹ * (⟨n + 1, ws, v, [r]⟩ : Leaf).value f (List.ofFn ((⟨p, m.place⟩ : Fin (n + 1)).insertNth (α := fun _ => ℝ)
       ((z - b.denote (List.ofFn u ++ 0 :: cs)) / a.denote (List.ofFn u ++ 0 :: cs)) u) ++ cs) =
     (dense n p a b ws).denote (List.ofFn u ++ z :: cs) * single f v z := by

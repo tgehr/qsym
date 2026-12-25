@@ -20,7 +20,7 @@ def nonnegative (ds : List (ℕ × Piece)) : Bool := ds.all fun d => d.2.sure []
 /-- The sum of integrals over some variables, one tree for each. -/
 def values (hs : List Fact) : List (ℕ × Piece) → List Tree → Option Term
   | [], [] => some .zero
-  | d :: ds, T :: Ts => (T.value d.2 d.1 hs none none).bind fun u => (values hs ds Ts).map u.plus
+  | d :: ds, T :: Ts => (T.result d.2 d.1 hs).bind fun u => (values hs ds Ts).map u.plus
   | _, _ => none
 
 theorem nonnegative_spec {ds : List (ℕ × Piece)} (n : nonnegative ds = true) : ∀ d ∈ ds, ∀ xs, 0 ≤ d.2.denote xs :=
@@ -32,7 +32,7 @@ theorem values_spec {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.hol
   | d :: ds, T :: Ts, v, n, e => by
     obtain ⟨u, hu, e⟩ := Option.bind_eq_some_iff.1 e
     obtain ⟨u', hu', rfl⟩ := Option.map_eq_some_iff.1 e
-    obtain ⟨g, i⟩ := Tree.total hu (n d (List.mem_cons_self ..)) h
+    obtain ⟨g, i⟩ := Tree.result_total hu (n d (List.mem_cons_self ..)) h
     obtain ⟨j, k⟩ := values_spec h (ds := ds) (fun c hc => n c (List.mem_cons_of_mem _ hc)) hu'
     refine ⟨?_, fun c hc => ?_⟩
     · show over d.1 d.2.denote us + summed ds us = _
@@ -84,7 +84,7 @@ theorem weighs_spec {hs : List Fact} (k : ∀ f ∈ hs, Fact.holds [] f) {c : Te
 
 /-- One of the integrals is positive. -/
 def lively (hs : List Fact) : List (ℕ × Piece) → List Tree → Bool
-  | d :: ds, T :: Ts => T.live d.2 d.1 hs none none || lively hs ds Ts
+  | d :: ds, T :: Ts => T.lives d.2 d.1 hs || lively hs ds Ts
   | _, _ => false
 
 theorem lively_spec {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) : ∀ {ds : List (ℕ × Piece)} {Ts : List Tree} {v : Term}, (∀ d ∈ ds, ∀ xs, 0 ≤ d.2.denote xs) →
@@ -100,7 +100,7 @@ theorem lively_spec {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.hol
     have there : 0 ≤ summed ds us := List.sum_nonneg fun x hx => by obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hx; exact integral_nonneg fun v => rest c hc _
     show 0 < over d.1 d.2.denote us + summed ds us
     rcases Bool.or_eq_true_iff.1 l with l | l
-    · exact add_pos_of_pos_of_nonneg (Tree.alive pos hu l h) there
+    · exact add_pos_of_pos_of_nonneg (Tree.result_alive pos hu l h) there
     · exact add_pos_of_nonneg_of_pos here (lively_spec h rest hu' l)
 
 /-- How a sum of integrals is found that is not negative. If its sign is needed and is not evident, one of the integrals is positive in a part of its range. -/

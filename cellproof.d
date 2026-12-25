@@ -13,7 +13,7 @@ import qsym.evidence : Range, Reasons, Stated, nat, one, sample, zero;
 import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
-import qsym.realdata : Bound, Data, facts, nonnegative, sure;
+import qsym.realdata : Bound, Data, facts, nonnegative, nonzero, sure;
 import qsym.report : ObservedTerms;
 import std.algorithm : all, any, canFind, max;
 import std.array : join;
@@ -68,6 +68,82 @@ package bool sloped(size_t n, Data t) {
         if (t.put((i) => Data.atom(i < p ? i+1 : i == p ? 0 : i)).line(a,b) && a.known && number(a)) return true;
     }
     return false;
+}
+
+/// A result that is a line in the draw `p` of `n+1`, in place of this draw.
+package struct Line {
+    size_t n, p;
+    Data slope, rest;
+
+    static bool of(size_t n, size_t p, Data r, out Line x) {
+        x.n = n;
+        x.p = p;
+        auto behind = (size_t i) => Data.atom(i < p ? i+1 : i == p ? 0 : i <= n ? i : i+1);
+        bool free(Data t) { return t.reads((i) => i != n); }
+        return r.put(behind).line(x.slope,x.rest) && x.slope.known && free(x.slope) && free(x.rest) && sloped(n,x.slope);
+    }
+    /// `Cylinder.dense`: the density of the result at the variable `n`, before the others are integrated.
+    Part dense(Leaf.Factor[] ws) {
+        auto draw = Data.of(".div",Data.of(".sub",Data.atom(n),rest),slope);
+        auto w = factors(ws,(i) => i < p ? Data.atom(i) : i == p ? draw : i <= n ? Data.atom(i-1) : Data.atom(i));
+        return w.known ? Part(n,mask(nonzero(slope),mul(Data.of(".term",Data.of(".inv",Data.of(".fn",Data(".abs"),slope))),w))) : Part.init;
+    }
+    /// Whether it is not defined for all values of the other draws.
+    bool partial() {
+        static bool open(Data t) {
+            Data x;
+            if (t.head == ".div") x = t.args[1];
+            if (t.head == ".inv") x = t.args[0];
+            if (t.head == ".fn" && (t.args[0].head == ".log" || t.args[0].head == ".sqrt")) x = t.args[1];
+            if (x.known && !x.closed) return true;
+            foreach (y; t.args) if (open(y)) return true;
+            return false;
+        }
+        return open(slope) || open(rest);
+    }
+    /// Numbers are the simplest slopes, and then products of draws.
+    uint rank() {
+        if (slope.closed) return 0;
+        auto p = slope.polynomial;
+        return p.known && p.parts.length == 1 ? 1 : 2;
+    }
+}
+
+/// A function in other coordinates, where a line takes the place of one of the
+/// first `n` variables. The lines are what a condition compares, and the
+/// variables themselves.
+package struct Moved {
+    Data w;
+    string before; // of the tree
+
+    static Moved[] of(Data w, size_t n) {
+        Moved[] all;
+        foreach (r; lines(w,n)) foreach (p; 0 .. n) {
+            Line y;
+            if (!Line.of(n-1,p,r,y) || !y.slope.closed) continue;
+            all ~= Moved(y.dense([Leaf.Factor(0,w)]).w,text("(.line ",p," ",r," "));
+            break;
+        }
+        return all;
+    }
+}
+private Data[] lines(Data w, size_t n) {
+    Data[] all;
+    void add(Data r) { if (!all.canFind(r)) all ~= r; }
+    void visit(Data t) {
+        if (t.head == ".term") return;
+        if (t.head == ".le" || t.head == ".lt") {
+            auto r = Data.of(".sub",t.args[1],t.args[0]);
+            size_t some;
+            foreach (i; 0 .. n) some += !r.reads((j) => j != i);
+            if (some > 1) add(r);
+            return;
+        }
+        foreach (x; t.args) visit(x);
+    }
+    visit(w);
+    foreach (i; 0 .. n-1) add(Data.atom(i));
+    return all;
 }
 
 /// A program whose results are numbers, or successes that are marked, with
@@ -222,23 +298,65 @@ package struct Certificate {
         Data[] raws;
         foreach (d; ds) {
             a.at = null;
-            auto i = new Integral(a,d.w,d.n);
-            auto r = i.solve(0);
-            if (!r.ok) return fail("no integral of " ~ d.w.toString ~ ": " ~ i.trouble);
-            a.at = null;
-            auto w = new Writer(a,d.w,d.n,definitions);
-            w.seeking = positive;
-            auto x = w.write(r.tree,closed);
-            positive = w.seeking;
-            if (w.failure.length) return fail(w.failure);
-            definitions = w.definitions;
-            t.trees ~= x.tree;
-            t.value = a.add(t.value,r.value);
-            raws ~= x.value;
+            Course c;
+            if (!course(d.w,0,d.n,closed,positive,c)) return false;
+            t.trees ~= c.tree;
+            t.value = a.add(t.value,c.value);
+            raws ~= c.raw;
         }
         foreach (x; raws.retro) t.raw = x.plus(t.raw);
         a.at = null;
         return t.value.known && (!positive || fail("nothing that is positive"));
+    }
+    /// The integral of a function over the variables behind the first `k` ones, at the present values of these.
+    static struct Course {
+        Sum value;
+        Data raw; // as Lean finds it
+        string tree;
+        Sum[] signs; // The tree is right wherever these are positive.
+    }
+    private bool course(Data w, size_t k, size_t total, Reasons n, ref bool positive, out Course c) {
+        uint fuel = 12;
+        return course(w,k,total,n,positive,c,total-k,fuel);
+    }
+    // `Tree.result`: lines take the places of some variables if nothing is found otherwise.
+    private bool course(Data w, size_t k, size_t total, Reasons n, ref bool positive, out Course c, size_t moves, ref uint fuel) {
+        auto at = a.at.dup, old = failure, hs = n.hs, notes = n.notes, missing = n.failure, steps = n.fuel;
+        auto i = new Integral(a,w,total);
+        auto r = i.solve(k);
+        a.at = at.dup;
+        c.signs = r.signs;
+        if (r.ok) {
+            auto t = new Writer(a,w,total,definitions);
+            t.seeking = positive;
+            auto x = t.write(r.tree,n);
+            a.at = at.dup;
+            if (!t.failure.length && !n.failure.length) {
+                definitions = t.definitions;
+                positive = t.seeking;
+                c.value = r.value;
+                c.raw = x.value;
+                c.tree = x.tree;
+                return true;
+            }
+            fail(t.failure.length ? t.failure : n.failure);
+        } else fail("no integral of " ~ w.toString ~ ": " ~ i.trouble);
+        n.hs = hs;
+        n.notes = notes;
+        n.failure = missing;
+        n.fuel = steps;
+        if (moves > 1) foreach (m; Moved.of(w,total-k)) {
+            if (!fuel) return false;
+            --fuel;
+            Course d;
+            if (course(m.w,k,total,n,positive,d,moves-1,fuel)) {
+                c = d;
+                c.tree = m.before ~ d.tree ~ ")";
+                failure = old; // of ways that were tried before
+                return true;
+            }
+        }
+        return false;
     }
     /// `Weight`: such a sum for these leaves. If its sign is needed and is not
     /// evident, it follows from the functions.
@@ -280,29 +398,26 @@ package struct Certificate {
         a.at = null;
         foreach (i; 0 .. k) a.at ~= [0.3141L,-0.7712L,1.6180L,-1.4142L][i%4]*(1+0.1L*i);
         Sum[] signs;
-        return inner(w,k,total,same,null,d,signs);
+        return inner(w,k,total,same,null,d,signs,false);
     }
     // The same for values with these facts, at the present ones. The tree is right wherever the last sums are positive.
-    private bool inner(Data w, size_t k, size_t total, bool same, Stated[] facts, out Inner d, out Sum[] signs) {
-        auto at = a.at;
-        auto i = new Integral(a,w,total);
-        auto r = i.solve(k);
-        if (!r.ok) return fail("no integral of " ~ w.toString ~ ": " ~ i.trouble);
-        signs = r.signs;
-        a.at = at;
+    private bool inner(Data w, size_t k, size_t total, bool same, Stated[] facts, out Inner d, out Sum[] signs, bool moves) {
         auto n = new Reasons(a,new Range[k],facts);
-        auto t = new Writer(a,w,total,definitions);
-        auto x = t.write(r.tree,n);
-        d.value = r.value;
-        if (same) {
-            d.shown = a.data(r.value,k,true);
-            d.names = n.same(x.value,d.shown);
+        bool none;
+        Course c;
+        uint fuel = 12;
+        auto found = course(w,k,total,n,none,c,moves ? total-k : 0,fuel);
+        signs = c.signs;
+        d.value = c.value;
+        if (found && same) {
+            d.shown = a.data(c.value,k,true);
+            d.names = n.same(c.raw,d.shown);
         }
         a.at = null;
-        if (t.failure.length || n.failure.length) return fail(t.failure.length ? t.failure : n.failure);
-        definitions = t.definitions;
+        if (!found) return false;
+        if (n.failure.length) return fail(n.failure);
         d.notes = n.shown;
-        d.tree = x.tree;
+        d.tree = c.tree;
         return true;
     }
     /// `Drawn`: the mass of one draw, or the moment for a power.
@@ -513,14 +628,18 @@ package struct Certificate {
         auto at = a.at.dup;
         Inner d;
         Sum[] signs;
-        if (inner(w,k,total,false,known,d,signs)) {
-            shown = "(.tree " ~ d.notes ~ " " ~ d.tree ~ ")";
-            return true;
-        }
-        a.at = at;
-        auto n = new Reasons(a,new Range[k],known);
         Data e;
-        foreach (s; signs) if (!n.tries(Bound.above,a.data(s,k))) { e = a.data(s,k); break; }
+        foreach (moves; [false,true]) {
+            a.at = at.dup;
+            if (inner(w,k,total,false,known,d,signs,moves)) {
+                shown = "(.tree " ~ d.notes ~ " " ~ d.tree ~ ")";
+                return true;
+            }
+            a.at = at.dup;
+            auto n = new Reasons(a,new Range[k],known);
+            foreach (s; signs) if (!n.tries(Bound.above,a.data(s,k))) { e = a.data(s,k); break; }
+            if (e.known) break;
+        }
         a.at = null;
         if (!e.known) return false;
         string x, y;
@@ -578,7 +697,10 @@ package struct Certificate {
 /// A quotient of numbers. If the second one is a sum, it stands below.
 package Data quotient(Sums a, Sum x, Sum y) {
     Q q;
-    return y.parts.length < 2 || x.zero || Sums.multiple(x,y,q) ? a.data(a.over(x,y),0) : Data.of(".div",a.data(x,0),a.data(y,0));
+    if (y.parts.length > 1 && !x.zero && Sums.multiple(x,y,q)) return Data.number(q);
+    if (y.parts.length < 2 || x.zero) return a.data(a.over(x,y),0);
+    auto c = Sums.common(y);
+    return Data.of(".div",a.data(a.over(x,c),0),a.data(a.over(y,c),0));
 }
 /// `Term.big`: an expression that is not smaller than the absolute value of
 /// another one, up to a factor that does not depend on the first `k` variables.

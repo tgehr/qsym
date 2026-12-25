@@ -7,7 +7,7 @@ module qsym.formalsum;
 
 import qsym.ir : Rational;
 import qsym.realdata : Data;
-import std.algorithm : canFind, sort;
+import std.algorithm : canFind, min, sort;
 import std.conv : text, to;
 import std.math : abs, isFinite, isNaN;
 
@@ -561,9 +561,26 @@ package final class Sums {
         Sum[] below;
         auto n = numerator(s,below), rest = number(1);
         if (!n.known || !below.length) return s;
-        foreach (d; below) { Sum q; if (divided(n,d,q)) n = q; else rest = over(rest,d); }
+        foreach (d; below) {
+            Sum q;
+            auto c = common(d);
+            if (divided(n,over(d,c),q)) { n = q; rest = over(rest,c); } else rest = over(rest,d);
+        }
         n = mul(n,rest);
         return n.known && length(n) < length(s) ? n : s;
+    }
+    /// The product of the atoms that are factors of all parts.
+    static Sum common(Sum s) {
+        Power[] all;
+        foreach (x; s.parts[0].powers) {
+            foreach (ref p; s.parts[1 .. $]) {
+                int k;
+                foreach (y; p.powers) if (y.atom == x.atom) k = y.n;
+                x.n = min(x.n,k);
+            }
+            if (x.n > 0) all ~= x;
+        }
+        return Sum([Part(all,Q(1))]);
     }
     // Whether the first atom with different powers has the larger one here.
     private static bool larger(const Power[] a, const Power[] b) {
