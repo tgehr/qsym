@@ -184,6 +184,7 @@ import QSym.RecursionObserved
 import QSym.RecursionMoving
 import QSym.RecursionFraction
 import QSym.RecursionConvolution
+import QSym.RecursionReduced
 import QSym.RecursionExtend
 import QSym.RecursionObserve
 import QSym.RecursionDraw

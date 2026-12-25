@@ -595,6 +595,11 @@ private Case[] cases(){
 		Case("ConvolutionParameters","λ(a:ℝ).λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then a else c*(∑(k:ℕ).[k<n]*(f(n sub 1 sub k)*f(k)))","λ(a:ℝ). λ(c:ℝ). λ(n:ℕ). a·choose(2·n,n)·(n+1)⁻¹·(a·c)^n"),
 		Case("ConvolutionNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*f(n sub 1 sub k))","λ(n:ℕ). divN(choose(2·n,n),n+1)"),
 		Case("ConvolutionKept","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 1+∑(k:ℕ).[k<n]*(f(k)*f(n sub 1 sub k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·((∑(k:ℕ). [k<n]·(f((n sub 1) sub k)·f(k)))+1)+[n=0]"),
+		// Recursions of second order with factors that vary.
+		Case("ReducedDerangements","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else if n=1 then 0 else (n-1)*(f(n sub 1)+f(n sub 2))","λ(n:ℕ). (∑(x:ℕ). [x<n+1]·(tgamma(x+1)⁻¹·(-1)^x))·tgamma(n+1)"),
+		Case("ReducedHarmonic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else if n=1 then 1 else (2*n-1)*f(n sub 1)-(n-1)^2*f(n sub 2)","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·tgamma(n+1)"),
+		Case("ReducedParameter","λ(b:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else if n=1 then b else (n+1)*f(n sub 1)-(n-1)*f(n sub 2)","λ(b:ℝ). λ(n:ℕ). ((∑(x:ℕ). [x<n]·((b-1)·tgamma(x+2)⁻¹))+1)·tgamma(n+1)"),
+		Case("ReducedKept","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 1 else f(n sub 1)+(n-1)*f(n sub 2)","μ(f:ℕ→ℝ). λ(n:ℕ). [1<n]·(f(n sub 2)·(n-1)+f(n sub 1))+[n≤1]"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
