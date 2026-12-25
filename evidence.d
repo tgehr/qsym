@@ -7,7 +7,7 @@
 module qsym.evidence;
 
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
-import qsym.naming : digits, most, Naming;
+import qsym.naming : Naming, size;
 import qsym.ir : Rational;
 import qsym.realdata : Bound, Data;
 import std.algorithm : all, canFind, map;
@@ -364,7 +364,7 @@ package final class Reasons {
         Data[] fs;
         functions(Data.of(".sub",s,t),fs);
         if (fs.length) return (new Naming(this)).names(s,t);
-        return digits(Data.of(".sub",s,t)) < most ? "none" : stop("too large numbers");
+        return size(Data.of(".sub",s,t)).fits ? "none" : stop("too large numbers");
     }
     /// All denominators are known not to be zero.
     package bool divides(Data t) {
@@ -414,5 +414,16 @@ unittest {
     agree("(.fn .erfc (.neg (.atom 0)))","(.add .one (.fn .erf (.atom 0)))");
     agree("(.fn .abs (.sub (.atom 1) (.atom 0)))","(.sub (.atom 0) (.atom 1))");
     agree("(.fn .exp (.mul (.nat 2) (.fn .log (.atom 0))))","(.pow (.atom 0) 2)");
+    agree("(.fn .log (.fn .sqrt (.atom 0)))","(.div (.fn .log (.atom 0)) (.nat 2))");
     agree("(.fn .log (.atom 0))","(.fn .log (.atom 1))",false);
+    // Functions that stand alone are a group, and every exponential function is a variable if this is enough.
+    void grouped(string s, string t, size_t n, size_t line = __LINE__) {
+        import std.string : indexOf;
+        auto names = reasons.same(Data.read(s),Data.read(t));
+        enforce(names.indexOf(text("], ",n,", [")) >= 0,text(names," in line ",line));
+    }
+    enum e = "(.fn .exp (.atom 0))", f = "(.fn .exp (.atom 1))", g = "(.fn .erf (.atom 0))";
+    grouped("(.add " ~ e ~ " (.add " ~ f ~ " " ~ g ~ "))","(.add " ~ g ~ " (.add " ~ f ~ " " ~ e ~ "))",3);
+    grouped("(.add (.mul " ~ e ~ " " ~ g ~ ") " ~ f ~ ")","(.add " ~ f ~ " (.mul " ~ g ~ " " ~ e ~ "))",2);
+    grouped("(.mul " ~ e ~ " " ~ f ~ ")","(.fn .exp (.add (.atom 0) (.atom 1)))",0);
 }
