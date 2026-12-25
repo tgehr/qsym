@@ -152,6 +152,11 @@ package final class Primitive {
         }
         Sum[] e;
         auto done(Sum s) { return a.mul(Sum([front]),s); }
+        Sum[] ofKind(string name, out Power f) {
+            foreach (g; fs) if (a.atoms[g.atom].kind == Atom.Kind.function_ && a.atoms[g.atom].name == name) { f = g; return [a.atoms[g.atom].argument]; }
+            return null;
+        }
+        Power f;
         // Without an antiderivative.
         Sum missing() {
             if (!partial) return Sum.none;
@@ -163,30 +168,29 @@ package final class Primitive {
         }
         if (a.has(p.exponent,v)) {
             // The zero of what is below becomes that of the variable.
-            foreach (ref y; p.exponent) foreach (f; y.powers) {
+            foreach (ref y; p.exponent) foreach (g; y.powers) {
                 Sum m, r;
-                auto t = a.atoms[f.atom];
+                auto t = a.atoms[g.atom];
                 if (t.kind == Atom.Kind.inverse && line(t.argument,m,r)) return moved(p,a.over(r,m));
             }
             auto whole = a.polynomial(Sum(p.exponent),v,e);
+            rest.exponent = p.exponent;
             if (!fs.length && (!whole || k < 0)) {
                 auto s = single(k,Sum(p.exponent));
-                rest.exponent = p.exponent;
                 return s.known ? done(s) : missing;
             }
+            if (auto w = ofKind(".sqrt",f)) {
+                // The root of a line becomes the variable.
+                Sum m, r;
+                return line(w[0],m,r) ? rooted(p,w[0],m,r) : missing;
+            }
             if (!whole) return Sum.none;
-            rest.exponent = p.exponent;
         } else front.exponent = p.exponent;
-        Sum[] ofKind(string name, out Power f) {
-            foreach (g; fs) if (a.atoms[g.atom].kind == Atom.Kind.function_ && a.atoms[g.atom].name == name) { f = g; return [a.atoms[g.atom].argument]; }
-            return null;
-        }
         Part without(Power f) {
             Part q = Part(null,Q(1),rest.exponent);
             foreach (g; rest.powers) if (g.atom != f.atom) q.powers ~= g;
             return q;
         }
-        Power f;
         if (!fs.length) {
             if (!e.length) return done(k == -1 ? a.log(a.sign(x) < 0 ? a.negated(x) : x) : a.scale(a.pow(x,k+1),Q(1)/Q(k+1)));
             return done(exponential(k,e));
@@ -197,6 +201,12 @@ package final class Primitive {
         if (u.length) {
             Sum c, b;
             auto y = Sum([Part([Power(f.atom,1)],Q(1))]);
+            // The argument can have the root of a line, which becomes the variable.
+            foreach (q; u[0].parts) foreach (g; q.powers) {
+                Sum m, r;
+                auto t = a.atoms[g.atom];
+                if (t.name == ".sqrt" && line(t.argument,m,r)) return rooted(p,t.argument,m,r);
+            }
             if (f.n < 0 || k < 0 || fs.length > 1 || !line(u[0],c,b)) return Sum.none;
             auto high = a.pow(y,f.n);
             // Of a function times the derivative of the power.
@@ -210,7 +220,7 @@ package final class Primitive {
             if (!k) {
                 // The derivative of a power of erf or erfi.
                 auto h = a.mul(u[0],u[0]), d = a.add(Sum(rest.exponent),growing ? a.negated(h) : h);
-                if (a.has(d,v)) return Sum.none;
+                if (a.has(d,v)) return missing;
                 return done(a.mul(a.over(a.sqrt(a.pi),a.scale(c,Q(2*(f.n+1)))),a.mul(a.exp(d),a.pow(y,f.n+1))));
             }
             if (e.length > 3) return Sum.none;
@@ -256,7 +266,7 @@ package final class Primitive {
                 foreach (_; 0 .. g.n) front.factor = front.factor*c.inverse;
                 j -= g.n;
             }
-            if (!line(w[0],m,r)) return done(rooted(k,j,w[0]));
+            if (!line(w[0],m,r)) return done(radical(k,j,w[0]));
             if (k < 0) {
                 Q c;
                 if (!r.zero) return Sum.none;
@@ -317,13 +327,13 @@ package final class Primitive {
     }
 
     // Of xᵏ·qʲ·√q for a polynomial q of degree two
-    private Sum rooted(int k, int j, Sum q) {
+    private Sum radical(int k, int j, Sum q) {
         Sum[] c;
         if (k < 0 || !a.polynomial(q,v,c) || c.length != 3) return Sum.none;
         auto y = a.sqrt(q);
         if (j == -2) {
             // The derivative of (α·x + β)/√q is 1/(q·√q) or x/(q·√q). Other powers have q as a factor.
-            if (k > 1) return a.over(a.minus(rooted(k-2,-1,q),a.add(a.mul(c[1],rooted(k-1,j,q)),a.mul(c[0],rooted(k-2,j,q)))),c[2]);
+            if (k > 1) return a.over(a.minus(radical(k-2,-1,q),a.add(a.mul(c[1],radical(k-1,j,q)),a.mul(c[0],radical(k-2,j,q)))),c[2]);
             auto d = a.minus(a.scale(a.mul(c[0],c[2]),Q(4)),a.mul(c[1],c[1]));
             auto top = k ? a.negated(a.add(a.mul(c[1],x),a.scale(c[0],Q(2)))) : a.add(a.scale(a.mul(c[2],x),Q(2)),c[1]);
             return a.scale(a.over(top,a.mul(d,y)),Q(2));
@@ -363,19 +373,25 @@ package final class Primitive {
     }
 
     // Of a function of x + h
-    private Sum moved(Part p, Sum h) {
-        auto at = a.at, signs = a.signs, before = old, back = a.add(x,h);
-        a.at = at[0 .. v] ~ (at[v]+a.value(h)) ~ at[v+1 .. $];
+    private Sum moved(Part p, Sum h) { return changed(a.add(x,h),() => a.put(Sum([p]),v,a.minus(x,h))); }
+    // Of a function of √w for w = m·x + r
+    private Sum rooted(Part p, Sum w, Sum m, Sum r) {
+        return changed(a.sqrt(w),() => a.mul(a.put(Sum([p]),v,a.over(a.minus(a.mul(x,x),r),m)),a.scale(a.over(x,m),Q(2))));
+    }
+    // By another function that has the new variable for the first one, which is `to` before.
+    private Sum changed(Sum to, scope Sum delegate() @safe other) {
+        auto at = a.at, signs = a.signs, before = old, d = slope(to);
+        a.at = at[0 .. v] ~ a.value(to) ~ at[v+1 .. $];
         a.signs = null;
         old = left.length;
-        auto s = of(a.put(Sum([p]),v,a.minus(x,h)));
+        auto s = of(other());
         auto some = a.signs;
         a.at = at;
         a.signs = signs;
-        foreach (y; some) a.signs ~= a.put(y,v,back);
-        foreach (ref y; left[old .. $]) y = a.put(y,v,back);
+        foreach (y; some) a.signs ~= a.put(y,v,to);
+        foreach (ref y; left[old .. $]) y = a.mul(d,a.put(y,v,to));
         old = before;
-        return a.put(s,v,back);
+        return a.put(s,v,to);
     }
 
     // Of xᵏ·exp(c + g·xⁿ), where both powers can be negative
@@ -516,6 +532,9 @@ unittest {
     foreach (n; 1 .. 4) foreach (top; ["(.pow " ~ x ~ " 2)",".one"]) foreach (e; ["(.div (.neg " ~ y ~ ") (.pow " ~ x ~ " 2))","(.sub " ~ y ~ " (.mul (.nat 3) (.pow " ~ x ~ " 2)))","(.div (.neg " ~ y ~ ") " ~ x ~ ")","(.add " ~ y ~ " " ~ x ~ ")"])
         check("(.mul (.div " ~ top ~ " (.pow " ~ x ~ (n == 1 ? " 1" : n == 2 ? " 2" : " 3") ~ ")) (.fn .exp " ~ e ~ "))");
     check("(.div (.fn .exp (.neg (.div " ~ y ~ " (.pow " ~ x ~ " 3)))) " ~ x ~ ")");
+    check("(.div (.fn .exp (.neg (.div " ~ y ~ " " ~ x ~ "))) (.fn .sqrt " ~ x ~ "))");
+    check("(.div (.fn .erf (.fn .sqrt (.mul " ~ y ~ " " ~ x ~ "))) (.fn .sqrt " ~ x ~ "))");
+    check("(.mul (.fn .sqrt (.add (.mul (.nat 2) " ~ x ~ ") " ~ y ~ ")) (.fn .exp (.sub " ~ y ~ " (.mul (.nat 3) " ~ x ~ "))))");
     check("(.div (.fn .exp (.neg (.div " ~ y ~ " (.pow (.sub " ~ x ~ " (.nat 2)) 2)))) (.sub " ~ x ~ " (.nat 2)))");
     check("(.div .one (.add (.pow " ~ x ~ " 2) (.add " ~ x ~ " (.nat 5))))");
     check("(.div " ~ x ~ " (.add (.mul (.nat 3) (.pow " ~ x ~ " 2)) .one))");

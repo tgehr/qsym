@@ -524,6 +524,13 @@ private string grouped(string s) {
     check(draw("x",draw("y","δ((2*x-1)*y+3)",normal)),"(E1(1/2·(z-3)^2)·sqrt(2·π)⁻¹·(1/2))·λ[z]","3");
     check(draw("x",draw("y","δ(x*y)",rate)),"([0<z]·E1(z))·λ[z]","1/2");
     check(draw("x",draw("y","δ(exp(-x)*y)",rate),rate),"([0<z]·E1(z))·λ[z]","1/2");
+    // Differences of squares, and draws with a random variance.
+    check(draw("x",draw("y","δ(x^2-y^2)",normal),normal),"([0<z]·(besselK(0,z·(1/2))·π⁻¹·(1/2))+[z<0]·(besselK(0,-z·(1/2))·π⁻¹·(1/2)))·λ[z]","0");
+    check(draw("x",draw("y","if x<0 then δ(0:ℝ) else δ(sqrt(x)*y)",normal),rate),"([z<0]·(sqrt(2)⁻¹·exp(z·sqrt(2)))+[0≤z]·(sqrt(2)⁻¹·exp(-z·sqrt(2))))·λ[z]","0");
+    check(draw("x",draw("y",draw("w","if x+y<0 then δ(0:ℝ) else δ(sqrt(x+y)*w)",normal),rate),rate),
+        "([z<0]·(-z·(1/2)·exp(z·sqrt(2))+1/4·sqrt(2)·exp(z·sqrt(2)))+[0≤z]·(z·(1/2)·exp(-z·sqrt(2))+1/4·sqrt(2)·exp(-z·sqrt(2))))·λ[z]","0");
+    check(draw("x",draw("y","δ(x*y^2)",normal),rate),"([0<z]·((sqrt(2)·sqrt(z))⁻¹·exp(-sqrt(2)·sqrt(z))))·λ[z]","1");
+    check(draw("x",draw("y","δ(x*y^2)",normal)),"([0<z]·(erf(sqrt(2)⁻¹·sqrt(z))+(sqrt(z)·sqrt(π))⁻¹·sqrt(2)·exp(-z·(1/2))-1))·λ[z]","1/2");
     // No integral that is known, and a value that is not defined everywhere.
     assert(!law(draw("x",draw("y","δ(x*y)",normal),rate)).available);
     assert(!law(draw("x",draw("y","δ(x/y)"))).available);

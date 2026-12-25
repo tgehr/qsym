@@ -396,7 +396,16 @@ package final class Integral : Cutting {
     }
     // Whether the integrals of these are known, over a range that is infinite in one direction.
     private bool definite(ref Piece p, size_t v, Remaining[] rest) {
-        auto r = p.cell.range;
+        auto r = &p.cell.range;
+        if (r.lo.infinite && r.hi.infinite) {
+            // One side of the middle of an exponential function.
+            Sum[] c;
+            if (!a.polynomial(Sum(rest[0].derivative.parts[0].exponent),v,c) || c.length != 3) return false;
+            auto m = a.negated(a.over(c[1],a.scale(c[2],Q(2))));
+            auto e = End(false,m,a.value(m));
+            if (abs(e.value-a.at[v]) <= 1e-12L*(1+abs(e.value))) { boundary = true; return false; }
+            if (e.value < a.at[v]) r.lo = e; else r.hi = e;
+        }
         if (r.lo.infinite == r.hi.infinite) return false;
         // As functions of the distance from the end.
         auto at = a.at, x = a.variable(v), e = r.lo.infinite ? r.hi : r.lo;
@@ -407,7 +416,7 @@ package final class Integral : Cutting {
             if (!ds.length || a.has(s.factor,v)) return false;
             foreach (ref d; ds) {
                 d.c = a.mul(s.factor,d.c);
-                if (!split(d.a,p.signs) || !split(d.b,p.signs)) return false;
+                foreach (y; d.positive) if (!split(y,p.signs)) return false;
             }
             p.cell.definite ~= ds;
         }
