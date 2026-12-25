@@ -581,6 +581,18 @@ with tempfile.TemporaryDirectory() as directory:
          "([-1≤x∧x≤1]·(1/6))·λ[x]+(2/3)·δ(3)[x]"),
         ("bindD(weightD(λ(t:ℝ).[-1≤t∧t≤2]*exp(t^2),lebesgueD()),λ(x:ℝ).δ(erfi(x)))",
          "([-erfi(1)≤x∧x≤erfi(2)]·((1/2·erfi(1)+1/2·erfi(2))⁻¹·(1/2)))·λ[x]"),
+        # Products, and selections of one of the draws.
+        (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(x*(1+y)+x*y)))",
+         "([0≤x∧x<1]·(1/2·log(3))+[1≤x∧x≤3]·(1/2·log(3)-1/2·log(x)))·λ[x]"),
+        (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).bindD({unit},λ(z:ℝ).δ(y-x*z))))",
+         "([-1≤x∧x<0]·(-x·log(-x)+x+1)+[0≤x∧x<1]·(x·log(-x+1)-x-log(-x+1)+1))·λ[x]"),
+        (f"bindD({normal},λ(x:ℝ).bindD(weightD(λ(t:ℝ).exp(-(t-x)^2/2),lebesgueD()),λ(y:ℝ).if x<y then δ(y) else δ(x)))",
+         "(sqrt(π)⁻¹·(1/4)·exp(-1/4·x^2)·erf(x·(1/2))+sqrt(π)⁻¹·(1/4)·exp(-1/4·x^2)+sqrt(2·π)⁻¹·(1/2)·exp(-1/2·x^2))·λ[x]"),
+        ("bindD(weightD(λ(t:ℝ).exp(-(t-1)^2/4),lebesgueD()),λ(x:ℝ).if 2*x≤3 then δ(2*x+1) else δ(2-3*x))",
+         "([-5/2≤x∧x≤4]·(sqrt(π)⁻¹·(1/4)·exp(-1/16·(x-3)^2))"
+         "+[x<-5/2]·(sqrt(π)⁻¹·(1/4)·exp(-1/16·(x-3)^2)+sqrt(π)⁻¹·(1/6)·exp(-1/36·(x+1)^2)))·λ[x]"),
+        ("bindD(weightD(λ(t:ℝ).exp(-abs(t-3)/2)/4,lebesgueD()),λ(x:ℝ).δ([x<3]*exp((x-3)/2)/2+[3≤x]*(1-exp(3-x)/2)))",
+         "([0≤x∧x<1/2]+[1/2≤x∧x<1]·(sqrt(-2·x+2)⁻¹·(1/2)))·λ[x]"),
     ):
         assert observe("--lean", proof, law) == density, observe(law)
         code = proof.read_text(encoding="utf-8")
