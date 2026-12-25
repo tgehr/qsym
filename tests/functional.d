@@ -897,6 +897,11 @@ private Case[] cases(){
 		Case("EqualSidesDoubled","λ(k:ℕ).λ(n:ℕ).massD(weightD(λ(x:ℕ).[x=k],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(2*x)),scaleD(1/2,δ(x)))))(n)))","λ(k:ℕ). λ(n:ℕ). ∑(x:ℕ). [x<n+1]·(([2^x=k]·(choose(n,x)·(1/2)^n):ℝ))"),
 		Case("EqualSidesHalved","λ(n:ℕ).massD(weightD(λ(x:ℝ).log(x),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(1/2,δ(2*x)),scaleD(1/2,δ(x/2)))))(n)))","λ(n:ℕ). (0:ℝ)"),
 		Case("EqualSidesRoot","λ(n:ℕ).massD(weightD(λ(x:ℝ).sqrt(x),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(1/2,δ(4*x)),scaleD(1/2,δ(x)))))(n)))","λ(n:ℕ). ((3/2)^n:ℝ)"),
+		// Observations of draws of truth values, which agree at both of these.
+		Case("DrawnEither","λ(n:ℕ).massD(weightD(λ(b:𝔹).[b],(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then addD(scaleD(1/3,δ(true)),scaleD(2/3,δ(false))) else bindD(f(n sub 1),λ(a:𝔹).bindD(f(n sub 1),λ(b:𝔹).δ(a∨b))))(n)))","λ(n:ℕ). (-(2/3)^(2^n)+1:ℝ)"),
+		Case("DrawnApart","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(b:𝔹).[b],(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then addD(scaleD(p,δ(true)),scaleD(1-p,δ(false))) else bindD(f(n sub 1),λ(a:𝔹).bindD(f(n sub 1),λ(b:𝔹).δ(a≠b))))(n)))","λ(p:ℝ). λ(n:ℕ). -1/2·(-2·p+1)^(2^n)+1/2"),
+		Case("DrawnMajority","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(b:𝔹).[b],(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then addD(scaleD(p,δ(true)),scaleD(1-p,δ(false))) else bindD(f(n sub 1),λ(a:𝔹).bindD(f(n sub 1),λ(b:𝔹).addD(scaleD(1/2,δ(a∧b)),scaleD(1/2,δ(a∨b))))))(n)))","λ(p:ℝ). λ(n:ℕ). p"),
+		Case("DrawnNeither","λ(n:ℕ).massD(weightD(λ(b:𝔹).[b],(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then addD(scaleD(1/3,δ(true)),scaleD(2/3,δ(false))) else bindD(f(n sub 1),λ(a:𝔹).bindD(f(n sub 1),λ(b:𝔹).δ(¬(a∨b)))))(n)))","λ(n:ℕ). ∫(b:𝔹). [b]·((μ(f:ℕ→Distribution(𝔹)). λ(n1:ℕ). Λ(x:𝔹). if n1=0 then 1/3·δ(true)[x]+2/3·δ(false)[x] else (∫(a:𝔹). ((∫(b:𝔹). (δ(¬(a∨b))[x])·((f(n1 sub 1))[b])))·((f(n1 sub 1))[a])))(n))[b]"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

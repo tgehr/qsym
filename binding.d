@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,equalSides,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -34482,6 +34482,8 @@ final class Bindings{
 		// their kernels have masses that do not depend on their points and
 		// moments that are affine in them, at two point masses with any masses
 		// and moments.
+		// The proof that two terms agree, by what follows, or uint.max.
+		uint delegate(BoundTerm,BoundTerm,uint) @safe agreeingLater;
 		// A term with the masks of literals written as these multiples of the masks
 		// of one, and the proof, or uint.max where it has none: a polynomial in the
 		// masks by the tests that it reads, as such terms are compared.
@@ -34835,10 +34837,16 @@ final class Bindings{
 						tests~=trial;
 					}
 				}
+				// Those of draws of truth values can agree at each of these.
+				uint[] truthsShown; bool truthsAgree(uint x,uint y){
+					bool any; for(auto z=x;nodes[z].op==BoundOp.lambda;z=nodes[z].a) any|=pool.view(types[nodes[z].type]).fields[0]==scalarType(Sort.boolean); if(!given||!any) return false;
+					for(size_t i;i<truthsShown.length;i+=3) if(truthsShown[i]==x&&truthsShown[i+1]==y) return true;
+					auto p=agreeingLater(at(x),at(y),depth); if(p==uint.max) return false; truthsShown~=[x,y,p]; return true;
+				}
 				bool testsAgree(){
 					foreach(i;0..kernels.length) foreach(j;0..forms/2){
 						auto x=tests[forms*i+2*j],y=tests[forms*i+2*j+1];
-						if(x!=y&&!strictPolynomialsAgree(x,y)) return false;
+						if(x!=y&&!strictPolynomialsAgree(x,y)&&!truthsAgree(x,y)) return false;
 					}
 					return true;
 				}
@@ -35184,7 +35192,7 @@ final class Bindings{
 					}
 					auto inside=at(nodes[weighted.a].a),everywhere=visit(lambda(defined(inside)),depth+1);
 					if(everywhere.output!=lambda(scalar(context(inside),arena.boolean(true))).id) return miss;
-					massReadings~=shown~[everywhere.proof,multiplied?2:splitTests?1:0]; weightReading=cast(uint)(massReadings.length-1);
+					massReadings~=shown~[everywhere.proof,multiplied?2:splitTests?1:0]~truthsShown; weightReading=cast(uint)(massReadings.length-1);
 				}
 				massReadings~=reading;
 				return Result(target.id,emit(second?BindingRule.fixedDrawSecond:BindingRule.fixedDrawMoment,t.id,target.id,weightReading,uint.max,cast(uint)(massReadings.length-1)));
@@ -37025,7 +37033,15 @@ final class Bindings{
 			if(q.op!=BoundOp.guard||!strictGuardAt(x,value,true,true)) return x;
 			proof=emit(BindingRule.guardStrict,x,value.id,uint.max,uint.max,2); return value.id;
 		}
-		uint agreeing(BoundTerm x,BoundTerm y,uint depth){
+		uint agreeing(BoundTerm x,BoundTerm y,uint depth) @safe{
+			// Functions with a truth value among their arguments, at both of these.
+			uint atTruths(uint f,uint g) @safe{
+				uint a=f,b=g,k; auto truth=scalarType(Sort.boolean); bool more(uint x){ return nodes[x].op==BoundOp.lambda&&pool.view(types[nodes[x].type]).fields[0]!=truth; }
+				while(more(a)&&more(b)){ a=nodes[a].a; b=nodes[b].a; ++k; } if(nodes[a].op!=BoundOp.lambda||nodes[b].op!=BoundOp.lambda||nodes[a].type!=nodes[b].type||nodes[a].context!=nodes[b].context) return uint.max;
+				auto reading=[k,a,b]; BoundTerm at_(uint x,bool v){ auto r=apply(at(x),scalar(context(at(x)),arena.boolean(v))); foreach(_;0..k) r=lambda(r); return r; }
+				foreach(v;[true,false]){ auto p=agreeing(at_(a,v),at_(b,v),depth+1); if(p==uint.max) return uint.max; reading~=p; }
+				massReadings~=reading; return emit(BindingRule.truthCases,f,g,uint.max,uint.max,cast(uint)(massReadings.length-1));
+			}
 			auto f=tryForward(x),g=f==uint.max?f:tryForward(y); if(g==uint.max) return uint.max; uint between=uint.max;
 			if(f!=g){
 				auto body=f; while(nodes[body].op==BoundOp.lambda) body=nodes[body].a; Sort sort;
@@ -37035,12 +37051,13 @@ final class Bindings{
 					if(q!=uint.max) between=emit(BindingRule.converse,plain,g,q); if(p!=uint.max) between=between==uint.max?p:emit(BindingRule.trans,f,g,p,between);
 				}else if(strictPolynomialsAgree(f,g)) between=emit(BindingRule.strictSame,f,g);
 				else if(termReordering(f,g,"ρ").length) between=emit(BindingRule.reordered,f,g);
-				else{ between=equalSides(f,g,depth); if(between==uint.max) return uint.max; }
+				else{ between=atTruths(f,g); if(between==uint.max) between=equalSides(f,g,depth); if(between==uint.max) return uint.max; }
 			}
 			auto l=reaching(x,f,depth+1),r=reaching(y,g,depth+1); if(l.output!=f||r.output!=g) return uint.max;
 			auto back=emit(BindingRule.converse,g,y.id,r.proof); if(between!=uint.max) back=emit(BindingRule.trans,f,y.id,between,back);
 			return emit(BindingRule.trans,x.id,y.id,l.proof,back);
 		}
+		agreeingLater=&agreeing;
 		// The readings of recursions through a square of a linear function of their
 		// call, in massReadings, or uint.max.
 		Table!(uint,uint) squareReadings;
@@ -55537,6 +55554,7 @@ final class Bindings{
 					string agree(uint first,uint second){
 						auto x=result.proofs[first].to,y=result.proofs[second].to;
 						if(x==y) return "("~sound(first)~".trans "~sound(second)~".symm)";
+						for(size_t i=6;i<given.length;i+=3) if(given[i]==x&&given[i+1]==y) return "("~sound(first)~".trans ("~sound(given[i+2])~".trans "~sound(second)~".symm))";
 						strict=true;
 						return "("~sound(first)~".trans ("~strictPolynomialProof(x,y)~".trans "~sound(second)~".symm))";
 					}
@@ -56498,6 +56516,16 @@ final class Bindings{
 				case BindingRule.rangeEmbedded:{
 					auto sort=elementSort(types[n.type]);
 					proof=".ofEq (fun ξ ρ => Recursion.Embedding.range_"~(sort==Sort.natural?"natural":"integer")~" (fun i => "~name(nodes[n.a].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ)) ("~name(n.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.truthCases:{
+					// Under the binders outside, where the functions of the truth value are.
+					auto reading=result.massReadings[p.extra]; string env="ρ",yes="(Binding.Reduction.sound "~proofName(reading[3])~" ξ ρ)",no="(Binding.Reduction.sound "~proofName(reading[4])~" ξ ρ)",binders,ends; auto level=p.from;
+					foreach(j;0..reading[0]){
+						auto T=leanType(pool.view(types[nodes[level].type]).fields[0]),v="y"~to!string(j); binders~="congrArg some (funext fun ("~v~" : ("~T~" : Binding.Ty).denote) => "; ends~=")";
+						yes="(congrFun (Option.some.inj "~yes~") "~v~")"; no="(congrFun (Option.some.inj "~no~") "~v~")"; env="(Binding.Env.cons (a := "~T~") (some "~v~") "~env~")"; level=nodes[level].a;
+					}
+					string over(uint id){ return "(fun b => "~name(nodes[id].a)~".eval ξ (Binding.Env.cons (a := .scalar .bool) (some b) "~env~"))"; }
+					proof=".ofEq (fun ξ ρ => "~binders~"congrArg some (funext (Binding.truth_cases (f := "~over(reading[1])~") (g := "~over(reading[2])~") "~yes~" "~no~"))"~ends~")"; break;
 				}
 				case BindingRule.equalSides:{
 					// By the equation at all arguments.
