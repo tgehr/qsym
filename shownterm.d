@@ -2,11 +2,11 @@
 module qsym.shownterm;
 
 import qsym.binding : Bindings, BoundOp, BoundTerm, Scope;
-import qsym.ir : Arena, Builtin, Rational, Term;
-import qsym.realdata : Data, isParameter, parameterIndex;
+import qsym.ir : Arena, Builtin, Rational, Sort, Term;
+import qsym.realdata : Data, besselIndex, isBessel, isParameter, parameterIndex;
 import qsym.spec : Parameter;
 import qsym.text : Syntax;
-import std.conv : to;
+import std.conv : text, to;
 import std.range : retro;
 
 @safe:
@@ -22,12 +22,29 @@ package struct Shown {
     /// The parameters of the program, and the names of all variables of the scalar language.
     Term[] parameters;
     const(Parameter)[] variables;
+    // Functions that the scalar language does not have are variables, too, with names that show their arguments.
+    private Parameter[] special;
+    private bool naming;
+
+    /// The variables of the program, the one of a density, and those.
+    Syntax syntax() { return Syntax(variables.dup ~ Parameter("@axis@",Sort.real_) ~ special); }
+    /// The variable of a density.
+    Term axis() { return a.variable(Sort.real_,cast(uint)variables.length); }
+    private Term named(string f, Data x) {
+        auto before = naming;
+        naming = true;
+        auto name = (f == ".expint" ? "E1(" : text("besselK(",besselIndex(f),",")) ~ syntax.format(a,b.lower(simple(x,b.empty(),0))) ~ ")";
+        naming = before;
+        size_t i;
+        while (i < special.length && special[i].name != name) ++i;
+        if (i == special.length) special ~= Parameter(name,Sort.real_);
+        return a.variable(Sort.real_,cast(uint)(variables.length+1+i));
+    }
 
     /// A number.
     string number(Data t) {
         Q q;
         if (rational(t,q)) return q.toString;
-        auto syntax = Syntax(variables.dup);
         auto s = b.empty();
         // Both parts of a quotient stay sums.
         auto x = t.head == ".div" && !t.args[1].polynomial.known ? b.primitive(a.mul(a.real_(1),a.real_(1),true),
@@ -36,8 +53,8 @@ package struct Shown {
     }
     /// A condition on the parameters.
     string condition(Data t) {
-        auto syntax = Syntax(variables.dup);
-        return syntax.format(a,b.lower(simple(t,b.empty(),0)));
+        auto x = b.lower(simple(t,b.empty(),0));
+        return syntax.format(a,x);
     }
     // A fraction, however it is written.
     private static bool rational(Data x, out Q q) {
@@ -78,7 +95,10 @@ package struct Shown {
             return all((c.one && above.length ? null : [number(c)]) ~ above);
         }
         switch (t.head) {
-            case ".atom": return b.variable(s,cast(uint)t.index);
+            case ".atom":
+                if (!naming) return b.variable(s,cast(uint)t.index);
+                assert(!t.index);
+                return b.scalar(s,axis);
             case ".neg": return product(number(Q(-1)),x(0));
             case ".inv": return inverse(x(0));
             case ".add": return sum(x(0),x(1));
@@ -88,6 +108,7 @@ package struct Shown {
                 auto f = t.args[0].head;
                 if (f == ".pi") return b.scalar(s,a.call(Builtin.pi,[]));
                 if (isParameter(f)) return b.scalar(s,parameters[parameterIndex(f)]);
+                if (f == ".expint" || isBessel(f)) return b.scalar(s,named(f,t.args[1]));
                 if (f == ".abs") return b.primitive(a.abs(real_),[x(1)]);
                 if (f == ".power") return b.primitive(a.call(Builtin.powerR,[real_,real_]),[x(1),number(t.args[0].numeral)]);
                 return b.primitive(a.call(builtin(f),[real_]),[x(1)]);

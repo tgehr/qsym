@@ -5,10 +5,11 @@ module qsym.celltree;
 
 import qsym.drawdata : Definitions;
 import qsym.cellintegral : Tree;
+import qsym.definite : Known = Written;
 import qsym.evidence : End, Range, Reasons, Stated, fn, nat, one, pow, zero;
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
-import qsym.realdata : Bound, Data, isParameter;
+import qsym.realdata : Bound, Data, bessel, besselIndex, isBessel, isParameter;
 import std.algorithm : canFind, map;
 import std.array : join;
 import std.conv : text, to;
@@ -68,7 +69,12 @@ private Data slope(string f, Data a) {
         case ".erfi": return Data.of(".mul",error,fn(".exp",pow(a,2)));
         case ".abs": return Data.of(".div",a,fn(".abs",a));
         case ".pi": return zero;
+        case ".expint": return Data.of(".neg",Data.of(".div",fn(".exp",Data.of(".neg",a)),a));
         default:
+            if (isBessel(f)) {
+                auto n = besselIndex(f);
+                return Data.of(".neg",n ? Data.of(".div",Data.of(".add",fn(bessel(n-1),a),fn(bessel(n+1),a)),nat(2)) : fn(bessel(1),a));
+            }
             assert(isParameter(f),"no derivative of " ~ f);
             return zero;
     }
@@ -90,7 +96,9 @@ package Data diff(Data t) {
         default: return zero;
     }
 }
-private bool pointed(string f) { return f == ".log" || f == ".sqrt" || f == ".abs"; }
+private bool pointed(string f) { return f == ".sqrt" || f == ".abs" || rough(f); }
+// Without a value at zero.
+private bool rough(string f) { return f == ".log" || f == ".expint" || isBessel(f); }
 package Data[] poles(Data t) {
     switch (t.head) {
         case ".neg", ".pow": return poles(t.args[0]);
@@ -108,7 +116,7 @@ private Data[] breaks(Data t) {
         case ".mul": if (t.args[1] == fn(".log",t.args[0])) return breaks(t.args[0]); goto case;
         case ".add", ".sub": return breaks(t.args[0]) ~ breaks(t.args[1]);
         case ".div": return still(t.args[1]) ? breaks(t.args[0]) : t.args[1] ~ breaks(t.args[0]) ~ breaks(t.args[1]);
-        case ".fn": return still(t.args[1]) ? null : t.args[0].head == ".log" ? t.args[1] ~ breaks(t.args[1]) : breaks(t.args[1]);
+        case ".fn": return still(t.args[1]) ? null : rough(t.args[0].head) ? t.args[1] ~ breaks(t.args[1]) : breaks(t.args[1]);
         default: return null;
     }
 }
@@ -325,7 +333,7 @@ package final class Writer {
                 case ".fn":
                     auto y = far(t.args[0].head,bursts(t.args[1],zs));
                     if (y.known) return y;
-                    if (t.args[0].head != ".log") return Data.of(".fn",t.args[0],x(1));
+                    if (!rough(t.args[0].head)) return Data.of(".fn",t.args[0],x(1));
                     break;
                 default: break;
             }
@@ -341,7 +349,7 @@ package final class Writer {
             case ".erfc": return side < 0 ? nat(2) : zero;
             case ".erf", ".tanh": return side > 0 ? one : Data.of(".neg",one);
             case ".atan": return side > 0 ? half : Data.of(".neg",half);
-            default: return Data.init;
+            default: return rough(f) && f != ".log" && side > 0 ? zero : Data.init;
         }
     }
     // 1 or -1 for an expression that rises or falls like a line, or 0.
@@ -472,16 +480,24 @@ package final class Writer {
             if (sought && !seeking && i && !c.range.hi.infinite && !n.tries(Bound.above,ends[i].minus(ends[i-1]))) seeking = true;
             auto f = primitive(c,n.depth);
             foreach (p; poles(f)) m.need(Bound.apart,p);
-            auto names = compared(m,diff(f),x);
+            // Beside functions with known integrals.
+            Known[] ds;
+            auto whole = diff(f);
+            if (c.definite.length) {
+                ds = Known.of(a,c.definite,n.depth);
+                whole = whole.plus(Known.bodies(c.range.hi.infinite ? Data.atom(0).minus(up(a.data(c.range.lo.at,n.depth))) : up(a.data(c.range.hi.at,n.depth)).minus(Data.atom(0)),ds));
+            }
+            auto names = compared(m,whole,x);
             a.at = a.at[0 .. n.depth];
             Pole[] left, right;
             auto lo = atEnd(n,m,c.at,f,c.range.lo,left), hi = atEnd(n,m,c.at,f,c.range.hi,right);
-            values ~= hi.minus(lo);
-            auto plain = !left.length && !right.length;
+            values ~= hi.minus(lo).plus(Known.totals(ds));
+            foreach (d; ds) { n.need(Bound.above,d.a); n.need(Bound.above,d.b); }
+            auto plain = !left.length && !right.length && !ds.length;
             if (!plain && i && !c.range.hi.infinite) n.need(Bound.above,ends[i].minus(ends[i-1]));
             string list(Pole[] zs) { return "[" ~ zs.map!(z => z.toString).join(", ") ~ "]"; }
-            parts ~= tree((plain ? "(.whole " : "(.sharp ") ~ definitions.brief("notes","List RealTerm.Note",m.shown) ~ " " ~ definitions.brief("primitive","RealTerm.Term",f.toString) ~ " " ~
-                definitions.brief("names","Option RealTerm.Names",names) ~ " " ~ x.tree ~ (plain ? ")" : " " ~ list(left) ~ " " ~ list(right) ~ ")"));
+            parts ~= tree((plain ? "(.whole " : ds.length ? "(.known " : "(.sharp ") ~ definitions.brief("notes","List RealTerm.Note",m.shown) ~ " " ~ definitions.brief("primitive","RealTerm.Term",f.toString) ~ " " ~
+                definitions.brief("names","Option RealTerm.Names",names) ~ " " ~ x.tree ~ (plain ? "" : " " ~ list(left) ~ " " ~ list(right)) ~ (ds.length ? " [" ~ ds.map!(d => d.toString).join(", ") ~ "])" : ")"));
         }
         a.at = a.at[0 .. n.depth];
         auto r = Written(parts[$-1],values[$-1]);

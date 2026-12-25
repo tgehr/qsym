@@ -319,8 +319,22 @@ those that are products or sums of others. Lean computes the difference at one
 point only, whose coordinates are so large that every coefficient has its own
 digits.
 
-There is no such report when an integral is not elementary, as for a product
-of two normal draws. The mean can be known all the same:
+The integrals for many products are not elementary. Certificates have two more
+families of functions for them, the exponential integral `E1`, which is an
+antiderivative of `-exp(-x)/x`, and the modified Bessel functions `besselK(n,x)`.
+Lean knows the integral of `x^(p·n-1)·exp(-(a·x^p+b/x^p))` over all positive
+numbers. A tree can use it in a range that is infinite in one direction, beside
+an antiderivative of the rest:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(y:ℝ).δ(x*y)))'
+# ([0<x]·(besselK(0,x)·π⁻¹)+[x<0]·(besselK(0,-x)·π⁻¹))·λ[x]
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(y:ℝ).δ(x*y)))'
+# ([0<x]·E1(x))·λ[x]
+```
+
+There is no such report when an integral is not known, as for a product of
+normal draws whose means are not zero. The mean can be known all the same:
 
 ```sh
 build/qsym observe --expectation 'bindD(weightD(λ(t:ℝ).exp(-(t-1)^2/2),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).exp(-(t-x)^2/2),lebesgueD()),λ(y:ℝ).δ(x*y)))'

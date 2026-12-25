@@ -359,6 +359,8 @@ def Fun.sure (f : Fun) (a : Bound → Bool) (g : Bound) : Bool := match f with
   | .sqrt => decide (g = .least) || a .above
   | .abs => decide (g = .least) || a .apart
   | .power _ => (decide (g = .least) && a .least) || a .above
+  | .expint => a .above
+  | .bessel _ => decide (g = .least) || a .above
   | _ => false
 
 theorem Bound.of_above {x : ℝ} (h : 0 < x) : ∀ g : Bound, g.says x
@@ -396,6 +398,11 @@ theorem Fun.sure_spec {f : Fun} {a : Bound → Bool} {g : Bound} {x : ℝ} (ha :
     · obtain ⟨e, h⟩ := Bool.and_eq_true_iff.1 h
       rw [of_decide_eq_true e]; exact Real.rpow_nonneg (ha _ h) _
     · exact Bound.of_above (Real.rpow_pos_of_pos (ha _ h) _) g
+  | expint => exact Bound.of_above (Special.expint_pos (ha _ h)) g
+  | bessel n =>
+    rcases Bool.or_eq_true_iff.1 h with h | h
+    · rw [of_decide_eq_true h]; exact Special.besselK_nonneg n x
+    · exact Bound.of_above (Special.besselK_pos n (ha _ h)) g
   | log | sin | cos | par => exact absurd h Bool.false_ne_true
 
 /-- By the facts, or as a sum of squares. A number is positive if it is neither negative nor zero. -/

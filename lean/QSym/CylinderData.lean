@@ -246,7 +246,7 @@ end Local
 
 /-- Functions that are bounded on bounded sets. -/
 def _root_.QSym.RealTerm.Fun.steady : Fun → Bool
-  | .log | .power _ => false
+  | .log | .power _ | .expint | .bessel _ => false
   | _ => true
 
 private theorem primitive_continuous {g : ℝ → ℝ} (hg : Continuous g) (c : ℝ) : Continuous fun x => c * ∫ t in (0 : ℝ)..x, g t :=
@@ -271,7 +271,7 @@ theorem Local.fn {g : List ℝ → ℝ} (hg : Local g) {f : Fun} (h : f.steady =
     | erfi => exact primitive_continuous (by fun_prop) _
     | abs => exact continuous_abs
     | pi | par => exact continuous_const
-    | power q => cases h
+    | power | expint | bessel => cases h
   obtain ⟨C, hC⟩ := hg R
   obtain ⟨D, hD⟩ := (isCompact_Icc (a := -C) (b := C)).exists_bound_of_continuousOn c.continuousOn
   exact ⟨D, fun xs hx => hD _ (abs_le.1 (hC xs hx))⟩
@@ -498,6 +498,8 @@ theorem fun_measurable : ∀ f : Fun, Measurable f.at
   | .abs => continuous_abs.measurable
   | .pi | .par _ => measurable_const
   | .power _ => measurable_id.pow_const _
+  | .expint => Special.expint_measurable
+  | .bessel n => Special.besselK_measurable n
 
 section
 variable {Ω : Type} [MeasurableSpace Ω] {ρ : Ω → List ℝ} (h : ∀ i, Measurable fun ω => atomAt (ρ ω) i)

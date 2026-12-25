@@ -6,7 +6,7 @@
 module qsym.formalsum;
 
 import qsym.ir : Rational;
-import qsym.realdata : Data, Fact, isParameter, parameterIndex;
+import qsym.realdata : Data, Fact, besselIndex, isBessel, isParameter, parameterIndex;
 import std.algorithm : canFind, min, sort;
 import std.conv : text, to;
 import std.math : abs, isFinite, isNaN;
@@ -28,6 +28,38 @@ private real erfi(real x) {
         if (abs(t) <= 1e-22L*abs(all)) break;
     }
     return all*2/sqrt(PI);
+}
+
+// The exponential integral, and its principal value for a negative number.
+private real expint(real x) {
+    import std.math : exp, log;
+    if (x > 2) {
+        // A continued fraction, from the end.
+        real t = 0;
+        foreach_reverse (k; 1 .. 400) t = k*cast(real)k/(x+2*k+1-t);
+        return exp(-x)/(x+1-t);
+    }
+    enum γ = 0.57721566490153286060651209L;
+    auto t = 1.0L, all = -γ-log(abs(x));
+    foreach (k; 1 .. 20_000) {
+        t *= -x/k;
+        all -= t/k;
+        if (abs(t) <= 1e-22L*abs(all)) break;
+    }
+    return all;
+}
+// The modified Bessel function of the second kind, by a sum in the place of the integral that defines it.
+private real besselK(uint n, real x) {
+    import std.math : cosh, exp;
+    if (!(x > 0)) return x <= 0 ? 0 : x;
+    enum step = 0.125L;
+    auto all = exp(-x)/2;
+    foreach (k; 1 .. 400_000) {
+        auto t = exp(-x*cosh(k*step))*cosh(n*k*step);
+        all += t;
+        if (t <= 1e-24L*all && x*cosh(k*step) > n) break;
+    }
+    return all*step;
 }
 
 package struct Power {
@@ -345,7 +377,9 @@ package final class Sums {
                     case ".cosh": return cosh(x);
                     case ".tanh": return tanh(x);
                     case ".atan": return atan(x);
+                    case ".expint": return expint(x);
                     default:
+                        if (isBessel(a.name)) return besselK(besselIndex(a.name),x);
                         if (!isParameter(a.name)) return real.nan;
                         auto n = parameterIndex(a.name);
                         return n < parameters.length ? parameters[n] : real.nan;
@@ -529,7 +563,8 @@ package final class Sums {
             case ".cos", ".cosh":
                 if (!a.parts.length) return number(1);
                 return atom(name,a.parts[0].factor < Q(0) ? negated(a) : a);
-            default: return isParameter(name) ? atom(name,Sum.init) : Sum.none;
+            case ".expint": return a.zero ? Sum.none : atom(name,a);
+            default: return isParameter(name) ? atom(name,Sum.init) : isBessel(name) && !a.zero ? atom(name,a) : Sum.none;
         }
     }
 
@@ -566,6 +601,15 @@ package final class Sums {
     }
 
     /* Variables. */
+
+    /// A function of which only the derivative in a variable is known. It has a number.
+    Sum unknown(size_t i, size_t v) { return atom(text(".unknown ",i),variable(v)); }
+    static bool isUnknown(string name, out size_t i) {
+        enum start = ".unknown ";
+        if (name.length <= start.length || name[0 .. start.length] != start) return false;
+        i = name[start.length .. $].to!size_t;
+        return true;
+    }
 
     bool has(const Part[] parts, size_t variable) const {
         foreach (ref p; parts) {
@@ -731,7 +775,9 @@ package final class Sums {
         final switch (a.kind) {
             case Atom.Kind.variable: return e;
             case Atom.Kind.inverse: return inverse(put(a.argument,variable,e));
-            case Atom.Kind.function_: return function_(a.name,put(a.argument,variable,e));
+            case Atom.Kind.function_:
+                size_t i;
+                return isUnknown(a.name,i) ? power(atom,1) : function_(a.name,put(a.argument,variable,e));
         }
     }
 
@@ -940,13 +986,14 @@ package final class Sums {
     private Data data(size_t atom, size_t depth) {
         auto a = atoms[atom];
         if (a.kind == Atom.Kind.variable) return Data.atom(depth-1-a.variable);
-        return Data.of(".fn",Data(a.name),a.name == ".pi" ? Data(".zero") : a.name == ".atan" ? quotient(a.argument,depth) : data(a.argument,depth));
+        if (a.name == ".pi") return Data.of(".fn",Data(a.name),Data(".zero"));
+        return Data.of(".fn",Data(a.name),a.name == ".atan" ? quotient(a.argument,depth) : a.name == ".erf" ? fraction(a.argument,depth) : a.name == ".expint" ? squared(a.argument,depth) : data(a.argument,depth));
     }
     // A function that all parts have as a factor or as a denominator is written once.
     private Data quotient(Sum s, size_t depth) {
         if (s.parts.length < 2) return data(s,depth);
         Power[] common;
-        foreach (x; s.parts[0].powers) if (atoms[x.atom].kind != Atom.Kind.variable) common ~= x;
+        foreach (x; s.parts[0].powers) if (atoms[x.atom].kind != Atom.Kind.variable || x.n < 0) common ~= x;
         Sum rest;
         foreach (p; s.parts) {
             Power[] others;
@@ -959,10 +1006,21 @@ package final class Sums {
         auto x = data(rest,depth), y = data(Sum([Part(common,Q(1))]),depth);
         return y.head == ".div" && y.args[0].head == ".one" ? Data.of(".div",x,y.args[1]) : Data.of(".mul",x,y);
     }
+    // The same if there is a variable in a denominator of all parts, so that the sign where this is zero is that of the numerator.
+    private Data fraction(Sum s, size_t depth) {
+        if (s.parts.length > 1) foreach (x; s.parts[0].powers) {
+            auto t = atoms[x.atom];
+            if (t.kind != Atom.Kind.inverse && (t.kind != Atom.Kind.variable || x.n > 0)) continue;
+            bool all = true;
+            foreach (p; s.parts[1 .. $]) all &= p.powers.canFind(x);
+            if (all) return quotient(s,depth);
+        }
+        return data(s,depth);
+    }
     // An exponent as a line, or as a square and a constant.
     private Data squared(Sum q, size_t depth) {
         Sum[] c;
-        if (!depth || !polynomial(q,depth-1,c) || c.length < 2 || c.length > 3) return data(q,depth);
+        if (!depth || !polynomial(q,depth-1,c) || c.length < 2 || c.length > 3) return fraction(q,depth);
         auto x = Data.atom(0);
         Data times(Sum k, Data y) { return k.one ? y : same(k,number(-1)) ? y.negated : Data.of(".mul",data(k,depth),y); }
         Data plus(Data a, Sum b) { return b.zero ? a : Data.of(".add",a,data(b,depth)); }

@@ -20,7 +20,6 @@ import qsym.realdata : Bound, Data, Fact;
 import qsym.report : ObservedTerms, Report;
 import qsym.shownterm : Shown;
 import qsym.spec : Parameter;
-import qsym.text : Syntax;
 import qsym.turning : Turned, Turning;
 import std.algorithm : SwapStrategy, all, canFind, count, map, min, sort, startsWith;
 import std.array : join;
@@ -331,10 +330,10 @@ private Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
     if (e.closed.failure.length) { e.fail(e.closed.failure); return none; }
 
     // As they are shown.
-    auto syntax = Syntax(terms_.variables.dup ~ Parameter("@axis@",Sort.real_));
     string formula(Data t) { return terms_.number(t); }
     auto open = b.push(ctx,b.scalarType(Sort.real_));
-    auto pdf = grouped(syntax.format(a,b.lower(b.substitute(terms_.sum(density.parts,density.apart,open),ctx,[b.scalar(ctx,a.variable(Sort.real_,cast(uint)terms_.variables.length))]))));
+    auto formed = b.lower(b.substitute(terms_.sum(density.parts,density.apart,open),ctx,[b.scalar(ctx,terms_.axis)]));
+    auto pdf = grouped(terms_.syntax.format(a,formed));
     Report report;
     auto law = &report.law;
     string[] shown;
@@ -515,7 +514,17 @@ private string grouped(string s) {
     // Nothing beside the density, or no density.
     check(draw("x",draw("y","if x*y<0 then δ(x) else zeroD(ℝ)")),"0","0",false,false);
     check(draw("x",draw("y","if x*y<0 then δ(x) else δ((3:ℝ))")),"δ(3)[z]","3");
-    // An integral that is not elementary, and a value that is not defined everywhere.
-    assert(!law(draw("x",draw("y","δ(x*y)",normal),normal)).available);
+    // Products, with the exponential integral or Bessel functions.
+    check(draw("x",draw("y","δ(x*y)",normal),normal),"([0<z]·(besselK(0,z)·π⁻¹)+[z<0]·(besselK(0,-z)·π⁻¹))·λ[z]","0");
+    check(draw("x",draw("y","δ(x*(x+y))",normal),normal),"([0<z]·(besselK(0,z·sqrt(2))·π⁻¹·exp(z))+[z<0]·(besselK(0,-z·sqrt(2))·π⁻¹·exp(z)))·λ[z]","1");
+    check(draw("x",draw("y","δ(2*x*(y-1)+3)",later),normal),"([3<z]·(besselK(0,z·(1/2)-3/2)·π⁻¹·(1/2))+[z<3]·(besselK(0,-z·(1/2)+3/2)·π⁻¹·(1/2)))·λ[z]","3");
+    check(draw("x",draw("y","δ(x*y)",rate),rate),"([0<z]·(2·besselK(0,2·sqrt(z))))·λ[z]","1");
+    check(draw("x",draw("y",draw("w","δ((x+y)*w)",rate),rate),rate),"([0<z]·(2·besselK(1,2·sqrt(z))·sqrt(z)))·λ[z]","2");
+    check(draw("x",draw("y","δ(x*y)",normal)),"(E1(1/2·z^2)·sqrt(2·π)⁻¹·(1/2))·λ[z]","0");
+    check(draw("x",draw("y","δ((2*x-1)*y+3)",normal)),"(E1(1/2·(z-3)^2)·sqrt(2·π)⁻¹·(1/2))·λ[z]","3");
+    check(draw("x",draw("y","δ(x*y)",rate)),"([0<z]·E1(z))·λ[z]","1/2");
+    check(draw("x",draw("y","δ(exp(-x)*y)",rate),rate),"([0<z]·E1(z))·λ[z]","1/2");
+    // No integral that is known, and a value that is not defined everywhere.
+    assert(!law(draw("x",draw("y","δ(x*y)",normal),rate)).available);
     assert(!law(draw("x",draw("y","δ(x/y)"))).available);
 }

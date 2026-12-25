@@ -101,9 +101,6 @@ import QSym.GeometricLaw
 import QSym.GaussianConvolution
 import QSym.MixedConvolution
 import QSym.MixedSection
-import QSym.PairTransport
-import QSym.NormalProduct
-import QSym.UniformScale
 import QSym.ConditionalVariance
 import QSym.BoundedImage
 import QSym.GaussianAffine
@@ -433,6 +430,7 @@ import QSym.Extrema
 import QSym.DistributionGraphQuotient
 import QSym.ScoreException
 import QSym.JointFactors
+import QSym.SpecialFunctions
 import QSym.RealTerm
 import QSym.KnownValue
 import QSym.FiniteLaw
@@ -474,6 +472,8 @@ import QSym.PointTerm
 import QSym.NamedTerm
 import QSym.SlopeTerm
 import QSym.LimitTerm
+import QSym.SpecialIntegrals
+import QSym.DefiniteTerm
 import QSym.RangeIntegral
 import QSym.CellTree
 import QSym.CellMove

@@ -3,6 +3,7 @@ module qsym.primitive;
 
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
+import qsym.realdata : bessel, besselIndex, isBessel;
 
 @safe:
 
@@ -14,6 +15,11 @@ package final class Primitive {
     size_t v;
     Sum x;
     uint fuel = 600;
+    /// Whether functions without an antiderivative stand in the result, as
+    /// `Sums.unknown`. These are their derivatives.
+    bool partial;
+    Sum[] left;
+    private size_t old; // the ones before this belong to another variable
 
     this(Sums a, size_t v) { this.a = a; this.v = v; x = a.variable(v); }
 
@@ -46,7 +52,12 @@ package final class Primitive {
             case ".cosh": return a.mul(d,a.function_(".sinh",u));
             case ".tanh": return a.mul(d,a.minus(a.number(1),a.mul(y,y)));
             case ".atan": return a.over(d,a.add(a.number(1),a.mul(u,u)));
-            default: return Sum.none;
+            case ".expint": return a.negated(a.mul(d,a.over(a.exp(a.negated(u)),u)));
+            default:
+                if (!isBessel(t.name)) return Sum.none;
+                auto n = besselIndex(t.name);
+                auto next = a.function_(bessel(n+1),u);
+                return a.negated(a.mul(d,n ? a.scale(a.add(a.function_(bessel(n-1),u),next),Q(1)/Q(2)) : next));
         }
     }
 
@@ -140,11 +151,32 @@ package final class Primitive {
             else { fs ~= f; rest.powers ~= f; }
         }
         Sum[] e;
+        auto done(Sum s) { return a.mul(Sum([front]),s); }
+        // Without an antiderivative.
+        Sum missing() {
+            if (!partial) return Sum.none;
+            auto s = Sum([rest]);
+            auto i = old;
+            while (i < left.length && !Sums.same(left[i],s)) ++i;
+            if (i == left.length) left ~= s;
+            return done(a.unknown(i,v));
+        }
         if (a.has(p.exponent,v)) {
-            if (!a.polynomial(Sum(p.exponent),v,e)) return Sum.none;
+            // The zero of what is below becomes that of the variable.
+            foreach (ref y; p.exponent) foreach (f; y.powers) {
+                Sum m, r;
+                auto t = a.atoms[f.atom];
+                if (t.kind == Atom.Kind.inverse && line(t.argument,m,r)) return moved(p,a.over(r,m));
+            }
+            auto whole = a.polynomial(Sum(p.exponent),v,e);
+            if (!fs.length && (!whole || k < 0)) {
+                auto s = single(k,Sum(p.exponent));
+                rest.exponent = p.exponent;
+                return s.known ? done(s) : missing;
+            }
+            if (!whole) return Sum.none;
             rest.exponent = p.exponent;
         } else front.exponent = p.exponent;
-        auto done(Sum s) { return a.mul(Sum([front]),s); }
         Sum[] ofKind(string name, out Power f) {
             foreach (g; fs) if (a.atoms[g.atom].kind == Atom.Kind.function_ && a.atoms[g.atom].name == name) { f = g; return [a.atoms[g.atom].argument]; }
             return null;
@@ -157,7 +189,7 @@ package final class Primitive {
         Power f;
         if (!fs.length) {
             if (!e.length) return done(k == -1 ? a.log(a.sign(x) < 0 ? a.negated(x) : x) : a.scale(a.pow(x,k+1),Q(1)/Q(k+1)));
-            return k < 0 ? Sum.none : done(exponential(k,e));
+            return done(exponential(k,e));
         }
         auto u = ofKind(".erf",f);
         auto growing = !u.length;
@@ -330,6 +362,55 @@ package final class Primitive {
         return a.over(a.function_(".atan",a.over(a.mul(s,a.add(x,a.over(c[1],a.scale(c[2],Q(2))))),y)),s);
     }
 
+    // Of a function of x + h
+    private Sum moved(Part p, Sum h) {
+        auto at = a.at, signs = a.signs, before = old, back = a.add(x,h);
+        a.at = at[0 .. v] ~ (at[v]+a.value(h)) ~ at[v+1 .. $];
+        a.signs = null;
+        old = left.length;
+        auto s = of(a.put(Sum([p]),v,a.minus(x,h)));
+        auto some = a.signs;
+        a.at = at;
+        a.signs = signs;
+        foreach (y; some) a.signs ~= a.put(y,v,back);
+        foreach (ref y; left[old .. $]) y = a.put(y,v,back);
+        old = before;
+        return a.put(s,v,back);
+    }
+
+    // Of xᵏ·exp(c + g·xⁿ), where both powers can be negative
+    private Sum single(int k, Sum e) {
+        int m, n;
+        foreach (ref p; e.parts) foreach (f; p.powers) if (a.atoms[f.atom].kind == Atom.Kind.variable && a.atoms[f.atom].variable == v && f.n < -m) m = -f.n;
+        Sum[] c;
+        Sum g;
+        if (!a.polynomial(a.mul(e,a.pow(x,m)),v,c)) return Sum.none;
+        foreach (i, y; c) if (i != m && !y.zero) {
+            if (n) return Sum.none;
+            n = cast(int)i-m;
+            g = y;
+        }
+        auto front = a.exp(c.length > m ? c[m] : Sum.init), y = a.exp(e);
+        // The integral of xʲ⁻¹·y. The derivative of xʲ·y is j·xʲ⁻¹·y + n·g·xʲ⁺ⁿ⁻¹·y.
+        Sum by(int j) {
+            if (!fuel) return Sum.none;
+            --fuel;
+            if (!j) return a.scale(a.mul(front,a.function_(".expint",a.negated(a.mul(g,a.pow(x,n))))),Q(-1)/Q(n));
+            if (j == n) return a.over(y,a.scale(g,Q(n)));
+            if (2*j == n && (n == 2 || n == -2)) {
+                auto up = a.sign(g);
+                if (!up) return Sum.none;
+                auto root = a.sqrt(up > 0 ? g : a.negated(g));
+                return a.mul(a.over(a.sqrt(a.pi),a.scale(root,Q(n))),a.mul(front,a.function_(up > 0 ? ".erfi" : ".erf",a.mul(root,a.pow(x,j)))));
+            }
+            if (j%n && (n != 2 && n != -2)) return Sum.none;
+            // The other side of these is reached from one of the integrals above.
+            if (n > 0 ? j > 0 : j < 0) return a.over(a.minus(a.mul(a.pow(x,j-n),y),a.scale(by(j-n),Q(j-n))),a.scale(g,Q(n)));
+            return a.scale(a.minus(a.mul(a.pow(x,j),y),a.mul(a.scale(g,Q(n)),by(j+n))),Q(1)/Q(j));
+        }
+        return n ? by(k+1) : Sum.none;
+    }
+
     // Of xᵏ·exp(c₀ + c₁·x + c₂·x²), or with only one power of x beside c₀
     private Sum exponential(int k, Sum[] c) {
         auto e = c[0];
@@ -432,6 +513,10 @@ unittest {
     check("(.mul " ~ x ~ " (.pow " ~ step ~ " 2))");
     check("(.mul (.fn .exp (.mul " ~ y ~ " " ~ x ~ ")) (.fn .erf (.sub " ~ x ~ " " ~ y ~ ")))");
     check("(.mul (.pow " ~ x ~ " 5) (.fn .exp (.sub " ~ y ~ " (.pow " ~ x ~ " 3))))");
+    foreach (n; 1 .. 4) foreach (top; ["(.pow " ~ x ~ " 2)",".one"]) foreach (e; ["(.div (.neg " ~ y ~ ") (.pow " ~ x ~ " 2))","(.sub " ~ y ~ " (.mul (.nat 3) (.pow " ~ x ~ " 2)))","(.div (.neg " ~ y ~ ") " ~ x ~ ")","(.add " ~ y ~ " " ~ x ~ ")"])
+        check("(.mul (.div " ~ top ~ " (.pow " ~ x ~ (n == 1 ? " 1" : n == 2 ? " 2" : " 3") ~ ")) (.fn .exp " ~ e ~ "))");
+    check("(.div (.fn .exp (.neg (.div " ~ y ~ " (.pow " ~ x ~ " 3)))) " ~ x ~ ")");
+    check("(.div (.fn .exp (.neg (.div " ~ y ~ " (.pow (.sub " ~ x ~ " (.nat 2)) 2)))) (.sub " ~ x ~ " (.nat 2)))");
     check("(.div .one (.add (.pow " ~ x ~ " 2) (.add " ~ x ~ " (.nat 5))))");
     check("(.div " ~ x ~ " (.add (.mul (.nat 3) (.pow " ~ x ~ " 2)) .one))");
     foreach (w; ["(.add .one (.pow " ~ x ~ " 2))","(.sub (.pow " ~ x ~ " 2) (.add " ~ x ~ " " ~ y ~ "))"]) {
