@@ -3,7 +3,7 @@
 module qsym.rational_proof;
 import qsym.ir;
 import qsym.polynomial:Polynomial,Powers;
-import qsym.rational_identity:Checker,Fraction;
+import qsym.rational_identity:Checker,Fraction,BaseFactor;
 import qsym.algebra_proof:AlgebraExporter;
 import std.algorithm:sort;
 import std.array:replace;
@@ -58,18 +58,18 @@ private class Branch {
  Naturals naturals;
  GuardProofs guards;
  Fraction[uint] parsed;
- // Polynomials that vanish as two of the power atoms have the product one.
- private static struct Dual { Polynomial value; string proof; }
- Dual[] duals;
+ // Polynomials that vanish: the equalities of the branch, each one without
+ // what the others reduce, and what is known of the power atoms.
+ private static struct Vanishing { Polynomial value; string proof; }
+ Vanishing[] vanishing;
  string[uint] conditions;
  this(AlgebraExporter out_,Naturals naturalValues,Term source,uint branch,GuardProofs knownGuards=null){
   guards=knownGuards;
   output=out_;a=out_.a;input=source;bits=branch;prefix="branch"~to!string(branch)~"_";
   naturals=naturalValues;
   checker=new Checker(a);enforce(checker.collect(input),"unsupported rational conditions");
-  checker.branch=bits;checker.memo=null;
+  checker.begin(bits);
   foreach(i,p;checker.predicates){
-   if(bits&(1u<<i))checker.nonzeros~=p;else if(p.length)checker.equalities~=p;
    parameters~=" (h"~to!string(i)~" : value "~guardValuation()~" "~output.poly(p)~(bits&(1u<<i)?" ≠ 0)":" = 0)");
    arguments~=" h"~to!string(i);
   }
@@ -146,15 +146,67 @@ private class Branch {
    previous=name;
   }
   valuation="("~previous~" ρ)";
-  bool number(Fraction f){return !f.denominator.length&&f.numerator.length==1&&!f.numerator.keys[0].length;}
-  foreach(j,y;checker.atoms)foreach(x;checker.atoms[0..j]){
-   if(x.exponent!=y.exponent||!number(x.base)||!number(y.base)||!checker.same(checker.ring.mul(x.base.numerator,y.base.numerator),one()))continue;
-   Polynomial atom(uint id){Polynomial p;checker.ring.put(p,[id,1].idup,Number(1));return p;}
-   auto less=checker.ring.constant(Number(-1)),both=checker.ring.mul(atom(x.id),atom(y.id)),e=checker.ring.add(both,less);
-   auto hab=calculate("AlgebraCertificate.mul "~poly(x.base.numerator)~" "~poly(y.base.numerator),one());
-   auto he=calculate("AlgebraCertificate.add (AlgebraCertificate.mul "~poly(atom(x.id))~" "~poly(atom(y.id))~") "~poly(less),e);
-   duals~=Dual(e,save(val(e)~" = 0","(dual_powers "~valuation~" "~to!string(x.id)~" "~to!string(y.id)~" (ρ.natural "~to!string(a.view(x.exponent).value)~") rfl rfl "~hab~" "~he~")"));
+  foreach(i,p;checker.predicates)if(!(bits&(1u<<i))&&p.length)vanishing~=Vanishing(p,condition(i));
+  void known(Polynomial e,string proof){
+   auto r=reduce(e);if(!r.value.length)return;
+   vanishing~=Vanishing(r.value,"(Eq.trans (Eq.symm "~r.proof~") "~proof~")");checker.equalities~=r.value;reductions=null;
   }
+  bool changed=vanishing.length>1;
+  while(changed){
+   changed=false;
+   foreach(i;0..vanishing.length){
+    auto e=vanishing[i];vanishing=vanishing[0..i]~vanishing[i+1..$];reductions=null;auto r=reduce(e.value);
+    if(checker.same(r.value,e.value)){vanishing=vanishing[0..i]~e~vanishing[i..$];continue;}
+    if(r.value.length)vanishing=vanishing[0..i]~Vanishing(r.value,"(Eq.trans (Eq.symm "~r.proof~") "~e.proof~")")~vanishing[i..$];
+    changed=vanishing.length>1;break;
+   }
+  }
+  // What is known of the powers is shown by what is shown before it only.
+  auto all=checker.equalities;checker.equalities=null;foreach(e;vanishing)checker.equalities~=e.value;reductions=null;
+  scope(exit)checker.equalities=all;
+  bool number(Fraction f){return !f.denominator.length&&f.numerator.length==1&&!f.numerator.keys[0].length;}
+  auto less=checker.ring.constant(Number(-1));
+  foreach(r;checker.relations){
+   if(r.reduced){
+    // The power of the product, and that of what it reduces to.
+    auto parts=checker.reducible[r.first],whole=checker.reducedTo(parts),x=productPower(parts,whole,r.exponent),y=powerTerm(whole,r.exponent);
+    enforce(checker.same(x.denominator,one())&&checker.same(y.denominator,one()),"a power of a reduced base with a denominator");
+    auto e=checker.ring.add(x.numerator,checker.ring.mul(less,y.numerator));
+    known(e,save(val(e)~" = 0","(same_power "~x.proof~" "~y.proof~" "~calculate("AlgebraCertificate.add "~poly(x.numerator)~" (multiplyTerm [] "~output.coefficient(Number(-1))~" "~poly(y.numerator)~")",e)~")"));
+    continue;
+   }
+   auto x=checker.atoms[r.first],y=checker.atoms[r.second];
+   Polynomial atom(uint id){Polynomial p;checker.ring.put(p,[id,1].idup,Number(1));return p;}
+   auto both=checker.ring.mul(atom(x.id),atom(y.id)),e=checker.ring.add(both,less);
+   if(number(x.base)&&number(y.base)){
+    auto hab=calculate("AlgebraCertificate.mul "~poly(x.base.numerator)~" "~poly(y.base.numerator),one());
+    auto he=calculate("AlgebraCertificate.add (AlgebraCertificate.mul "~poly(atom(x.id))~" "~poly(atom(y.id))~") "~poly(less),e);
+    known(e,save(val(e)~" = 0","(dual_powers "~valuation~" "~to!string(x.id)~" "~to!string(y.id)~" (ρ.natural "~to!string(a.view(x.exponent).value)~") rfl rfl "~hab~" "~he~")"));
+   }else{
+    auto product=times(powerTerm(x.base,r.exponent),powerTerm(y.base,r.exponent)),constant=canonical(times(quotient(x.base),quotient(y.base)),checker.constant(Number(1)));
+    known(e,save(val(e)~" = 0","(inverse_powers "~product.proof~" "~constant.proof~" "~calculate("AlgebraCertificate.add "~poly(product.numerator)~" "~poly(less),e)~")"));
+   }
+  }
+ }
+ Form quotient(Fraction f){auto p=f.numerator,q=den(f);return Form(p,q,"(Fractional.ratio "~valuation~" "~poly(p)~" "~poly(q)~" "~denominator(f)~")");}
+ Form times(Form x,Form y){
+  auto p=checker.ring.mul(x.numerator,y.numerator),q=checker.ring.mul(x.denominator,y.denominator);
+  return Form(p,q,"(Fractional.mul (u := "~poly(p)~") (v := "~poly(q)~") "~x.proof~" "~y.proof~" "~calculate("AlgebraCertificate.mul "~poly(x.numerator)~" "~poly(y.numerator),p)~" "~calculate("AlgebraCertificate.mul "~poly(x.denominator)~" "~poly(y.denominator),q)~")");
+ }
+ // The power of a product, (x^j*y^k)^n, as (x^n)^j*(y^n)^k: from the last
+ // factor on.
+ Form productPower(BaseFactor[] parts,Fraction whole,Term exponent){
+  auto known=naturals.get(exponent);Form product,base;string equality;
+  foreach_reverse(part;parts){
+   auto k=part.exponent,atom=powerTerm(part.base,exponent),constant=numericPower(part.base,k);
+   auto power=Form(checker.ring.power(atom.numerator,k),checker.ring.power(atom.denominator,k),"(Fractional.powered "~atom.proof~" "~powered(atom.numerator,k)~" "~powered(atom.denominator,k)~")");
+   auto each=ratio(part.base)~" "~to!string(k)~" "~known.value;
+   if(!equality.length){product=power;base=constant;equality="(pow_right_comm "~each~")";}
+   else{product=times(power,product);base=times(constant,base);equality="(factor_power "~each~" "~equality~")";}
+  }
+  base=canonical(base,whole);
+  product.proof="(Fractional.replaceValue "~product.proof~" (Eq.trans (congrArg (fun z : ℂ => z ^ "~known.value~") (Eq.symm (Fractional.some_eq "~base.proof~"))) "~equality~"))";
+  return product;
  }
  string condition(size_t i){
   if(auto old=cast(uint)i in conditions)return *old;
@@ -168,17 +220,15 @@ private class Branch {
   auto p=source.dup;string proof="rfl";bool changed=true;
   while(changed){
    changed=false;
-   foreach(i;0..checker.predicates.length+duals.length){
-    bool predicate=i<checker.predicates.length;auto e=predicate?checker.predicates[i]:duals[i-checker.predicates.length].value;
-    if(predicate&&bits&(1u<<i)||!e.length)continue;
-    auto lead=checker.lead(e);if(!lead.length)continue;
+   foreach(known;vanishing){
+    auto e=known.value,lead=checker.lead(e);if(!lead.length)continue;
     Powers hit,quotient;bool found;
     foreach(k,c;p)if(checker.divides(lead,k,quotient)){hit=k;found=true;break;}
     if(!found)continue;
     Polynomial term;checker.ring.put(term,quotient,checker.ring.budget.calc!"/"(-p[hit],e[lead]));
     auto next=checker.ring.add(p,checker.ring.mul(e,term));
     auto calculation=calculate("AlgebraCertificate.add "~poly(p)~" (AlgebraCertificate.mul "~poly(e)~" "~poly(term)~")",next);
-    auto step="(reduce_checked "~valuation~" (p := "~poly(p)~") (e := "~poly(e)~") (t := "~poly(term)~") "~(predicate?condition(cast(uint)i):duals[i-checker.predicates.length].proof)~" "~calculation~")";
+    auto step="(reduce_checked "~valuation~" (p := "~poly(p)~") (e := "~poly(e)~") (t := "~poly(term)~") "~known.proof~" "~calculation~")";
     proof=save(val(source)~" = "~val(next),"(Eq.trans "~proof~" "~step~")");p=next;changed=true;break;
    }
   }
@@ -263,6 +313,8 @@ private class Branch {
    raw.proof="(Fractional.replaceValue "~raw.proof~" (congrArg (fun n : ℕ => "~value~" ^ n) "~knownConstant(exponent,k)~"))";
   }else if(checker.same(base.numerator,one())&&!base.denominator.length){
    raw=Form(one(),one(),"(powerOne "~valuation~" "~known.value~")");
+  }else if(n.op==Op.variable&&!checker.simple(base)){
+   auto normalized=checker.power(base,1);raw=productPower(checker.factorsOf(normalized),normalized,exponent);
   }else if(n.op==Op.variable){
    auto normalized=checker.power(base,1);uint id=uint.max;
    foreach(atom;checker.atoms)if(atom.exponent==exponent&&checker.same(atom.base.numerator,normalized.numerator)&&atom.base.denominator==normalized.denominator){id=atom.id;break;}
@@ -397,7 +449,7 @@ string exportRationalCertificate(Arena a,Term input,Term[] conditions){
   guards=new GuardProofs;
   auto global=new Branch(output,naturals,input,0);
   global.prefix="guard_";global.parameters=global.arguments="";
-  global.checker.predicates=null;global.checker.equalities=null;global.checker.nonzeros=null;
+  global.checker.predicates=null;global.checker.begin(0);
   foreach(c;conditions){
    foreach(id;a.viewPostorder(c))enforce(a.view(a.at(id)).op!=Op.mask,"masked symbolic-power guard is not supported");
    global.prepare(c);

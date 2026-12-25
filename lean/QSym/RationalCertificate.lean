@@ -231,6 +231,31 @@ theorem Fractional.replaceValue {σ x y p q} (ha : Fractional σ embedC (some x)
 theorem Fractional.some_eq {σ x p q} (ha : Fractional σ embedC (some x) p q) :
     x = value σ p / value σ q := Option.some.inj ha.equation
 
+/-- A power of a product, from the power of its other factors. -/
+theorem factor_power (x : ℂ) (k n : ℕ) {b c : ℂ} (h : b^n = c) : (x^k*b)^n = (x^n)^k*c := by
+  rw [mul_pow, pow_right_comm, h]
+
+/-- Two forms of one value have the difference zero. -/
+theorem same_power {σ : ℕ → ℂ} {a : Option ℂ} {p r e : Polynomial}
+    (hp : Fractional σ embedC a p [([], (1, 0))]) (hr : Fractional σ embedC a r [([], (1, 0))])
+    (he : ArithmeticEquality (add p (multiplyTerm [] (-1, 0) r)) e) : value σ e = 0 := by
+  have h := hp.toNormalized.equation.symm.trans hr.toNormalized.equation
+  have hv := he.equation σ
+  simp only [add_value, multiplyTerm_value, monomialValue] at hv
+  norm_num [Numeric.complex] at hv
+  rw [← hv, Option.some.inj h, add_neg_cancel]
+
+/-- The powers of two numbers with the product one have the product one. -/
+theorem inverse_powers {σ : ℕ → ℂ} {a b : ℂ} {n : ℕ} {p e : Polynomial}
+    (h : Fractional σ embedC (some (a^n*b^n)) p [([], (1, 0))])
+    (hab : Fractional σ embedC (some (a*b)) [([], (1, 0))] [([], (1, 0))])
+    (he : ArithmeticEquality (add p [([], (-1, 0))]) e) : value σ e = 0 := by
+  have one : value σ [([], (1, 0))] = 1 := by simp [value, monomialValue, Numeric.complex]
+  have product : a*b = 1 := hab.some_eq.trans (by rw [one, div_one])
+  have power : a^n*b^n = value σ p := h.some_eq.trans (by rw [one, div_one])
+  rw [← he.equation σ, add_value, ← power, ← mul_pow, product, one_pow]
+  simp [value, monomialValue, Numeric.complex]
+
 theorem Fractional.totalPower {α : Type} [Semiring α] {σ : ℕ → ℂ} {f : α →+* ℂ}
     (op : Function2 α ℕ α) (ho : ∀ x n, op.value x n = x^n) (hd : ∀ x n, op.domain x n)
     {a p q b n r s} (ha : Fractional σ f a p q) (hb : b = some n)

@@ -264,11 +264,13 @@ int main(string[] args){
   auto fresh=Session.open();FunctionSyntax t;if(c.vars.length)t.declare(c.vars);
   auto again=t.run(fresh.arena,text);enforce(!again.exhausted&&t.format(fresh.arena,again)==text,c.name~" round trip");
   auto proof=s.exportCertificate(owner.arena,r);
+  // The sums of powers with a parameter as base, by the cases of the base.
+  if(c.name=="Symbolic"||c.name=="SymbolicReal")enforce(text.indexOf("get(")<0,c.name~" left a matrix");
   if(c.name=="OffsetSeventh")enforce(proof.indexOf("CFinite.polynomial_computedN ")>=0,c.name~" computed coefficients");
   if(c.name=="PrefixBudget")enforce(proof.indexOf("Recursion.fixed_orbit_down ")>=0,c.name~" missing count from the prefix");
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" tail proof");
-  else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric"&&(c.oracle<52||c.oracle>54))enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
+  else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric"&&c.name!="Symbolic"&&c.name!="SymbolicReal"&&(c.oracle<52||c.oracle>54))enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
   if(c.name.indexOf("Periodic")==0)
    enforce(proof.indexOf("CFinite.at_residue ")>=0,c.name~" cyclic terms");
   if(c.name.indexOf("Dilation")==0)

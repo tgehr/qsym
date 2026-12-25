@@ -743,6 +743,9 @@ private Case[] cases(){
 		Case("EmptySumComplex","λ(x:ℕ→ℂ).λ(n:ℕ).[n≠0]*(∑(i:ℕ).[i<n]*x(i))","λ(x:ℕ→ℂ). λ(n:ℕ). ∑(i:ℕ). [i<n]·(x(i))"),
 		Case("EmptySumPositive","λ(x:ℕ→ℤ).λ(n:ℕ).[0<n]*(∑(i:ℕ).[i<n]*x(i))","λ(x:ℕ→ℤ). λ(n:ℕ). ∑(i:ℕ). [i<n]·(x(i))"),
 		Case("EmptySumOpaque","λ(f:ℕ→ℝ).λ(n:ℕ).[n≠0]*f(n)","λ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·f(n)"),
+		// Sums and recursions with powers whose bases have factors in common.
+		Case("BaseFactorsSquare","λ(a:ℝ).λ(n:ℕ).∑(x:ℕ).[x<n]*(a^x)^2","λ(a:ℝ). λ(n:ℕ). [a≠-1∧a≠1]·(((a^2)^n-1)·(a^2-1)⁻¹)+[a=-1∨a=1]·n"),
+		Case("BaseFactorsMaximum","λ(p:ℝ).λ(n:ℕ).∑(x:ℕ).[x<n]*(1-(1-p)^x)^2","λ(p:ℝ). λ(n:ℕ). [p≠0]·(2·p⁻¹·(-p+1)^n-2·p⁻¹)+[p≠0∧p≠2]·((((-p+1)^2)^n-1)·(p^2-2·p)⁻¹)+[p=0]·(-2·n)+n+[p=0∨p=2]·n"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
