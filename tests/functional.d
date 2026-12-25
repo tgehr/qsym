@@ -799,6 +799,13 @@ private Case[] cases(){
 		Case("ChoiceMassPower","λ(m:ℕ).λ(n:ℕ).if m≠0 then δ((m:ℝ)^n) else δ(([n=0]:ℝ))","λ(m:ℕ). λ(n:ℕ). δ(m^n:ℝ)"),
 		Case("ChoiceMassFunction","λ(m:ℕ).if m≠0 then λ(n:ℕ).δ((m:ℝ)^n) else λ(n:ℕ).δ(([n=0]:ℝ))","λ(m:ℕ). λ(n:ℕ). δ(m^n:ℝ)"),
 		Case("ChoiceMassKept","λ(x:ℝ).λ(n:ℕ).if n=0 then δ(x) else δ(exp(x)+n)","λ(x:ℝ). λ(n:ℕ). Λ(x1:ℝ). if n=0 then δ(x)[x1] else δ(n+exp(x))[x1]"),
+		// Series of binomial coefficients with powers.
+		Case("ChooseSeriesLiteral","∑(k:ℕ).choose(3+k,k)*(1/2)^k","16"),
+		Case("ChooseSeriesSymbolic","λ(z:ℕ).∑(k:ℕ).choose(z+k,k)*(1/3)^k","λ(z:ℕ). (3/2)^(z+1)"),
+		Case("ChooseSeriesMass","λ(z:ℕ).∑(k:ℕ).choose(z+k,z)*(1/2)^(z+k+1)","λ(z:ℕ). (1:ℚ)"),
+		Case("ChooseSeriesReal","λ(x:ℝ).λ(z:ℕ).∑(k:ℕ).(choose(k+z,z)*(1/4)^k*x:ℝ)","λ(x:ℝ). λ(z:ℕ). x·(4/3)^(z+1)"),
+		Case("ChooseSeriesAlternating","λ(z:ℕ).∑(k:ℕ).choose(z+k,k)*(-1/2)^k","λ(z:ℕ). (2/3)^(z+1)"),
+		Case("ChooseSeriesKept","λ(r:ℝ).λ(z:ℕ).∑(k:ℕ).choose(z+k,k)*r^k","λ(r:ℝ). λ(z:ℕ). ∑(k:ℕ). choose(z+k,k)·r^k"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

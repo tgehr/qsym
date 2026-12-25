@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -19815,10 +19815,10 @@ final class Bindings{
 			default:return StrictStep.none;
 		}
 	}
-	private bool strictPolynomial(uint body,out StrictPolynomial result,bool scalars=false,bool derive=false){
+	private bool strictPolynomial(uint body,out StrictPolynomial result,bool scalars=false,bool derive=false,bool anySort=false){
 		import std.algorithm:sort,map; import std.array:array,split;
 		bool[uint] conditions,atoms,literals; Rational[string][uint] memo; bool ok=true; uint[3][uint] derived;
-		if(types[nodes[body].type]!=scalarType(Sort.real_)) return false;
+		if(!anySort&&types[nodes[body].type]!=scalarType(Sort.real_)) return false;
 		string key(uint[] m){ m=m.dup; sort(m); return m.map!(x=>to!string(x)).join(","); }
 		uint[] factors(string k){ return k.length?k.split(",").map!(x=>to!uint(x)).array:[]; }
 		Rational[string] pruned(Rational[string] r){ Rational[string] s; foreach(k,c;r) if(!c.zero) s[k]=c; return s; }
@@ -19918,10 +19918,10 @@ final class Bindings{
 	}
 	// The reading in which two strict polynomials agree: through the scalar
 	// terms or not, with derived atoms or not, the first that does.
-	private bool strictMode(uint first,uint second,out bool scalars,out bool derive){
+	private bool strictMode(uint first,uint second,out bool scalars,out bool derive,bool anySort=false){
 		foreach(mode;0..4){
 			scalars=(mode&1)!=0; derive=(mode&2)!=0;
-			if(strictBodiesAgree(first,second,scalars,derive)) return true;
+			if(strictBodiesAgree(first,second,scalars,derive,anySort)) return true;
 		}
 		return false;
 	}
@@ -19935,9 +19935,9 @@ final class Bindings{
 	}
 	// Two bodies that are strict polynomials that agree, with the scalar terms
 	// of the IR read as atoms or through their sums, products and literals.
-	private bool strictBodiesAgree(uint first,uint second,bool scalars,bool derive=false){
+	private bool strictBodiesAgree(uint first,uint second,bool scalars,bool derive=false,bool anySort=false){
 		StrictPolynomial x,y;
-		if(!strictPolynomial(first,x,scalars,derive)||!strictPolynomial(second,y,scalars,derive)) return false;
+		if(nodes[first].type!=nodes[second].type||!strictPolynomial(first,x,scalars,derive,anySort)||!strictPolynomial(second,y,scalars,derive,anySort)) return false;
 		if(derive&&!x.derived.length&&!y.derived.length) return false;
 		if(x.conditions!=y.conditions||closedAtoms(x)!=closedAtoms(y)||x.terms!=y.terms) return false;
 		// The kernel compares the two readings as it computes them, at a size
@@ -19965,8 +19965,8 @@ final class Bindings{
 		import std.algorithm:sort;
 		StrictPolynomial x,y;
 		// The scalar terms are read through only where they must be.
-		bool scalars,derive; enforce(strictMode(first,second,scalars,derive),"missing agreement of strict polynomials");
-		enforce(strictPolynomial(first,x,scalars,derive)&&strictPolynomial(second,y,scalars,derive),"missing strict polynomial");
+		bool scalars,derive; enforce(strictMode(first,second,scalars,derive,true),"missing agreement of strict polynomials");
+		enforce(strictPolynomial(first,x,scalars,derive,true)&&strictPolynomial(second,y,scalars,derive,true),"missing strict polynomial");
 		// The atoms and literals of each kind by their index there, the
 		// conditions by theirs.
 		static immutable Sort[4] kinds=[Sort.natural,Sort.integer,Sort.rational,Sort.real_];
@@ -20042,6 +20042,7 @@ final class Bindings{
 				case StrictStep.literal,StrictStep.none:enforce(false,"missing atom of a strict polynomial"); assert(0);
 			}
 		}
+		static immutable string[4] codes_=["natural","integer","rational","real"]; auto kind=codes_[kindOf(first)];
 		if(derivedAll.length){
 			// Where a natural less a literal is defined, its base exceeds it by the
 			// literal: the subtraction of the literal, calculated.
@@ -20053,10 +20054,10 @@ final class Bindings{
 				derivedFacts~="(StrictPolynomial.fact_derived_natural _ "~to!string(i)~" "~to!string(j)~" "~to!string(d[2])~
 					" (congrArg (Functions.subN.apply "~base~") (Numeric.calculate_sound ξ n"~to!string(lit.data)~" ("~to!string(d[2])~" : ℕ) rfl)).symm)";
 			}
-			return "(StrictPolynomial.agreeD (k := .real) ["~known.join(", ")~"] ["~codes.join(", ")~"] "~valuation~" "~
+			return "(StrictPolynomial.agreeD (k := ."~kind~") ["~known.join(", ")~"] ["~codes.join(", ")~"] "~valuation~" "~
 				(facts.length?"⟨"~(facts~"trivial").join(", ")~"⟩":"trivial")~" ⟨"~(derivedFacts~"trivial").join(", ")~"⟩ "~term(first)~" "~term(second)~" rfl)";
 		}
-		return "(StrictPolynomial.agree (k := .real) ["~known.join(", ")~"] "~valuation~" "~(facts.length?"⟨"~(facts~"trivial").join(", ")~"⟩":"trivial")~" "~term(first)~" "~term(second)~" rfl)";
+		return "(StrictPolynomial.agree (k := ."~kind~") ["~known.join(", ")~"] "~valuation~" "~(facts.length?"⟨"~(facts~"trivial").join(", ")~"⟩":"trivial")~" "~term(first)~" "~term(second)~" rfl)";
 	}
 	// The proof that a weight, a strict polynomial in its point, is c times the
 	// weight that is the point itself plus d, at the point v of env.
@@ -36607,6 +36608,66 @@ final class Bindings{
 			plainSequences.set(t.id,false);
 			return Result(rest.id,emit(BindingRule.trans,t.id,rest.id,emit(BindingRule.converse,t.id,redex.id,emit(BindingRule.beta,redex.id,t.id)),proof));
 		}
+		// The series of a binomial coefficient of the index k and a number z that
+		// does not read it, of k+z over k or over z, times a power of a literal r
+		// between -1 and 1 at k or at k plus such a number, and factors that do not
+		// read the index: with C for these, C·(1-r)⁻¹^(z+1). Also of the embedded
+		// terms of such a series over the rationals.
+		Result chooseSeries(BoundTerm sum,uint depth){
+			auto miss=Result(uint.max,uint.max),s=node(sum); if(nodes[s.a].op!=BoundOp.lambda||!naturalIndex(s.a)) return miss;
+			bool embedding(uint x){ if(!primitiveOp(x,Op.builtin)) return false; auto v=arena.view(arena.at(nodes[x].data)).value; return v>=Builtin.castNZ&&v<=Builtin.castQR; }
+			auto body=nodes[s.a].a,inner=body; auto sort=elementSort(types[s.type]); if(sort!=Sort.real_&&sort!=Sort.rational) return miss;
+			bool cast_=sort==Sort.real_&&primitiveOp(body,Op.builtin)&&arena.view(arena.at(nodes[body].data)).value==Builtin.castQR; if(cast_){ inner=nodes[body].a; sort=Sort.rational; }
+			auto field=scalarType(sort),mulOp=scalarOperator(field,TensorOp.mul),none_=arena.natural_(0); Term powOp;
+			bool product(uint x){ if(primitiveOp(x,Op.mul)) return true; return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==Builtin.mulQ; }
+			bool raised_(uint x){ if(!primitiveOp(x,Op.builtin)) return false; auto v=arena.view(arena.at(nodes[x].data)).value; return v==Builtin.powRN||v==Builtin.powQN; }
+			auto ks=context(at(body)),ctx=context(sum),k=variable(ks,0); uint[] factors;
+			void split(uint x) @safe{ auto q=nodes[x]; if(product(x)){ split(q.a); split(q.b); }else factors~=x; }
+			split(inner); uint chosen=uint.max,power=uint.max,coefficient;
+			foreach(f;factors){
+				if(!depends(at(f),0)) continue; auto x=f; while(embedding(x)) x=nodes[x].a;
+				if(nodes[x].op==BoundOp.chooseN){ if(chosen!=uint.max) return miss; chosen=f; coefficient=x; }
+				else if(raised_(f)){ if(power!=uint.max) return miss; power=f; powOp=arena.at(nodes[f].data); }
+				else return miss;
+			}
+			if(chosen==uint.max||power==uint.max) return miss;
+			Number v; if(nodes[nodes[power].a].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[nodes[power].a].data),v)||!v.im.zero||v.re<=Rational(-1)||v.re>=Rational(1)) return miss;
+			BoundTerm times(BoundTerm x,BoundTerm y){ return primitive(mulOp,[x,y]); } BoundTerm plus(BoundTerm x,BoundTerm y){ return primitive(arena.call(Builtin.addN,[none_,none_]),[x,y]); }
+			BoundTerm lifted(BoundTerm x){ return raised(x,ks,1); } uint refl(uint x){ return emit(BindingRule.refl,x,x); }
+			// What stands beside the index in a sum of naturals that has it once, or
+			// nothing.
+			bool sum_(uint x){ return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==Builtin.addN; }
+			BoundTerm rest(uint x){
+				if(!sum_(x)) return BoundTerm.init; auto q=nodes[x]; bool a=depends(at(q.a),0),b=depends(at(q.b),0); if(a==b) return BoundTerm.init;
+				if(q.a==k.id) return at(q.b); if(q.b==k.id) return at(q.a);
+				auto r=rest(a?q.a:q.b); return r==BoundTerm.init?r:a?plus(r,at(q.b)):plus(at(q.a),r);
+			}
+			auto c=nodes[coefficient]; auto beside=rest(c.a); if(beside==BoundTerm.init) return miss; auto z=dropIndex(beside);
+			auto total=plus(k,beside); bool turned=c.b==k.id; if(!turned&&c.b!=beside.id) return miss;
+			auto upper=c.a==total.id?refl(c.a):emit(BindingRule.indexFirst,c.a,total.id),lower=refl(c.b);
+			auto choice=chooseN(total,turned?k:lifted(z)),goal=chooseN(total,lifted(z)); auto by=emit(BindingRule.congr,coefficient,choice.id,upper,lower); if(turned) by=emit(BindingRule.trans,coefficient,goal.id,by,emit(BindingRule.chooseTurned,choice.id,goal.id));
+			uint lifting; auto read=replacedWithin(inner,coefficient,goal,by,lifting);
+			auto base=at(nodes[power].a),at_=primitive(powOp,[base,k]); BoundTerm factor;
+			if(nodes[power].b!=k.id){
+				auto over=rest(nodes[power].b); if(over==BoundTerm.init) return miss; auto e=dropIndex(over),raisedBy=plus(k,over); auto shift=nodes[power].b==raisedBy.id?refl(raisedBy.id):emit(BindingRule.indexFirst,nodes[power].b,raisedBy.id);
+				auto before=primitive(powOp,[base,raisedBy]); factor=primitive(powOp,[scalar(ctx,arena.at(nodes[base.id].data)),e]); auto both=times(at_,lifted(factor));
+				auto split_=emit(BindingRule.trans,power,both.id,emit(BindingRule.congr,power,before.id,refl(base.id),shift),emit(BindingRule.powerSplit,before.id,both.id));
+				uint more; auto next=replacedWithin(read.id,power,both,split_,more); lifting=emit(BindingRule.trans,inner,next.id,lifting,more); read=next;
+			}
+			foreach(f;factors) if(!depends(at(f),0)) factor=factor==BoundTerm.init?dropIndex(at(f)):times(factor,dropIndex(at(f)));
+			if(factor==BoundTerm.init) factor=scalar(ctx,arena.number(Number(1),sort));
+			auto embedded_=embedded(goal,sort),row=times(lifted(factor),times(embedded_,at_));
+			auto quotient=(Rational(1)-v.re).inverse; auto ratio=scalar(ctx,arena.number(Number(quotient),sort));
+			auto closed=times(factor,primitive(powOp,[ratio,plus(z,scalar(ctx,arena.natural_(1)))]));
+			if(cast_){
+				BoundTerm up(BoundTerm x){ return primitive(arena.at(nodes[body].data),[x]); }
+				lifting=emit(BindingRule.congr,body,up(read).id,lifting); read=up(read); row=up(row); closed=up(closed);
+			}
+			// The factors in this order.
+			if(row!=read){ if(!termReordering(read.id,row.id,"ρ").length) return miss; lifting=emit(BindingRule.trans,body,row.id,lifting,emit(BindingRule.reordered,read.id,row.id)); }
+			auto fn=inheritHint(at(s.a),lambda(row)),to=summation(fn); auto step=emit(BindingRule.congr,sum.id,to.id,emit(BindingRule.congr,s.a,fn.id,lifting));
+			return Result(closed.id,emit(BindingRule.trans,sum.id,closed.id,step,emit(BindingRule.sumChoose,to.id,closed.id,uint.max,uint.max,ratio.id)));
+		}
 		// The readings of recursions by the totals of their values, in massReadings,
 		// or uint.max.
 		Table!(uint,uint) totalReadings;
@@ -40827,6 +40888,10 @@ final class Bindings{
 				if(next==BoundTerm.init){ next=solveFinite(at(result.output),extra,true); rule=BindingRule.rangeSolution; }
 				if(next==BoundTerm.init) next=reciprocalPairSum(at(result.output),depth,predicateDomain,extra,rule);
 				if(next==BoundTerm.init) next=parameterPairSum(at(result.output),depth,predicateDomain,excludedZero,extra,rule);
+				if(next==BoundTerm.init&&steps<budget){
+					auto series=chooseSeries(at(result.output),depth);
+					if(series.output!=uint.max){ ++steps; chain~=RewriteFrame(t.id,result.output,result.proof,series.proof); return Result(series.output,uint.max); }
+				}
 			}else if(next==BoundTerm.init&&current.op==BoundOp.finiteSum&&nodes[current.a].op==BoundOp.lambda){
 				// Share a reduced distribution observation across repeated visits.
 				// A zero bound must never force the summand.
@@ -43332,7 +43397,10 @@ final class Bindings{
 		import std.conv:to;
 		if(x==y) return "rfl";
 		auto u=nodes[x],v=nodes[y]; Sort sort; if(u.type!=v.type||u.context!=v.context||k>=64) return null;
-		if(pool.scalarSort(types[u.type],sort)){ auto scalars=pointwiseReordering(x,y,env); if(scalars.length) return scalars; }
+		if(pool.scalarSort(types[u.type],sort)){
+			auto scalars=pointwiseReordering(x,y,env); if(scalars.length) return scalars;
+			bool through,derive; if(env.length&&sort!=Sort.real_&&strictMode(x,y,through,derive,true)) return strictPolynomialIdentity(x,y,env);
+		}
 		if(u.op!=v.op||u.data!=v.data||u.a==uint.max||(u.b==uint.max)!=(v.b==uint.max)||(u.c==uint.max)!=(v.c==uint.max)) return null;
 		if(bindsVariable(u.op)){
 			if(u.op==BoundOp.set) return null;
@@ -52014,6 +52082,22 @@ final class Bindings{
 					auto test=nodes[p.from]; bool below=(p.left&1)!=0,first=(p.left&2)!=0,strict=arena.view(arena.at(test.data)).value==Builtin.ltN;
 					auto added=nodes[below?test.a:test.b]; string of(uint id){ return "("~name(id)~".eval ξ ρ)"; }
 					proof=".ofEq (fun ξ ρ => SummationAlgebra.offset_"~(below?strict?"lt":"le":strict?"gt":"ge")~(first?"_first":"")~" "~of(first?added.b:added.a)~" "~of(first?added.a:added.b)~" "~of(below?test.b:test.a)~")"; break;
+				}
+				case BindingRule.chooseTurned:{ auto u=nodes[n.a]; proof=".ofEq (fun ξ ρ => Summation.choose_turned ("~name(u.a)~".eval ξ ρ) ("~name(u.b)~".eval ξ ρ))"; break; }
+				case BindingRule.indexFirst:{
+					auto k=nodes[p.to].a;
+					string first(uint x){ auto q=nodes[x]; return q.a==k?"rfl":q.b==k?"(Summation.front_swapped _ _)":depends(at(q.a),0)?"(Summation.front_left "~first(q.a)~")":"(Summation.front_right "~first(q.b)~")"; }
+					proof=".ofEq (fun ξ ρ => "~first(p.from)~")"; break;
+				}
+				case BindingRule.powerSplit:{ auto e=nodes[n.b]; proof=".ofEq (fun ξ ρ => Summation.pow"~(elementSort(types[n.type])==Sort.real_?"R":"Q")~"_split ("~name(n.a)~".eval ξ ρ) ("~name(e.a)~".eval ξ ρ) ("~name(e.b)~".eval ξ ρ))"; break; }
+				case BindingRule.sumChoose:{
+					auto body=nodes[nodes[n.a].a],out_=nodes[p.to]; bool real_=elementSort(types[n.type])==Sort.real_,cast_=arena.view(arena.at(body.data)).op==Op.builtin&&arena.view(arena.at(body.data)).value==Builtin.castQR;
+					if(cast_){ body=nodes[body.a]; out_=nodes[out_.a]; } auto power=nodes[nodes[body.b].b],value=nodes[out_.b]; Number r,q; enforce(literalNumber(arena.at(nodes[power.a].data),r)&&literalNumber(arena.at(nodes[value.a].data),q));
+					string known(uint id,Number v){ return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" ("~v.re.toString~" : ℚ) rfl)"; } enum decided="(of_decide_eq_true rfl)";
+					auto numbers=known(power.a,r)~" "~known(value.a,q),ends=" ("~name(out_.a)~".eval ξ ρ) ("~name(nodes[value.b].a)~".eval ξ ρ) rfl)";
+					proof=".ofEq (fun ξ ρ => Summation.choose_series"~(cast_?"_cast "~numbers~" "~decided~" "~decided~" "~decided:
+						real_?" (pow := Functions.powRN.apply) (cast := fun n => Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply n))) rfl Summation.powR_some Summation.powR_none Summation.castR_some rfl "~numbers~" (Summation.norm_lt_one "~decided~" "~decided~") (Summation.cast_quotient "~decided~")":
+						" (pow := Functions.powQN.apply) (cast := fun n => Functions.castZQ.apply (Functions.castNZ.apply n)) AffineRecurrence.mulQ Summation.powQ_some Summation.powQ_none Summation.castQ_some rfl "~numbers~" (Summation.normQ_lt_one "~decided~" "~decided~") "~decided)~ends; break;
 				}
 				case BindingRule.sumMaskEqOffset,BindingRule.sumMaskNeOffset:
 					auto equal=p.rule==BindingRule.sumMaskEqOffset,sort=elementSort(types[n.type]);
