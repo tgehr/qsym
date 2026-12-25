@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -43059,6 +43059,31 @@ final class Bindings{
 					auto next=at(current.a); step=emit(BindingRule.holdsMember,t.id,next.id); return next;
 				}
 			}
+			// So is any test that is defined where its variables are, which they are
+			// at their binders, or where one before it in a conjunction holds: with
+			// the condition that it is, which goes there.
+			BoundTerm closed(BoundTerm x){ while(contexts[context(x).index].length) x=lambda(x); return x; }
+			BoundTerm both(BoundTerm x,BoundTerm y){ return primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[x,y]); }
+			if(current.op==BoundOp.holds||primitiveOp(t.id,Op.and_)&&nodes[current.b].op==BoundOp.holds){
+				bool alone=current.op==BoundOp.holds; auto held=alone?t:at(current.b),test=at(node(held).a),query=defined(test); auto form=tryForward(query);
+				if(form!=uint.max&&form!=held.id&&form!=test.id){
+					// The condition as it reads there, itself without holds.
+					uint bare(uint x) @safe{
+						auto q=nodes[x]; if(primitiveOp(x,Op.and_)) return both(at(bare(q.a)),at(bare(q.b))).id;
+						if(q.op!=BoundOp.holds) return x; auto known=tryForward(closed(defined(at(q.a)))); while(known!=uint.max&&nodes[known].op==BoundOp.lambda) known=nodes[known].a; return known!=uint.max&&isTrue(known,true)?q.a:x;
+					}
+					auto there=tryForward(closed(at(bare(form)))); foreach(_;0..contexts[ctx.index].length) there=there==uint.max||nodes[there].op!=BoundOp.lambda?uint.max:nodes[there].a;
+					auto after=both(at(form),test),plain=tryForward(closed(alone?test:both(at(current.a),test)));
+					bool same(uint condition){ if(condition==uint.max) return false; auto x=both(at(condition),test); return tryForward(closed(alone?x:both(at(current.a),x)))==plain; }
+					if(plain!=uint.max&&(same(form)||same(there))){
+						auto shown=reaching(query,form,1);
+						if(shown.output==form){
+							step=emit(BindingRule.holdsAfter,held.id,after.id,shown.proof); if(alone) return after;
+							auto next=both(at(current.a),after); step=emit(BindingRule.congr,t.id,next.id,emit(BindingRule.refl,current.a,current.a),step); return next;
+						}
+					}
+				}
+			}
 			// Whether a mask is there by its test, which may be missing, where its
 			// term is there wherever its variables are, or where the test is.
 			bool thereWithVariables(uint id){
@@ -52773,6 +52798,7 @@ final class Bindings{
 					auto data=s==Sort.natural||s==Sort.integer?"("~v.toString~(s==Sort.natural?" : ℕ)":" : ℤ)"):SourceCertificates.q(v);
 					proof=".ofEq (fun ξ ρ => Binding.holds_member_domain ("~name(nodes[m.a].a)~".eval ξ ρ) ("~name(m.b)~".eval ξ ρ) _ (Numeric.calculate_sound ξ n"~to!string(x.id)~" "~data~" rfl))"; break;
 				}
+				case BindingRule.holdsAfter:proof=".ofEq (fun ξ ρ => Binding.holds_after (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ))"; break;
 				case BindingRule.holdsTotal:
 					proof=".ofEq (fun ξ ρ => Binding."~(nodes[n.a].op==BoundOp.defined?"holds_defined_value":"holds_idempotent")~" ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;
 				case BindingRule.definedDifference:{

@@ -162,6 +162,7 @@ import QSym.DistributionAtomicMoment
 import QSym.DistributionAtomicObservation
 import QSym.BindingOpened
 import QSym.BindingGuard
+import QSym.HeldTests
 import QSym.Tensor
 import QSym.TensorDomains
 import QSym.MatrixBlocks

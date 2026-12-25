@@ -498,7 +498,7 @@ private Case[] cases(){
 		Case("CallsEqual","λ(h:ℕ→ℝ).h(0)≤h(1)∧h(1)≤h(0)","λ(h:ℕ→ℝ). h(0)=h(1)"),
 		Case("CallsChoice","λ(h:ℕ→ℝ).[h(1)<h(0)]*3+[h(0)≤h(1)]*3","λ(h:{h:ℕ→ℝ | ((0∈domain(h)))∧((1∈domain(h)))}). (3:ℝ)"),
 		Case("CallsRoot","λ(f:ℝ→ℝ).λ(x:ℝ).[0≤f(x)]*sqrt(f(x)^2)","λ(f:ℝ→ℝ). λ(x:ℝ). [0≤f(x)]·f(x)"),
-		Case("CallsUnderTest","λ(p:𝔹).λ(f:ℕ→ℝ).λ(n:ℕ).[p]*f(n)-[p]*f(n)","λ(p:𝔹). λ(f:ℕ→ℝ). λ(n:{n:ℕ | ¬p∨(holds((n∈domain(f))))}). (0:ℝ)"),
+		Case("CallsUnderTest","λ(p:𝔹).λ(f:ℕ→ℝ).λ(n:ℕ).[p]*f(n)-[p]*f(n)","λ(p:𝔹). λ(f:ℕ→ℝ). λ(n:{n:ℕ | ¬p∨((n∈domain(f)))}). (0:ℝ)"),
 		// Masks by tests that are one test together.
 		Case("JoinedMasks","λ(n:ℤ).([5≤n]*7+[n≤4]*7:ℤ)","λ(n:ℤ). (7:ℤ)"),
 		Case("JoinedMasksNatural","λ(n:ℕ).([5≤n]*7+[n≤4]*7:ℕ)","λ(n:ℕ). 7"),
@@ -557,10 +557,10 @@ private Case[] cases(){
 		Case("InnerChoice","λ(f:ℕ→ℕ→ℕ).λ(n:ℕ).if n=0 then f(n) else f(n+1)","λ(f:ℕ→ℕ→ℕ). λ(n:ℕ). (if n=0 then f(0) else f(n+1))"),
 		Case("InnerKept","λ(f:ℕ→ℝ).λ(n:ℕ).[n≤3]*f(n)","λ(f:ℕ→ℝ). λ(n:ℕ). [n≤3]·f(n)"),
 		// Whether masks are there.
-		Case("DefinedMask","λ(p:ℕ→𝔹).λ(n:ℕ).defined([p(n)]*3)","λ(p:ℕ→𝔹). λ(n:ℕ). holds((n∈domain(p)))"),
+		Case("DefinedMask","λ(p:ℕ→𝔹).λ(n:ℕ).defined([p(n)]*3)","λ(p:ℕ→𝔹). λ(n:ℕ). (n∈domain(p))"),
 		Case("DefinedMaskKept","λ(p:ℕ→𝔹).λ(f:ℕ→ℝ).λ(n:ℕ).defined([p(n)]*f(n))","λ(p:ℕ→𝔹). λ(f:ℕ→ℝ). λ(n:ℕ). defined([p(n)]·f(n))"),
 		Case("DefinedMaskOrder","λ(x:ℝ).λ(y:ℝ).defined([x≤y]*y⁻¹)","λ(x:ℝ). λ(y:ℝ). y<x∨y≠0"),
-		Case("DefinedMaskDomain","λ(f:ℕ→ℝ).λ(n:ℕ).[n≤3]*f(n)-[n≤3]*f(n)","λ(f:ℕ→ℝ). λ(n:{n:ℕ | 4≤n∨(holds((n∈domain(f))))}). (0:ℝ)"),
+		Case("DefinedMaskDomain","λ(f:ℕ→ℝ).λ(n:ℕ).[n≤3]*f(n)-[n≤3]*f(n)","λ(f:ℕ→ℝ). λ(n:{n:ℕ | 4≤n∨((n∈domain(f)))}). (0:ℝ)"),
 		// Whether a literal is in the domain of a function.
 		Case("LiteralMember","λ(h:ℕ→ℝ).defined(h(0))","λ(h:ℕ→ℝ). (0∈domain(h))"),
 		Case("LiteralMemberInteger","λ(h:ℤ→ℝ).defined(h(-2))","λ(h:ℤ→ℝ). (-2∈domain(h))"),
@@ -568,7 +568,7 @@ private Case[] cases(){
 		Case("LiteralMemberRational","λ(h:ℚ→ℕ).defined(h(3))","λ(h:ℚ→ℕ). ((3:ℚ)∈domain(h))"),
 		Case("LiteralMemberBoth","λ(h:ℕ→ℝ).defined(h(0)+h(1))","λ(h:ℕ→ℝ). ((0∈domain(h)))∧((1∈domain(h)))"),
 		Case("LiteralMemberMask","λ(p:𝔹).λ(h:ℕ→ℝ).defined([p]*h(0))","λ(p:𝔹). λ(h:ℕ→ℝ). ¬p∨((0∈domain(h)))"),
-		Case("LiteralMemberKept","λ(h:ℕ→ℝ).λ(n:ℕ).defined(h(n))","λ(h:ℕ→ℝ). λ(n:ℕ). holds((n∈domain(h)))"),
+		Case("LiteralMemberKept","λ(h:ℕ→ℝ).λ(n:ℕ).defined(h(n))","λ(h:ℕ→ℝ). λ(n:ℕ). (n∈domain(h))"),
 		// Orders of a natural and a quotient, by the dividend.
 		Case("StrideOrderBelow","λ(n:ℕ).λ(k:ℕ).[k<divN(n,2)]*[2*k+1<n]","λ(n:ℕ). λ(k:ℕ). [k<divN(n,2)]"),
 		Case("StrideOrderAbove","λ(n:ℕ).λ(k:ℕ).[divN(n,2)<k]*[n<2*k]","λ(n:ℕ). λ(k:ℕ). [divN(n,2)<k]"),
@@ -813,6 +813,12 @@ private Case[] cases(){
 		Case("RepeatedConjunctsInner","λ(p:ℕ→𝔹).λ(q:ℕ→𝔹).λ(n:ℕ).(p(n)∧q(n))∧((p(n+1)∧p(n))∧(q(n+1)∧q(n)))","λ(p:ℕ→𝔹). λ(q:ℕ→𝔹). λ(n:ℕ). p(n)∧q(n)∧(p(n+1)∧q(n+1))"),
 		Case("RepeatedDisjunct","λ(p:ℕ→𝔹).λ(q:ℕ→𝔹).λ(n:ℕ).(p(n)∨q(n))∧(p(n)∧q(n+1))","λ(p:ℕ→𝔹). λ(q:ℕ→𝔹). λ(n:ℕ). (p(n)∨q(n))∧(p(n)∧q(n+1))"),
 		Case("RepeatedConjunctHolds","λ(p:ℕ→𝔹).λ(q:ℕ→𝔹).λ(n:ℕ).(p(n)∧q(n))∧holds(q(n))","λ(p:ℕ→𝔹). λ(q:ℕ→𝔹). λ(n:ℕ). p(n)∧q(n)"),
+		// Tests that are defined in any case, or wherever the ones before them hold.
+		Case("HeldMember","λ(f:ℕ→ℝ).λ(n:ℕ).defined(f(n))","λ(f:ℕ→ℝ). λ(n:ℕ). (n∈domain(f))"),
+		Case("HeldScalar","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).[holds(0≤1/4*a^2+b)]·f(1)","λ(a:ℝ). λ(b:ℝ). λ(f:ℝ→ℝ). [0≤1/4·a^2+b]·f(1)"),
+		Case("HeldConjunct","λ(a:ℝ).λ(f:ℝ→ℝ).0≤a∧holds(sqrt(a)∈domain(f))","λ(a:ℝ). λ(f:ℝ→ℝ). 0≤a∧(holds((sqrt(a)∈domain(f))))"),
+		Case("HeldConjunctCall","λ(f:ℕ→ℝ).λ(n:ℕ).n∈domain(f)∧holds(f(n)≠0)","λ(f:ℕ→ℝ). λ(n:ℕ). ((n∈domain(f)))∧f(n)≠0"),
+		Case("HeldKept","λ(f:ℕ→ℝ).λ(n:ℕ).holds(f(n)≠0)","λ(f:ℕ→ℝ). λ(n:ℕ). holds(f(n)≠0)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

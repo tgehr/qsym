@@ -43,7 +43,7 @@ private Case[] cases(){
 		Case("NotSubsetPartial","guard(false,S)⊈S","false","S:Set(ℝ)",[],true),
 		Case("UndefinedPredicateSet","0∈{x:ℝ|1/x>0}","false"),
 		Case("RestrictedDomain","guard(x>0,log(x))","0<x","",[],true),
-		Case("ApplicationDomain","f(x)","holds((x∈domain(f)))","f:ℝ→ℝ",[],true),
+		Case("ApplicationDomain","f(x)","(x∈domain(f))","f:ℝ→ℝ",[],true),
 		Case("DisabledFunctionDomain","domain(guard(false,λ(x:ℝ).x))","{x:ℝ | false}"),
 		Case("SubsetFact","S⊆S","true","S:Set(ℝ)",["S⊆S"])
 	];
