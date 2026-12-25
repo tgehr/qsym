@@ -9,11 +9,13 @@ all numbers that they return. The draws of a result are written in other
 coordinates, of which these numbers are the first ones, and the integrals over
 the others are polynomials on finitely many cells. So a report compares a
 program with the law that is shown, which is such a program, too. -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cylinder
 open MeasureTheory Set
 open AlgebraCertificate (Monomial)
 open RealTerm
+variable [Values]
 
 /-! Two programs that have the same law. -/
 
@@ -424,9 +426,9 @@ theorem guard_number {c : α → ℝ} {g : Option Bool} {x : Option α} {r : ℝ
 theorem mass_point {d : Option (Distribution.D α)} {a : α} (hd : d = some (.dirac a)) : Distribution.massValue d = some 1 := by subst hd; rfl
 theorem mass_empty {d : Option (Distribution.D α)} (hd : d = some .zero) : Distribution.massValue d = some 0 := by
   subst hd; exact Distribution.mass_zeroValue.trans (congrArg some Int.cast_zero)
-open RealTerm (Cond Piece Term) in
+open RealTerm (Cond Piece Term Values) in
 /-- Both cases of a condition that a number depends on. -/
-theorem either {v : Option ℝ} {xs : List ℝ} {f g : Piece} (c : Cond) (h : c.holds xs = true → v = some (f.denote xs)) (h' : c.holds xs = false → v = some (g.denote xs)) :
+theorem either [Values] {v : Option ℝ} {xs : List ℝ} {f g : Piece} (c : Cond) (h : c.holds xs = true → v = some (f.denote xs)) (h' : c.holds xs = false → v = some (g.denote xs)) :
     v = some ((Piece.add (.mask c f) (.mask (.not c) g)).denote xs) := by
   cases hc : c.holds xs with
   | true => rw [h hc]; simp [Piece.denote, Cond.holds, hc]
@@ -451,6 +453,7 @@ namespace QSym.Distribution.Cylinder
 open MeasureTheory Set
 open AlgebraCertificate (Monomial)
 open RealTerm
+variable [Values]
 
 /-! What a program evaluates to. -/
 

@@ -4,8 +4,10 @@ import QSym.DensityLeaf
 An expression as a line in its first variable, with coefficients that read the
 others.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.RealTerm
+variable [Values]
 
 /-! Lines in the first variable. -/
 

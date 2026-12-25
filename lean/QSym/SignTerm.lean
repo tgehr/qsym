@@ -4,9 +4,11 @@ import Mathlib.Data.Real.Pi.Bounds
 /-! Signs of polynomials whose atoms have known signs. A sum of products of
 nonnegative atoms with nonnegative coefficients is not negative, and positive
 if one of the products is. -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.RealTerm
 open AlgebraCertificate (Monomial)
+variable [Values]
 
 inductive Sign where
   | free

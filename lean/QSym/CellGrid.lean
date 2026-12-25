@@ -6,9 +6,11 @@ Reports on programs whose integrals are found by antiderivatives. The numbers
 that are results are cut into cells. On each of them the integrals of all
 leaves are added up, and compared with the density that is shown.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cells
 open MeasureTheory Set RealTerm
+variable [Values] [Knowledge] [Sound]
 open Range (Between)
 open Cylinder
 

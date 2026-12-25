@@ -483,6 +483,7 @@ import QSym.CellGrowth
 import QSym.CellEvidence
 import QSym.CellGrid
 import QSym.CellMean
+import QSym.CellCases
 import QSym.CellChoice
 
 #qsym_check_library

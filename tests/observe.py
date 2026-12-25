@@ -536,6 +536,48 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, "--markers", "--expectation", failing) == "-exp(-1)+1"
     assert "Distribution.Cells.marked_choice_mean " in proof.read_text(encoding="utf-8")
 
+    # A program that reads real numbers has a law for every case of these.
+    rated = "weightD(λ(t:ℝ).[0≤t]*p*exp(-p*t),lebesgueD())"
+    gauss = "weightD(λ(t:ℝ).exp(-(t-m)^2/(2*v))/sqrt(2*π*v),lebesgueD())"
+    for law, shown, mean in (
+        ("λ(p:ℝ).if 0≤p∧p≤1 then addD(scaleD(p,δ(1:ℕ)),scaleD(1-p,δ(0:ℕ))) else zeroD(ℕ)",
+         "λ(p:ℝ). [0≤p∧p≤1]·((-p+1)·δ(0)[x]+p·δ(1)[x])", "λ(p:ℝ). [0≤p∧p≤1]·p"),
+        (f"λ(p:ℝ).bindD({unit},λ(x:ℝ).δ(x<p))",
+         "λ(p:ℝ). [0<p∧p<1]·(p·δ(true)[x]+(-p+1)·δ(false)[x])+[1≤p]·δ(true)[x]+[p≤0]·δ(false)[x]",
+         "λ(p:ℝ). [0<p∧p<1]·p+[1≤p]"),
+        (f"λ(p:ℝ).bindD({unit},λ(x:ℝ).if x<p then δ((1:ℝ)) else δ(x))",
+         "λ(p:ℝ). [0<p∧p<1]·([p≤x∧x≤1]·λ[x]+p·δ(1)[x])+[1≤p]·δ(1)[x]+[p≤0]·[0≤x∧x≤1]·λ[x]",
+         "λ(p:ℝ). [0<p∧p<1]·(-1/2·p^2+p+1/2)+[1≤p]+[p≤0]·1/2"),
+        ("λ(a:ℝ).λ(b:ℝ).weightD(λ(t:ℝ).[a≤t∧t≤b],lebesgueD())",
+         "λ(a:ℝ). λ(b:ℝ). [a<b]·([a≤x∧x≤b]·(-a+b)⁻¹)·λ[x]", "λ(a:ℝ). λ(b:ℝ). [a<b]·(a·(1/2)+b·(1/2))"),
+        # One value of a parameter can have a law of its own.
+        (f"λ(m:ℝ).λ(v:ℝ).if v=0 then δ(m) else if 0<v then {gauss} else zeroD(ℝ)",
+         "λ(m:ℝ). λ(v:ℝ). [v=0]·δ(m)[x]+[0<v]·(sqrt(2·v·π)⁻¹·exp(-v⁻¹·(1/2)·(-m+x)^2))·λ[x]", "λ(m:ℝ). λ(v:ℝ). [0≤v]·m"),
+        (f"λ(p:ℝ).if 0<p then bindD({rated},λ(x:ℝ).bindD({rate},λ(y:ℝ).δ(x+y))) else zeroD(ℝ)",
+         "λ(p:ℝ). [0<p∧p≠1]·([0≤x]·(p·(-p+1)⁻¹·exp(-p·x)+p·(p-1)⁻¹·exp(-x)))·λ[x]+[p=1]·([0≤x]·(x·exp(-x)))·λ[x]",
+         "λ(p:ℝ). [0<p∧p≠1]·(1+p⁻¹)+[p=1]·2"),
+        (f"λ(p:ℝ).bindD({unit},λ(x:ℝ).δ((x<p,x<1/2)))",
+         "λ(p:ℝ). [1/2<p∧p<1]·(1/2·δ(true,true)[x]+(p-1/2)·δ(true,false)[x]+(-p+1)·δ(false,false)[x])"
+         "+[1≤p]·(1/2·δ(true,true)[x]+1/2·δ(true,false)[x])"
+         "+[0<p∧p≤1/2]·(p·δ(true,true)[x]+(-p+1/2)·δ(false,true)[x]+1/2·δ(false,false)[x])"
+         "+[p≤0]·(1/2·δ(false,true)[x]+1/2·δ(false,false)[x])",
+         "λ(p:ℝ). [0<p∧p<1]·(p,1/2)+[1≤p]·(1,1/2)+[p≤0]·(0,1/2)"),
+    ):
+        for flags, answer in (((), shown), (("--expectation",), mean)):
+            assert observe("--lean", proof, *flags, law) == answer, observe(*flags, law)
+            code = proof.read_text(encoding="utf-8")
+            assert ".within reached" in code and not FORBIDDEN.search(code)
+    # Everything fails where the parameter is not valid, and there is no mean without a success.
+    flip = "λ(p:ℝ).if 0≤p∧p≤1 then addD(scaleD(p,δ(δ(1:ℕ))),scaleD(1-p,δ(zeroD(ℕ)))) else δ(zeroD(ℕ))"
+    for flags, answer in (
+        ((), "λ(p:ℝ). [0≤p∧p≤1]·p·δ(1)[x]"),
+        (("--error",), "λ(p:ℝ). [0≤p∧p≤1]·(-p+1)+[p<0∨1<p]"),
+        (("--expectation",), "λ(p:ℝ). [0<p∧p≤1]"),
+        (("--nonormalize", "--expectation"), "λ(p:ℝ). [0≤p∧p≤1]·p"),
+    ):
+        assert observe("--lean", proof, "--markers", *flags, flip) == answer, observe("--markers", *flags, flip)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
     # Normal draws are compared in other coordinates.
     later = "weightD(λ(t:ℝ).exp(-(t-1)^2/2)/sqrt(2*π),lebesgueD())"
     for law, density, mean in (

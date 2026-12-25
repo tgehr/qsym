@@ -6,8 +6,10 @@ What is evident of the sign of an expression: by the operations in it, where
 the facts are only taken as they are written. Everything else needs a reason
 in a certificate, so that no time is spent on a search.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.RealTerm
+variable [Values] [Knowledge] [Sound]
 
 /-! Whether two expressions are written in the same way. -/
 
@@ -66,28 +68,28 @@ theorem Known.says_spec {k : Known} {x : ℝ} (h : k.holds x) : ∀ {g : Bound},
   | .apart, e => h.2 e
 
 /-- What the facts say of an expression, or of its negation, where this is known already: that it is not negative, and that it is not zero. -/
-def stated (t : Term) : List Fact → Bool → Bool → Known
+def listed (t : Term) : List Fact → Bool → Bool → Known
   | [], l, a => ⟨l, a⟩
   | f :: hs, l, a => match f.2.is t with
     | true => match f.1 with
       | .above => ⟨true, true⟩
-      | .least => match a with | true => ⟨true, true⟩ | false => stated t hs true false
-      | .apart => match l with | true => ⟨true, true⟩ | false => stated t hs false true
+      | .least => match a with | true => ⟨true, true⟩ | false => listed t hs true false
+      | .apart => match l with | true => ⟨true, true⟩ | false => listed t hs false true
     | false => match f.2.is (.neg t) with
       | true => match f.1 with
-        | .least => stated t hs l a
-        | _ => match l with | true => ⟨true, true⟩ | false => stated t hs false true
-      | false => stated t hs l a
+        | .least => listed t hs l a
+        | _ => match l with | true => ⟨true, true⟩ | false => listed t hs false true
+      | false => listed t hs l a
 
 private theorem Known.full {x : ℝ} (l : 0 ≤ x) (a : x ≠ 0) : Known.holds ⟨true, true⟩ x := ⟨fun _ => l, fun _ => a⟩
 
-theorem stated_holds {xs : List ℝ} {t : Term} : ∀ {hs : List Fact} {l a : Bool}, (∀ f ∈ hs, Fact.holds xs f) → Known.holds ⟨l, a⟩ (t.denote xs) → (stated t hs l a).holds (t.denote xs)
+theorem listed_holds {xs : List ℝ} {t : Term} : ∀ {hs : List Fact} {l a : Bool}, (∀ f ∈ hs, Fact.holds xs f) → Known.holds ⟨l, a⟩ (t.denote xs) → (listed t hs l a).holds (t.denote xs)
   | [], _, _, _, h => h
   | f :: hs, l, a, hf, h => by
     have rest := fun g hg => hf g (List.mem_cons_of_mem _ hg)
     have here : f.1.says (f.2.denote xs) := hf f (List.mem_cons_self ..)
     have none_ : ∀ {b : Bool}, b = false → b = true → False := fun e e' => absurd (e.symm.trans e') Bool.false_ne_true
-    unfold stated
+    unfold listed
     split
     · rename_i same
       rw [Term.is_spec same] at here
@@ -97,16 +99,16 @@ theorem stated_holds {xs : List ℝ} {t : Term} : ∀ {hs : List Fact} {l a : Bo
       · rename_i e; rw [e] at here
         split
         · exact Known.full here (h.2 rfl)
-        · exact stated_holds rest ⟨fun _ => here, fun e => (none_ rfl e).elim⟩
+        · exact listed_holds rest ⟨fun _ => here, fun e => (none_ rfl e).elim⟩
       · rename_i e; rw [e] at here
         split
         · exact Known.full (h.1 rfl) here
-        · exact stated_holds rest ⟨fun e => (none_ rfl e).elim, fun _ => here⟩
+        · exact listed_holds rest ⟨fun e => (none_ rfl e).elim, fun _ => here⟩
     · split
       · rename_i opposite
         rw [Term.is_spec opposite] at here
         split
-        · exact stated_holds rest h
+        · exact listed_holds rest h
         · rename_i ne
           have a : t.denote xs ≠ 0 := fun z => by
             have here : f.1.says (-t.denote xs) := here
@@ -117,8 +119,21 @@ theorem stated_holds {xs : List ℝ} {t : Term} : ∀ {hs : List Fact} {l a : Bo
             | apart => rw [hb] at here; exact here rfl
           split
           · exact Known.full (h.1 rfl) a
-          · exact stated_holds rest ⟨fun e => (none_ rfl e).elim, fun _ => a⟩
-      · exact stated_holds rest h
+          · exact listed_holds rest ⟨fun e => (none_ rfl e).elim, fun _ => a⟩
+      · exact listed_holds rest h
+
+/-- By these facts, and by those on the parameters where they do not suffice. -/
+def stated (t : Term) (hs : List Fact) (l a : Bool) : Known := match listed t hs l a with
+  | ⟨true, true⟩ => ⟨true, true⟩
+  | ⟨l, a⟩ => listed t Knowledge.facts l a
+
+theorem stated_holds {xs : List ℝ} {t : Term} {hs : List Fact} {l a : Bool} (h : ∀ f ∈ hs, Fact.holds xs f) (k : Known.holds ⟨l, a⟩ (t.denote xs)) : (stated t hs l a).holds (t.denote xs) := by
+  have k := listed_holds h k
+  unfold stated
+  split
+  · rename_i e; rwa [e] at k
+  · rename_i l a _ e; rw [e] at k
+    exact listed_holds (fun f hf => Sound.known f hf xs) k
 
 /-- The facts are only used where something is not known. -/
 def settled (t : Term) (hs : List Fact) (k : Known) : Known := match k.least, k.apart with
@@ -146,7 +161,7 @@ def Fun.known (f : Fun) (k l : Known) : Known := match f with
   | .abs => ⟨true, k.apart⟩
   | .power _ => ⟨k.least, k.least && k.apart⟩
   | .log => ⟨l.least, l.least && l.apart⟩
-  | .sin | .cos => .none
+  | .sin | .cos | .par _ => .none
 
 theorem Known.none_holds (x : ℝ) : Known.none.holds x := ⟨fun e => absurd e Bool.false_ne_true, fun e => absurd e Bool.false_ne_true⟩
 theorem Known.any_holds {x : ℝ} (h : 0 < x) : Known.any.holds x := ⟨fun _ => h.le, fun _ => h.ne'⟩
@@ -206,7 +221,7 @@ theorem Fun.known_holds {k l : Known} {x : ℝ} (h : k.holds x) (hl : l.holds (x
   | abs => exact ⟨fun _ => abs_nonneg x, fun e => abs_ne_zero.2 (h.2 e)⟩
   | power q => exact ⟨fun e => Real.rpow_nonneg (h.1 e) _, fun e => (Real.rpow_pos_of_pos (h.above (Bool.and_eq_true_iff.1 e).1 (Bool.and_eq_true_iff.1 e).2) _).ne'⟩
   | log => exact ⟨fun e => Real.log_nonneg (sub_nonneg.1 (hl.1 e)), fun e => (Real.log_pos (sub_pos.1 (hl.above (Bool.and_eq_true_iff.1 e).1 (Bool.and_eq_true_iff.1 e).2))).ne'⟩
-  | sin | cos => exact Known.none_holds _
+  | sin | cos | par => exact Known.none_holds _
 
 theorem risen_holds {hs : List Fact} {xs : List ℝ} (h : ∀ f ∈ hs, Fact.holds xs f) (a b : Term) : (risen hs a b).holds (a.denote xs - b.denote xs) := by
   unfold risen

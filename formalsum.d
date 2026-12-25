@@ -6,7 +6,7 @@
 module qsym.formalsum;
 
 import qsym.ir : Rational;
-import qsym.realdata : Data;
+import qsym.realdata : Data, Fact, isParameter, parameterIndex;
 import std.algorithm : canFind, min, sort;
 import std.conv : text, to;
 import std.math : abs, isFinite, isNaN;
@@ -71,6 +71,11 @@ package final class Sums {
     private size_t[string] places;
     /// Values of the variables.
     real[] at;
+    /// Values of the parameters, and what is known of these.
+    real[] parameters;
+    Fact[] known;
+    /// Numbers with parameters whose signs were needed, but do not follow from this.
+    Sum[] open;
     /// Sums that were used as positive ones.
     Sum[] signs;
     /// More parts than this are too many.
@@ -332,7 +337,10 @@ package final class Sums {
                     case ".cosh": return cosh(x);
                     case ".tanh": return tanh(x);
                     case ".atan": return atan(x);
-                    default: return real.nan;
+                    default:
+                        if (!isParameter(a.name)) return real.nan;
+                        auto n = parameterIndex(a.name);
+                        return n < parameters.length ? parameters[n] : real.nan;
                 }
         }
     }
@@ -513,7 +521,7 @@ package final class Sums {
             case ".cos", ".cosh":
                 if (!a.parts.length) return number(1);
                 return atom(name,a.parts[0].factor < Q(0) ? negated(a) : a);
-            default: return Sum.none;
+            default: return isParameter(name) ? atom(name,Sum.init) : Sum.none;
         }
     }
 
@@ -559,6 +567,23 @@ package final class Sums {
         return false;
     }
     bool has(const Sum s, size_t variable) const { return has(s.parts,variable); }
+    /// A number that depends on parameters.
+    bool parametric(const Sum s) const {
+        bool variables, some;
+        void visit(const Part[] parts) @safe {
+            foreach (ref p; parts) {
+                foreach (x; p.powers) {
+                    auto a = &atoms[x.atom];
+                    if (a.kind == Atom.Kind.variable) variables = true;
+                    else if (a.kind == Atom.Kind.function_ && isParameter(a.name)) some = true;
+                    else visit(a.argument.parts);
+                }
+                visit(p.exponent);
+            }
+        }
+        if (s.known && parameters.length) visit(s.parts);
+        return some && !variables;
+    }
     bool has(size_t atom, size_t variable) const {
         auto a = &atoms[atom];
         return a.kind == Atom.Kind.variable ? a.variable == variable : has(a.argument.parts,variable);
@@ -600,6 +625,8 @@ package final class Sums {
         n = mul(n,rest);
         return n.known && length(n) < length(s) ? n : s;
     }
+    /// The same where there are parameters, so that sums below are frequent.
+    Sum shortened(Sum s) { return parameters.length && s.known && divides(s) ? cancelled(s) : s; }
     /// The product of the atoms that are factors of all parts.
     static Sum common(Sum s) {
         Power[] all;
@@ -910,6 +937,7 @@ package final class Sums {
         Data plus(Data a, Sum b) { return b.zero ? a : Data.of(".add",a,data(b,depth)); }
         if (c.length == 2) return plus(times(c[1],x),c[0]);
         auto s = over(c[1],scale(c[2],Q(-2))), rest = minus(c[0],mul(c[2],mul(s,s)));
+        if (!rest.known) return data(q,depth);
         return plus(times(c[2],Data.of(".pow",s.zero ? x : Data.of(".sub",x,data(s,depth)),Data("2"))),rest);
     }
 }

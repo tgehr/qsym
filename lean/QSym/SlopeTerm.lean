@@ -7,9 +7,11 @@ import Mathlib.Analysis.Calculus.Deriv.Abs
 Derivatives in the first variable of an expression, where facts say that it
 has one, and the limits of the expression at the ends of a range.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.RealTerm
 open Set Filter Topology
+variable [Values] [Knowledge] [Sound]
 
 /-- Without the first variable. -/
 def Term.still (t : Term) : Bool := t.reads fun i => i != 0
@@ -32,7 +34,7 @@ def Fun.slope : Fun → Term → Term
   | .erfc, a => .neg (.mul (.div (.nat 2) (.fn .sqrt (.fn .pi .zero))) (.fn .exp (.neg (.pow a 2))))
   | .erfi, a => .mul (.div (.nat 2) (.fn .sqrt (.fn .pi .zero))) (.fn .exp (.pow a 2))
   | .abs, a => .div a (.fn .abs a)
-  | .pi, _ => .zero
+  | .pi, _ | .par _, _ => .zero
   | .power q, a => .mul (.rat q) (.fn (.power (q - 1)) a)
 
 /-- These have a derivative where the argument is not zero, the others everywhere. -/
@@ -75,7 +77,7 @@ theorem Fun.slope_value (f : Fun) {a : Term} {xs : List ℝ} (h : f.pointed = tr
     rcases lt_or_gt_of_ne n with l | l
     · rw [abs_of_neg l, div_neg, div_self n]; exact hasDerivAt_abs_neg l
     · rw [abs_of_pos l, div_self n]; exact hasDerivAt_abs_pos l
-  | pi => exact hasDerivAt_const _ _
+  | pi | par => exact hasDerivAt_const _ _
   | power q =>
     have := Real.hasDerivAt_rpow_const (x := a.denote xs) (p := (q : ℝ)) (Or.inl (h rfl))
     show HasDerivAt (fun x : ℝ => x ^ (q : ℝ)) ((q : ℝ) * a.denote xs ^ ((q - 1 : ℚ) : ℝ)) _

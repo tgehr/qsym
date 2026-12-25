@@ -37,6 +37,7 @@ struct Data {
         if (i < s.length && s[i] == '[') return Data("[]",until(']'));
         if (i < s.length && s[i] == '(') {
             auto xs = until(')');
+            if (xs.length == 2 && xs[0].head == ".par") return Data(parameter(xs[1].head.to!size_t));
             return xs.length ? Data(xs[0].head,xs[0].args ~ xs[1 .. $]) : Data.init;
         }
         auto from = i;
@@ -61,8 +62,13 @@ struct Data {
     }
     string toString() const {
         if (!args.length) return head.length && (head[0] == '-' || slash) ? "(" ~ head ~ ")" : head;
-        auto s = "(" ~ head;
-        foreach (ref a; args) s ~= " " ~ a.toString;
+        if (head == "[]") {
+            string[] xs;
+            foreach (ref a; args) xs ~= a.toString;
+            return "[" ~ xs.join(", ") ~ "]";
+        }
+        auto s = "(" ~ head, pair = head == "true" || head == "false";
+        foreach (ref a; args) s ~= (pair ? ", " : " ") ~ a.toString;
         return s ~ ")";
     }
     private bool slash() const {
@@ -90,6 +96,20 @@ struct Data {
         }
         return x;
     }
+    /// `Term.fixed`: with a number in the place of a parameter.
+    Data fixed(size_t i, Data u) {
+        if (head == ".fn" && args[0].head == parameter(i)) return u;
+        if (head == ".atom") return this;
+        auto x = Data(head);
+        foreach (a; args) x.args ~= a.fixed(i,u);
+        return x;
+    }
+    /// One of the functions satisfies this.
+    bool mentions(scope bool delegate(string) @safe ok) const {
+        if (head == ".fn" && ok(args[0].head)) return true;
+        foreach (ref a; args) if (a.mentions(ok)) return true;
+        return false;
+    }
     /// All atoms satisfy this.
     bool reads(scope bool delegate(size_t) @safe ok) {
         if (head == ".atom") return ok(index);
@@ -105,19 +125,24 @@ struct Data {
     bool closed() { return reads((i) => false); }
 
     /// The polynomial in the atoms and their inverses, unless there are functions.
-    Polynomial polynomial() {
+    Polynomial polynomial() { return polynomial((i) => 2*i,false); }
+    /// `Term.form`: the parameters are variables, too, and the atoms have every other place.
+    Polynomial form() { return polynomial((i) => 4*i,true); }
+    private Polynomial polynomial(scope size_t delegate(size_t) @safe place, bool parameters) {
+        Polynomial x(size_t i) { return args[i].polynomial(place,parameters); }
         switch (head) {
             case ".zero": return Polynomial.number(Q(0));
             case ".one": return Polynomial.number(Q(1));
             case ".nat", ".int", ".rat": return Polynomial.number(numeral);
-            case ".atom": return Polynomial.variable(2*index);
-            case ".neg": return args[0].polynomial.scaled(Q(-1));
-            case ".inv": return args[0].polynomial.inverse;
-            case ".add": return args[0].polynomial.plus(args[1].polynomial);
-            case ".sub": return args[0].polynomial.plus(args[1].polynomial,Q(-1));
-            case ".mul": return args[0].polynomial.times(args[1].polynomial);
-            case ".div": return args[0].polynomial.times(args[1].polynomial.inverse);
-            case ".pow": return args[0].polynomial.power(args[1].head.to!uint);
+            case ".atom": return Polynomial.variable(place(index));
+            case ".neg": return x(0).scaled(Q(-1));
+            case ".inv": return x(0).inverse;
+            case ".add": return x(0).plus(x(1));
+            case ".sub": return x(0).plus(x(1),Q(-1));
+            case ".mul": return x(0).times(x(1));
+            case ".div": return x(0).times(x(1).inverse);
+            case ".pow": return x(0).power(args[1].head.to!uint);
+            case ".fn": return parameters && isParameter(args[0].head) ? Polynomial.variable(4*parameterIndex(args[0].head)+2) : Polynomial.init;
             default: return Polynomial.init;
         }
     }
@@ -202,9 +227,11 @@ struct Data {
         return head == ".one" ? b : b.head == ".one" ? this : of(".mul",this,b);
     }
 
-    /// Expressions and conditions as Lean writes them, with names for the atoms.
-    string written(string[] names) const {
-        string operation(string op) { return args[0].operand(names) ~ op ~ args[1].operand(names); }
+    /// Expressions and conditions as Lean writes them, with names for the atoms and the parameters.
+    string written(string[] names, const string[] parameters = null) const {
+        string x(size_t i) { return args[i].written(names,parameters); }
+        string part(size_t i) { return args[i].operand(names,parameters); }
+        string operation(string op) { return part(0) ~ op ~ part(1); }
         switch (head) {
             case ".zero": return "0";
             case ".one": return "1";
@@ -212,31 +239,32 @@ struct Data {
             case ".int": return "((" ~ args[0].head ~ " : ℤ) : ℝ)";
             case ".rat": return "((" ~ args[0].head ~ " : ℚ) : ℝ)";
             case ".atom": return names[index];
-            case ".neg": return "-" ~ args[0].operand(names);
-            case ".inv": return args[0].operand(names) ~ "⁻¹";
+            case ".neg": return "-" ~ part(0);
+            case ".inv": return part(0) ~ "⁻¹";
             case ".add": return operation(" + ");
             case ".sub": return operation(" - ");
             case ".mul": return operation(" * ");
             case ".div": return operation(" / ");
-            case ".pow": return args[0].operand(names) ~ " ^ " ~ args[1].head;
+            case ".pow": return part(0) ~ " ^ " ~ args[1].head;
             case ".fn":
                 if (args[0].head == ".pi") return "Real.pi";
-                if (args[0].head == ".abs") return "|" ~ args[1].written(names) ~ "|";
-                if (args[0].head == ".power") return args[1].operand(names) ~ " ^ ((" ~ args[0].args[0].head ~ " : ℚ) : ℝ)";
-                return named(args[0].head) ~ " " ~ args[1].operand(names);
+                if (isParameter(args[0].head)) return parameters[parameterIndex(args[0].head)];
+                if (args[0].head == ".abs") return "|" ~ x(1) ~ "|";
+                if (args[0].head == ".power") return part(1) ~ " ^ ((" ~ args[0].args[0].head ~ " : ℚ) : ℝ)";
+                return named(args[0].head) ~ " " ~ part(1);
             case ".truth": return "(" ~ args[0].head ~ " = true)";
-            case ".le": return args[0].written(names) ~ " ≤ " ~ args[1].written(names);
-            case ".lt": return args[0].written(names) ~ " < " ~ args[1].written(names);
-            case ".not": return "¬" ~ args[0].operand(names);
+            case ".le": return x(0) ~ " ≤ " ~ x(1);
+            case ".lt": return x(0) ~ " < " ~ x(1);
+            case ".not": return "¬" ~ part(0);
             case ".and": return operation(" ∧ ");
             case ".or": return operation(" ∨ ");
-            case ".term": return args[0].written(names);
-            case ".mask": return "if " ~ args[0].written(names) ~ " then " ~ args[1].written(names) ~ " else 0";
+            case ".term": return x(0);
+            case ".mask": return "if " ~ x(0) ~ " then " ~ x(1) ~ " else 0";
             default: assert(0,"no real expression: " ~ head);
         }
     }
-    private string operand(string[] names) const {
-        auto s = written(names);
+    private string operand(string[] names, const string[] parameters) const {
+        auto s = written(names,parameters);
         foreach (c; s) if (c == ' ' || c == '-') return s[0] == '(' && whole(s) || s[0] == '|' ? s : "(" ~ s ~ ")";
         return s;
     }
@@ -249,6 +277,11 @@ struct Data {
         return true;
     }
 }
+
+/// The parameters of a program are constant functions with a number.
+string parameter(size_t i) { return text("(.par ",i,")"); }
+bool isParameter(string f) { return f.length > 6 && f[0 .. 6] == "(.par "; }
+size_t parameterIndex(string f) { return f[6 .. $-1].to!size_t; }
 
 /// The functions that `RealTerm.Fun` has, by their names in Lean.
 private static immutable string[2][] functions = [[".exp","Real.exp"],[".log","Real.log"],[".sqrt","Real.sqrt"],[".sin","Real.sin"],[".cos","Real.cos"],
@@ -283,7 +316,7 @@ struct Fact {
     Bound bound;
     Polynomial p;
     Data t;
-    static Fact of(Bound b, Data t) { return Fact(b,t.polynomial,t); }
+    static Fact of(Bound b, Data t) { return Fact(b,t.form,t); }
 }
 
 /// `Cond.facts`: what a condition says if it holds, or if it does not.
@@ -297,7 +330,7 @@ Fact[] facts(Data c, bool holds) {
         case ".and", ".or":
             if ((c.head == ".and") == holds) return facts(c.args[0],holds) ~ facts(c.args[1],holds);
             if (holds || c.args[0].head != ".le" || c.args[1].head != ".le") return null;
-            auto p = gap(c.args[0],1).polynomial, q = gap(c.args[1],0).polynomial;
+            auto p = gap(c.args[0],1).form, q = gap(c.args[1],0).form;
             return p.known && q.known && p.key == q.key ? one(Bound.apart,gap(c.args[0],1)) : null;
         default: return null;
     }
@@ -352,6 +385,25 @@ private bool implied(ref Fact f, ref Fact h, Bound to, Polynomial p) {
     return adds(c,x.c,x.r) || to == Bound.apart && adds(-c,-x.c,-x.r);
 }
 
+/// A sum of multiples of one or two of the facts and of a number that says why
+/// this is positive, or not negative.
+Data combined(Fact[] hs, Data t, Bound g) {
+    auto p = t.form;
+    if (!p.known || g == Bound.apart) return Data.init;
+    Data times(Q c, Data x) { return c.zero ? Data(".zero") : c == Q(1) ? x : Data.of(".mul",Data.number(c),x); }
+    foreach (i, ref f; hs) {
+        if (!f.p.known || f.bound == Bound.apart) continue;
+        auto x = Multiple.of(f.p,p);
+        if (x.known && follows(f.bound,g,x.c,x.r)) return times(x.c,f.t).plus(Data.number(x.r));
+        foreach (ref h; hs[i+1 .. $]) if (implied(f,h,g,p)) {
+            auto a = Multiple.ratio(f.p,h.p), b = Multiple.ratio(f.p,p);
+            auto y = Multiple.of(h.p.plus(f.p,-a),p.plus(f.p,-b));
+            return times(b-y.c*a,f.t).plus(times(y.c,h.t)).plus(Data.number(y.r));
+        }
+    }
+    return Data.init;
+}
+
 // `RealTerm.sumOfSquares`: a sum of squares and a number that is not negative, or positive.
 private bool squares(bool strict, Polynomial p, uint n = 3) {
     if (!p.known) return false;
@@ -384,7 +436,7 @@ private bool known(Fact[] hs, Polynomial p, Bound g, Data t = Data.init) {
 
 /// `Term.sure`: whether this is known of an expression, by its form and the facts.
 bool sure(Fact[] hs, Data t, Bound g) {
-    bool form() {
+    bool byForm() {
         bool number(Q q) { return g == Bound.least ? q >= Q(0) : g == Bound.above ? q > Q(0) : !q.zero; }
         switch (t.head) {
             case ".zero": return g == Bound.least;
@@ -402,7 +454,7 @@ bool sure(Fact[] hs, Data t, Bound g) {
                     case ".exp", ".cosh", ".erfc", ".pi": return true;
                     case ".erf", ".erfi", ".sinh", ".tanh", ".atan": return sure(hs,t.args[1],g);
                     case ".log":
-                        auto d = t.args[1].polynomial.plus(Polynomial.number(Q(1)),Q(-1)), least = g == Bound.least;
+                        auto d = t.args[1].form.plus(Polynomial.number(Q(1)),Q(-1)), least = g == Bound.least;
                         if (d.known && (!d.parts.length || d.parts.length == 1 && !d.parts[0].monomial.length))
                             return d.parts.length ? least ? d.parts[0].factor >= Q(0) : d.parts[0].factor > Q(0) : least;
                         return known(hs,d,least ? Bound.least : Bound.above);
@@ -414,7 +466,7 @@ bool sure(Fact[] hs, Data t, Bound g) {
             default: return false;
         }
     }
-    return form || known(hs,t.polynomial,g,t);
+    return byForm || known(hs,t.form,g,t);
 }
 /// `Piece.sure`: a function given piece by piece is not negative.
 bool nonnegative(Fact[] hs, Data w) {

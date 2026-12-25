@@ -60,7 +60,7 @@ package struct Turning {
         if (!open.known) return false;
         // Both signs, one after the other.
         auto e = a.data(open,n);
-        if (!sloped(n,e)) return fail("the sign of " ~ e.toString);
+        if (!sloped(n,e,a.known)) return fail("the sign of " ~ e.toString);
         failure = null;
         Turned x, y;
         auto above = Stated(Bound.above,e) ~ facts, below = Stated(Bound.above,e.negated) ~ facts;

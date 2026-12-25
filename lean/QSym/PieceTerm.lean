@@ -5,9 +5,11 @@ conditions compare expressions that are affine in the variable, with rational
 coefficients. Between the numbers where they change, each condition is true or
 false, so that two such functions are equal if their polynomials are on every
 one of finitely many cells. -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.RealTerm
 open AlgebraCertificate (Monomial)
+variable [Values]
 
 inductive Cond where
   | truth (b : Bool)

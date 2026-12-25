@@ -1,0 +1,512 @@
+/// Programs that read numbers which they do not draw. What is found for such a
+/// program can depend on conditions on these parameters. So it has a report for
+/// each case of them, and `CellCases.lean` puts these together. Conditions of the
+/// program itself come first, and then the signs that a report needs. Where the
+/// mass is zero, the law is the empty one.
+module qsym.parameters;
+
+import qsym.binding : Bindings;
+import qsym.cellproof : Certificate, NumberProgram, Shares;
+import qsym.drawdata : Definitions;
+import qsym.evidence : Reasons, Stated, evident, zero;
+import qsym.formalsum : Atom, Part, Sum, Sums;
+import qsym.ir : Arena, Rational, Sort, Term;
+import qsym.realdata : Bound, Data, Fact, facts, isParameter, parameterIndex;
+import qsym.regions : Region;
+import qsym.report : ObservedTerms, Report;
+import qsym.shownterm : Shown;
+import qsym.spec : Parameter;
+import std.algorithm : canFind, map;
+import std.array : join;
+import std.conv : text, to;
+
+@safe:
+
+private alias Q = Rational;
+private enum ns = "Distribution.Cells.", class_ = "RealTerm.Knowledge";
+private enum answer = "((answer γ).evalDirect ξ ρ)", success = "(Distribution.bindValue " ~ answer ~ " (some some))";
+
+/// A condition that holds in a case, or that fails. There is a reason for it,
+/// unless the other case is considered, too. Or a parameter has one value,
+/// which takes its place from there on.
+private struct Known {
+    Data condition;
+    bool holds;
+    string reason;
+    string knowledge; // the definition of what is known with it
+    size_t parameter;
+    Data value;
+}
+
+/// `Cond.decided`: 1 or 0, or -1 if this is not evident.
+private int decided(const Stated[] hs, Data c) {
+    int both(int absorbing) {
+        auto x = decided(hs,c.args[0]);
+        if (x == absorbing) return x;
+        auto y = decided(hs,c.args[1]);
+        return y == absorbing || x >= 0 ? y : -1;
+    }
+    switch (c.head) {
+        case ".truth": return c.args[0].head == "true";
+        case ".le", ".lt":
+            auto strict = c.head == ".lt";
+            if (evident(hs,c.args[1].minus(c.args[0]),strict ? Bound.above : Bound.least)) return 1;
+            return evident(hs,c.args[0].minus(c.args[1]),strict ? Bound.least : Bound.above) ? 0 : -1;
+        case ".not": auto x = decided(hs,c.args[0]); return x < 0 ? x : 1-x;
+        case ".and": return both(0);
+        case ".or": return both(1);
+        default: return -1;
+    }
+}
+/// `Cond.gives`
+private Stated[] gives(Data c, bool holds) {
+    Stated[] hs;
+    foreach (f; facts(c,holds)) hs ~= Stated(f.bound,f.t.head == ".sub" ? f.t.args[0].minus(f.t.args[1]) : f.t);
+    return hs;
+}
+/// A case with a report or without mass, or two of them for a condition.
+private final class Case {
+    Known[] known;    // here beside those outside
+    Data condition;   // of a split
+    Case yes, no;
+    Report report;
+    string massive;   // the proof for a mass that is zero
+    string program;   // with fewer parts than outside
+    string law, error, mean;    // in Lean
+    bool sameLaw, sameMean;     // whether the condition holds or not
+}
+
+/// The report on a program from those in every case.
+package struct Cases {
+    /// The report on the parts of the program that are reached in a case. The
+    /// certificate knows the case.
+    alias Run = Report delegate(NumberProgram, ref Certificate, ref Shown) @safe;
+
+    private Bindings b;
+    private NumberProgram program;
+    private Shown shown;
+    private bool normalize;
+    private Run run;
+    private string type;        // of a result in Lean
+    private Definitions definitions;
+    private bool mean;          // It is asked for the mean.
+    private string whole;       // the name of the program
+    private size_t coordinates; // of the results, if they are tuples
+    private size_t work;        // of all sums
+    private uint fuel = 60;     // reports
+    private enum depth = 8, most = 600_000; // conditions, and the largest work
+
+    static Report of(Arena a, Bindings b, NumberProgram p, const(Parameter)[] variables, bool normalize, scope Run run, string type = "ℝ", Definitions definitions = Definitions.init, bool mean = false) {
+        auto shown = Shown(a,b);
+        if (!p.parameters.length) {
+            auto e = Certificate(new Sums);
+            return run(p,e,shown);
+        }
+        // They are variables of the scalar language.
+        foreach (x; p.parameters) {
+            auto slot = x["(ξ.real ".length .. $-1].to!uint;
+            if (slot >= variables.length) return Report.init;
+            shown.parameters ~= a.variable(Sort.real_,slot);
+        }
+        shown.variables = variables;
+        auto all = Cases(b,p,shown,normalize,(() @trusted => cast(Run)run)(),type,definitions,mean);
+        auto root = all.visit(null);
+        return root is null ? Report.init : all.merged(root);
+    }
+
+    /* The cases. */
+
+    private static struct Situation {
+        Known[] known;
+        string knowledge() const { return known.length ? known[$-1].knowledge : null; }
+        real[] at;
+        // The conditions and what follows from them. The last ones come first, as `Knowledge.given` has them.
+        Known[] conditions;
+        Stated[] hs;
+        Fact[] facts;
+
+        Sums sums() {
+            auto a = new Sums;
+            a.parameters = at.dup;
+            a.known = facts.dup;
+            return a;
+        }
+        /// `Cond.case`
+        int holds(Data c) const {
+            foreach (k; conditions) if (k.condition == c) return k.holds;
+            return c.closed ? decided(hs,c) : -1;
+        }
+    }
+    // Values for which these conditions hold, and are not close to where they change.
+    private bool situation(Known[] known, out Situation s) {
+        s.known = known;
+        foreach (k; known) if (k.value.known) {
+            foreach (ref c; s.conditions) c.condition = c.condition.fixed(k.parameter,k.value);
+            foreach (ref h; s.hs) h.t = h.t.fixed(k.parameter,k.value);
+        } else {
+            s.conditions = k ~ s.conditions;
+            s.hs = gives(k.condition,k.holds) ~ s.hs;
+        }
+        foreach (h; s.hs) s.facts ~= Fact.of(h.bound,h.t);
+        auto a = new Sums;
+        foreach (t; 0 .. 4000) {
+            a.parameters = null;
+            foreach (i; 0 .. program.parameters.length) {
+                static immutable real[] steps = [0.6180339887L,0.7548776662L,0.5698402910L,0.4142135624L,0.7320508076L,0.2360679775L];
+                auto u = ((t+1)*steps[i%$]*(1+0.01L*(i/steps.length))+0.1317L*i)%1, way = (t/(i+1)+i)%4;
+                a.parameters ~= way == 0 ? u : way == 1 ? 4*u-2 : way == 2 ? 1+3*u : u < 0.5L ? -1/(u+0.03L) : 1/(1.03L-u);
+            }
+            foreach_reverse (k; known) if (k.value.known) a.parameters[k.parameter] = a.value(a.read(k.value,0));
+            bool clear = true;
+            int truth(Data c) {
+                switch (c.head) {
+                    case ".truth": return c.args[0].head == "true";
+                    case ".le", ".lt":
+                        import std.math : abs;
+                        auto s = a.read(c.args[0],0), t = a.read(c.args[1],0);
+                        Q q;
+                        if (Sums.minus(t,s).number(q)) return c.head == ".lt" ? q > Q(0) : q >= Q(0);
+                        auto x = a.value(s), y = a.value(t);
+                        if (!(abs(y-x) > 1e-3L*(abs(x)+abs(y)))) clear = false;
+                        return x < y;
+                    case ".not": return !truth(c.args[0]);
+                    case ".and": auto x = truth(c.args[0]), y = truth(c.args[1]); return x && y;
+                    case ".or": auto x = truth(c.args[0]), y = truth(c.args[1]); return x || y;
+                    default: return -1;
+                }
+            }
+            bool good = true;
+            foreach (k; s.conditions) if (truth(k.condition) != k.holds) { good = false; break; }
+            if (!good || !clear) continue;
+            s.at = a.parameters;
+            return true;
+        }
+        return false;
+    }
+    // Why a condition holds in this case, or fails.
+    private bool derived(ref Situation s, Data c, out Known k) {
+        k.condition = c;
+        auto n = new Reasons(s.sums,null,null);
+        n.fuel = 60;
+        // What it compares, as far as this can be known.
+        void visit(Data x) {
+            if (x.head != ".le" && x.head != ".lt") { foreach (y; x.args) visit(y); return; }
+            auto up = x.args[1].minus(x.args[0]), down = x.args[0].minus(x.args[1]), strict = x.head == ".lt";
+            if (decided(n.hs,x) < 0 && !n.tries(strict ? Bound.above : Bound.least,up)) n.tries(strict ? Bound.least : Bound.above,down);
+        }
+        visit(c);
+        auto truth = decided(n.hs,c);
+        definitions.knowledge = s.knowledge;
+        if (truth >= 0) {
+            k.holds = truth == 1;
+            k.reason = "(RealTerm.Cond.derived " ~ definitions.claim("follows",text("RealTerm.Cond.follows ",c," ",n.shown," = some ",k.holds)) ~ ")";
+            return true;
+        }
+        // Or a condition that was considered before would be wrong.
+        foreach (assumed; [true,false]) foreach (d; s.conditions) if (decided(gives(c,assumed) ~ s.hs,d.condition) == !d.holds) {
+            k.holds = !assumed;
+            k.reason = "(RealTerm.Cond.refuted " ~ definitions.claim("clashes",text("RealTerm.Cond.clashes ",c," ",assumed," = true")) ~ ")";
+            return true;
+        }
+        return false;
+    }
+    // Two facts can say that a parameter has one value.
+    private bool pinned(ref Situation s, out Known k) {
+        auto n = new Reasons(s.sums,null,null);
+        auto a = n.a;
+        foreach (i, h; s.hs) foreach (g; s.hs[i+1 .. $]) if (h.bound == Bound.least && g.bound == Bound.least) {
+            auto x = a.read(h.t,0), y = a.read(g.t,0);
+            Q c;
+            if (!Sums.multiple(Sums.negated(x),y,c) || !(c > Q(0))) continue;
+            foreach (p; x.parts) if (p.powers.length == 1 && p.powers[0].n == 1 && !p.exponent.length) {
+                auto t = a.atoms[p.powers[0].atom];
+                if (t.kind != Atom.Kind.function_ || !isParameter(t.name)) continue;
+                k.parameter = parameterIndex(t.name);
+                k.value = a.data(Sums.scale(Sums.minus(Sum([p]),x),p.factor.inverse),0);
+                if (k.value.fixed(k.parameter,zero) != k.value) continue; // It is in other places.
+                // The differences in both directions are multiples of these facts.
+                auto up = p.factor > Q(0), f = up ? p.factor.inverse : Q(0)-p.factor.inverse;
+                auto z = Data.of(".fn",Data(t.name),zero);
+                Data times(Q q, Data t) { return q.one ? t : Data.of(".mul",Data.number(q),t); }
+                if (!n.given(Bound.least,up ? z.minus(k.value) : k.value.minus(z),times(f,h.t)) || !n.given(Bound.least,up ? k.value.minus(z) : z.minus(k.value),times(f*c,g.t))) return false;
+                definitions.knowledge = s.knowledge;
+                k.reason = definitions.claim("pins",text("RealTerm.Term.pins ",k.value," ",k.parameter," ",n.shown," = true"));
+                return true;
+            }
+        }
+        return false;
+    }
+    // With this, too.
+    private Known[] with_(Known[] known, Known k) {
+        auto before = known.length ? known[$-1].knowledge : ".none";
+        k.knowledge = definitions.add("known",class_,k.value.known ? text("(.fixed ",before," ",k.parameter," ",k.value,")") : text("(.given ",before," ",k.condition," ",k.holds,")"),true,true);
+        return known ~ k;
+    }
+    // A condition on the parameters that is not decided.
+    private static Data undecided(ref Situation s, Data e) {
+        if (e.head == ".choose" || e.head == ".mask") if (e.args[0].closed && s.holds(e.args[0]) < 0) return e.args[0];
+        if (e.head == ".term" || e.head == ".point") return Data.init;
+        foreach (x; e.args) { auto c = undecided(s,x); if (c.known) return c; }
+        return Data.init;
+    }
+
+    private Case visit(Known[] known) {
+        Situation s;
+        auto here = new Case;
+        if (known.length) here.known = [known[$-1]];
+        bool possible() {
+            while (known.length <= 3*depth && !situation(known,s)) {
+                Known k;
+                if (!pinned(s,k)) return false;
+                known = with_(known,k);
+                here.known ~= known[$-1];
+            }
+            return known.length <= 3*depth;
+        }
+        if (!possible) return null;
+        NumberProgram p;
+        for (;;) {
+            p = program;
+            foreach (k; known) if (k.value.known) p = p.fixed(k.parameter,k.value);
+            p = p.pruned((c) => s.holds(c));
+            auto c = undecided(s,p.data);
+            if (!c.known) break;
+            Known k;
+            if (!derived(s,c,k)) return split(here,known,c);
+            known = with_(known,k);
+            here.known ~= known[$-1];
+            if (!possible) return null;
+        }
+        here.program = named(p.term);
+        if (!fuel || work > most) return null;
+        --fuel;
+        auto before = definitions;
+        auto e = report(here,s,s.knowledge,p);
+        debug(cells) {
+            import std.stdio : stderr;
+            () @trusted {
+                stderr.writeln("case ",known.map!(k => text(k.holds ? "" : "not ",(k.value.known ? k.value : k.condition).written(null,program.parameters))),": ",here.report.available ? "report" : e.failure,
+                    e.undecided.known ? " undecided " ~ e.undecided.toString : "",e.a.open.map!(x => " open " ~ e.a.data(x,0).written(null,program.parameters)));
+            }();
+        }
+        // The mass can be zero, or there can be no successes. Then the law is
+        // empty, or it stays the same and the mean is zero.
+        auto empty = here.massive.length != 0;
+        if (here.report.available && !(mean && !here.report.law.mean.length && e.successes.known)) return here;
+        if (here.report.available || empty) {
+            auto M = empty ? e.undecided : e.successes;
+            if (M.head == ".zero") return here;
+            definitions = before;
+            auto c = positive(e.a,e.a.read(M,0));
+            auto y = new Case;
+            y.known = with_(known,Known(c,false))[$-1 .. $];
+            y.program = here.program;
+            auto f = report(y,s,y.known[0].knowledge,p,Known(c,false),zero.minus(M));
+            if (!empty) Shares.meaningless(f,y.report);
+            here.condition = c;
+            here.yes = visit(with_(known,Known(c,true)));
+            here.no = y;
+            return here.yes is null ? null : here;
+        }
+        definitions = before;
+        // The simplest sign that was needed and did not follow. Functions of
+        // the parameters have no simple ones.
+        Sum open;
+        size_t length;
+        foreach (x; e.a.open) if (!e.a.data(x,0).mentions((f) => !isParameter(f) && f != ".pi" && f != ".sqrt")) {
+            auto n = e.a.data(x,0).size;
+            if (!open.parts.length || n < length) { open = x; length = n; }
+        }
+        return open.parts.length ? split(here,known,positive(e.a,open)) : null;
+    }
+    // That a number is positive, as a condition. The parts are on the side on
+    // which they are positive. A single one with parameters stands alone.
+    private static Data positive(Sums a, Sum s) {
+        Part[] above, below;
+        auto constant = Q(0);
+        foreach (x; s.parts) if (!x.powers.length && !x.exponent.length) constant = x.factor; else if (x.factor > Q(0)) above ~= x; else below ~= x;
+        auto alone = above.length+below.length == 1 ? (above ~ below)[0].factor : Q(1);
+        auto left = Sums.negated(Sum(below)), right = Sum(above), c = Sums.number(constant);
+        if (!above.length || below.length && constant > Q(0)) right = Sums.add(right,c); else left = Sums.minus(left,c);
+        auto k = alone < Q(0) ? Q(0)-alone.inverse : alone.inverse;
+        return Data.of(".lt",a.data(Sums.scale(left,k),0),a.data(Sums.scale(right,k),0));
+    }
+    // What is found for these values of the parameters. There can be another
+    // condition that a number is not negative there.
+    private Certificate report(Case c, ref Situation s, string knowledge, NumberProgram p, Known also = Known.init, Data number = Data.init) {
+        auto e = Certificate(s.sums);
+        if (also.condition.known) {
+            auto h = gives(also.condition,also.holds)[0];
+            Q k;
+            e.closed.hs = h ~ e.closed.hs;
+            if (Sums.multiple(e.a.read(number,0),e.a.read(h.t,0),k)) e.closed.given(h.bound,number,k.one ? h.t : Data.of(".mul",Data.number(k),h.t));
+        }
+        e.definitions = definitions;
+        e.definitions.knowledge = knowledge;
+        e.program = c.program;
+        if (p.positive(e)) c.report = run(p,e,shown);
+        if (!c.report.available && e.undecided.known) c.massive = e.massive ~ "\n    " ~ e.reads;
+        definitions = e.definitions;
+        work += e.a.work;
+        return e;
+    }
+    private Case split(Case here, Known[] known, Data c) {
+        size_t open;
+        foreach (k; known) open += !k.reason.length;
+        if (open >= depth || known.canFind!(k => !k.value.known && k.condition == c)) return null;
+        here.condition = c;
+        here.yes = visit(with_(known,Known(c,true)));
+        here.no = here.yes is null ? null : visit(with_(known,Known(c,false)));
+        return here.no is null ? null : here;
+    }
+
+    /* All of them. */
+
+    // The law and the share of the failures as Lean writes them, and the mean.
+    // Where they are the same in both cases of a condition, it is left out.
+    private void write(Case c) {
+        if (c.yes is null) {
+            auto r = &c.report;
+            c.law = r.available ? r.law.literal : "Distribution.zeroValue";
+            c.error = !r.available ? "1" : r.leanError.length ? r.leanError : "0";
+            auto parts = r.law.componentMeans;
+            c.mean = parts.length ? "![" ~ parts.join(", ") ~ "]" : !coordinates ? (r.available ? r.leanMean : "0") : "fun _ => 0";
+            return;
+        }
+        write(c.yes);
+        write(c.no);
+        auto x = c.yes, y = c.no;
+        string both(string s, string t, bool same) { return same ? s : "if " ~ c.condition.written(null,program.parameters) ~ " then " ~ s ~ " else " ~ t; }
+        c.sameLaw = x.law == y.law && x.error == y.error;
+        c.sameMean = x.mean == y.mean;
+        c.law = both(x.law,y.law,c.sameLaw);
+        c.error = both(x.error,y.error,c.sameLaw);
+        c.mean = both(x.mean,y.mean,c.sameMean);
+    }
+    // The proof of a statement from those in every case.
+    private string proof(Case c, bool two, scope bool delegate(Case) @safe same, string statement, scope string delegate(Case) @safe leaf, size_t level = 0, string sound = "RealTerm.noSound",
+        string program_ = null, string reads = "(evaluated γ ξ ρ)") {
+        if (!program_.length) program_ = whole;
+        string s;
+        foreach (i, k; c.known) {
+            auto name = text("s",level,i ? text("_",i) : ""), given = text(".given ",sound," rfl ",k.reason.length ? k.reason : text("h",level));
+            if (k.value.known) {
+                auto pin = "p" ~ name[1 .. $];
+                s ~= text("have ",pin," := RealTerm.Term.pinned ",k.reason,"\n      ");
+                given = text(".fixed ",sound," ",pin);
+                program_ = text("(",program_,".fixed ",k.parameter," ",k.value,")");
+                reads = text("(",reads,".fixed ",pin,")");
+            }
+            s ~= text("haveI ",name," : @RealTerm.Sound _ ",k.knowledge," := ",given,"\n      letI : ",class_," := ",k.knowledge,"\n      ");
+            sound = name;
+            definitions.knowledge = k.knowledge;
+        }
+        if (c.yes is null) return text(s,"have reads := ",reads,".within ",definitions.claim("reached",program_ ~ ".pruned = " ~ c.program),"\n      ",leaf(c));
+        ++level;
+        s ~= ns ~ (same(c) ? "both" : "split") ~ (two ? "₂" : "") ~ " (P := " ~ statement ~ ") " ~ c.condition.toString;
+        foreach (x; [c.yes,c.no]) s ~= text("\n      (fun h",level," => ",proof(x,two,same,statement,leaf,level,sound,program_,reads),")");
+        return s;
+    }
+
+    // The cases with the conditions that lead to them.
+    private static struct Path { Region region; Case case_; }
+    private static Path[] paths(Case c, scope bool delegate(Case) @safe same, Region before = Region.init) {
+        if (c.yes is null) return [Path(before,c)];
+        if (same(c)) return paths(c.yes,same,before);
+        return paths(c.yes,same,before.with_(c.condition)) ~ paths(c.no,same,before.with_(Region.opposite(c.condition)));
+    }
+    // Those with the same text are shown together.
+    private Report.Case[] shownAs(Path[] all, scope string delegate(ref const Report) @safe text) {
+        string[] texts;
+        foreach (x; all) texts ~= text(x.case_.report);
+        for (size_t i; i < all.length; ++i) for (size_t j = i+1; j < all.length;) {
+            Region r;
+            if (texts[i] != texts[j] || all[i].case_.report.available != all[j].case_.report.available || !Region.joined(all[i].region,all[j].region,r)) { ++j; continue; }
+            all[i].region = r;
+            all = all[0 .. j] ~ all[j+1 .. $];
+            texts = texts[0 .. j] ~ texts[j+1 .. $];
+            j = i+1;
+        }
+        Report.Case[] cases;
+        foreach (x; all) cases ~= Report.Case(x.region.shown((t) => shown.number(t),(t) => shown.condition(t)),x.case_.report);
+        return cases;
+    }
+
+    private static size_t tuple(Case c) { return c.yes is null ? c.report.law.componentMeans.length : tuple(c.yes) ? tuple(c.yes) : tuple(c.no); }
+
+    private Report merged(Case root) {
+        coordinates = tuple(root);
+        write(root);
+        Report r;
+        auto law = &r.law;
+        auto laws = paths(root,(c) => c.sameLaw);
+        bool lacks, means = true;
+        foreach (x; paths(root,(c) => false)) {
+            auto y = &x.case_.report;
+            if (!y.available) { lacks = true; continue; }
+            y.symbolicLaw = true;
+            means = means && y.law.mean.length;
+            if (!law.score.length) law.score = y.law.score;
+            if (!law.componentMeans.length) law.componentMeans = y.law.componentMeans;
+        }
+        foreach (x; shownAs(laws,(ref const Report x) => x.measure("@axis@"))) if (x.report.available) r.cases ~= x;
+        if (!law.score.length) means = false;
+        if (means) foreach (x; shownAs(paths(root,(c) => c.sameMean),(ref const Report x) => x.law.mean)) if (x.report.available) r.means ~= x;
+        auto markers = program.markers, finite = program.make != NumberProgram.init.make;
+        r.symbolicLaw = r.indexed = true;
+        law.leanType = type;
+        law.mass = law.successMass = "1"; // It can depend on the case.
+        law.display = r.cases.length ? r.measure("@axis@") : "0";
+        law.literal = root.law;
+        auto terms = r.terms = new ObservedTerms;
+        whole = named(program.term);
+        program.evaluated(terms,whole);
+
+        // The laws.
+        auto relation = finite ? (lacks ? (markers ? "Marked" : "") ~ "Conditioned" : normalize ? "Normalized" : "TotalEq") :
+            (markers ? "Marked" : "") ~ "Bounded" ~ (lacks ? "Conditioned" : normalize ? "Normalized" : "Eq");
+        auto statement = markers ? "fun law p => Distribution." ~ relation ~ " " ~ answer ~ " " ~ (lacks ? "law p" : "(Distribution.withFailure law p)") :
+            "fun law => Distribution." ~ relation ~ " " ~ answer ~ " law";
+        string within(string x) { return "(letI : RealTerm.Values := .of [" ~ program.parameters.join(", ") ~ "]\n      " ~ x ~ ")"; }
+        string evidence(Case c) { return c.massive ~ " rfl"; }
+        terms.law = within(proof(root,markers,(c) => c.sameLaw,statement,(c) {
+            if (c.report.available) return lacks ? "(Or.inl " ~ c.report.terms.law ~ ")" : c.report.terms.law;
+            return "(Or.inr ⟨" ~ ns ~ (markers ? "marked_" : "") ~ (finite ? "no_choice" : "no_law") ~ " " ~ evidence(c) ~ (markers ? ", rfl, rfl⟩)" : ", rfl⟩)");
+        }));
+        r.relation = relation;
+        law.error = "0";
+        // Without mass everything has failed.
+        string error(ref const Report x) @safe { return x.available ? x.law.error : "1"; }
+        if (markers || lacks) law.error = Report.inCases(shownAs(laws,&error),&error);
+        if (!markers && lacks) {
+            r.leanError = root.error;
+            terms.failure = within(proof(root,false,(c) => c.sameLaw,"fun p => Distribution.FailureShare " ~ answer ~ " " ~ answer ~ " p",(c) {
+                if (c.report.available) return "(Distribution.Reported.noFailure " ~ c.report.terms.law ~ ")";
+                auto none = "(" ~ ns ~ (program.everywhere ? "no_mass_met " : "no_mass ") ~ evidence(c) ~ ")";
+                return "(Distribution.Reported.failureShare_none " ~ none ~ " " ~ none ~ ")";
+            }));
+        }
+        if (markers) {
+            r.leanError = root.error;
+            terms.failure = within(proof(root,false,(c) => c.sameLaw,"fun p => Distribution." ~ (normalize ? "FailureShare " : "FailureMass ") ~ answer ~ " " ~ success ~ " p",
+                (c) => c.report.available ? c.report.terms.failure : "(" ~ ns ~ "failure_none " ~ evidence(c) ~ ")"));
+        }
+        terms.conditioned = true;
+        scope(exit) terms.definitions = definitions.code;
+        if (means) {
+            law.mean = Report.inCases(r.means,(ref const Report x) => x.law.mean);
+            r.leanMean = root.mean;
+            auto claimed = "Distribution." ~ (normalize ? "ConditionedMean " : "RawIntegral ") ~ (markers ? success : answer), n = coordinates;
+            terms.mean = within(proof(root,false,(c) => c.sameMean,
+                n ? text("fun (m : Fin ",n," → ℝ) => ∀ i : Fin ",n,", ",claimed," (fun x => scores x i) (m i)") : "fun m => " ~ claimed ~ " (" ~ law.score ~ ") m",(c) {
+                auto found = c.report.terms is null ? null : c.report.terms.mean;
+                if (c.report.available && !normalize) return found;
+                if (c.report.available && !c.report.terms.conditioned) return n ? "(Distribution.ConditionedMean.all " ~ found ~ ")" : "(Or.inl " ~ found ~ ")";
+                if (!c.report.available) found = "(Or.inr ⟨" ~ ns ~ (markers ? "no_success_of_none " : program.everywhere ? "no_mass_met " : "no_mass ") ~ evidence(c) ~ ", rfl⟩)";
+                return n ? "(fun _ => " ~ found ~ ")" : found;
+            }));
+        }
+        return r;
+    }
+    private string named(string term) { return definitions.add("program","Distribution.Cylinder.Program",term); }
+}

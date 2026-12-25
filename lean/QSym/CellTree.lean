@@ -9,8 +9,10 @@ variable is cut into parts on which all conditions of the function are
 decided, and an antiderivative is given for every part. The outermost
 variable is the first one, so that everything can depend on it.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.RealTerm
+variable [Values] [Knowledge] [Sound]
 
 /-! Facts. -/
 
@@ -329,6 +331,7 @@ open MeasureTheory Set Filter Topology
 open RealTerm
 open Range (Between start stop Integral)
 open Cylinder (over Good peel over_zero piece_measurable front_measurable)
+variable [Values] [Knowledge] [Sound]
 
 /-! Integrals over one variable after the other. -/
 
@@ -428,7 +431,7 @@ def Tree.value (w : Piece) : Tree → ℕ → List Fact → Option Term → Opti
   | .cut e a b, k + 1, hs, lo, hi => bif ordered hs lo (some e) && ordered hs (some e) hi then
       (a.value w (k + 1) hs lo (some e)).bind fun u => (b.value w (k + 1) hs (some e) hi).map u.plus else none
   | .whole _ _ _ _, 0, _, _, _ => none
-  | .whole ns F N T, k + 1, hs, lo, hi => bif proper hs lo hi then
+  | .whole ns F N T, k + 1, hs, lo, hi => bif ordered hs lo hi then
       (noted ns (within lo hi ++ hs.map Fact.up)).bind fun ks => (T.value w k ks none none).bind fun v =>
         bif (F.poles.all fun p => p.evident ks .apart) && F.diff.agrees ks N v then
           (endAt false hs F lo).bind fun A => (endAt true hs F hi).map fun B => B.minus A else none
@@ -481,20 +484,22 @@ theorem inside_holds {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.ho
   · obtain ⟨g, hg, rfl⟩ := List.mem_map.1 hf
     exact (Fact.up_holds g x us).2 (h g hg)
 
+/-- An antiderivative is continuous at an end. -/
+theorem endAt_near {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) {F V e : Term} {b : Bool} (k : endAt b hs F (some e) = some V) :
+    Tendsto (fun x => F.denote (x :: us)) (𝓝 (e.denote us)) (𝓝 (V.denote us)) := by
+  simp only [endAt, Bool.cond_eq_ite] at k
+  split_ifs at k with s
+  cases k
+  have a := Term.breaks_value us (x := e.denote us) (t := F) fun p hp => by
+    have := Term.evident_spec h (List.all_eq_true.1 s p hp)
+    rw [show Bound.apart.says _ = (_ ≠ (0 : ℝ)) from rfl, Term.at_value] at this; exact this
+  rw [Term.at_value]; exact a.tendsto
+
 theorem endAt_value {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) {F V : Term} : ∀ {e : Option Term},
     (endAt false hs F e = some V → Tendsto (fun x => F.denote (x :: us)) (start (e.map (Term.denote us))) (𝓝 (V.denote us))) ∧
     (endAt true hs F e = some V → Tendsto (fun x => F.denote (x :: us)) (stop (e.map (Term.denote us))) (𝓝 (V.denote us)))
   | none => ⟨fun k => Term.limit_value h k, fun k => Term.limit_value h k⟩
-  | some e => by
-    have c : ∀ {b : Bool}, endAt b hs F (some e) = some V → Tendsto (fun x => F.denote (x :: us)) (𝓝 (e.denote us)) (𝓝 (V.denote us)) := fun {b} k => by
-      simp only [endAt, Bool.cond_eq_ite] at k
-      split_ifs at k with s
-      cases k
-      have a := Term.breaks_value us (x := e.denote us) (t := F) fun p hp => by
-        have := Term.evident_spec h (List.all_eq_true.1 s p hp)
-        rw [show Bound.apart.says _ = (_ ≠ (0 : ℝ)) from rfl, Term.at_value] at this; exact this
-      rw [Term.at_value]; exact a.tendsto
-    exact ⟨fun k => (c k).mono_left nhdsWithin_le_nhds, fun k => (c k).mono_left nhdsWithin_le_nhds⟩
+  | some _ => ⟨fun k => (endAt_near h k).mono_left nhdsWithin_le_nhds, fun k => (endAt_near h k).mono_left nhdsWithin_le_nhds⟩
 
 theorem sharpAt_value {hs ks : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) {F V : Term} {lo hi : Option Term}
     (k : ∀ x ∈ Between (lo.map (Term.denote us)) (hi.map (Term.denote us)), ∀ f ∈ ks, Fact.holds (x :: us) f)
@@ -547,6 +552,28 @@ theorem proper_value {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.ho
   obtain ⟨l', rfl, rfl⟩ := Option.map_eq_some_iff.1 hb
   have := Term.evident_spec (g := .above) h p
   exact sub_pos.1 (Term.minus_value us l' l ▸ this)
+
+/-- They are the same number, or in order. -/
+theorem ordered_value {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) {lo hi : Option Term} (o : ordered hs lo hi = true) :
+    (∃ l r, lo = some l ∧ hi = some r ∧ l.denote us = r.denote us) ∨ ∀ a b, lo.map (Term.denote us) = some a → hi.map (Term.denote us) = some b → a < b := by
+  cases lo with
+  | none => exact .inr fun a b ha => by cases ha
+  | some l => cases hi with
+    | none => exact .inr fun a b _ hb => by cases hb
+    | some r =>
+      have := Term.evident_spec (g := .least) h o
+      have le : l.denote us ≤ r.denote us := sub_nonneg.1 (Term.minus_value us r l ▸ this)
+      rcases le.eq_or_lt with e | e
+      · exact .inl ⟨l, r, rfl, rfl, e⟩
+      · exact .inr fun a b ha hb => by cases ha; cases hb; exact e
+
+/-- An integral over nothing. -/
+theorem Worth.empty {w : Piece} {us : List ℝ} {v l r : Term} (e : l.denote us = r.denote us) (z : v.denote us = 0) (k : ℕ) : Worth w us v (some l) (some r) (k + 1) := by
+  have b : Between ((some l).map (Term.denote us)) ((some r).map (Term.denote us)) = ∅ :=
+    eq_empty_of_forall_not_mem fun x hx => absurd ((hx.1 _ rfl).trans (hx.2 _ rfl)) (e ▸ lt_irrefl _)
+  unfold Worth
+  rw [b, z]
+  exact ⟨.of_forall fun _ hx => absurd hx (not_mem_empty _), integrableOn_empty, by simp⟩
 
 /-- What an integral over the other variables gives at a number of the first one. -/
 theorem inner_value {w : Piece} {k : ℕ} {us : List ℝ} {g : Term} {x : ℝ} (f : Fits w.denote k (x :: us)) (i : Worth w (x :: us) g none none k) :
@@ -656,8 +683,12 @@ theorem Tree.value_spec {w : Piece} : ∀ {T : Tree} {n : ℕ} {hs : List Fact} 
       split_ifs at e with a
       obtain ⟨A, hA, e⟩ := Option.bind_eq_some_iff.1 e
       obtain ⟨B, hB, rfl⟩ := Option.map_eq_some_iff.1 e
-      exact whole_value f (proper_value h p) (fun x hx => noted_spec hk (inside_holds h hx)) (fun x hx f => inner_value f (ih hg f (noted_spec hk (inside_holds h hx)))) a
-        ((endAt_value h).1 hA) ((endAt_value h).2 hB)
+      rcases ordered_value h p with ⟨l, r, rfl, rfl, z⟩ | o
+      · have eA := endAt_near h hA
+        rw [z] at eA
+        exact .empty z (by rw [Term.minus_value, tendsto_nhds_unique (endAt_near h hB) eA, sub_self]) k
+      · exact whole_value f o (fun x hx => noted_spec hk (inside_holds h hx)) (fun x hx f => inner_value f (ih hg f (noted_spec hk (inside_holds h hx)))) a
+          ((endAt_value h).1 hA) ((endAt_value h).2 hB)
   | sharp ns F N T l r ih =>
     intro n hs lo hi v e us f h
     cases n with
@@ -712,7 +743,7 @@ def Tree.live (w : Piece) : Tree → ℕ → List Fact → Option Term → Optio
     | none => false
   | .cut e a b, k + 1, hs, lo, hi => a.live w (k + 1) hs lo (some e) || b.live w (k + 1) hs (some e) hi
   | .same _ _ T, n, hs, lo, hi => T.live w n hs lo hi
-  | .whole ns _ _ T, k + 1, hs, lo, hi | .sharp ns _ _ T _ _, k + 1, hs, lo, hi => match noted ns (within lo hi ++ hs.map Fact.up) with
+  | .whole ns _ _ T, k + 1, hs, lo, hi | .sharp ns _ _ T _ _, k + 1, hs, lo, hi => proper hs lo hi && match noted ns (within lo hi ++ hs.map Fact.up) with
     | some ks => T.live w k ks none none
     | none => false
   | _, _, _, _, _ => false
@@ -789,10 +820,11 @@ theorem Tree.live_spec {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) : ∀ {T : 
       have i := (Tree.value_spec e (.inl pos) h).2.1
       unfold value at e
       rw [Bool.cond_eq_ite] at e
-      split_ifs at e with p
+      split_ifs at e
       obtain ⟨ks, hk, e⟩ := Option.bind_eq_some_iff.1 e
       obtain ⟨g, hg, -⟩ := Option.bind_eq_some_iff.1 e
       unfold live at l
+      obtain ⟨p, l⟩ := Bool.and_eq_true_iff.1 l
       rw [hk] at l
       refine whole_live pos (proper_value h p) i fun x hx => ?_
       have fs := noted_spec hk (inside_holds h hx)
@@ -805,10 +837,11 @@ theorem Tree.live_spec {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) : ∀ {T : 
       have i := (Tree.value_spec e (.inl pos) h).2.1
       unfold value at e
       rw [Bool.cond_eq_ite] at e
-      split_ifs at e with p
+      split_ifs at e
       obtain ⟨ks, hk, e⟩ := Option.bind_eq_some_iff.1 e
       obtain ⟨g, hg, -⟩ := Option.bind_eq_some_iff.1 e
       unfold live at l
+      obtain ⟨p, l⟩ := Bool.and_eq_true_iff.1 l
       rw [hk] at l
       refine whole_live pos (proper_value h p) i fun x hx => ?_
       have fs := noted_spec hk (inside_holds h hx)

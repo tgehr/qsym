@@ -219,24 +219,27 @@ package string ranges(const Interval[] boxes) {
 /// Definitions that a certificate needs before its theorems.
 struct Definitions {
     string code;
+    /// What is known of the parameters where the next claims are made.
+    string knowledge;
     private static struct Entry { string name, type, term; }
     private Entry[] entries;
 
     /// The name of the definition of a term, which can have one already. Terms
     /// that have real numbers in them are not computable.
-    string add(string name, string type, string term, bool computable = true) {
+    string add(string name, string type, string term, bool computable = true, bool reducible = false) {
         foreach (ref e; entries) if (e.type == type && (e.term == term || e.name == term)) return e.name;
         name = text(name,entries.length);
         entries ~= Entry(name,type,term);
-        code ~= (computable ? "\ndef " : "\nnoncomputable def ") ~ name ~ " : " ~ type ~ " :=\n  " ~ term ~ "\n";
+        code ~= "\n" ~ (reducible ? "@[reducible] " : "") ~ (computable ? "def " : "noncomputable def ") ~ name ~ " : " ~ type ~ " :=\n  " ~ term ~ "\n";
         return name;
     }
     /// A statement that Lean finds by computation, which is used more than once.
     string claim(string name, string statement) {
+        statement = knowledge.length ? "\n    letI := " ~ knowledge ~ "\n    " ~ statement : " " ~ statement;
         foreach (ref e; entries) if (e.type == statement) return e.name;
         name = text(name,entries.length);
         entries ~= Entry(name,statement,"rfl");
-        code ~= "\ntheorem " ~ name ~ " : " ~ statement ~ " := rfl\n";
+        code ~= "\ntheorem " ~ name ~ " :" ~ statement ~ " := rfl\n";
         return name;
     }
     /// The same for a long term. The time in which Lean reads a definition grows

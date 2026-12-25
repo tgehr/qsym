@@ -6,9 +6,11 @@ Results that are not lines in a draw. The range of the draw is cut into parts,
 and on each of them the draw is an expression in the result and the other draws.
 So the result can take its place there.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cells
 open MeasureTheory Set RealTerm
+variable [Values] [Knowledge] [Sound]
 open Range (Between)
 open Cylinder
 

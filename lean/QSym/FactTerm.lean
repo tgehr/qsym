@@ -7,9 +7,13 @@ them are not negative, positive, or not zero. This is found by the form of an
 expression, where every part of it can be a multiple of a side of a condition
 with a number added.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.RealTerm
 open AlgebraCertificate (Monomial)
+
+section
+variable [Values]
 
 /-- What is known of a number: that it is not negative, positive, or not zero. -/
 inductive Bound where
@@ -24,9 +28,21 @@ def Bound.says : Bound → ℝ → Prop
 abbrev Fact := Bound × Term
 def Fact.holds (xs : List ℝ) (f : Fact) : Prop := f.1.says (f.2.denote xs)
 
+/-- They are the same polynomial in the atoms and the parameters. -/
+def Term.alike (s t : Term) : Bool := match s.form, t.form with
+  | some p, some q => decide (p = q)
+  | _, _ => false
+
+theorem Term.alike_value {s t : Term} (h : s.alike t = true) (xs : List ℝ) : s.denote xs = t.denote xs := by
+  unfold alike at h
+  split at h
+  · rename_i hs ht
+    rw [form_value xs s hs, form_value xs t ht, of_decide_eq_true h]
+  · cases h
+
 /-- Two comparisons of the same numbers in both directions, which do not both hold. -/
 def Cond.unequal : Cond → Cond → List Fact
-  | .le a b, .le c d => if (Term.sub b a).same (.sub c d) then [(.apart, .sub b a)] else []
+  | .le a b, .le c d => if (Term.sub b a).alike (.sub c d) then [(.apart, .sub b a)] else []
   | _, _ => []
 
 /-- What a condition says if it holds, or if it does not. -/
@@ -65,7 +81,7 @@ theorem Cond.facts_spec {xs : List ℝ} : ∀ {p : Cond} {b : Bool}, p.holds xs 
     · rename_i a b c d
       split_ifs at hf with hs
       · rw [List.mem_singleton.1 hf]
-        have e : b.denote xs - a.denote xs = c.denote xs - d.denote xs := RealTerm.equal xs _ _ hs
+        have e : b.denote xs - a.denote xs = c.denote xs - d.denote xs := Term.alike_value hs xs
         have h : (decide (a.denote xs ≤ b.denote xs) && decide (c.denote xs ≤ d.denote xs)) = false := h
         show b.denote xs - a.denote xs ≠ 0
         intro z
@@ -85,18 +101,18 @@ def multiple (q p : Poly) : Option (ℚ × ℚ) := match q.find? fun x => !x.1.i
   | some (m, a) => (RealTerm.number (add p (scaled [] (-(coefficient m p / a)) q))).map fun r => (coefficient m p / a, r)
   | none => none
 
-private theorem without {xs : List ℝ} (q p : Poly) (c : ℚ) : value (variableAt xs) (add p (scaled [] (-c) q)) = value (variableAt xs) p - c * value (variableAt xs) q := by
+private theorem without {xs : List ℝ} (q p : Poly) (c : ℚ) : value (formAt xs) (add p (scaled [] (-c) q)) = value (formAt xs) p - c * value (formAt xs) q := by
   rw [add_value, scaled_value]
   simp only [monomialValue, mul_one, Rat.cast_neg]
   ring
 
-theorem multiple_spec {xs : List ℝ} {q p : Poly} {c r : ℚ} (h : multiple q p = some (c, r)) : value (variableAt xs) p = c * value (variableAt xs) q + r := by
+theorem multiple_spec {xs : List ℝ} {q p : Poly} {c r : ℚ} (h : multiple q p = some (c, r)) : value (formAt xs) p = c * value (formAt xs) q + r := by
   unfold multiple at h
   split at h
   · rename_i m a _
     obtain ⟨r', hr, e⟩ := Option.map_eq_some_iff.1 h
     cases e
-    have e := number_value (variableAt xs) hr
+    have e := number_value (formAt xs) hr
     rw [without] at e
     linarith
   · cases h
@@ -108,7 +124,7 @@ def combined (q s p : Poly) : Option (ℚ × ℚ × ℚ) := match q.find? fun x 
   | none => none
 
 theorem combined_spec {xs : List ℝ} {q s p : Poly} {c d r : ℚ} (h : combined q s p = some (c, d, r)) :
-    value (variableAt xs) p = c * value (variableAt xs) q + d * value (variableAt xs) s + r := by
+    value (formAt xs) p = c * value (formAt xs) q + d * value (formAt xs) s + r := by
   unfold combined at h
   split at h
   · rename_i m a _
@@ -152,7 +168,7 @@ theorem follows_spec {k g : Bound} {c r : ℚ} {x : ℝ} (h : follows k g c r = 
     · rw [h.2, Rat.cast_zero, add_zero]; exact mul_ne_zero (cast_ne h.1) hx.ne'
   · rw [h.2, Rat.cast_zero, add_zero]; exact mul_ne_zero (cast_ne h.1) hx
 
-def implies (f : Fact) (g : Bound) (t : Term) : Bool := match f.2.poly, t.poly with
+def implies (f : Fact) (g : Bound) (t : Term) : Bool := match f.2.form, t.form with
   | some q, some p => match multiple q p with
     | some (c, r) => follows f.1 g c r
     | none => false
@@ -164,7 +180,7 @@ theorem implies_spec {xs : List ℝ} {f : Fact} {g : Bound} {t : Term} (h : impl
   · rename_i q p hq hp
     split at h
     · rename_i c r e
-      rw [poly_value xs t hp, multiple_spec e, ← poly_value xs f.2 hq]; exact follows_spec h hf
+      rw [form_value xs t hp, multiple_spec e, ← form_value xs f.2 hq]; exact follows_spec h hf
     · cases h
   · obtain ⟨e, h⟩ := Bool.and_eq_true_iff.1 h
     have := follows_spec h hf
@@ -210,7 +226,7 @@ theorem adds_spec {k l g : Bound} {c d r : ℚ} {x y : ℝ} (h : adds k l g c d 
     | apart => exact this.ne'
 
 /-- By two facts together. -/
-def implied (f h : Fact) (g : Bound) (t : Term) : Bool := match f.2.poly, h.2.poly, t.poly with
+def implied (f h : Fact) (g : Bound) (t : Term) : Bool := match f.2.form, h.2.form, t.form with
   | some q, some s, some p => match combined q s p with
     | some (c, d, r) => adds f.1 h.1 g c d r || (decide (g = .apart) && adds f.1 h.1 g (-c) (-d) (-r))
     | none => false
@@ -222,7 +238,7 @@ theorem implied_spec {xs : List ℝ} {f h : Fact} {g : Bound} {t : Term} (i : im
   · rename_i q s p hq hs hp
     split at i
     · rename_i c d r e
-      rw [poly_value xs t hp, combined_spec e, ← poly_value xs f.2 hq, ← poly_value xs h.2 hs]
+      rw [form_value xs t hp, combined_spec e, ← form_value xs f.2 hq, ← form_value xs h.2 hs]
       rcases Bool.or_eq_true_iff.1 i with i | i
       · exact adds_spec i hf hh
       · obtain ⟨hg, i⟩ := Bool.and_eq_true_iff.1 i
@@ -380,15 +396,15 @@ theorem Fun.sure_spec {f : Fun} {a : Bound → Bool} {g : Bound} {x : ℝ} (ha :
     · obtain ⟨e, h⟩ := Bool.and_eq_true_iff.1 h
       rw [of_decide_eq_true e]; exact Real.rpow_nonneg (ha _ h) _
     · exact Bound.of_above (Real.rpow_pos_of_pos (ha _ h) _) g
-  | log | sin | cos => exact absurd h Bool.false_ne_true
+  | log | sin | cos | par => exact absurd h Bool.false_ne_true
 
 /-- By the facts, or as a sum of squares. A number is positive if it is neither negative nor zero. -/
-def Term.known (hs : List Fact) (t : Term) (g : Bound) : Bool :=
-  anyOf g t hs || (decide (g = .above) && (anyOf .least t hs && hs.any fun f => implies f .apart t)) || (match t.poly with
+def Term.deduced (hs : List Fact) (t : Term) (g : Bound) : Bool :=
+  anyOf g t hs || (decide (g = .above) && (anyOf .least t hs && hs.any fun f => implies f .apart t)) || (match t.form with
     | some p => g.square p
     | none => false)
 
-theorem Term.known_spec {hs : List Fact} {xs : List ℝ} (h : ∀ f ∈ hs, Fact.holds xs f) (t : Term) (g : Bound) (ht : t.known hs g = true) : g.says (t.denote xs) := by
+theorem Term.deduced_spec {hs : List Fact} {xs : List ℝ} (h : ∀ f ∈ hs, Fact.holds xs f) (t : Term) (g : Bound) (ht : t.deduced hs g = true) : g.says (t.denote xs) := by
   rcases Bool.or_eq_true_iff.1 ht with ht | ht
   · rcases Bool.or_eq_true_iff.1 ht with ht | ht
     · exact anyOf_spec h ht
@@ -400,8 +416,34 @@ theorem Term.known_spec {hs : List Fact} {xs : List ℝ} (h : ∀ f ∈ hs, Fact
       exact lt_of_le_of_ne (anyOf_spec (g := .least) h h1) (Ne.symm apart)
   · split at ht
     · rename_i p hp
-      rw [poly_value xs t hp]; exact Bound.square_spec ht
+      rw [form_value xs t hp]; exact Bound.square_spec ht
     · cases ht
+end
+
+/-- What is known of the parameters: conditions that hold or do not, and what
+follows from them. These are data, so that computations with them are about no
+real numbers. -/
+class Knowledge where
+  cases : List (Cond × Bool)
+  facts : List Fact
+
+/-- This is right. The atoms do not matter for it. -/
+class Sound [Values] [Knowledge] : Prop where
+  settled : ∀ c ∈ Knowledge.cases, ∀ xs, c.1.holds xs = c.2
+  known : ∀ f ∈ Knowledge.facts, ∀ xs, Fact.holds xs f
+
+@[reducible] def Knowledge.none : Knowledge := ⟨[], []⟩
+instance (priority := low) noKnowledge : Knowledge := .none
+instance (priority := low) noSound [Values] : @Sound _ .none :=
+  @Sound.mk _ .none (fun _ h => absurd h List.not_mem_nil) fun _ h => absurd h List.not_mem_nil
+
+variable [Values] [Knowledge] [Sound]
+
+/-- By these facts and those on the parameters. -/
+def Term.known (hs : List Fact) (t : Term) (g : Bound) : Bool := t.deduced (hs ++ Knowledge.facts) g
+
+theorem Term.known_spec {hs : List Fact} {xs : List ℝ} (h : ∀ f ∈ hs, Fact.holds xs f) (t : Term) (g : Bound) (ht : t.known hs g = true) : g.says (t.denote xs) :=
+  t.deduced_spec (fun f hf => (List.mem_append.1 hf).elim (h f) fun hf => Sound.known f hf xs) g ht
 
 /-- For a number, or by the facts. -/
 def Term.given (hs : List Fact) (t : Term) (g : Bound) : Bool := (match t.number with

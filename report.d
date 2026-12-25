@@ -8,6 +8,7 @@ import qsym.nested : observeNested;
 import qsym.product : productCollected;
 import qsym.statistics : Statistics;
 import qsym.realterm : Closed;
+import qsym.spec : Parameter;
 import qsym.scoreprobe : ObservationProbe, totalSupport;
 
 /// A symbolic test retains one atom or rejects the observation. Distinguish
@@ -59,6 +60,7 @@ struct ObservedTerms {
     string failure; // that the whole mass succeeds, where there are no markers
     string unit;    // that the shown law has mass one, for a relation that says nothing on its mass
     bool program;   // the terms spell out the program, which the answer is by definition
+    bool conditioned; // There can be no mass, and then no mean.
     /// What `evaluated` says: the answer is this program, which the terms are
     /// about, or the claim on `@answer@`. The proof, and definitions for it.
     string value, claim, evaluation, definitions;
@@ -127,6 +129,9 @@ struct Report {
     ConstantValue* constant;
     BoundTerm density; // a direct Lebesgue density after erasing null summands
     BoundTerm taggedPayload; // restore a pointwise success map in the proof
+    /// The cases of the parameters in which there is a law, if this depends on them.
+    static struct Case { string condition; Report report; }
+    Case[] cases, means;
     bool symbolicLaw; // the terminal literal refers to scalar parameters of ξ
     string leanMean; // a first moment referring to those same parameters
 
@@ -164,18 +169,44 @@ struct Report {
         return meanTactic.length || finite !is null && finite.mean.length || terms !is null && terms.mean.length;
     }
 
-    bool available() const { return relation == "CheckedChoice" || relation == "Mean" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
+    bool available() const @safe { return relation == "CheckedChoice" || relation == "Mean" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
     // The finite symbolic observer isolates each Boolean leaf in parentheses.
     // Preserve parameter names containing "true" or "false".
-    private string point(string literal, bool numericBits) const {
+    private string point(string literal, bool numericBits) const @safe {
         import std.string : replace;
         if (!numericBits) return literal;
         return symbolicLaw ? literal.replace("(true)","(1)").replace("(false)","(0)") :
             literal.replace("true","1").replace("false","0");
     }
 
-    private string branch(string value, bool explicitCases = false) const {
+    // A sum over the cases, or a choice between them.
+    package static string inCases(const Case[] cases, scope string delegate(ref const Report) @safe value, bool explicitCases = false) @safe {
+        import std.array : join;
+        string text;
+        string[] parts;
+        foreach (ref x; cases) {
+            auto v = value(x.report);
+            if (v is null) return null;
+            if (!x.condition.length) return text ~ v;
+            if (v == "0") continue;
+            if (explicitCases) text ~= "if " ~ x.condition ~ " then " ~ v ~ " else ";
+            else parts ~= "[" ~ x.condition ~ "]" ~ (v == "1" ? "" : "·" ~ (factor(v) ? v : "(" ~ v ~ ")"));
+        }
+        return explicitCases || !parts.length ? text ~ "0" : parts.join("+");
+    }
+    // Something that stays together behind a condition.
+    private static bool factor(string s) @safe {
+        uint open;
+        foreach (i, c; s) {
+            if (c == '(' || c == '[') ++open;
+            else if (c == ')' || c == ']') --open;
+            else if (!open && (c == '+' || c == '-')) return false;
+        }
+        return true;
+    }
+
+    private string branch(string value, bool explicitCases = false) const @safe {
         // The checked choice has a total predicate and a finite live
         // measure with unit mass. Show its restriction on terminal tests.
         if (relation != "CheckedChoice") return value;
@@ -192,15 +223,17 @@ struct Report {
 
     /// Evaluate a finite measure on singleton events or lower rays.
     /// Neither operation parses a displayed formula or collects a new law.
-    string pointView(string axis, bool cumulative = false, bool numericBits = true) const {
+    string pointView(string axis, bool cumulative = false, bool numericBits = true) const @safe {
         import std.array : join;
         import std.string : startsWith;
+        if (cases.length) return inCases(cases,(ref const Report r) => r.pointView(axis,cumulative,numericBits));
         if (cumulative && lowerRay.display.length) {
             import std.string : replace;
             return lowerRay.display.replace("@axis@",axis);
         }
         if (law.latticePMF.length && !cumulative) return law.latticePMF;
         if (law.display == "0") return "0";
+        if (indexed && !law.values.length) return null;
         if (cumulative && (relation.startsWith("View") || law.coordinates.length)) return null;
         string[] terms;
         foreach (i, literal; law.values) {
@@ -216,15 +249,17 @@ struct Report {
     /// and average in the certificate. The scalar branch has already
     /// been checked for totality by checkedAlternatives.
     string conditionalMean(Arena a, ref FunctionSyntax syntax, FunctionResult result) {
+        if (means.length && law.mean.length) return inCases(means,(ref const Report r) => r.law.mean,true);
         if (relation != "CheckedChoice" || !law.mean.length) return law.mean;
         auto value = result.bindings.node(probe.choice.integral.output);
         return branch(syntax.scalar.format(a,a.at(value.data)),true);
     }
 
     /// Instantiate an axis only after deciding what is being observed.
-    string measure(string axis, bool numericBits = false, bool explicitCases = false) const {
+    string measure(string axis, bool numericBits = false, bool explicitCases = false) const @safe {
         import std.string : replace;
         import std.array : join;
+        if (cases.length) return inCases(cases,(ref const Report r) => r.measure(axis,numericBits),explicitCases);
         auto text = law.display;
         auto index = axis.length ? "[" ~ axis ~ "]" : "";
         if (indexed) return text.replace("@axis@",axis);
@@ -462,6 +497,13 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     // Identity is unbounded. A law on bounded terminal probes alone
     // is insufficient for its mean, so use the original score integral.
     import std.algorithm : among;
+    if (mean && report.terms !is null && report.terms.conditioned && !report.law.mean.length) {
+        // The mean can depend on more conditions on the parameters than the law.
+        import qsym.choicereport : choiceReport;
+        import qsym.densityreport : densityReport;
+        auto choices = choiceReport(a,result,markers,normalize,variables(syntax),true);
+        report = choices.available ? choices : densityReport(a,result,markers,normalize,variables(syntax),true);
+    }
     if (mean && report.relation.among("BoundedEq","ImageEq","MarkedBoundedEq","BoundedNormalized","MarkedBoundedNormalized") && !report.provesMean)
         report = Report.init;
     if (report.law.literal.length) return report;
@@ -1663,7 +1705,10 @@ private Report closureReport(Arena a, FunctionResult result, bool markers, bool 
     return report;
 }
 
-private Report markedDensity(Arena a, FunctionResult result, bool normalize = true, string axis = "@axis@") {
+/// The names of the parameters of a program.
+private const(Parameter)[] variables(FunctionSyntax* syntax) { return syntax is null ? null : syntax.scalar.variables; }
+
+private Report markedDensity(Arena a, FunctionResult result, bool normalize = true, string axis = "@axis@", const(Parameter)[] parameters = null) {
     import qsym.sweepreport : sweepReport;
     auto sweep = sweepReport(a,result,true,normalize);
     if (sweep.available) return sweep;
@@ -1689,7 +1734,7 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
     auto cells = cylinderReport(a,result,true,normalize);
     if (cells.available) return cells;
     import qsym.densityreport : densityReport;
-    auto density = densityReport(a,result,true,normalize);
+    auto density = densityReport(a,result,true,normalize,parameters);
     if (density.available) return density;
     import qsym.cylinderrow : cylinderRows;
     return cylinderRows(a,result,true,normalize,axis);
@@ -1892,13 +1937,13 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto relative = relativeWeights(a,result,markers);
     if (relative.available) return relative;
     import qsym.choicereport : choiceReport;
-    auto choices = choiceReport(a,result,markers,true);
+    auto choices = choiceReport(a,result,markers,true,variables(syntax));
     if (choices.available) return choices;
     import qsym.splinereport : splineReport;
     import qsym.partitionreport : partitionReport;
     if (markers) {
         if (result.bindings.integrateContinuous()) {
-            auto marked = markedDensity(a,result,true,axis);
+            auto marked = markedDensity(a,result,true,axis,variables(syntax));
             if (marked.available) return marked;
         }
         return probeReport(a,result,true);
@@ -1945,7 +1990,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto cells = cylinderReport(a,result,false,true);
     if (cells.available) return cells;
     import qsym.densityreport : densityReport;
-    auto density = densityReport(a,result,false,true);
+    auto density = densityReport(a,result,false,true,variables(syntax));
     if (density.available) return density;
     auto row = rowReport(a,result);
     return row.available ? row : probeReport(a,result,false,true,syntax);
@@ -2315,12 +2360,12 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         auto remainder = zeroDensityReport(a,result,markers,false);
         if (remainder.law.literal.length) return remainder;
         import qsym.choicereport : choiceReport;
-        auto choices = choiceReport(a,result,markers,false);
+        auto choices = choiceReport(a,result,markers,false,variables(syntax));
         if (choices.available) return choices;
         // A transport preserves mass, including off-support failure
         // markers. The same witness is valid before normalization.
         if (markers && result.bindings !is null && result.bindings.integrateContinuous()) {
-            auto marked = markedDensity(a,result,false,axis);
+            auto marked = markedDensity(a,result,false,axis,variables(syntax));
             if (marked.available) return marked;
         }
         if (!markers) {
@@ -2359,7 +2404,7 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto cells = cylinderReport(a,result,false,false);
             if (cells.available) return cells;
             import qsym.densityreport : densityReport;
-            auto density = densityReport(a,result,false,false);
+            auto density = densityReport(a,result,false,false,variables(syntax));
             if (density.available) return density;
             auto row = rowReport(a,result);
             if (row.available) return row;
@@ -2610,7 +2655,7 @@ unittest {
     }
     auto live = "addD(scaleD(1-p,δ(δ(5))),scaleD(p,δ(δ(7))))";
     auto report = law(live);
-    assert(report.relation == "CheckedChoice",report.relation);
+    assert(report.relation == "Normalized",report.relation);
     assert(report.measure("r") == "[0≤p∧p≤1]·((-p+1)·δ(5)[r]+p·δ(7)[r])",report.measure("r"));
     assert(report.measure("r",true,true) == "if 0≤p∧p≤1 then (-p+1)·δ(5)[r]+p·δ(7)[r] else 0");
     assert(report.law.error == "[p<0∨1<p]");

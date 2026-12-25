@@ -7,15 +7,27 @@ Anything else is an atom, one of a list of reals. Two expressions with the
 same polynomial in the atoms and their inverses are equal, and one
 computation on the coefficients decides that. A function can stand in an
 expression, too, which has no polynomial then. -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.RealTerm
 open AlgebraCertificate (Monomial multiplyPowers compareMonomial)
 
-/-- Functions of a real number, as those of the model, and π as a constant one. -/
+/-- Functions of a real number, as those of the model. The constant ones are π
+and the parameters of a program. -/
 inductive Fun where
   | exp | log | sqrt | sin | cos | sinh | cosh | tanh | atan | erf | erfc | erfi | abs | pi
   | power (q : ℚ)
+  | par (i : ℕ)
   deriving DecidableEq
+
+/-- The values of the parameters. -/
+class Values where
+  value : ℕ → ℝ
+
+/-- Where there are none, these do not matter. -/
+instance (priority := low) noValues : Values := ⟨fun _ => 0⟩
+
+variable [Values]
 
 def Fun.at : Fun → ℝ → ℝ
   | exp => Real.exp
@@ -33,6 +45,7 @@ def Fun.at : Fun → ℝ → ℝ
   | abs => fun x => |x|
   | pi => fun _ => Real.pi
   | power q => fun x => x ^ (q : ℝ)
+  | par i => fun _ => Values.value i
 
 inductive Term where
   | zero
@@ -132,21 +145,26 @@ def reciprocal : Poly → Option Poly
   | [(m, c)] => some [(invert m, c⁻¹)]
   | _ => none
 
-def Term.poly : Term → Option Poly
+/-- The polynomial of an expression with these variables for the atoms, and for
+constant functions if they have one. -/
+def Term.polyBy (place : ℕ → ℕ) (name : Fun → Option ℕ) : Term → Option Poly
   | zero => some []
   | one => some (constant 1)
   | nat n => some (constant n)
   | int z => some (constant z)
   | rat q => some (constant q)
-  | atom i => some [([(2 * i, 1)], 1)]
-  | neg a => a.poly.map (scaled [] (-1))
-  | inv a => a.poly.bind reciprocal
-  | add a b => a.poly.bind fun p => b.poly.map (RealTerm.add p)
-  | sub a b => a.poly.bind fun p => b.poly.map fun q => RealTerm.add p (scaled [] (-1) q)
-  | mul a b => a.poly.bind fun p => b.poly.map (RealTerm.mul p)
-  | div a b => a.poly.bind fun p => (b.poly.bind reciprocal).map (RealTerm.mul p)
-  | pow a n => a.poly.map (power · n)
-  | fn _ _ => none
+  | atom i => some [([(place i, 1)], 1)]
+  | neg a => (a.polyBy place name).map (scaled [] (-1))
+  | inv a => (a.polyBy place name).bind reciprocal
+  | add a b => (a.polyBy place name).bind fun p => (b.polyBy place name).map (RealTerm.add p)
+  | sub a b => (a.polyBy place name).bind fun p => (b.polyBy place name).map fun q => RealTerm.add p (scaled [] (-1) q)
+  | mul a b => (a.polyBy place name).bind fun p => (b.polyBy place name).map (RealTerm.mul p)
+  | div a b => (a.polyBy place name).bind fun p => ((b.polyBy place name).bind reciprocal).map (RealTerm.mul p)
+  | pow a n => (a.polyBy place name).map (power · n)
+  | fn f _ => (name f).map fun x => [([(x, 1)], 1)]
+
+/-- The polynomial in the atoms. -/
+def Term.poly : Term → Option Poly := Term.polyBy (2 * ·) fun _ => none
 
 def monomialValue (v : ℕ → ℝ) : Monomial → ℝ
   | [] => 1
@@ -237,45 +255,42 @@ theorem number_value (v : ℕ → ℝ) {p : Poly} {c : ℚ} (h : number p = some
   | [], h => cases h; simp [value]
   | [([], d)], h => cases h; simp [value, monomialValue]
 
-/-- The value of a variable. -/
-def variableAt (xs : List ℝ) (x : ℕ) : ℝ := if x % 2 = 0 then atomAt xs (x / 2) else (atomAt xs (x / 2))⁻¹
+/-- The values of the variables, where those of the even ones are given. -/
+def paired (v : ℕ → ℝ) (x : ℕ) : ℝ := if x % 2 = 0 then v (x / 2) else (v (x / 2))⁻¹
 
-theorem flip_value (xs : List ℝ) (x : ℕ) : variableAt xs (flip x) = (variableAt xs x)⁻¹ := by
-  unfold flip variableAt
+theorem paired_flip (v : ℕ → ℝ) (x : ℕ) : paired v (flip x) = (paired v x)⁻¹ := by
+  unfold flip paired
   by_cases h : x % 2 = 0
   · rw [if_pos h, if_pos h, if_neg (by omega), show (x + 1) / 2 = x / 2 by omega]
   · rw [if_neg h, if_neg h, if_pos (by omega), show (x - 1) / 2 = x / 2 by omega, inv_inv]
 
-theorem invert_value (xs : List ℝ) (m : Monomial) :
-    monomialValue (variableAt xs) (invert m) = (monomialValue (variableAt xs) m)⁻¹ := by
+theorem paired_invert (v : ℕ → ℝ) (m : Monomial) :
+    monomialValue (paired v) (invert m) = (monomialValue (paired v) m)⁻¹ := by
   induction m with
   | nil => simp [invert, monomialValue]
-  | cons x m ih => simp only [invert, insertPower_value, monomialValue, flip_value, ih, mul_inv, inv_pow]
+  | cons x m ih => simp only [invert, insertPower_value, monomialValue, paired_flip, ih, mul_inv, inv_pow]
 
-theorem reciprocal_value (xs : List ℝ) {p q : Poly} (h : reciprocal p = some q) :
-    value (variableAt xs) q = (value (variableAt xs) p)⁻¹ := by
+theorem paired_reciprocal (v : ℕ → ℝ) {p q : Poly} (h : reciprocal p = some q) :
+    value (paired v) q = (value (paired v) p)⁻¹ := by
   match p, h with
   | [], h => cases h; simp [value]
-  | [(m, c)], h => cases h; simp [value, invert_value, mul_inv, mul_comm]
+  | [(m, c)], h => cases h; simp [value, paired_invert, mul_inv, mul_comm]
 
-theorem poly_value (xs : List ℝ) (t : Term) {p : Poly} (h : t.poly = some p) :
-    t.denote xs = value (variableAt xs) p := by
+theorem polyBy_value {xs : List ℝ} {v : ℕ → ℝ} {place : ℕ → ℕ} {name : Fun → Option ℕ} (atoms : ∀ i, paired v (place i) = atomAt xs i)
+    (names : ∀ f x, name f = some x → ∀ y, f.at y = paired v x) (t : Term) {p : Poly} (h : t.polyBy place name = some p) : t.denote xs = value (paired v) p := by
   induction t generalizing p with
   | zero => cases h; rfl
   | one => cases h; rw [constant_value]; simp [Term.denote]
   | nat n => cases h; rw [constant_value]; simp [Term.denote]
   | int z => cases h; rw [constant_value]; simp [Term.denote]
   | rat q => cases h; rw [constant_value]; simp [Term.denote]
-  | atom i =>
-    cases h
-    have e : variableAt xs (2 * i) = atomAt xs i := by simp [variableAt]
-    simp [Term.denote, value, monomialValue, e]
+  | atom i => cases h; simp [Term.denote, value, monomialValue, atoms]
   | neg a iha =>
     obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.1 h
     rw [Term.denote, iha hp, scaled_value]; simp [monomialValue]
   | inv a iha =>
     obtain ⟨p, hp, hq⟩ := Option.bind_eq_some_iff.1 h
-    rw [Term.denote, iha hp, reciprocal_value _ hq]
+    rw [Term.denote, iha hp, paired_reciprocal _ hq]
   | add a b iha ihb =>
     obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.1 h
@@ -292,11 +307,47 @@ theorem poly_value (xs : List ℝ) (t : Term) {p : Poly} (h : t.poly = some p) :
     obtain ⟨p, hp, h⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨r, hr, rfl⟩ := Option.map_eq_some_iff.1 h
     obtain ⟨q, hq, hr⟩ := Option.bind_eq_some_iff.1 hr
-    rw [Term.denote, iha hp, ihb hq, mul_value, reciprocal_value _ hr, div_eq_mul_inv]
+    rw [Term.denote, iha hp, ihb hq, mul_value, paired_reciprocal _ hr, div_eq_mul_inv]
   | pow a n iha =>
     obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.1 h
     rw [Term.denote, iha hp, power_value]
-  | fn => cases h
+  | fn f a =>
+    obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 h
+    simp [Term.denote, value, monomialValue, names f x hx]
+
+/-- The value of a variable for an atom or its inverse. -/
+def variableAt (xs : List ℝ) (x : ℕ) : ℝ := if x % 2 = 0 then atomAt xs (x / 2) else (atomAt xs (x / 2))⁻¹
+
+theorem flip_value (xs : List ℝ) (x : ℕ) : variableAt xs (flip x) = (variableAt xs x)⁻¹ := paired_flip (atomAt xs) x
+
+theorem reciprocal_value (xs : List ℝ) {p q : Poly} (h : reciprocal p = some q) : value (variableAt xs) q = (value (variableAt xs) p)⁻¹ :=
+  paired_reciprocal (atomAt xs) h
+
+theorem poly_value (xs : List ℝ) (t : Term) {p : Poly} (h : t.poly = some p) : t.denote xs = value (variableAt xs) p :=
+  polyBy_value (v := atomAt xs) (fun i => by simp [paired]) (fun _ _ h => by cases h) t h
+
+/-! The parameters can be variables, too. Then the atoms have every other place. -/
+
+def Term.form : Term → Option Poly := Term.polyBy (4 * ·) fun f => match f with
+  | .par i => some (4 * i + 2)
+  | _ => none
+
+def formAt (xs : List ℝ) : ℕ → ℝ := paired fun x => if x % 2 = 0 then atomAt xs (x / 2) else Values.value (x / 2)
+
+theorem form_value (xs : List ℝ) (t : Term) {p : Poly} (h : t.form = some p) : t.denote xs = value (formAt xs) p := by
+  refine polyBy_value (fun i => ?_) (fun f x h y => ?_) t h
+  · show (if 4 * i % 2 = 0 then _ else _) = _
+    rw [if_pos (by omega), show 4 * i / 2 = 2 * i by omega]
+    show (if 2 * i % 2 = 0 then _ else _) = _
+    rw [if_pos (by omega), show 2 * i / 2 = i by omega]
+  · cases f with
+    | par i =>
+      cases h
+      show _ = if (4 * i + 2) % 2 = 0 then _ else _
+      rw [if_pos (by omega), show (4 * i + 2) / 2 = 2 * i + 1 by omega]
+      show _ = if (2 * i + 1) % 2 = 0 then _ else _
+      rw [if_neg (by omega), show (2 * i + 1) / 2 = i by omega]; rfl
+    | _ => cases h
 
 /-- Both have a polynomial, and it is the same. -/
 def Term.same (s t : Term) : Bool :=

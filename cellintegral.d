@@ -88,6 +88,8 @@ package abstract class Cutting {
         foreach (d; below ~ n) {
             Q q;
             if (d.number(q)) { if (q.zero) return false; continue; }
+            // Parameters of the program have the same sign everywhere.
+            if (a.parametric(d)) { if (!a.sign(d)) return false; continue; }
             if (d.parts.length == 1) {
                 foreach (f; d.parts[0].powers) {
                     auto t = a.atoms[f.atom];
@@ -473,7 +475,7 @@ package final class Integral : Cutting {
             a.signs = null;
             auto x = limit(p.cell.primitive,depth,p.cell.range.hi,p.cell.at), y = limit(p.cell.primitive,depth,p.cell.range.lo,p.cell.at);
             r.signs ~= a.signs;
-            r.value = a.add(r.value,a.minus(x,y));
+            r.value = a.shortened(a.add(r.value,a.minus(x,y)));
             if (!r.value.known) {
                 auto e = x.known ? p.cell.range.lo : p.cell.range.hi;
                 trouble = "the limit of " ~ a.data(p.cell.primitive,depth+1).toString ~ " at " ~ (e.infinite ? "infinity" : a.data(e.at,depth).toString);

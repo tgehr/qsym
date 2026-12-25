@@ -7,8 +7,10 @@ rule: the exponential of a sum is a product, the logarithm of a product is a
 sum, the root of a product is a product, and an odd function changes its sign
 with the argument. The arguments are compared in the same way.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.RealTerm
+variable [Values] [Knowledge] [Sound]
 
 /-- A function in terms of others. The numbers in the list have roots that are
 squared in the comparison of the arguments: to the difference that is zero,

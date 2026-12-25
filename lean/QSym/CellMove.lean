@@ -6,9 +6,11 @@ Integrals in other coordinates. A line in one of the variables takes its place
 and is the last one to be integrated. So it is an outer variable where the sum
 of two normal draws, or their order, is what the others are integrated for.
 -/
+set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Cylinder
 open MeasureTheory Set RealTerm
+variable [Values] [Knowledge] [Sound]
 
 private theorem fibre_back {a b : ℝ} (ha : a ≠ 0) {φ : ℝ → ℝ} (h : Integrable fun z => |a|⁻¹ * φ ((z - b) / a)) : Integrable φ := by
   have g := ((h.const_mul |a|).comp_add_right b).comp_mul_right' ha
@@ -99,6 +101,7 @@ end QSym.Distribution.Cylinder
 
 namespace QSym.Distribution.Cells
 open MeasureTheory Set RealTerm
+variable [Values] [Knowledge] [Sound]
 open Cylinder
 
 /-- The value of an integral over `n` variables. Lines can take the places of some of them first. -/
