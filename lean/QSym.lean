@@ -182,6 +182,7 @@ import QSym.RecursionBelow
 import QSym.RecursionTotals
 import QSym.RecursionObserved
 import QSym.RecursionMoving
+import QSym.RecursionFraction
 import QSym.RecursionExtend
 import QSym.RecursionObserve
 import QSym.RecursionDraw

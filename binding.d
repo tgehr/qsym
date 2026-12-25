@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -2077,9 +2077,26 @@ final class Bindings{
 		}
 		return all;
 	}
+	// The fraction (A·x+B)/(C·x+D) with three values at three numbers, where
+	// these tell it.
+	private static bool linearFraction(const(Rational)[] from,const(Rational)[] to,out Rational[4] m){
+		Rational[4][3] rows; foreach(i,ref row;rows) row=[-from[i],Rational(-1),from[i]*to[i],to[i]];
+		size_t[3] pivots; size_t rank;
+		foreach(column;0..4){
+			size_t p=rank; while(p<3&&rows[p][column].zero) ++p; if(p==3||rank==3) continue;
+			auto row=rows[p]; rows[p]=rows[rank]; auto lead=row[column]; foreach(ref x;row) x=x/lead; rows[rank]=row;
+			foreach(j;0..3) if(j!=rank){ auto c=rows[j][column]; foreach(k;0..4) rows[j][k]=rows[j][k]-c*row[k]; }
+			pivots[rank++]=column;
+		}
+		if(rank<3) return false;
+		size_t free; foreach(c;0..4){ bool pivot; foreach(p;pivots) pivot|=p==c; if(!pivot) free=c; }
+		m[free]=Rational(1); foreach(i,p;pivots) m[p]=-rows[i][free]; return true;
+	}
 	// A function of the natural n with these values at the first naturals: a
 	// polynomial of low degree from some argument on, and one before, or the
-	// root, the logarithm, the inverse or the exponential of a polynomial.
+	// root, the logarithm, the inverse or the exponential of a polynomial, or
+	// a fraction of linear functions of n or of the power of a number to n, as
+	// the iterates of a fraction of linear functions are.
 	private BoundTerm guessFunction(ref RecursionSamples samples,BoundTerm n,Sort sort,out ulong bound){
 		import std.math:fabs,round; auto values=samples.values,ctx=context(n); auto count=values.length;
 		// The rational of small denominator that a value is, as far as it shows.
@@ -2126,6 +2143,37 @@ final class Bindings{
 			if(to!=sort) r=primitive(arena.call(sort==Sort.natural?Builtin.floorN:Builtin.floorR,[arena.real_(0)]),[r]);
 			return r;
 		}
+		// The numbers a, b, c, d and q, if any, for which the k-th value is
+		// (a+b·k)/(c+d·k), or (a+b·q^k)/(c+d·q^k).
+		Rational[] fraction(real[] at){
+			import std.bigint:BigInt; import std.numeric:gcd; Rational[4] f; if(at.length<8) return null;
+			foreach(i,ref x;f) if(!rational(at[i],x)) return null;
+			Rational[4] m; if(!linearFraction(f[0..3],f[1..4],m)) return null;
+			auto trace=m[0]+m[3],det=m[0]*m[3]-m[1]*m[2]; if(det.zero) return null;
+			auto square=trace*trace-Rational(4)*det; if(square<Rational(0)) return null;
+			Rational[] r; auto two=Rational(2); Rational[2] next=[m[0]*f[0]+m[1],m[2]*f[0]+m[3]],first=[f[0],Rational(1)];
+			if(square.zero){
+				auto e=trace/two; r=[first[0],next[0]/e-first[0],first[1],next[1]/e-first[1]];
+			}else{
+				import qsym.elementary:Elementary; import qsym.budget:Budget,Limit; Rational root;
+				try{ if(!(new Elementary(arena,new Budget(8192,16,128))).root(square,2,root)) return null; }catch(Limit) return null;
+				auto x=(trace+root)/two,y=(trace-root)/two; if(trace<Rational(0)){ auto z=x; x=y; y=z; }
+				// (M-y)·v/(x-y) grows as x^k, and (M-x)·v/(y-x) as y^k.
+				Rational[2] u,w; foreach(i;0..2){ u[i]=(next[i]-y*first[i])/(x-y); w[i]=(next[i]-x*first[i])/(y-x); }
+				auto q=y/x; if(q.inverse.integral){ q=q.inverse; auto z=u; u=w; w=z; }
+				r=[u[0],w[0],u[1],w[1],q];
+			}
+			// Without common factors, and with a positive denominator first.
+			BigInt common=1,divisor=0; foreach(x;r[0..4]) common=common/gcd(common,x.denominator)*x.denominator;
+			foreach(ref x;r[0..4]){ x=x*Rational(common,BigInt(1)); auto n_=x.numerator; divisor=gcd(divisor,n_<0?-n_:n_); }
+			if(divisor==0) return null; auto last=r[3].zero?r[2]:r[3];
+			foreach(ref x;r[0..4]){ x=x/Rational(divisor,BigInt(1)); if(last<Rational(0)) x=-x; }
+			foreach(k,v;at){
+				real t=r.length==4?k:approximate(r[4])^^cast(int)k,p=approximate(r[0])+approximate(r[1])*t,s=approximate(r[2])+approximate(r[3])*t;
+				if(s==0||fabs(p/s-v)>1e-9L*(1+fabs(v))) return null;
+			}
+			return r;
+		}
 		Rational[] later,earlier;
 		foreach(start;0..count-7){
 			if(!polynomial(start,count,4,later)) continue;
@@ -2142,6 +2190,26 @@ final class Bindings{
 			if(!there||!polynomial(0,count,4,later)||later.length<2) continue;
 			auto f=form==0?arena.call(Builtin.sqrtR,[zero]):form==1?arena.call(Builtin.logR,[zero]):form==2?sort==Sort.rational?arena.call(Builtin.invQ,[zero]):arena.inv(zero):arena.call(Builtin.expR,[zero]);
 			return primitive(f,[written(later)]);
+		}
+		values[]=kept[];
+		foreach(start;0..3){
+			auto r=fraction(values[start..$]); if(!r.length) continue;
+			if(start&&!polynomial(0,start,start==1?0:1,earlier)) continue;
+			auto field=scalarType(sort); auto times=scalarOperator(field,TensorOp.mul),plus=scalarOperator(field,TensorOp.add);
+			BoundTerm number(Rational q){ return scalar(ctx,arena.number(Number(q),sort)); }
+			// At n less the start, by the constants.
+			auto varying=embedded(n,sort);
+			BoundTerm linear(Rational c,Rational x){
+				if(r.length==4){ c=c-x*Rational(cast(long)start); }
+				else foreach(_;0..start) x=x/r[4];
+				if(x.zero) return number(c); auto term=x.one?varying:primitive(times,[number(x),varying]);
+				return c.zero?term:primitive(plus,[number(c),term]);
+			}
+			if(r.length==5) varying=primitive(arena.call(sort==Sort.rational?Builtin.powQN:Builtin.powRN,[zero,arena.natural_(0)]),[number(r[4]),n]);
+			auto solution=primitive(times,[linear(r[0],r[1]),primitive(sort==Sort.rational?arena.call(Builtin.invQ,[zero]):arena.inv(zero),[linear(r[2],r[3])])]);
+			if(!start) return solution;
+			bound=start; auto test=primitive(arena.call(Builtin.ltN,[arena.natural_(0),arena.natural_(0)]),[n,scalar(ctx,arena.natural_(start))]);
+			return conditional(test,written(earlier),solution);
 		}
 		return BoundTerm.init;
 	}
@@ -36734,6 +36802,98 @@ final class Bindings{
 			}
 			return reading;
 		}
+		// The proof that two terms are alike, by their normal forms, which may be
+		// written in another order or be one strict polynomial; or uint.max.
+		uint agreeing(BoundTerm x,BoundTerm y,uint depth){
+			auto f=tryForward(x),g=f==uint.max?f:tryForward(y); if(g==uint.max) return uint.max; uint between=uint.max;
+			if(f!=g){
+				if(strictPolynomialsAgree(f,g)) between=emit(BindingRule.strictSame,f,g);
+				else if(termReordering(f,g,"ρ").length) between=emit(BindingRule.reordered,f,g);
+				else return uint.max;
+			}
+			auto l=reaching(x,f,depth+1),r=reaching(y,g,depth+1); if(l.output!=f||r.output!=g) return uint.max;
+			auto back=emit(BindingRule.converse,g,y.id,r.proof); if(between!=uint.max) back=emit(BindingRule.trans,f,y.id,between,back);
+			return emit(BindingRule.trans,x.id,y.id,l.proof,back);
+		}
+		// The readings of recursions through a fraction of linear functions of
+		// their call, in massReadings, or uint.max.
+		Table!(uint,uint) fractionReadings;
+		// For a recursion on the naturals with real values whose rows, but for a
+		// number at zero, take a fraction of linear functions of the value before,
+		// (a·f(n-1)+b)/(c·f(n-1)+d): the fraction of the powers of the eigenvalues
+		// of its matrix, where these are real and differ, times the parts of the
+		// start in the directions of the eigenvectors. The denominators are not
+		// zero as the entries and the start are not negative and d is positive,
+		// or as they read. The reading: that function, the terms of the rows at
+		// zero and at n+1, the entries, the start, the eigenvalues and the parts,
+		// the proofs that the rows are such a fraction, and those of the equations
+		// of the eigenvectors, and how the denominators are not zero.
+		uint[] fractionReading(BoundTerm fn,uint depth){
+			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),arrow=pool.view(type(rows)),nat=scalarType(Sort.natural),reals=scalarType(Sort.real_);
+			if(node(rows).op!=BoundOp.lambda||arrow.fields[0]!=nat||arrow.fields[1]!=reals||!programBody(rows)) return none;
+			bool inverse; foreach(id;reachable(node(rows).a)) if(primitiveOp(id,Op.inv)&&depends(at(id),1)) inverse=true; if(!inverse) return none;
+			auto zero=arena.real_(0),cf=push(ctx,type(fn)),cn=push(cf,nat),n=variable(cn,0);
+			BoundTerm natural(Scope c,uint k){ return scalar(c,arena.natural_(k)); } BoundTerm number(Scope c,Rational q){ return scalar(c,arena.number(Number(q),Sort.real_)); }
+			bool literal(uint id,out Rational q){ Number v; if(id==uint.max||nodes[id].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[id].data),v)||!v.im.zero) return false; q=v.re; return true; }
+			// The rows at a number where the function has a value everywhere.
+			bool sampled(Rational value,uint k,out Rational q){
+				BoundTerm[] values=[natural(ctx,k),lambda(number(push(ctx,nat),value))]; foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,cast(uint)i);
+				return literal(tryForward(substitute(at(node(rows).a),ctx,values)),q);
+			}
+			Rational start; Rational[4] m; if(!sampled(Rational(0),0,start)) return none;
+			Rational[] from,to; foreach(k;0..9){ Rational q; if(from.length<4&&sampled(Rational(k),1,q)){ from~=Rational(k); to~=q; } }
+			if(from.length<4||!linearFraction(from[0..3],to[0..3],m)||m[2].zero||(m[2]*from[3]+m[3]).zero||(m[0]*from[3]+m[1])/(m[2]*from[3]+m[3])!=to[3]) return none;
+			{
+				// Whole entries without a common factor, and a positive one at the end.
+				import std.bigint:BigInt; import std.numeric:gcd; BigInt common=1,divisor=0; foreach(x;m) common=common/gcd(common,x.denominator)*x.denominator;
+				foreach(ref x;m){ x=x*Rational(common,BigInt(1)); auto v=x.numerator; divisor=gcd(divisor,v<0?-v:v); }
+				bool less=m[3].zero?m[2]<Rational(0):m[3]<Rational(0); foreach(ref x;m){ x=x/Rational(divisor,BigInt(1)); if(less) x=-x; }
+			}
+			auto trace=m[0]+m[3],square=trace*trace-Rational(4)*(m[0]*m[3]-m[1]*m[2]); if(square<=Rational(0)||square==trace*trace) return none;
+			Term real_(Rational q){ return arena.number(Number(q),Sort.real_); } Term plus(Term x,Term y){ return arena.add(x,y); } Term times(Term x,Term y){ return arena.mul(x,y); }
+			auto root=arena.call(Builtin.sqrtR,[real_(square)]),half=real_(Rational(1)/Rational(2)),over=arena.inv(root),less_=real_(Rational(-1));
+			Term simple(Term t){ auto r=simplify(arena,t); return r.exhausted?t:arena.castTo(r.output,Sort.real_); }
+			auto first=simple(times(half,plus(real_(trace),root))),second=simple(times(half,plus(real_(trace),times(less_,root)))),up=real_(m[0]*start+m[1]),down=real_(m[2]*start+m[3]);
+			// (M-second)·v/(first-second) and (M-first)·v/(second-first) for v=(start,1).
+			Term part(Term whole,Rational v,Term other,bool turned){ auto r=times(plus(whole,times(less_,times(other,real_(v)))),over); return simple(turned?times(less_,r):r); }
+			Term[6] terms=[first,second,part(up,start,second,false),part(up,start,first,true),part(down,Rational(1),second,false),part(down,Rational(1),first,true)];
+			// The quotient of the eigenvalues where they are rational, at least one.
+			Rational width,quotient; bool ratio; {
+				import qsym.elementary:Elementary; import qsym.budget:Budget,Limit;
+				try ratio=(new Elementary(arena,new Budget(8192,16,128))).root(square,2,width); catch(Limit) ratio=false;
+			}
+			if(ratio){
+				auto l=trace+width,r_=trace-width; if(trace<Rational(0)){ auto z=l; l=r_; r_=z; foreach(i;0..3){ auto t=terms[2*i]; terms[2*i]=terms[2*i+1]; terms[2*i+1]=t; } }
+				quotient=l/r_;
+			}
+			BoundTerm add(BoundTerm x,BoundTerm y){ return primitive(arena.add(zero,zero,true),[x,y]); } BoundTerm mul(BoundTerm x,BoundTerm y){ return primitive(arena.mul(zero,zero,true),[x,y]); } BoundTerm inv(BoundTerm x){ return primitive(arena.inv(zero),[x]); }
+			BoundTerm powers(Scope c,uint p,uint q){
+				if(ratio) return add(mul(scalar(c,terms[p]),primitive(arena.call(Builtin.powRN,[zero,arena.natural_(0)]),[number(c,quotient),variable(c,0)])),scalar(c,terms[q]));
+				auto k=variable(c,0); BoundTerm power(uint i){ return primitive(arena.call(Builtin.powRN,[zero,arena.natural_(0)]),[scalar(c,terms[i]),k]); }
+				return add(mul(scalar(c,terms[p]),power(0)),mul(scalar(c,terms[q]),power(1)));
+			}
+			// That two terms have one normal form.
+			bool shown=true; uint same(BoundTerm x,BoundTerm y){ if(!shown) return uint.max; auto q=agreeing(x,y,depth); shown=q!=uint.max; return q; }
+			BoundTerm e(uint i){ return scalar(ctx,terms[i]); } BoundTerm r(uint i){ return number(ctx,m[i]); }
+			auto one=number(ctx,Rational(1)),call=apply(variable(cn,1),n),ahead=primitive(arena.add(arena.natural_(0),arena.natural_(0),true),[n,natural(cn,1)]);
+			auto at0=lambda(apply(rows,natural(cf,0))),at1=lambda(lambda(apply(raised(rows,cn,1),ahead)));
+			auto line=(uint i,uint j)=>add(mul(number(cn,m[i]),call),number(cn,m[j]));
+			// Without the call in the numerator where it has the factor zero there.
+			bool alone=m[0].zero; auto above=alone?number(cn,m[1]):line(0,1);
+			uint[] proofs_=[same(at0,lambda(number(cf,start))),same(at1,lambda(lambda(mul(above,inv(line(2,3)))))),same(add(e(2),e(3)),number(ctx,start)),same(add(e(4),e(5)),one)];
+			foreach(i;0..2) foreach(j;0..2) proofs_~=same(add(mul(r(2*j),e(2+i)),mul(r(2*j+1),e(4+i))),mul(e(i),e(2*j+2+i)));
+			if(!shown) return none;
+			bool signs=m[3]>Rational(0)&&start>=Rational(0); foreach(x;m[0..3]) signs&=x>=Rational(0);
+			auto yes=scalar(ctx,arena.boolean(true)),nought=number(ctx,Rational(0)),cm=push(ctx,nat);
+			if(signs){
+				foreach(i;0..5){ auto x=i<4?r(i):number(ctx,start); proofs_~=same(primitive(i==3?arena.lt(zero,zero):arena.le(zero,zero),[nought,x]),yes); }
+			}else proofs_~=same(lambda(primitive(arena.nonzero(zero),[powers(cm,4,5)])),lambda(scalar(cm,arena.boolean(true))));
+			if(!shown) return none;
+			auto target=inheritHint(rows,lambda(mul(powers(cm,2,3),inv(powers(cm,4,5)))));
+			if(ratio){ proofs_~=[same(mul(number(ctx,quotient),e(1)),e(0)),same(primitive(arena.nonzero(zero),[e(1)]),yes)]; if(!shown) return none; }
+			uint[] reading=[target.id,(signs?1:0)|(alone?2:0)|(ratio?4:0)]; foreach(i;0..4) reading~=r(i).id;
+			reading~=[number(ctx,start).id,one.id,nought.id]~proofs_; return ratio?reading~number(ctx,quotient).id:reading;
+		}
 		// The readings of recursions by the way of a value that moves with their
 		// counter, in massReadings, or uint.max.
 		Table!(uint,uint) movingReadings;
@@ -41240,8 +41400,9 @@ final class Bindings{
 						// A recursion that none of these reads can be a function that its
 						// first values suggest, where that satisfies the rows. Not where it
 						// is asked how it is read as it stands, for a reading that reads
-						// it in another form.
+						// it in another form. The solvers can have used up the searches.
 						else if(domains&&steps<budget&&!reflecting&&!thresholdNesting&&!peelSuppressed(result.output)&&!thresholdSuppressed(result.output)&&!readAsItIs(result.output)){
+							auto searchesLeft=forwardSearch; forwardSearch=budget; scope(exit) forwardSearch=searchesLeft;
 							auto known=verifiedReadings.get(result.output,uint.max-1);
 							if(known==uint.max-1){
 								auto reading=verifiedReading(at(result.output),depth); known=uint.max;
@@ -41270,6 +41431,12 @@ final class Bindings{
 										auto r=reaching(at(reading[3]),reading[$-1],depth+1); if(r.output!=reading[$-1]) return Result(reading[3],uint.max);
 										chain~=RewriteFrame(reading[3],reading[3],emit(BindingRule.refl,reading[3],reading[3]),r.proof); return Result(r.output,uint.max);
 									}
+									known=fractionReadings.get(result.output,uint.max-1);
+									if(known==uint.max-1){
+										fractionReadings.set(result.output,uint.max); auto reading=fractionReading(at(result.output),depth); known=uint.max;
+										if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } fractionReadings.set(result.output,known);
+									}
+									if(known!=uint.max){ next=at(massReadings[known][0]); rule=BindingRule.fixedFraction; extra=known; }
 								}
 							}
 						}
@@ -47120,6 +47287,7 @@ final class Bindings{
 			if(p.rule==BindingRule.sumFactorial) stack~=p.extra;
 			if(p.rule==BindingRule.choiceShared) stack~=result.massReadings[p.extra][1..3];
 			if(p.rule==BindingRule.fixedMoving){ auto r=result.massReadings[p.extra]; stack~=[r[7],r[9],r[11],r[13]]; }
+			if(p.rule==BindingRule.fixedFraction){ auto r=result.massReadings[p.extra]; stack~=r[2..9]; if(r[1]&4) stack~=r[$-1]; }
 			if(p.rule==BindingRule.fixedObserved) stack~=result.massReadings[p.extra][1..3];
 			if(p.rule==BindingRule.fixedTotals){ auto r=result.massReadings[p.extra]; stack~=r[1..3]~r[4..6]; if(r[3]!=uint.max) stack~=r[3]; }
 			if(p.rule==BindingRule.fixedApp&&p.extra!=uint.max){ auto r=result.massReadings[p.extra]; stack~=r[r[0]==uint.max?1:4]; }
@@ -55501,6 +55669,26 @@ final class Bindings{
 					string missing(uint x) @safe{ auto q=nodes[x]; return !writtenSum(x)?ns~"missing "~related(q.a)~" _)":masked(q.a)?ns~"missing_first "~ha~" _ "~missing(q.a)~")":ns~"missing_second "~ha~" _ "~missing(q.b)~")"; }
 					bool none,all; auto on=part(p.from,true,none),off=part(p.from,false,all);
 					proof=".ofEq (fun ξ ρ => Recursion.Branches.chosen"~(negated?"_not ":" ")~ha~" "~on~" "~(all?"(fun h => ("~off~" h).trans "~zero~".symm)":off)~" "~missing(p.from)~")"; break;
+				}
+				case BindingRule.fixedFraction:{
+					auto reading=result.massReadings[p.extra],rows=nodes[n.a].a; bool signs=(reading[1]&1)!=0,alone=(reading[1]&2)!=0,ratio=(reading[1]&4)!=0; string unsigned,quotient;
+					string sound(size_t i){ return "(Binding.Reduction.sound "~proofName(reading[9+i])~" ξ ρ)"; }
+					// The entries, the start, one and zero as numbers.
+					string numbers; foreach(j;0..signs?7:6){
+						auto data=nodes[reading[2+j]].data; Number v; enforce(literalNumber(arena.at(data),v)); auto h="(Numeric.calculate_sound ξ n"~to!string(data)~" ("~v.re.toString~" : ℚ) rfl)";
+						numbers~=" "~(j<5?h:"("~h~".trans (congrArg some "~(j==5?"Rat.cast_one":"Rat.cast_zero")~"))");
+						if(j==5) unsigned=numbers;
+					}
+					string equations; foreach(j;2..8) equations~=" "~sound(j);
+					// The quotient of the eigenvalues, and that the second is not zero.
+					if(ratio){
+						auto data=nodes[reading[$-1]].data; Number v; enforce(literalNumber(arena.at(data),v));
+						quotient=" (Numeric.calculate_sound ξ n"~to!string(data)~" ("~v.re.toString~" : ℚ) rfl) "~sound(signs?13:9)~" "~sound(signs?14:10)~" n";
+					}
+					auto T=leanType(types[nodes[p.from].type]),nonzero_=signs?"(Recursion.Fraction.positive"~numbers~equations: "(fun n => "~(ratio?"Recursion.Fraction.ratio_nonzero"~quotient~" (":"")~"congrFun (Option.some.inj "~sound(8)~") n"~(ratio?")":"")~")";
+					if(signs){ foreach(j;8..13) nonzero_~=" "~sound(j); nonzero_~=")"; }
+					proof=".ofEq (fun ξ ρ => "~(ratio?"(":"")~"Recursion.Fraction.solution (G := fun g n => "~name(rows)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some n) (Binding.Env.cons (a := "~T~") (some g) ρ))) (fun _ => rfl)"~unsigned~"\n"~
+						"  (fun g => congrFun (Option.some.inj "~sound(0)~") g) (fun g n => "~(alone?"(":"")~"congrFun (Option.some.inj (congrFun (Option.some.inj "~sound(1)~") g)) n"~(alone?").trans (Recursion.Fraction.constant ((Numeric.calculate_sound ξ n"~to!string(nodes[reading[2]].data)~" (0 : ℚ) rfl).trans (congrArg some Rat.cast_zero)))":"")~")"~equations~" "~nonzero_~(ratio?").trans (congrArg some (funext fun n => Recursion.Fraction.ratio"~quotient~"))":"")~")"; break;
 				}
 				case BindingRule.fixedMoving:{
 					auto reading=result.massReadings[p.extra],fnType=types[nodes[p.from].type],arrow=pool.view(fnType),form=counterState(arrow.fields[0]),rows=nodes[n.a].a;
