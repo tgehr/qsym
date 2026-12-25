@@ -7,7 +7,7 @@ import qsym.evidence : Reasons, fn, functions, list, nat, one, pow, zero;
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
 import qsym.realdata : Bound, Data;
-import std.algorithm : all, canFind, countUntil, map;
+import std.algorithm : all, canFind, countUntil, map, sort;
 import std.array : join;
 import std.conv : text, to;
 import std.range : retro;
@@ -23,6 +23,24 @@ private Row row(Sum e) {
     Row r;
     foreach (ref p; e.parts) r[Sums.key(p)] = p.factor;
     return r;
+}
+// The parts above a common denominator of all of them.
+private Row[] numerators(Sums a, Sum[] es) {
+    static size_t count(Sum[] ds, Sum d) { size_t n; foreach (x; ds) n += Sums.same(x,d); return n; }
+    Sum[] tops, all;
+    Sum[][] below;
+    foreach (e; es) {
+        Sum[] ds;
+        tops ~= a.numerator(e,ds);
+        below ~= ds;
+        foreach (d; ds) foreach (_; count(all,d) .. count(ds,d)) all ~= d;
+    }
+    Row[] rows;
+    foreach (i, t; tops) {
+        foreach (j, d; all) if (count(all[0 .. j],d) >= count(below[i],d)) t = a.mul(t,d);
+        rows ~= row(t);
+    }
+    return rows;
 }
 private bool whole(Q q) { return Q(q.denominator.to!string).one; }
 
@@ -54,33 +72,38 @@ private bool combination(const Row[] rows, const Row sum, out Q[] c) {
     return true;
 }
 /// Sums of which all of these are combinations with whole factors.
-private Sum[] generators(Sum[] es) {
-    Sum[] some;
+private Sum[] generators(Sums a, Sum[] es) {
+    static struct Line { Sum s; Row r; Q at(string k) { return r.get(k,Q(0)); } }
+    Line[] rest;
+    foreach (i, r; numerators(a,es)) rest ~= Line(es[i],r);
+    Sum[] some, found;
     Row[] rows;
     bool divided;
-    foreach (e; es) {
+    foreach (x; rest) {
         Q[] c;
-        if (!combination(rows,row(e),c)) { some ~= e; rows ~= row(e); }
+        if (!combination(rows,x.r,c)) { some ~= x.s; rows ~= x.r; }
         else if (!c.all!whole) divided = true;
     }
     if (!divided) return some;
     // Row by row, the greatest common divisors.
-    Sum[] rest = es.dup, found;
     string[] keys;
-    foreach (e; es) foreach (ref p; e.parts) if (!keys.canFind(Sums.key(p))) keys ~= Sums.key(p);
-    Q at(Sum e, string k) { foreach (ref p; e.parts) if (Sums.key(p) == k) return p.factor; return Q(0); }
+    foreach (x; rest) foreach (k; x.r.keys.sort) if (!keys.canFind(k)) keys ~= k;
     foreach (k; keys) {
         for (;;) {
             ptrdiff_t least = -1;
             size_t n;
-            foreach (i, e; rest) if (!at(e,k).zero) {
+            foreach (i, x; rest) if (!x.at(k).zero) {
                 ++n;
-                auto q = at(e,k);
-                if (least < 0 || magnitude(q) < magnitude(at(rest[least],k))) least = i;
+                if (least < 0 || magnitude(x.at(k)) < magnitude(rest[least].at(k))) least = i;
             }
             if (!n) break;
-            if (n == 1) { found ~= rest[least]; rest = rest[0 .. least] ~ rest[least+1 .. $]; break; }
-            foreach (i, ref e; rest) if (i != least && !at(e,k).zero) e = Sums.minus(e,Sums.scale(rest[least],nearest(at(e,k)/at(rest[least],k))));
+            if (n == 1) { found ~= rest[least].s; rest = rest[0 .. least] ~ rest[least+1 .. $]; break; }
+            auto y = rest[least];
+            foreach (i, ref x; rest) if (i != least && !x.at(k).zero) {
+                auto q = nearest(x.at(k)/y.at(k));
+                x.s = Sums.minus(x.s,Sums.scale(y.s,q));
+                foreach (j, f; y.r) x.r[j] = x.r.get(j,Q(0))-q*f;
+            }
         }
     }
     return found;
@@ -116,6 +139,8 @@ package final class Naming {
     private Rule[] rules;
     private int[] state;
     private bool together;
+    /// The length of the numbers in the comparison.
+    real bits = 0;
 
     this(Reasons r) {
         this.r = r;
@@ -145,8 +170,8 @@ package final class Naming {
         if (!close(fs)) return null;
         foreach (f; fs) if (!visit(f)) return null;
         Data[2][] roots;
-        if (!settle(d,roots)) return null;
-        auto linear = group(balanced(d,roots));
+        size_t linear;
+        if (!settled(d,roots) || !group(balanced(d,roots),linear)) return null;
         return "(some ⟨" ~ list(base) ~ text(", ",linear,", [") ~ rules.map!(x => x.toString).join(", ") ~ "], " ~ pairs(roots) ~ "⟩)";
     }
 
@@ -164,7 +189,7 @@ package final class Naming {
                 if (!s.known) return fail("the function " ~ f.toString);
                 exponents(s);
             }
-            powers = together ? generators(es) : different(es);
+            powers = together ? generators(a,es) : different(es);
             right = null;
             others = null;
             auto n = all_.length;
@@ -196,9 +221,8 @@ package final class Naming {
             assert(0);
         }
         Q[] c;
-        Row[] rows;
-        foreach (e; powers) rows ~= row(e);
-        if (!combination(rows,row(a.read(t.args[1],depth)),c)) assert(0);
+        auto rows = numerators(a,powers ~ a.read(t.args[1],depth));
+        if (!combination(rows[0 .. $-1],rows[$-1],c)) assert(0);
         Data above, below;
         foreach (i, q; c) if (!q.zero) {
             auto n = magnitude(q).toString.to!uint;
@@ -244,6 +268,7 @@ package final class Naming {
             default: return pow(t,2);
         }
     }
+    private enum angle = Data.of(".div",fn(".pi",zero),nat(4));
     // What the argument of a function has to be for a rule.
     private bool opposite(Data f, Data x, out Data e) {
         auto g = f.args[0].head;
@@ -260,6 +285,8 @@ package final class Naming {
                 return true;
             default:
                 if (x == zero) { e = zero; return true; }
+                if (g == ".atan" && x == angle) { e = one; return true; }
+                if (g == ".atan" && x == angle.negated) { e = one.negated; return true; }
                 if (x.head == ".fn" && x.args[0].head == g) { e = x.args[1]; return true; }
                 if (x.head == ".neg" && x.args[0].head == ".fn" && x.args[0].args[0].head == g) { e = Data.of(".neg",x.args[0].args[1]); return true; }
                 return false;
@@ -350,8 +377,8 @@ package final class Naming {
     }
     // Put functions in front of which every product has one at most, and count
     // them, so that the numbers in the comparison are small.
-    private size_t group(Data d) {
-        auto t = named(d), least = size(t).bits;
+    private bool group(Data d, out size_t n) {
+        auto t = named(d), all = size(t), least = all.bits;
         bool[] best;
         foreach (backwards; [false,true]) {
             auto some = new bool[base.length];
@@ -360,14 +387,17 @@ package final class Naming {
                 some[i] = true;
                 some[i] = size(t,some).linear;
             }
-            auto bits = size(t,some).bits;
+            immutable bits = size(t,some).bits;
             if (bits < least) { least = bits; best = some; }
         }
-        if (!best.length) return 0;
+        bits = least;
+        if (!Size.fits(least,all)) return fail("too large numbers");
+        if (!best.length) return true;
         Data[] first, rest;
         foreach (i, f; base) if (best[i]) first ~= f; else rest ~= f;
         base = first ~ rest;
-        return first.length;
+        n = first.length;
+        return true;
     }
     private bool settled(Data d, out Data[2][] roots) {
         auto b = new Sums;
@@ -380,28 +410,41 @@ package final class Naming {
             foreach (g; gs) if (!visit(g)) return false;
         }
         auto n = depth+base.length;
-        auto rest = b.read(named(d),n);
+        Sum[] ds;
+        auto top = b.numerator(b.read(named(d),n),ds);
+        // By the product of the denominators, as it is.
+        Data over(Data x) {
+            Data all;
+            foreach (i, y; ds) {
+                size_t k, before;
+                foreach (j, z; ds) if (Sums.same(y,z)) { ++k; before += j < i; }
+                if (before) continue;
+                auto t = b.data(y,n);
+                if (k > 1) t = pow(t,cast(uint)k);
+                all = all.known ? Data.of(".mul",all,t) : t;
+            }
+            return all.known ? Data.of(".div",x,all) : x;
+        }
         foreach (_; 0 .. 3) foreach (i, f; base) if (f.args[0].head == ".sqrt") {
-            Sum[] c, ds;
-            auto top = b.numerator(rest,ds), v = n-1-i;
+            Sum[] c;
+            auto v = n-1-i;
             if (top.zero) return true;
             if (!top.known || !b.polynomial(top,v,c)) return fail("squares of roots");
             if (c.length < 3) continue;
-            auto square = b.read(named(f.args[1]),n), quotient = Sum.init, scale = b.number(1), y = b.variable(v);
-            foreach (x; ds) scale = b.over(scale,x);
+            auto square = b.read(named(f.args[1]),n), quotient = Sum.init, y = b.variable(v);
             foreach_reverse (j; 2 .. c.length) {
                 quotient = b.add(quotient,b.mul(c[j],b.pow(y,cast(int)j-2)));
                 c[j-2] = b.add(c[j-2],b.mul(c[j],square));
             }
-            rest = b.mul(scale,b.add(c[0],b.mul(c[1],y)));
-            auto factor = b.mul(scale,b.negated(quotient));
-            if (!rest.known || !factor.known) return fail("squares of roots");
-            auto x = original(b.data(factor,n));
+            if (!quotient.known) return fail("squares of roots");
+            auto x = original(over(b.data(b.negated(quotient),n)));
             if (!r.need(Bound.least,f.args[1]) || !r.divides(x) || !r.divides(f.args[1])) return false;
             roots ~= [f.args[1],x];
-            Sum[] none;
-            if (b.numerator(rest,none).zero) return true;
+            Sum[] more;
+            top = b.numerator(b.add(c[0],b.mul(c[1],y)),more);
+            ds ~= more;
         }
+        if (top.zero) return true;
         return fail("a difference that is not zero: " ~ d.toString);
     }
 }
@@ -435,7 +478,9 @@ package struct Size {
         return n;
     }
     /// Lean can compute with them.
-    bool fits() const { return bits < 2.0L^^23 && up.byValue.all!(n => n < 128); }
+    bool fits() const { return fits(bits,this); }
+    /// The same with fewer bits, as some variables have a common degree.
+    static bool fits(real bits, const Size x) { return bits < 2.0L^^23 && x.up.byValue.all!(n => n < 128); }
 
     private static real log(BigInt n) {
         import std.math : log2;

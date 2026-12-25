@@ -162,6 +162,9 @@ theorem leaf_law (m : Moves n p r a b cs) (pos : ∀ vs, 0 ≤ weigh ws vs) (goo
   have inner : ∀ z, ∫ u : Fin n → ℝ, (dense n p a b ws).denote (List.ofFn u ++ z :: cs) * single f v z = over n (dense n p a b ws).denote (z :: cs) * single f v z :=
     fun z => integral_mul_const _ _
   exact ⟨i.integral_prod_left.congr (.of_forall inner), e.trans ((integral_prod _ i).trans (integral_congr_ae (.of_forall inner)))⟩
+
+theorem leaf_good (m : Moves n p r a b cs) (pos : ∀ vs, 0 ≤ weigh ws vs) (good : Good (n + 1) ((⟨n + 1, ws, v, [r]⟩ : Leaf).value one) cs) : ∀ᵐ z, Good n (dense n p a b ws).denote (z :: cs) :=
+  (leaf_image m pos good mild_one).1.prod_right_ae.mono fun _ h => h.congr (.of_forall fun _ => mul_one _)
 end
 #qsym_check_axioms leaf_law
 

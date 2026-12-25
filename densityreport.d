@@ -7,7 +7,7 @@ module qsym.densityreport;
 import qsym.binding : BoundOp, Scope;
 import qsym.cellintegral : Cells, Integral;
 import qsym.celltree : Writer, up;
-import qsym.cellproof : Certificate, NumberProgram, Part, factors, list, mask, mul, quotient;
+import qsym.cellproof : Certificate, NumberProgram, Part, factors, list, mask, mul, quotient, sloped;
 import qsym.cylinder : Leaf;
 import qsym.drawdata : Definitions;
 import qsym.evidence : Reasons, Stated, one, zero;
@@ -20,7 +20,8 @@ import qsym.report : ObservedTerms, Report;
 import qsym.shownterm : Shown;
 import qsym.spec : Parameter;
 import qsym.text : Syntax;
-import std.algorithm : all, canFind;
+import qsym.turning : Turned, Turning;
+import std.algorithm : SwapStrategy, all, canFind, min, sort;
 import std.array : join;
 import std.conv : text, to;
 import std.math : isFinite;
@@ -31,26 +32,6 @@ import std.range : retro;
 private alias Q = Rational;
 
 /* The leaves of a program whose results move with a draw. */
-
-/// `Cylinder.sloped`: a number is not zero for almost all values of the first variables.
-private bool sloped(size_t n, Data t) {
-    switch (t.head) {
-        case ".mul", ".div": if (sloped(n,t.args[0]) && sloped(n,t.args[1])) return true; break;
-        case ".neg", ".inv", ".pow": if (sloped(n,t.args[0])) return true; break;
-        case ".fn": if (t.args[0].head == ".exp" || t.args[0].head == ".cosh" || t.args[0].head == ".pi") return true; break;
-        default: break;
-    }
-    bool number(Data x) {
-        auto p = x.polynomial;
-        return p.known && p.parts.length == 1 && !p.parts[0].monomial.length;
-    }
-    if (number(t)) return true;
-    foreach (p; 0 .. n) {
-        Data a, b;
-        if (t.put((i) => Data.atom(i < p ? i+1 : i == p ? 0 : i)).line(a,b) && a.known && number(a)) return true;
-    }
-    return false;
-}
 
 /// A result that is a line in the draw `p` of `n+1`, in place of this draw.
 private struct Line {
@@ -70,11 +51,57 @@ private struct Line {
         auto w = factors(ws,(i) => i < p ? Data.atom(i) : i == p ? draw : i <= n ? Data.atom(i-1) : Data.atom(i));
         return w.known ? Part(n,mask(nonzero(slope),mul(Data.of(".term",Data.of(".inv",Data.of(".fn",Data(".abs"),slope))),w))) : Part.init;
     }
+    /// Whether it is not defined for all values of the other draws.
+    bool partial() {
+        static bool open(Data t) {
+            Data x;
+            if (t.head == ".div") x = t.args[1];
+            if (t.head == ".inv") x = t.args[0];
+            if (t.head == ".fn" && (t.args[0].head == ".log" || t.args[0].head == ".sqrt")) x = t.args[1];
+            if (x.known && !x.closed) return true;
+            foreach (y; t.args) if (open(y)) return true;
+            return false;
+        }
+        return open(slope) || open(rest);
+    }
     /// Numbers are the simplest slopes, and then products of draws.
     uint rank() {
         if (slope.closed) return 0;
         auto p = slope.polynomial;
         return p.known && p.parts.length == 1 ? 1 : 2;
+    }
+}
+
+/// How the result of a leaf takes the place of one of its draws.
+private struct Move {
+    string fate;
+    Part[] parts;
+    uint rank;
+
+    /// All ways, the simplest first. Of those with lines the innermost draw is taken first.
+    static Move[] of(ref Certificate e, Leaf l) {
+        Move[] all, others;
+        auto r = l.results[0], n = l.k-1;
+        foreach (i; 0 .. l.k) {
+            Line y;
+            if (!Line.of(n,i,r,y)) continue;
+            auto d = y.dense(l.ws);
+            if (d.w.known) (y.partial ? others : all) ~= Move(text("(.moves ",i,")"),[d],y.rank);
+        }
+        if (!all.length) foreach (i; 0 .. l.k) {
+            auto first = (size_t j) => Data.atom(j < i ? j+1 : j == i ? 0 : j);
+            auto t = Turning(e.a,factors(l.ws,first),r.put(first),n,e.definitions);
+            Turned x;
+            if (!t.of(x)) { e.fail(t.failure); continue; }
+            e.definitions = t.definitions;
+            Part[] ds;
+            foreach (d; x.parts) ds ~= Part(n,d.put((j) => Data.atom(!j ? n : j <= n ? j-1 : j)));
+            all ~= Move(text("(.turns ",i," ",e.definitions.brief("turn","Distribution.Cells.Turn",x.term),")"),ds,cast(uint)ds.length);
+        }
+        all.sort!((x,y) => x.rank < y.rank,SwapStrategy.stable);
+        if (!all.length) all = others;
+        if (all.length) e.failure = null;
+        return all;
     }
 }
 
@@ -101,7 +128,7 @@ private struct Density {
         foreach (x; cells) {
             auto v = Sum.init;
             foreach (f; x.found) v = a.add(v,f.value);
-            values ~= d.apart ? v : a.mul(v,factor);
+            values ~= a.cancelled(d.apart ? v : a.mul(v,factor));
             if (!v.known) return e.fail("no value of the density");
         }
         bool finite(Sum v, Sum at) { return a.put(v,0,at).known && a.value(a.put(v,0,at)).isFinite; }
@@ -183,8 +210,12 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     // A function that is integrated as it is has a report without integrals.
     if (b.node(result.reduction.output).op == BoundOp.distributionWeight) return Report.init;
 
+    auto e = Certificate(new Sums);
+    Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("cells: ",e.failure); }(); } return Report.init; }
+
     // Where the leaves go.
     string[] fates;
+    Move[][] moves; // of the leaves without a fate yet
     Part[] whole, moving, failing;
     static struct Point { Data at; Part[] ds; string[] trees; Certificate.Total mass; }
     Point[] points;
@@ -208,22 +239,11 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
             fates ~= text(".stays ",i);
             continue;
         }
-        // The draw with the simplest slope, of which the innermost is taken first.
-        Line best;
-        bool found;
-        foreach (i; 0 .. l.k) {
-            Line y;
-            if (Line.of(l.k-1,i,x,y) && (!found || y.rank < best.rank)) { best = y; found = true; }
-        }
-        if (!found) return Report.init;
-        auto d = best.dense(l.ws);
-        if (!d.w.known) return Report.init;
-        fates ~= text("(.moves ",best.p,")");
-        moving ~= d;
+        moves ~= Move.of(e,l);
+        fates ~= null;
+        if (!moves[$-1].length) return none;
     }
-    if (!moving.length) return Report.init;
-    auto e = Certificate(new Sums);
-    Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("cells: ",e.failure); }(); } return Report.init; }
+    if (!moves.length) return Report.init;
 
     auto s = e.a;
     Certificate.Total all_;
@@ -256,8 +276,28 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         names = normalize && x == Data.of(".div",s.data(t.value,0),M) ? e.same(t.raw,x.args[0]) : e.same(c.times(t.raw),x);
         return x;
     }
+    // The first ways for which all integrals are found.
     Density density;
-    if (!Density.of(e,moving,c,density)) return none;
+    for (size_t attempt;; ++attempt) {
+        auto more = false;
+        foreach (m; moves) if (attempt < m.length) more = true;
+        if (!more || attempt == 4 || attempt && s.work > 400_000) return none;
+        auto before = e.definitions;
+        auto hs = e.closed.hs;
+        auto notes = e.closed.notes;
+        moving = null;
+        foreach (m; moves) moving ~= m[min(attempt,m.length-1)].parts;
+        if (Density.of(e,moving,c,density)) {
+            size_t i;
+            foreach (ref f; fates) if (!f.length) { auto m = moves[i++]; f = m[min(attempt,m.length-1)].fate; }
+            break;
+        }
+        debug(cells) none;
+        e.definitions = before;
+        e.closed.hs = hs;
+        e.closed.notes = notes;
+        e.closed.failure = e.failure = null;
+    }
     string[] atoms, masses, pointTrees;
     Data[] weights;
     foreach (i, ref x; points) {
@@ -372,6 +412,21 @@ private string grouped(string s) {
     check(draw("x",draw("y","if x<y then δ(x+y) else zeroD(ℝ)"),rate),"([0≤z∧z<1]·(e-exp(-z·(1/2)+1))+[1≤z∧z≤2]·(-exp(-z·(1/2)+1)+exp(-z+2)))·λ[z]","-3/2·e+5");
     check(draw("x",draw("y","if x<y then if y<1/2 then δ(1:ℝ) else δ(x+y) else zeroD(ℝ)"),rate),
         "([1≤z∧z≤2]·(-exp(-z·(1/2)+1)+exp(-z+2))+[1/2≤z∧z<1]·(e-exp(-z+3/2)))·λ[z]+(-1/2·e+exp(1/2))·δ(1)[z]","3/8·e-3·exp(1/2)+5");
+    // Results with an inverse, for a part of the line or for some values of the other draws.
+    check(draw("x","δ(x^2)",normal),"([0<z]·((sqrt(z)·sqrt(2·π))⁻¹·exp(-z·(1/2))))·λ[z]","1");
+    check(draw("x","δ(exp(x))"),"([1≤z∧z≤e]·z⁻¹)·λ[z]","e-1");
+    check(draw("x","if x=0 then zeroD(ℝ) else δ(1/x)",rate),"([0<z]·((z^2)⁻¹·exp(-z⁻¹)))·λ[z]");
+    check(draw("x","if 0<x then δ(-log(x)) else δ(-1:ℝ)"),"([0≤z]·exp(-z))·λ[z]","1");
+    check(draw("x","δ(1/(1+exp(-x)))",rate),"([1/2≤z∧z≤1]·(z^2)⁻¹)·λ[z]");
+    check(draw("x","if 0<x then if x<1 then δ(log(x/(1-x))) else δ(0:ℝ) else δ(0:ℝ)"),"(((exp(z)+1)^2)⁻¹·exp(z))·λ[z]");
+    check(draw("x",draw("y","δ(x^2+y^2)",normal),normal),"([0≤z]·(1/2·exp(-z·(1/2))))·λ[z]","2");
+    check(draw("x",draw("y","δ(x^2+y^2)")),"([1<z∧z≤2]·(1/2·atan(sqrt(z-1)⁻¹)-1/2·atan(sqrt(z-1)))+[0≤z∧z<1]·(1/4·π))·λ[z]","2/3");
+    check(draw("x",draw("y","δ(sqrt(x^2+y^2))",normal),normal),"([0≤z]·(z·exp(-1/2·z^2)))·λ[z]");
+    check(draw("x",draw("y","if y=0 then zeroD(ℝ) else δ(x/y)",normal),normal),"((z^2+1)·π)⁻¹·λ[z]");
+    check(draw("x",draw("y","if x+y=0 then zeroD(ℝ) else δ(x/(x+y))",rate),rate),"[0≤z∧z≤1]·λ[z]");
+    check(draw("x",draw("y","δ(abs(x-y))")),"([0≤z∧z≤1]·(-2·z+2))·λ[z]","1/3");
+    check(draw("x",draw("y","δ(exp(x+y))")),"([1≤z∧z<e]·(z⁻¹·log(z))+[e≤z∧z≤exp(2)]·(-z⁻¹·log(z)+2·z⁻¹))·λ[z]","-2·e+exp(2)+1");
+    check(draw("x",draw("y",draw("w","δ(x^2+y^2+w^2)",normal),normal),normal),"([0≤z]·(sqrt(2·π)⁻¹·sqrt(z)·exp(-z·(1/2))))·λ[z]","3");
     // Nothing beside the density, or no density.
     check(draw("x",draw("y","if x*y<0 then δ(x) else zeroD(ℝ)")),"0","0",false,false);
     check(draw("x",draw("y","if x*y<0 then δ(x) else δ((3:ℝ))")),"δ(3)[z]","3");

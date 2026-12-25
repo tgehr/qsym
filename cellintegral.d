@@ -4,11 +4,13 @@
 /// The parts around a sample point are found first, and the others from there.
 module qsym.cellintegral;
 
+import qsym.branches : Branches;
 import qsym.evidence : End, Range;
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
 import qsym.primitive : Primitive;
 import qsym.realdata : Data;
+import std.algorithm : canFind;
 import std.conv : text;
 import std.math : abs, isNaN;
 
@@ -54,7 +56,7 @@ package abstract class Cutting {
         Sum value;   // of the integral over the other variables
         Found[] found;
         Sum[] signs; // for the variables outside
-        bool ok;
+        bool ok, dead;
     }
     /// What is found around a number for the variable `v`, for the present values of the ones before it.
     protected abstract Piece around(size_t v, real x);
@@ -101,6 +103,9 @@ package abstract class Cutting {
                 }
                 continue;
             }
+            // Two values of an increasing function, or a sum of logarithms.
+            Sum less;
+            if (a.level(d,less)) { if (!split(less,all)) return false; continue; }
             // The sign of w·√r + u is that of w²·r - u², if w and u have different ones.
             Sum w, r, u;
             if (a.root(d,w,r,u)) {
@@ -136,6 +141,22 @@ package abstract class Cutting {
         return true;
     }
 
+    // The same for an expression with functions that have an inverse.
+    private bool roots(Sum s, size_t v, ref End[] all, ref Sum[] signs) {
+        bool good = true;
+        int sign(Sum x) {
+            auto k = a.sign(x);
+            if (!k) boundary = true;
+            if (!k || !split(x,signs)) good = false;
+            return k;
+        }
+        End[] ends;
+        auto parts = new Branches(a,v,&sign);
+        if (!parts.roots(s,ends) || !good) return false;
+        all ~= ends;
+        return true;
+    }
+
     // The range around the sample point where these signs do not change.
     private void cut(ref Piece p, size_t v, Sum[] all) {
         auto x = p.cell.at;
@@ -146,7 +167,7 @@ package abstract class Cutting {
         foreach (s; ps) {
             Sum[] c;
             if (!a.has(s,v)) { add(p.signs,s); continue; }
-            if (!a.polynomial(s,v,c) || !roots(c,ends,p.signs)) { trouble = "the sign of " ~ a.data(s,v+1).toString; return; }
+            if (!(a.polynomial(s,v,c) && roots(c,ends,p.signs)) && !roots(s,v,ends,p.signs)) { trouble = "the sign of " ~ a.data(s,v+1).toString; return; }
             p.cell.needed ~= s;
         }
         p.cell.range.lo.value = -real.infinity;
@@ -161,15 +182,16 @@ package abstract class Cutting {
     private bool bounded(ref Piece p, size_t v, Sum[] ps) {
         foreach (s; ps) {
             Sum[] c;
-            if (!a.has(s,v) || !a.polynomial(s,v,c)) continue;
+            if (!a.has(s,v)) continue;
+            auto plain = a.polynomial(s,v,c);
             foreach (e; [p.cell.range.lo,p.cell.range.hi]) {
-                if (c.length == 2) {
+                if (plain && c.length == 2) {
                     auto y = e.infinite ? (e.value > 0 ? c[1] : a.negated(c[1])) : a.put(s,v,e.at);
                     if (!y.zero && !split(y,p.signs)) return false;
                 } else {
                     End[] others;
                     Sum[] more;
-                    if (!roots(c,others,more)) return false;
+                    if (!(plain && roots(c,others,more)) && !roots(s,v,others,more)) return false;
                     foreach (o; others) {
                         if (e.infinite) continue;
                         auto d = a.minus(o.at,e.at);
@@ -326,11 +348,25 @@ package final class Integral : Cutting {
         return p;
     }
 
+    // The sign of an expression that grows beyond all bounds at an end, or zero. This one is for a number in the range.
+    private int bursts(Sum s, size_t v, End e, real x) {
+        auto t = a.data(s,v+1), k = 1;
+        if (t.head == ".neg") { t = t.args[0]; k = -1; }
+        if (t.head != ".div") return 0;
+        auto above = a.put(a.read(t.args[0],v+1),v,e.at), below = a.read(t.args[1],v+1);
+        if (!a.put(below,v,e.at).zero || !above.known) return 0;
+        auto side = a.sign(above), old = a.at;
+        Q q;
+        if (side && !above.number(q)) a.signs ~= side > 0 ? above : a.negated(above);
+        a.at = old[0 .. v] ~ x;
+        k *= side*a.sign(below);
+        a.at = old;
+        return k;
+    }
     // The limit of an antiderivative at an end.
-    private Sum limit(Sum f, size_t v, End e) {
+    private Sum limit(Sum f, size_t v, End e, real inside) {
         if (e.infinite) {
             auto all = Sum.init;
-            auto x = a.variable(v);
             foreach (p; f.parts) {
                 auto s = Sum([p]);
                 if (!a.has(s,v)) { all = a.add(all,s); continue; }
@@ -375,6 +411,20 @@ package final class Integral : Cutting {
             if (!a.put(k,v,e.at).zero) return Sum.none;
             left = rest;
         }
+        foreach (i, t; a.atoms) {
+            if (t.kind != Atom.Kind.function_ || ![".atan",".erf",".tanh"].canFind(t.name) || !a.has(i,v) || !occurs(left,i)) continue;
+            auto k = bursts(t.argument,v,e,inside);
+            if (!k) continue;
+            auto c = t.name == ".atan" ? a.scale(a.pi,Q(k)/Q(2)) : a.number(k), rest = Sum.init;
+            foreach (p; left.parts) {
+                Power[] others;
+                int n;
+                foreach (g; p.powers) if (g.atom == i) n = g.n; else others ~= g;
+                if (n < 0) return Sum.none;
+                rest = a.add(rest,a.mul(Sum([Part(others,p.factor,p.exponent)]),a.pow(c,n)));
+            }
+            left = rest;
+        }
         return a.put(left,v,e.at);
     }
     private bool occurs(Sum s, size_t atom) {
@@ -412,7 +462,7 @@ package final class Integral : Cutting {
             r.tree.cells ~= p.cell;
             if (p.value.zero) continue;
             a.signs = null;
-            auto x = limit(p.cell.primitive,depth,p.cell.range.hi), y = limit(p.cell.primitive,depth,p.cell.range.lo);
+            auto x = limit(p.cell.primitive,depth,p.cell.range.hi,p.cell.at), y = limit(p.cell.primitive,depth,p.cell.range.lo,p.cell.at);
             r.signs ~= a.signs;
             r.value = a.add(r.value,a.minus(x,y));
             if (!r.value.known) {
@@ -422,6 +472,53 @@ package final class Integral : Cutting {
             }
         }
         return r.tree.cells.length ? r : none;
+    }
+}
+
+/// The ranges of the last variable on which all conditions of a function are
+/// decided and an expression has one form, at the present values of the others.
+package final class Choices : Cutting {
+    static struct Cell {
+        Range range;
+        real at;
+        bool dead; // the function is zero
+    }
+    Cell[] cells;
+    private Integral f;
+    private Data r;
+
+    this(Sums a, Data w, Data r, size_t total) {
+        super(a);
+        f = new Integral(a,w,total);
+        this.r = r;
+        foreach (p; ranges(total-1)) cells ~= Cell(p.cell.range,p.cell.at,p.dead);
+    }
+    protected override Piece around(size_t v, real x) {
+        Piece p;
+        Sum[] all;
+        a.at = a.at[0 .. v] ~ x;
+        p.cell.at = x;
+        f.boundary = boundary = false;
+        p.dead = f.dead(f.w,v+1,all);
+        if (!p.dead) {
+            all = null;
+            f.boundary = false;
+            if (!f.value(f.w,all).known) trouble = "a value of " ~ f.w.toString;
+        }
+        if (!p.dead && r.known) form(r,all);
+        if (f.boundary || boundary || trouble.length) { boundary |= f.boundary; return p; }
+        cut(p,v,all);
+        return p;
+    }
+    // The signs of what is below a root or inside of a logarithm or an absolute value.
+    private void form(Data t, ref Sum[] all) {
+        foreach (x; t.args) form(x,all);
+        if (t.head != ".fn" || ![".abs",".log",".sqrt"].canFind(t.args[0].head)) return;
+        auto s = a.read(t.args[1],f.total);
+        Q q;
+        if (!s.known || s.number(q)) return;
+        auto k = a.sign(s);
+        if (k) all ~= k > 0 ? s : a.negated(s); else boundary = true;
     }
 }
 
@@ -495,6 +592,9 @@ unittest {
     // With roots at the ends, and an exponential function.
     check(mask(unit(a1),mask(unit(a0),"(.mask (.le (.add (.pow (.atom 0) 2) (.atom 1)) (.atom 2)) (.term .one))")),3,[0.4L],"((2 * x) * (Real.sqrt x)) / 3");
     check(mask("(.le .zero (.atom 0))","(.term (.mul (.atom 0) (.fn .exp (.neg (.mul (.atom 1) (.atom 0))))))"),2,[0.4L],"1 / (x ^ 2)");
+    // Half of a circle, and an end where an exponential function has a value.
+    check(mask("(.lt (.pow (.atom 0) 2) (.atom 1))","(.term (.div .one (.fn .sqrt (.sub (.atom 1) (.pow (.atom 0) 2)))))"),2,[0.4L],"Real.pi");
+    check(mask(unit(a0),mask("(.le (.fn .exp (.atom 0)) (.atom 1))",one)),2,[1.4L],"Real.log x");
     // Not an elementary function.
     check(mask("(.le .zero (.atom 0))","(.term (.div (.fn .exp (.neg (.atom 0))) (.add (.atom 0) .one)))"),1,null,null);
 }

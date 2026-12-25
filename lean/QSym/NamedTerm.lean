@@ -366,6 +366,8 @@ def rule (hs : List Fact) (bs : List Term) (rs : List Rule) (q : List (Term × T
   | .fn .abs a, r => r.evident hs .least && (a.equals hs bs rs q r || a.equals hs bs rs q (.neg r))
   | .fn .erfc a, .sub .one (.fn .erf b) => a.equals hs bs rs q b
   | .fn .erfc a, .add .one (.fn .erf b) => a.equals hs bs rs q (.neg b)
+  | .fn .atan a, .div (.fn .pi _) (.nat 4) => a.equals hs bs rs q .one
+  | .fn .atan a, .neg (.div (.fn .pi _) (.nat 4)) => a.equals hs bs rs q (.neg .one)
   | .fn f a, .fn g b => decide (f = g) && a.equals hs bs rs q b
   | .fn f a, .neg (.fn g b) => decide (f = g) && f.odd && a.equals hs bs rs q (.neg b)
   | .fn f a, .zero => f.odd && a.equals hs bs rs q .zero
@@ -509,6 +511,12 @@ theorem rule_value {bs : List Term} {rs : List Rule} (k : Right hs bs rs xs) {q 
   · rename_i a b
     show 1 - Functions.erfR.value (a.denote xs) = 1 + Functions.erfR.value (b.denote xs)
     rw [same e, show Functions.erfR.value ((Term.neg b).denote xs) = -Functions.erfR.value (b.denote xs) from Fun.odd_value (f := .erf) rfl _, sub_neg_eq_add]
+  · rename_i a b
+    show Real.arctan (a.denote xs) = Real.pi / ((4 : ℕ) : ℝ)
+    rw [same e, show Term.one.denote xs = 1 from rfl, Real.arctan_one, Nat.cast_ofNat]
+  · rename_i a b
+    show Real.arctan (a.denote xs) = -(Real.pi / ((4 : ℕ) : ℝ))
+    rw [same e, show (Term.neg .one).denote xs = -1 from rfl, Real.arctan_neg, Real.arctan_one, Nat.cast_ofNat]
   · rename_i f a g b _ _ _ _
     obtain ⟨p, e⟩ := Bool.and_eq_true_iff.1 e
     show f.at (a.denote xs) = g.at (b.denote xs)

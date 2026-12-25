@@ -489,7 +489,28 @@ with tempfile.TemporaryDirectory() as directory:
         assert observe("--lean", proof, "--expectation", law) == mean
         code = proof.read_text(encoding="utf-8")
         assert "Distribution.Cells.mean" in code and "QSym.Moment" not in code
-        assert "#qsym_check_axioms expected" in code and "reported" not in code
+        assert "#qsym_check_axioms expected" in code
+
+    # Results that are not a line in any of the draws are solved for one. A
+    # result has to be defined everywhere.
+    rate = "weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD())"
+    for law, density in (
+        (f"bindD({normal},λ(x:ℝ).δ(x^2))", "([0<x]·((sqrt(x)·sqrt(2·π))⁻¹·exp(-x·(1/2))))·λ[x]"),
+        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(x^2+y^2)))", "([0≤x]·(1/2·exp(-x·(1/2))))·λ[x]"),
+        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(sqrt(x^2+y^2))))", "([0≤x]·(x·exp(-1/2·x^2)))·λ[x]"),
+        (f"bindD({normal},λ(x:ℝ).δ(exp(x)))", "([0<x]·((x·sqrt(2·π))⁻¹·exp(-1/2·log(x)^2)))·λ[x]"),
+        (f"bindD({unit},λ(x:ℝ).if x=0 then zeroD(ℝ) else δ(1/x))", "([1≤x]·(x^2)⁻¹)·λ[x]"),
+        (f"bindD({unit},λ(x:ℝ).if 0<x then δ(-log(x)) else δ(0:ℝ))", "([0≤x]·exp(-x))·λ[x]"),
+        (f"bindD({unit},λ(x:ℝ).if 0<x∧x<1 then δ(log(x/(1-x))) else δ(0:ℝ))", "(((exp(x)+1)^2)⁻¹·exp(x))·λ[x]"),
+        (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ((x-y)^2)))", "([0<x∧x≤1]·(-1+sqrt(x)⁻¹))·λ[x]"),
+        (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if x+y=0 then δ(0:ℝ) else δ(x/(x+y))))",
+         "([0≤x∧x<1/2]·(((-x+1)^2)⁻¹·(1/2))+[1/2≤x∧x≤1]·((x^2)⁻¹·(1/2)))·λ[x]"),
+        (f"bindD({rate},λ(x:ℝ).δ(1/(1+exp(-x))))", "([1/2≤x∧x≤1]·(x^2)⁻¹)·λ[x]"),
+    ):
+        assert observe("--lean", proof, law) == density, observe(law)
+        code = proof.read_text(encoding="utf-8")
+        assert "Distribution.Cells.report" in code and not FORBIDDEN.search(code)
+    observe(f"bindD({unit},λ(x:ℝ).δ(1/x))", error="terminal observation")
 
     triple = f"bindD({unit},λ(a:ℝ).bindD({unit},λ(b:ℝ).bindD({unit},λ(c:ℝ).δ(c+a+b))))"
     assert observe(triple) == ("([0≤x∧x≤3]·(1/2·x^2)+[1≤x∧x≤3]·(-3/2·(x-1)^2)"
@@ -770,6 +791,8 @@ with tempfile.TemporaryDirectory() as directory:
     conditioned = f"bindD({laplace},λ(x:ℝ).if x<1 then δ(x) else zeroD(ℝ))"
     assert observe("--lean", proof, conditioned) == (
         "(([0≤x∧x≤1]·(1/2·exp(-x))+[x<0]·(1/2·exp(x)))·(-1/2·exp(-1)+1)⁻¹)·λ[x]")
+    conditioned = f"bindD({rate},λ(x:ℝ).bindD({rate},λ(y:ℝ).if x+y<1 then δ(x+y) else zeroD(ℝ)))"
+    assert observe("--lean", proof, conditioned) == "([0≤x∧x≤1]·(x·(-2·exp(-1)+1)⁻¹·exp(-x)))·λ[x]"
     code = proof.read_text(encoding="utf-8")
     assert "(.summed (.moments" in code and "⟨true, [" in code
 

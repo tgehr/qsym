@@ -50,6 +50,26 @@ package Data factors(Leaf.Factor[] ws, scope Data delegate(size_t) @safe at) {
     return y.known ? mul(x,y) : y;
 }
 
+/// `Cylinder.sloped`: a number is not zero for almost all values of the first variables.
+package bool sloped(size_t n, Data t) {
+    switch (t.head) {
+        case ".mul", ".div": if (sloped(n,t.args[0]) && sloped(n,t.args[1])) return true; break;
+        case ".neg", ".inv", ".pow": if (sloped(n,t.args[0])) return true; break;
+        case ".fn": if (t.args[0].head == ".exp" || t.args[0].head == ".cosh" || t.args[0].head == ".pi") return true; break;
+        default: break;
+    }
+    bool number(Data x) {
+        auto p = x.polynomial;
+        return p.known && p.parts.length == 1 && !p.parts[0].monomial.length;
+    }
+    if (number(t)) return true;
+    foreach (p; 0 .. n) {
+        Data a, b;
+        if (t.put((i) => Data.atom(i < p ? i+1 : i == p ? 0 : i)).line(a,b) && a.known && number(a)) return true;
+    }
+    return false;
+}
+
 /// A program whose results are numbers, or successes that are marked, with
 /// weights that are not negative.
 package struct NumberProgram {

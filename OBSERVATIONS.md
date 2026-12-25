@@ -244,9 +244,9 @@ on lines.
 ## Densities with integrals
 
 Products and quotients of draws, sums of a normal and a uniform draw, and
-other expressions that are a line in one of the draws have a density that is
-an integral over the rest. Weights can have exponentials, logarithms, roots
-and other functions in them, and draws need no bounds:
+other expressions have a density that is an integral over the draws but one.
+Weights can have exponentials, logarithms, roots and other functions in them,
+and draws need no bounds:
 
 ```sh
 build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(y:ℝ).δ(x*y)))'
@@ -271,6 +271,23 @@ then that the weights are positive on one of the cells:
 build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(y:ℝ).if x<y then δ(x+y) else zeroD(ℝ)))'
 # ([0≤x∧x<1]·(e-exp(-x·(1/2)+1))+[1≤x∧x≤2]·(-exp(-x·(1/2)+1)+exp(-x+2)))·λ[x]
 ```
+
+A result that is a line in one of the draws is solved for it. Other results
+are solved on ranges on which they are rising or falling, such as squares,
+reciprocals, roots, exponentials, logarithms and absolute values of lines and
+of each other:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(y:ℝ).δ(sqrt(x^2+y^2))))'
+# ([0≤x]·(x·exp(-1/2·x^2)))·λ[x]
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).if x=0 then zeroD(ℝ) else δ(1/x))'
+# ([1≤x]·(x^2)⁻¹)·λ[x]
+```
+
+A result must be defined everywhere, so the reciprocal needs the condition
+although x=0 has the probability zero. The certificate has both directions for
+every range. Lean checks that they are inverse to each other and differentiates
+the way back.
 
 Two expressions are equal if their difference is zero with the functions in
 the place of variables. The certificate names the functions, and rules for
