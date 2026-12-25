@@ -444,6 +444,33 @@ theorem abs_above {x : Option ℝ} {a : ℝ} (hx : x = some a) (h : decide (0 �
   subst hx; exact congrArg some (abs_of_nonneg (of_decide_eq_true h))
 theorem abs_below {x : Option ℝ} {a : ℝ} (hx : x = some a) (h : decide (0 ≤ a) = false) : Value.abs x = some (-a) := by
   subst hx; exact congrArg some (abs_of_neg (not_le.1 (of_decide_eq_false h)))
+theorem min_reads {x y : Option ℝ} {a b : ℝ} (hx : x = some a) (hy : y = some b) : Functions.minR.apply x y = some (min a b) := by
+  subst hx hy; simp [Function2.apply, Functions.minR]
+theorem max_reads {x y : Option ℝ} {a b : ℝ} (hx : x = some a) (hy : y = some b) : Functions.maxR.apply x y = some (max a b) := by
+  subst hx hy; simp [Function2.apply, Functions.maxR]
+/-- The lesser of two numbers by their order: as the data of a piece, or in the
+case at hand. -/
+theorem min_pieces {x y : Option ℝ} {a b : ℝ} (hx : x = some a) (hy : y = some b) :
+    Functions.minR.apply x y = some ((if decide (a ≤ b) = true then a else 0) + (if (!decide (a ≤ b)) = true then b else 0)) := by
+  rw [min_reads hx hy]
+  by_cases h : a ≤ b
+  · simp [h]
+  · simp [h, (not_le.1 h).le]
+theorem min_first {x y : Option ℝ} {a b : ℝ} (hx : x = some a) (hy : y = some b) (h : decide (a ≤ b) = true) : Functions.minR.apply x y = some a := by
+  rw [min_reads hx hy, min_eq_left (of_decide_eq_true h)]
+theorem min_second {x y : Option ℝ} {a b : ℝ} (hx : x = some a) (hy : y = some b) (h : decide (a ≤ b) = false) : Functions.minR.apply x y = some b := by
+  rw [min_reads hx hy, min_eq_right (not_le.1 (of_decide_eq_false h)).le]
+/-- And the greater one. -/
+theorem max_pieces {x y : Option ℝ} {a b : ℝ} (hx : x = some a) (hy : y = some b) :
+    Functions.maxR.apply x y = some ((if decide (a ≤ b) = true then b else 0) + (if (!decide (a ≤ b)) = true then a else 0)) := by
+  rw [max_reads hx hy]
+  by_cases h : a ≤ b
+  · simp [h]
+  · simp [h, (not_le.1 h).le]
+theorem max_second {x y : Option ℝ} {a b : ℝ} (hx : x = some a) (hy : y = some b) (h : decide (a ≤ b) = true) : Functions.maxR.apply x y = some b := by
+  rw [max_reads hx hy, max_eq_right (of_decide_eq_true h)]
+theorem max_first {x y : Option ℝ} {a b : ℝ} (hx : x = some a) (hy : y = some b) (h : decide (a ≤ b) = false) : Functions.maxR.apply x y = some a := by
+  rw [max_reads hx hy, max_eq_left (not_le.1 (of_decide_eq_false h)).le]
 end QSym.Known
 
 noncomputable section

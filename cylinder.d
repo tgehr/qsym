@@ -1378,6 +1378,8 @@ package string grouped(string s) {
     check(two("δ(x+y)"),"([0≤@axis@∧@axis@<1]·@axis@+[1≤@axis@∧@axis@≤2]·(-@axis@+2))·λ[@axis@]","1");
     check(two("if x<y then δ(y) else δ(x)"),"([0≤@axis@∧@axis@≤1]·2·@axis@)·λ[@axis@]","2/3");
     check(two("δ(abs(x-y))"),"([0≤@axis@∧@axis@≤1]·(-2·@axis@+2))·λ[@axis@]","1/3");
+    check(two("δ(max(x,y))"),"([0≤@axis@∧@axis@≤1]·2·@axis@)·λ[@axis@]","2/3");
+    check(two("δ(min(x,y))"),"([0≤@axis@∧@axis@≤1]·(-2·@axis@+2))·λ[@axis@]","1/3");
     check(draw("z",two("δ(x+y-2*z)")),"([-2≤@axis@∧@axis@<-1]·(1/4·(@axis@+2)^2)+[-1≤@axis@∧@axis@<1]·(-1/4·@axis@^2+1/2)+[1≤@axis@∧@axis@≤2]·(1/4·(-@axis@+2)^2))·λ[@axis@]","0");
     // Draws that others bound, and weights of a higher degree.
     check(two("δ(y)","[0≤t∧t≤x]"),"([0≤@axis@∧@axis@≤1]·(-2·@axis@+2))·λ[@axis@]","1/3");

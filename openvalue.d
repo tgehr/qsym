@@ -91,7 +91,8 @@ struct OpenEvaluation {
     bool delegate(string, out bool, out string) @safe assumed;
     /// A value with conditions that an operation needs without them.
     string blocked;
-    /// Read absolute values by the signs of the numbers, not as atoms.
+    /// Read absolute values by the signs of the numbers, not as atoms, and the
+    /// lesser or the greater of two numbers by their order.
     bool signs;
     /// Read functions of variables. Conditions in whose scope a term stands
     /// say that it is defined, and they decide others.
@@ -465,6 +466,19 @@ struct OpenEvaluation {
                 return domain.length ? OpenValue.number(Kind.real_,atom,"(Known.apply Functions." ~ builtinInfo(f).code ~ " " ~ shown(x[0],y) ~ " " ~ domain ~ ")") : z;
             case Builtin.sinR, Builtin.cosR, Builtin.sinhR, Builtin.coshR, Builtin.tanhR, Builtin.atanR, Builtin.erfR, Builtin.erfcR, Builtin.erfiR:
                 return functions && plain ? closed(op,value,sort,x) : OpenValue.init;
+            case Builtin.minR, Builtin.maxR:
+                if (!signs || !plain) return OpenValue.init;
+                auto s = x[0].form, t = x[1].form, name = f == Builtin.minR ? "(Known.min_" : "(Known.max_", data = text("(.le ",s.term," ",t.term,")");
+                auto yes = r.ordered(s,t,false), no = yes.length ? null : r.ordered(t,s,true);
+                bool holds = yes.length != 0;
+                string known = yes.length ? "(decide_eq_true " ~ yes ~ ")" : no.length ? "(decide_eq_false (not_le.2 " ~ no ~ "))" : null;
+                if (!known.length && (assumed is null || !assumed(data,holds,known))) {
+                    auto least = f == Builtin.minR ? s.term : t.term, most = f == Builtin.minR ? t.term : s.term;
+                    return OpenValue.pieces(Kind.real_,text("(.add (.mask ",data," (.term ",least,")) (.mask (.not ",data,") (.term ",most,")))"),
+                        text(name,"pieces ",x[0].proof," ",x[1].proof,")"));
+                }
+                auto first = holds == (f == Builtin.minR);
+                return OpenValue.number(Kind.real_,first ? s : t,text(name,first ? "first " : "second ",x[0].proof," ",x[1].proof," ",known,")"));
             case Builtin.powRN: return raised(x[0],x[1]);
             case Builtin.powNN, Builtin.powZN, Builtin.powQN:
                 auto y = raised(x[0],x[1],"reads_" ~ builtinInfo(f).code);
