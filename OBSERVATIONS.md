@@ -377,6 +377,24 @@ case has its own report. It is about the parts of the program that are reached,
 and a parameter that can only have one value there is replaced by it. Where there
 is no mass, the law is empty, everything has failed, and the mean is zero.
 
+A program can have no value for some of the arguments, as it takes the inverse of
+zero or the root of a negative number. Then there is no law, either, which is what
+`guard` says. If nothing is found for some of the arguments, such as those with
+negative weights or an infinite mass, the report is only on the other ones. They
+are the domain of the function that is shown, and an assumption in the certificate:
+
+```sh
+build/qsym observe 'λ(m:ℝ).λ(v:ℝ).weightD(λ(t:ℝ).exp(-(t-m)^2/(2*v))/sqrt(2*π*v),lebesgueD())'
+# λ(m:ℝ). λ(v:ℝ). guard(0<v,(sqrt(2·v·π)⁻¹·exp(-v⁻¹·(1/2)·(-m+x)^2))·λ[x])
+build/qsym observe 'λ(a:ℝ).λ(b:ℝ).weightD(λ(t:ℝ).[a≤t∧t≤b]/(b-a),lebesgueD())'
+# λ(a:ℝ). λ(b:ℝ). guard(a≠b,[a<b]·([a≤x∧x≤b]·(-a+b)⁻¹)·λ[x])
+build/qsym observe 'λ(l:ℝ).weightD(λ(t:ℝ).[0≤t]*exp(-l*t),lebesgueD())'
+# λ(l:{l:ℝ | 0<l}). ([0≤x]·(l·exp(-l·x)))·λ[x]
+```
+
+An integral has a value only if its integrand has one for all numbers. This is why
+the second program has none for `a=b`, although a single number has no weight.
+
 In the certificate the conditions and what follows from them are data. So the
 computations are not about real numbers, and Lean does each of them once.
 [CellCases.lean](lean/QSym/CellCases.lean) puts the cases together.

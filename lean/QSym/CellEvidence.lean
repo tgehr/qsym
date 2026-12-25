@@ -302,6 +302,7 @@ def _root_.QSym.Distribution.Cylinder.Program.traced (b : Bool) : Program → Li
   | .scale _ e, Ts => e.traced b Ts
   | .choose _ p q, Ts | .add p q, Ts => (p.traced b Ts).bind (q.traced b)
   | .draw w e, Ts => (e.traced b Ts).bind (covered b (e.leaves.map (.drawn w)))
+  | .undefined, _ => none
 
 theorem traced_spec {b : Bool} {f : Label → (ℕ → ℝ) → ℝ} (hf : Slow b f) : ∀ {e : Program} {Ts Us : List Cause}, e.Positive → e.traced b Ts = some Us →
     e.Fine f ∧ ∀ xs, ∀ l ∈ e.leaves, Good l.k (l.value f) xs := by
@@ -330,6 +331,7 @@ theorem traced_spec {b : Bool} {f : Label → (ℕ → ℝ) → ℝ} (hf : Slow 
     have pos : ∀ l ∈ e.leaves.map (Leaf.drawn w), ∀ vs, 0 ≤ weigh l.ws vs := weigh_nonneg (e := .draw w e) p
     have g : ∀ xs, ∀ l ∈ e.leaves.map (Leaf.drawn w), Good l.k (l.value f) xs := fun xs l hl => slow_good hf (pos l hl) (covered_spec h pos xs l hl)
     exact ⟨⟨(ih p.2 he).1, fun xs l hl => g xs _ (List.mem_map_of_mem hl)⟩, g⟩
+  | undefined => exact fun p => p.elim
 #qsym_check_axioms traced_spec
 
 /-- Why all integrals of the tests exist. -/

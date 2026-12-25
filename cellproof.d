@@ -222,21 +222,41 @@ package struct NumberProgram {
     static bool of(Arena a, FunctionResult result, bool markers, out NumberProgram p) {
         auto b = result.bindings;
         if (b is null || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_)) return false;
-        auto r = Reading(a,b);
-        r.withFunctions;
-        return read(r.program(result.reduction.output.id,markers),markers,r.parameters,p);
+        string[] parameters;
+        for (;;) {
+            auto r = Reading(a,b);
+            r.withFunctions;
+            r.parameters = parameters;
+            auto x = r.program(result.reduction.output.id,markers);
+            if (ordered(r,parameters)) return read(x,markers,r.parameters,p);
+        }
+    }
+    // The parameters are in the order in which they were declared. Otherwise it is read again.
+    private static bool ordered(ref Reading r, ref string[] parameters) {
+        import std.algorithm : isSorted, sort;
+        static bool before(string x, string y) { return x.length != y.length ? x.length < y.length : x < y; }
+        if (parameters.length || r.parameters.isSorted!before) return true;
+        parameters = r.parameters.dup.sort!before.release;
+        return false;
     }
     /// The same for finitely many results: truth values, numbers of exact sorts, constants, and tuples of them.
     static bool finite(Arena a, FunctionResult result, bool markers, out NumberProgram p, out OpenValue[string] values, out Reading done) {
         auto b = result.bindings;
         if (b is null || !b.integrateContinuous() || outcomeType(result,markers) == TypeId.init) return false;
-        auto r = Reading(a,b); // It has a pointer to itself while it reads.
-        r.withFunctions;
-        r.withConstants = true;
-        if (!read(r.finite(result.reduction.output.id,markers,values),markers,r.parameters,p) || !values.length) return false;
-        done = r;
-        p.everywhere = !markers;
-        return true;
+        string[] parameters;
+        for (;;) {
+            auto r = Reading(a,b); // It has a pointer to itself while it reads.
+            r.withFunctions;
+            r.withConstants = true;
+            r.parameters = parameters;
+            values = null;
+            auto x = r.finite(result.reduction.output.id,markers,values);
+            if (!ordered(r,parameters)) continue;
+            if (!read(x,markers,r.parameters,p) || !values.length) return false;
+            done = r;
+            p.everywhere = !markers;
+            return true;
+        }
     }
     private static bool read(Node x, bool markers, ref string[] parameters, out NumberProgram p) {
         if (!x.known || !x.leaves.length) return false;
@@ -245,38 +265,81 @@ package struct NumberProgram {
         p.parameters = parameters;
         return parameters.length || p.positive(null);
     }
+    /// `Program.fails`: it has no value, whatever is drawn.
+    bool fails() { return fails(data); }
+    private static bool fails(Data e) {
+        switch (e.head) {
+            case ".undefined": return true;
+            case ".scale", ".draw": return fails(e.args[1]);
+            case ".choose": return fails(e.args[1]) && fails(e.args[2]);
+            case ".add": return fails(e.args[0]) || fails(e.args[1]);
+            default: return false;
+        }
+    }
+    // Every part of it has a value. These are the weights in it.
+    private static bool complete(Data e, ref Data[] weights) {
+        switch (e.head) {
+            case ".undefined": return false;
+            case ".scale", ".draw": weights ~= e.args[0]; return complete(e.args[1],weights);
+            case ".choose": return complete(e.args[1],weights) && complete(e.args[2],weights);
+            case ".add": return complete(e.args[0],weights) && complete(e.args[1],weights);
+            default: return true;
+        }
+    }
     /// `Program.nonneg`: no weight is negative, by its form and what is known of the parameters.
     bool positive(Fact[] known) {
-        foreach (l; leaves) foreach (f; l.ws) if (!nonnegative(known,f.data)) return false;
+        Data[] weights;
+        if (!complete(data,weights)) return false;
+        foreach (w; weights) if (!nonnegative(known,w)) return false;
         return true;
     }
     /// The same. A sign that does not follow is one that has to be known.
     bool positive(ref Certificate e) {
+        Data[] weights;
+        if (!complete(data,weights)) return e.fail("a part of the program has no value");
         if (positive(e.a.known)) return true;
         void visit(Data w) {
-            if (w.head == ".term" && w.args[0].closed) e.closed.tries(Bound.least,w.args[0]);
-            else if (w.head != ".term") foreach (x; w.args[w.head == ".mask" .. $]) visit(x);
+            if (w.head != ".term") { foreach (x; w.args[w.head == ".mask" .. $]) visit(x); return; }
+            foreach (c; e.a.coefficients(e.a.read(w.args[0],16))) if (e.a.parametric(c) && !e.closed.tries(Bound.least,e.a.data(c,0))) e.least ~= c;
         }
-        foreach (l; leaves) foreach (f; l.ws) if (!nonnegative(e.a.known,f.data)) visit(f.data);
+        foreach (w; weights) if (!nonnegative(e.a.known,w)) visit(w);
         return e.fail("a weight can be negative");
     }
     /// `Program.pruned`: without the parts that are not reached, where some conditions are decided.
     NumberProgram pruned(scope int delegate(Data) @safe holds) {
+        static bool vanishes(Data t) {
+            switch (t.head) {
+                case ".zero": return true;
+                case ".term", ".neg", ".inv": return vanishes(t.args[0]);
+                case ".add", ".sub": return vanishes(t.args[0]) && vanishes(t.args[1]);
+                case ".mul", ".div": return vanishes(t.args[0]) || vanishes(t.args[1]);
+                default: return false;
+            }
+        }
+        auto none = Data.of(".term",zero);
         Data weight(Data w) {
-            if (w.head == ".term") return w;
+            if (w.head == ".term") return vanishes(w) ? none : w;
             if (w.head == ".mask") {
                 auto k = holds(w.args[0]);
-                return k < 0 ? mask(w.args[0],weight(w.args[1])) : k ? weight(w.args[1]) : Data.of(".term",zero);
+                if (!k) return none;
+                auto x = weight(w.args[1]);
+                return k > 0 || x == none ? x : mask(w.args[0],x);
             }
-            return Data.of(w.head,weight(w.args[0]),weight(w.args[1]));
+            auto x = weight(w.args[0]), y = weight(w.args[1]);
+            if (w.head == ".add") return y == none ? x : Data.of(w.head,x,y);
+            return x == none || y == none ? none : Data.of(w.head,x,y);
         }
+        // Parts that do nothing are left out, too.
+        static bool void_(Data e) { return e.head == ".void"; }
         Data visit(Data e) {
             switch (e.head) {
-                case ".scale", ".draw": return Data.of(e.head,weight(e.args[0]),visit(e.args[1]));
-                case ".add": return Data.of(e.head,visit(e.args[0]),visit(e.args[1]));
+                case ".scale", ".draw": auto x = visit(e.args[1]); return void_(x) ? x : Data.of(e.head,weight(e.args[0]),x);
+                case ".add": auto x = visit(e.args[0]), y = visit(e.args[1]); return void_(x) ? y : void_(y) ? x : Data.of(e.head,x,y);
                 case ".choose":
                     auto k = holds(e.args[0]);
-                    return k < 0 ? Data.of(e.head,e.args[0],visit(e.args[1]),visit(e.args[2])) : visit(e.args[k ? 1 : 2]);
+                    if (k >= 0) return visit(e.args[k ? 1 : 2]);
+                    auto x = visit(e.args[1]), y = visit(e.args[2]);
+                    return void_(x) && void_(y) ? x : Data.of(e.head,e.args[0],x,y);
                 default: return e;
             }
         }
@@ -433,9 +496,10 @@ package struct Certificate {
     /// A mass that can be zero in this case of the parameters, and the proof for it.
     Data undecided;
     string massive;
-    /// The share of the successes if the mean depends on its sign, and the proof for the mean if it is zero.
+    /// Numbers with parameters that must not be negative, as they are factors of weights.
+    Sum[] least;
+    /// The share of the successes if there is a mean only where it is positive.
     Data successes;
-    string unsuccessful;
     /// The name of the program, if it is the part of another one for a case of the parameters.
     string program;
     /// What the certificate says of the program, and that no weight is negative.
@@ -884,7 +948,8 @@ package struct Shares {
             e.massive = s.massive(e);
             return e.fail("the mass can be zero");
         }
-        if (normalize) s.c = s.all.value.number(total) ? Data.number(total.inverse) : Data.of(".inv",s.M);
+        if (normalize) s.c = s.all.value.number(total) ? Data.number(total.inverse) :
+            e.a.parametric(s.all.value) && s.all.value.parts.length == 1 ? e.a.data(e.a.inverse(s.all.value),0) : Data.of(".inv",s.M);
         return true;
     }
     /// The share of the failures, where a report is about a case of the
@@ -911,13 +976,9 @@ package struct Shares {
             rule = "no_success_share (c := " ~ c.toString ~ ") (K := " ~ K.toString ~ ") (Ts := [" ~ all_.trees.join(", ") ~ "]) (N := " ~ same ~ ") (N' := " ~ unit ~ ")\n    ";
             evidence = massive(e) ~ "\n    " ~ e.reads ~ " rfl rfl rfl";
         }
-        e.unsuccessful = "(Or.inr ⟨" ~ ns[1 .. $] ~ rule ~ evidence ~ ", rfl⟩)";
-        if (!e.successes.known) meaningless(e,report);
-    }
-    /// Nothing succeeds.
-    static void meaningless(ref Certificate e, ref Report report) {
+        if (e.successes.known) return;
         report.law.mean = report.leanMean = "0";
-        report.terms.mean = e.unsuccessful;
+        report.terms.mean = "(Or.inr ⟨" ~ ns[1 .. $] ~ rule ~ evidence ~ ", rfl⟩)";
         report.terms.conditioned = true;
     }
     /// The names for `c*M = 1`.
@@ -954,7 +1015,7 @@ package struct Shares {
 /// A quotient of numbers. If the second one is a sum, it stands below.
 package Data quotient(Sums a, Sum x, Sum y) {
     Q q;
-    if (y.parts.length > 1 && !x.zero && Sums.multiple(x,y,q)) return Data.number(q);
+    if (!x.zero && Sums.multiple(x,y,q)) return Data.number(q);
     if (y.parts.length < 2 || x.zero) return a.data(a.over(x,y),0);
     auto z = a.cancelled(a.over(x,y));
     if (z.parts.length <= x.parts.length && !a.divides(z)) return a.data(z,0);

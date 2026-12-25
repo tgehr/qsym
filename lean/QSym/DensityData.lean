@@ -60,6 +60,7 @@ def Program.Positive : Program → Prop
   | .point _ _ | .void => True
   | .scale w e | .draw w e => (∀ xs, 0 ≤ w.denote xs) ∧ e.Positive
   | .choose _ a b | .add a b => a.Positive ∧ b.Positive
+  | .undefined => False
 
 /-- A bounded test. -/
 structure Mild (f : Label → (ℕ → ℝ) → ℝ) : Prop where
@@ -94,6 +95,7 @@ theorem weigh_nonneg : ∀ {e : Program}, e.Positive → ∀ l ∈ e.leaves, ∀
   | .draw w e, h, l, hl, vs => by
     obtain ⟨m, hm, rfl⟩ := List.mem_map.1 hl
     exact mul_nonneg (h.1 _) (weigh_nonneg h.2 m hm vs)
+  | .undefined, h, _, _, _ => h.elim
 
 theorem leaf_measurable {f : Label → (ℕ → ℝ) → ℝ} (hf : Tame f) (l : Leaf) (n : ℕ) (xs : List ℝ) : Measurable fun v : Fin n → ℝ => l.value f (List.ofFn v ++ xs) :=
   value_measurable (front_measurable n xs) hf l
@@ -214,6 +216,7 @@ theorem Program.settled : ∀ {e : Program}, e.Positive → ∀ {xs : List ℝ} 
       exact (Convolution.partial_of_integrable j).trans (congrArg some v)
     · obtain ⟨m, hm, rfl⟩ := List.mem_map.1 hl
       exact good' m hm
+  | .undefined, h, _, _, _, _, _ => h.elim
 #qsym_check_axioms Program.settled
 
 end QSym.Distribution.Cylinder

@@ -2,6 +2,7 @@
 """Exercise the terminal observer independently of a source-language frontend."""
 import argparse
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -577,6 +578,37 @@ with tempfile.TemporaryDirectory() as directory:
     ):
         assert observe("--lean", proof, "--markers", *flags, flip) == answer, observe("--markers", *flags, flip)
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
+    # It can have no value for some of them, or nothing is known there.
+    for law, shown, mean, error in (
+        (f"λ(m:ℝ).λ(v:ℝ).{gauss}", "λ(m:ℝ). λ(v:ℝ). guard(0<v,(sqrt(2·v·π)⁻¹·exp(-v⁻¹·(1/2)·(-m+x)^2))·λ[x])",
+         "λ(m:ℝ). λ(v:ℝ). guard(0<v,m)", "λ(m:ℝ). λ(v:ℝ). guard(0<v,0)"),
+        ("λ(a:ℝ).λ(b:ℝ).weightD(λ(t:ℝ).[a≤t∧t≤b]/(b-a),lebesgueD())", "λ(a:ℝ). λ(b:ℝ). guard(a≠b,[a<b]·([a≤x∧x≤b]·(-a+b)⁻¹)·λ[x])",
+         "λ(a:ℝ). λ(b:ℝ). guard(a≠b,[a<b]·(a·(1/2)+b·(1/2)))", "λ(a:ℝ). λ(b:ℝ). guard(a≠b,[b<a])"),
+        ("λ(p:ℝ).δ(1/p)", "λ(p:ℝ). guard(p≠0,δ(p⁻¹)[x])", "λ(p:ℝ). guard(p≠0,p⁻¹)", "λ(p:ℝ). guard(p≠0,0)"),
+        ("λ(p:ℝ).guard(0≤p∧p≤1,addD(scaleD(p,δ(true)),scaleD(1-p,δ(false))))", "λ(p:ℝ). guard(0≤p∧p≤1,p·δ(true)[x]+(-p+1)·δ(false)[x])",
+         "λ(p:ℝ). guard(0≤p∧p≤1,p)", "λ(p:ℝ). guard(0≤p∧p≤1,0)"),
+        ("λ(l:ℝ).weightD(λ(t:ℝ).[0≤t]*exp(-t/l)/l,lebesgueD())", "λ(l:{l:ℝ | 0<l}). ([0≤x]·(l⁻¹·exp(-x·l⁻¹)))·λ[x]",
+         "λ(l:{l:ℝ | 0<l}). l", "λ(l:{l:ℝ | 0<l}). 0"),
+        ("λ(l:ℝ).weightD(λ(t:ℝ).[0≤t]*exp(-l*t),lebesgueD())", "λ(l:{l:ℝ | 0<l}). ([0≤x]·(l·exp(-l·x)))·λ[x]",
+         "λ(l:{l:ℝ | 0<l}). l⁻¹", "λ(l:{l:ℝ | 0<l}). 0"),
+    ):
+        arguments = re.match(r"(λ\(\w:ℝ\)\.)+", law).group()
+        marked = f"{arguments}bindD({law[len(arguments):]},λ(x:{'𝔹' if 'true' in law else 'ℝ'}).δ(δ(x)))"
+        for flags, program, answer in (((), law, shown), (("--expectation",), law, mean), (("--markers",), marked, shown), (("--markers", "--error"), marked, error)):
+            assert observe("--lean", proof, *flags, program) == answer, observe(*flags, program)
+            code = proof.read_text(encoding="utf-8")
+            assert not FORBIDDEN.search(code)
+            assert ("(valid : " in code) == ("{" in answer)
+    three = "λ(p:ℝ).λ(q:ℝ).addD(scaleD(p,δ((1:ℝ))),addD(scaleD(q,δ((2:ℝ))),scaleD(1-p-q,δ((3:ℝ)))))"
+    assert observe(three) == "λ(p:{p:ℝ | 0≤p}). λ(q:{q:ℝ | 0≤q∧p+q≤1}). p·δ(1)[x]+q·δ(2)[x]+(-p-q+1)·δ(3)[x]"
+    late = "λ(p:ℝ).bindD(weightD(λ(t:ℝ).[0≤t∧t≤p]/p,lebesgueD()),λ(x:ℝ).if 1<x then δ(δ(x)) else δ(zeroD(ℝ)))"
+    assert observe("--markers", "--error", late) == "λ(p:ℝ). guard(p≠0,[p<1]+[1≤p]·p⁻¹)"
+    # A weight can vanish, or stand on a part that does nothing.
+    waiting = "λ(p:ℝ).λ(q:ℝ).bindD(weightD(λ(t:ℝ).[0≤t]*q*exp(-q*t),lebesgueD()),λ(x:ℝ).if p<x then δ(δ(x<q)) else δ(zeroD(𝔹)))"
+    assert observe("--markers", "--error", waiting) == "λ(p:ℝ). λ(q:{q:ℝ | 0≤q}). [0<p∧0<q]·(-exp(-p·q)+1)+[q=0]"
+    coin = "λ(p:ℝ).bindD(addD(scaleD(p,δ((1:ℝ))),scaleD(1-p,δ((0:ℝ)))),λ(x:ℝ).if x<p+1 then δ(x-p) else zeroD(ℝ))"
+    assert observe(coin) == "λ(p:{p:ℝ | p≤1}). [0<p]·(p·δ(-p+1)[x]+(-p+1)·δ(-p)[x])+[-1<p∧p≤0]·δ(-p)[x]"
 
     # Normal draws are compared in other coordinates.
     later = "weightD(λ(t:ℝ).exp(-(t-1)^2/2)/sqrt(2*π),lebesgueD())"

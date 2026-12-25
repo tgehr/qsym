@@ -63,7 +63,8 @@ private bool emitsMarkers(FunctionResult result){
 // A closed kernel can be observed pointwise. Apply it to distinct typed
 // environment slots. The observation proof is then universally quantified
 // over those slots, and still starts from the application of the input.
-private string openKernel(Arena a, ref FunctionSyntax syntax, ref FunctionResult result){
+// The parameters are returned with their types.
+private string[2][] openKernel(Arena a, ref FunctionSyntax syntax, ref FunctionResult result){
 	import qsym.binding:BoundOp;
 	import qsym.spec:Parameter;
 	auto b=result.bindings;
@@ -71,7 +72,7 @@ private string openKernel(Arena a, ref FunctionSyntax syntax, ref FunctionResult
 	auto applied=result.original, body=result.reduction.output;
 	bool[string] used;
 	used["x"]=true; // the observation axis
-	string prefix;
+	string[2][] opened;
 	while(syntax.pool.view(b.type(applied)).kind==TypeKind.function_){
 		auto ty=syntax.pool.view(b.type(applied)).fields[0];
 		Sort s;
@@ -86,18 +87,18 @@ private string openKernel(Arena a, ref FunctionSyntax syntax, ref FunctionResult
 		auto variable=a.variable(s,cast(uint)syntax.scalar.variables.length);
 		syntax.scalar.variables~=Parameter(name,s);
 		applied=b.apply(applied,b.scalar(b.empty(),variable));
-		prefix~="λ("~name~":"~syntax.typeName(ty)~"). ";
+		opened~=[name,syntax.typeName(ty)];
 	}
-	if(prefix.length){
+	if(opened.length){
 		result.original=applied;
 		result.reduction=b.normalize(applied,4096,true);
 	}
-	return prefix;
+	return opened;
 }
 
 private int observe(string[] args){
 	import qsym.observationproof:observationCertificate;
-	import qsym.report:queryReport,observeFinite;
+	import qsym.report:limitedReport,observeFinite,queryReport;
 	import std.string:startsWith,strip;
 	bool expectation,markers,nested,raw,errorOnly;
 	string path,source;
@@ -134,7 +135,7 @@ private int observe(string[] args){
 	FunctionSyntax syntax; syntax.unfinished=true;
 	auto result=syntax.run(a,source,[],Options(DensityMode.preserve,true));
 	enforce(!syntax.scalar.variables.length&&!syntax.functions.length,"observe requires a closed expression without free variables");
-	auto prefix=openKernel(a,syntax,result);
+	auto opened=openKernel(a,syntax,result);
 	enforce(result.bindings !is null&&syntax.pool.view(result.bindings.type(result.original)).kind==TypeKind.distribution,
 		"observe requires a distribution expression");
 	enforce(!result.exhausted,"simplification budget exhausted before observation");
@@ -150,6 +151,7 @@ private int observe(string[] args){
 	auto report=observeFinite(result,(ref FunctionResult candidate){
 		return queryReport(a,candidate,markers,"x",expectation,errorOnly,!raw,&syntax,nested);
 	});
+	if(!report.available) report=limitedReport(a,result,markers,!raw,expectation,syntax);
 	enforce(report.available,"no supported terminal observation for this distribution");
 	enforce(!markers||report.readings is null||emitsMarkers(result),
 		"--markers requires every emitted value to be a Dirac or zero marker");
@@ -158,6 +160,12 @@ private int observe(string[] args){
 		import qsym.observationproof:SourceEmbedding;
 		write(path,observationCertificate(a,syntax,result,report,expectation,SourceEmbedding.init,markers,raw));
 		stderr.writeln("Wrote ",path,". Check the certificate with Lean before relying on the result.");
+	}
+	string prefix;
+	foreach(i,x;opened){
+		// The report can be for some of their values only.
+		auto limits=cast(uint)i in report.limits;
+		prefix~="λ("~x[0]~":"~(limits is null?x[1]:"{"~x[0]~":"~x[1]~" | "~*limits~"}")~"). ";
 	}
 	writeln(prefix~(errorOnly?report.law.error:expectation?report.law.mean:report.measure("x")));
 	return 0;

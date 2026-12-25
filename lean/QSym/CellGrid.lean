@@ -218,6 +218,7 @@ def _root_.QSym.Distribution.Cylinder.Program.mass : Program → List Drawn → 
   | .add a b, Ds => (a.mass Ds).bind fun x => (b.mass x.2).map fun y => (x.1.plus y.1, y.2)
   | .draw _ _, [] => none
   | .draw w e, T :: Ds => if T.shows w then (e.mass Ds).map fun x => (T.m.times x.1, x.2) else none
+  | .undefined, _ => none
 
 theorem mass_spec : ∀ {e : Program} {Ds : List Drawn} {x : Term × List Drawn}, e.Positive → e.mass Ds = some x → ∀ xs, e.test one xs = some (x.1.denote [])
   | .point _ _, _, _, _, h, xs => by cases h; rfl
@@ -255,6 +256,7 @@ theorem mass_spec : ∀ {e : Program} {Ds : List Drawn} {x : Term × List Drawn}
     simp_rw [mass_spec p.2 hy]
     refine (Convolution.partial_of_integrable (i.mul_const (y.1.denote []))).trans (congrArg some ?_)
     rw [integral_mul_const, v, Term.times_value]
+  | .undefined, _, _, p, _, _ => p.elim
 #qsym_check_axioms mass_spec
 
 /-- The integrals of the whole weights. -/

@@ -1,4 +1,5 @@
 import QSym.CylinderData
+import QSym.MissingValue
 import QSym.NullRows
 import QSym.SweepData
 import QSym.DistributionWeightObservation
@@ -534,6 +535,14 @@ theorem empty_at {d : Option (D β)} (hd : d = some .zero) : Obs d t (Program.vo
 theorem yes {p : Option Bool} {d d' : Option (D β)} {u : Option ℝ} (hp : p = some true) (h : Obs d t u) : Obs (Binding.conditionalValue p d d') t u := by subst hp; exact h
 theorem no {p : Option Bool} {d d' : Option (D β)} {u : Option ℝ} (hp : p = some false) (h : Obs d' t u) : Obs (Binding.conditionalValue p d d') t u := by subst hp; exact h
 theorem guard {g : Option Bool} {d : Option (D β)} {u : Option ℝ} (hg : g = some true) (h : Obs d t u) : Obs (Binding.guardValue g d) t u := by subst hg; exact h
+theorem guarded {g : Option Bool} {d : Option (D β)} {c : Cond} {e : Program} (hg : g = some (c.holds xs)) (h : c.holds xs = true → Obs d t (e.test F xs)) :
+    Obs (Binding.guardValue g d) t ((Program.choose c e .undefined).test F xs) := by
+  subst hg
+  cases hc : c.holds xs with
+  | true => exact (h hc).trans (if_pos hc).symm
+  | false => exact (if_neg (by rw [hc]; exact Bool.false_ne_true)).symm
+/-- A law that has no value. -/
+theorem missing {d : Option (D β)} (h : d = none) : Obs d t (Program.undefined.test F xs) := by subst h; rfl
 /-- A draw with its predicate and the map of the results. -/
 theorem push {p : ℝ → Option Bool} {g : ℝ → Option β} {c : Cond} {e : Program} (hp : ∀ x, p x = some (c.holds (x :: xs)))
     (h : ∀ x, Obs (diracValue (g x)) t (e.test F (x :: xs))) : Obs (pushforwardOnValue (some p) (some g)) t ((Program.draw (when c) e).test F xs) := by
@@ -550,6 +559,15 @@ theorem weight {w : β → Option ℝ} {d : Option (D β)} {u : Option ℝ} (h :
   | some d => exact (integrate_weight d w t).trans h
 theorem factor {w : β → Option ℝ} {a : β} {W : Piece} {e : Program} (hw : w a = some (W.denote xs)) (h : t a = e.test F xs) :
     (fun a => Value.mul (w a) (t a)) a = (Program.scale W e).test F xs := congrArg₂ Value.mul hw h
+theorem missing_factor {w : β → Option ℝ} {a : β} (h : w a = none) : (fun a => Value.mul (w a) (t a)) a = Program.undefined.test F xs := by
+  show Value.mul (w a) (t a) = none
+  rw [h]; rfl
+/-- A weight has to be defined for all numbers. -/
+theorem missing_draw {w : ℝ → Option ℝ} {t : ℝ → Option ℝ} (u : ℝ) (h : w u = none) : Obs (weightValue (some w) lebesgueValue) t (Program.undefined.test F xs) := by
+  refine if_neg fun d => ?_
+  obtain ⟨v, hv⟩ := d.1 u
+  have hv : Value.mul (Value.mul (some 1) (w u)) (t u) = some v := hv
+  rw [h] at hv; cases hv
 /-- Both cases of a condition that a value depends on. -/
 theorem split {d : Option (D β)} (c : Cond) {e e' : Program} (h : c.holds xs = true → Obs d t (e.test F xs)) (h' : c.holds xs = false → Obs d t (e'.test F xs)) :
     Obs d t ((Program.choose c e e').test F xs) := by

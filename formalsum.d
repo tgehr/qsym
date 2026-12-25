@@ -118,6 +118,14 @@ package final class Sums {
         foreach (ref p; s.parts) foreach (x; p.powers) if (x.n < 0 || atoms[x.atom].kind == Atom.Kind.inverse) return true;
         return false;
     }
+    /// The value for parameters that do not depend on the case.
+    real usual(Sum s) {
+        auto before = parameters;
+        foreach (i, ref x; parameters = parameters.dup) x = 0.73105857863L+i;
+        auto y = value(s);
+        parameters = before;
+        return y;
+    }
     // The value for some other numbers.
     private real probed(Sum s, size_t k = 0) {
         static immutable real[] some = [0.73105857863L,1.61803398875L,0.41421356237L,2.23606797750L,0.87758256189L,1.32471795724L,0.58578643763L];
@@ -584,6 +592,28 @@ package final class Sums {
         if (s.known && parameters.length) visit(s.parts);
         return some && !variables;
     }
+    /// What the parts with the same powers of variables have for a factor. An
+    /// exponential function is positive, and does not matter here.
+    Sum[] coefficients(const Sum s) const {
+        bool free(const Part[] parts) @safe {
+            foreach (ref p; parts) {
+                foreach (x; p.powers) if (atoms[x.atom].kind == Atom.Kind.variable || !free(atoms[x.atom].argument.parts)) return false;
+                if (!free(p.exponent)) return false;
+            }
+            return true;
+        }
+        string[] keys;
+        Sum[] all;
+        next: foreach (ref p; s.parts) {
+            Power[] here, there;
+            foreach (x; p.powers) if (atoms[x.atom].kind != Atom.Kind.variable && free(atoms[x.atom].argument.parts)) here ~= x; else there ~= x;
+            auto rest = Part(there,Q(1),(() @trusted => cast(Part[])p.exponent)()), k = key(rest), c = Sum([Part(here,p.factor)]);
+            foreach (i, l; keys) if (l == k) { all[i] = add(all[i],c); continue next; }
+            keys ~= k;
+            all ~= c;
+        }
+        return all;
+    }
     bool has(size_t atom, size_t variable) const {
         auto a = &atoms[atom];
         return a.kind == Atom.Kind.variable ? a.variable == variable : has(a.argument.parts,variable);
@@ -627,8 +657,9 @@ package final class Sums {
     }
     /// The same where there are parameters, so that sums below are frequent.
     Sum shortened(Sum s) { return parameters.length && s.known && divides(s) ? cancelled(s) : s; }
-    /// The product of the atoms that are factors of all parts.
-    static Sum common(Sum s) {
+    /// The product of the atoms that are factors of all parts, perhaps with
+    /// inverses of these.
+    static Sum common(Sum s, bool inverses = false) {
         Power[] all;
         foreach (x; s.parts[0].powers) {
             foreach (ref p; s.parts[1 .. $]) {
@@ -636,7 +667,7 @@ package final class Sums {
                 foreach (y; p.powers) if (y.atom == x.atom) k = y.n;
                 x.n = min(x.n,k);
             }
-            if (x.n > 0) all ~= x;
+            if (x.n > 0 || inverses && x.n) all ~= x;
         }
         return Sum([Part(all,Q(1))]);
     }
@@ -936,8 +967,8 @@ package final class Sums {
         Data times(Sum k, Data y) { return k.one ? y : same(k,number(-1)) ? y.negated : Data.of(".mul",data(k,depth),y); }
         Data plus(Data a, Sum b) { return b.zero ? a : Data.of(".add",a,data(b,depth)); }
         if (c.length == 2) return plus(times(c[1],x),c[0]);
-        auto s = over(c[1],scale(c[2],Q(-2))), rest = minus(c[0],mul(c[2],mul(s,s)));
+        auto s = shortened(over(c[1],scale(c[2],Q(-2)))), rest = shortened(minus(c[0],mul(c[2],mul(s,s))));
         if (!rest.known) return data(q,depth);
-        return plus(times(c[2],Data.of(".pow",s.zero ? x : Data.of(".sub",x,data(s,depth)),Data("2"))),rest);
+        return plus(times(shortened(c[2]),Data.of(".pow",s.zero ? x : Data.of(".sub",x,data(s,depth)),Data("2"))),rest);
     }
 }

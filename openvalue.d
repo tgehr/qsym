@@ -17,9 +17,10 @@ import std.conv : text;
 /// evaluates to it. A condition is data of `RealTerm.Cond`, unless it is known
 /// to hold or to fail. A real number is a form, or data of `RealTerm.Piece`
 /// where conditions select its parts. A number of an exact sort is read as the
-/// real number that it embeds into (`Known.Reads`).
+/// real number that it embeds into (`Known.Reads`). A term with a missing
+/// value has none, which is what the proof says.
 struct OpenValue {
-    enum Kind { none, real_, exact, truth, pair, row, function_, law }
+    enum Kind { none, real_, exact, truth, pair, row, function_, law, missing }
     Kind kind;
     bool plain;    // a number without conditions
     RealForm form; // of such a number
@@ -39,6 +40,7 @@ struct OpenValue {
         x.value = holds ? "true" : "false";
         return x;
     }
+    static OpenValue missing(string proof) { return OpenValue(Kind.missing,false,RealForm.init,null,proof); }
     static OpenValue tuple(OpenValue x, OpenValue y) {
         OpenValue z;
         z.kind = Kind.pair;
@@ -56,6 +58,7 @@ struct OpenValue {
         return z;
     }
     bool known() const { return kind != Kind.none; }
+    bool absent() const { return kind == Kind.missing; }
     bool numeric() const { return kind == Kind.real_ || kind == Kind.exact; }
     bool holds() const { return kind == Kind.truth && value == "true"; }
     bool fails() const { return kind == Kind.truth && value == "false"; }
@@ -94,6 +97,10 @@ struct OpenEvaluation {
     /// Read absolute values by the signs of the numbers, not as atoms, and the
     /// lesser or the greater of two numbers by their order.
     bool signs;
+    /// Read what has no value, too. Then a condition can be needed to know
+    /// this, or something has no value only where one holds.
+    bool partially;
+    string needed, where;
     /// Read functions of variables. Conditions in whose scope a term stands
     /// say that it is defined, and they decide others.
     bool functions;
@@ -283,8 +290,14 @@ struct OpenEvaluation {
             x ~= operand(i);
             given = outer;
             if (!x[i].known) return OpenValue.init;
-            if (i) break;
             auto p = x[0];
+            bool lazily = op == Op.mask || op == Op.and_ || op == Op.or_;
+            if (i && lazily && x[1].absent) {
+                if (!p.value.length) return behind(p.data,op != Op.or_);
+                return OpenValue.missing("(Known.missing_" ~ (op == Op.mask ? "mask " : op == Op.and_ ? "second " : "other ") ~ p.proof ~ " " ~ x[1].proof ~ ")");
+            }
+            if (i) break;
+            if (p.absent && lazily) break;
             if (functions && p.kind == Kind.truth && !p.value.length) given = outer ~ Given(p.data,op != Op.or_,scoped);
             if (op == Op.and_ && p.fails) return OpenValue.decided(false,"(Known.and_false _ " ~ p.proof ~ ")");
             if (op == Op.or_ && p.holds) return OpenValue.decided(true,"(Known.or_true _ " ~ p.proof ~ ")");
@@ -296,6 +309,64 @@ struct OpenEvaluation {
             }
         }
         return operation(op,value,sort,x);
+    }
+
+    // It has no value only where this holds, or where it does not.
+    private OpenValue behind(string condition, bool holds) {
+        if (!where.length) where = holds ? condition : "(.not " ~ condition ~ ")";
+        return OpenValue.init;
+    }
+    // A value is there if a number has a sign that is not known. That of a
+    // product is the one of its only factor with an unknown sign.
+    private void need(Bound g, RealForm x) {
+        if (!partially || needed.length) return;
+        auto t = x;
+        bool negative;
+        void factor() {
+            if (!x.monomial || !x.poly.known) return;
+            auto part = x.poly.parts[0];
+            RealForm[] open;
+            bool even = true;
+            foreach (p; part.monomial) {
+                auto y = reals.atomForm(p.variable/2);
+                if (surely(Bound.above,y).length || g == Bound.apart && surely(Bound.apart,y).length) continue;
+                // The root of a number that is not negative.
+                if (reals.atoms[p.variable/2].name == "Real.sqrt") y = reals.argument(y);
+                open ~= y;
+                if (p.exponent & 1) even = false;
+            }
+            if (open.length != 1 || even && g != Bound.apart) return;
+            t = open[0];
+            negative = g != Bound.apart && part.factor < Rational(0);
+        }
+        factor;
+        if (g == Bound.above && surely(Bound.least,negative ? reals.negated(t) : t).length) g = Bound.apart;
+        auto s = t.term;
+        final switch (g) {
+            case Bound.apart: needed = "(.not (.and (.le " ~ s ~ " .zero) (.le .zero " ~ s ~ ")))"; break;
+            case Bound.above: needed = negative ? "(.lt " ~ s ~ " .zero)" : "(.lt .zero " ~ s ~ ")"; break;
+            case Bound.least: needed = negative ? "(.le " ~ s ~ " .zero)" : "(.le .zero " ~ s ~ ")"; break;
+        }
+    }
+    // A proof that a number is not positive, or negative.
+    private string below(Bound g, RealForm x) {
+        auto p = surely(g,reals.negated(x));
+        return p.length ? (g == Bound.least ? "(neg_nonneg.1 " : "(neg_pos.1 ") ~ p ~ ")" : null;
+    }
+
+    // A proof that a number is zero, by its sign or by that of a factor.
+    private string nothing(RealForm x) {
+        string both(RealForm y) {
+            auto least = surely(Bound.least,y), most = least.length ? below(Bound.least,y) : null;
+            return most.length ? "(le_antisymm " ~ most ~ " " ~ least ~ ")" : null;
+        }
+        auto p = both(x);
+        if (p.length || !x.monomial) return p;
+        foreach (y; x.poly.parts[0].monomial) if (!(y.variable & 1)) {
+            p = both(reals.atomForm(y.variable/2));
+            if (p.length) return text("(RealTerm.vanishes ",reals.list," ",y.variable/2," ",p," ",x.term," rfl)");
+        }
+        return null;
     }
 
     // The name of the proof that a condition holds in its scope.
@@ -335,6 +406,26 @@ struct OpenEvaluation {
             string s = "(Known." ~ lemma;
             foreach (ref y; x) s ~= " " ~ y.proof;
             return s ~ ")";
+        }
+        foreach (i, ref y; x) if (y.absent) {
+            if (op == Op.pow) return OpenValue.missing(text("(Known.missing_power ",value," ",y.proof,")"));
+            string f;
+            switch (op) {
+                case Op.add: f = "Value.add"; break;
+                case Op.mul: f = "Value.mul"; break;
+                case Op.lt: f = "Value.lt"; break;
+                case Op.le: f = "Value.le"; break;
+                case Op.and_: f = "Value.and"; break;
+                case Op.or_: f = "Value.or"; break;
+                case Op.mask: f = "Value.mask"; break;
+                case Op.inv: f = "Value.inv"; break;
+                case Op.abs: f = "Value.abs"; break;
+                case Op.not_: f = "Value.not"; break;
+                case Op.nonzero: f = "Value.nonzero"; break;
+                case Op.builtin: f = "Functions." ~ builtinInfo(cast(Builtin)value).code ~ ".apply"; break;
+                default: return OpenValue.init;
+            }
+            return OpenValue.missing("(Known.missing" ~ (x.length == 1 ? "" : i ? "_right" : "_left") ~ " " ~ f ~ " " ~ y.proof ~ ")");
         }
         bool plain() {
             foreach (ref y; x) if (!y.plain) {
@@ -379,6 +470,8 @@ struct OpenEvaluation {
                 return OpenValue.decided(true,"(Known." ~ yes ~ " " ~ x[0].proof ~ " " ~ (above.length ? above ~ ".ne'" : below ~ ".ne") ~ ")");
             auto apart = surely(Bound.apart,s);
             if (apart.length) return OpenValue.decided(true,"(Known." ~ yes ~ " " ~ x[0].proof ~ " " ~ apart ~ ")");
+            auto none = partially ? nothing(s) : null;
+            if (none.length) return OpenValue.decided(false,"(Known." ~ no ~ " " ~ x[0].proof ~ " " ~ none ~ ")");
             cut(s,zero);
             return OpenValue.condition("(.not (.and (.le " ~ s.term ~ " .zero) (.le .zero " ~ s.term ~ ")))",call(open));
         }
@@ -391,6 +484,8 @@ struct OpenEvaluation {
                     call(both ? "both_hold" : "one_holds");
                 if (x[0].value.length && x[1].value.length)
                     return OpenValue.decided(both ? x[0].holds && x[1].holds : x[0].holds || x[1].holds,proof);
+                if (functions && x[1].value.length && x[1].holds != both)
+                    return OpenValue.decided(!both,"(" ~ proof ~ ".trans (congrArg some (Bool." ~ (both ? "and_false" : "or_true") ~ " _)))");
                 return OpenValue.condition((both ? "(.and " : "(.or ") ~ x[0].data ~ " " ~ x[1].data ~ ")",proof);
             case Op.not_:
                 if (x[0].value.length) return OpenValue.decided(x[0].fails,call("fails"));
@@ -430,7 +525,11 @@ struct OpenEvaluation {
                 auto z = closed(op,value,sort,x);
                 if (z.known || !functions || op == Op.abs) return z;
                 auto form = r.inverted(x[0].form), y = x[0].form.monomial ? x[0].form : r.argument(form), away = surely(Bound.apart,y);
-                return away.length ? OpenValue.number(Kind.real_,form,"(Known.inv " ~ shown(x[0],y) ~ " " ~ away ~ ")") : z;
+                if (away.length) return OpenValue.number(Kind.real_,form,"(Known.inv " ~ shown(x[0],y) ~ " " ~ away ~ ")");
+                auto none = partially ? nothing(x[0].form) : null;
+                if (none.length) return OpenValue.missing("(Known.missing_inverse " ~ x[0].proof ~ " " ~ none ~ ")");
+                need(Bound.apart,x[0].form);
+                return z;
             case Op.builtin: break;
             default: return OpenValue.init;
         }
@@ -463,7 +562,12 @@ struct OpenEvaluation {
                 auto z = closed(op,value,sort,x);
                 if (z.known || !functions || f == Builtin.powerR) return z;
                 auto atom = r.apply_(f == Builtin.logR ? "Real.log" : "Real.sqrt",x[0].form), y = r.argument(atom), domain = surely(f == Builtin.logR ? Bound.above : Bound.least,y);
-                return domain.length ? OpenValue.number(Kind.real_,atom,"(Known.apply Functions." ~ builtinInfo(f).code ~ " " ~ shown(x[0],y) ~ " " ~ domain ~ ")") : z;
+                auto name = " Functions." ~ builtinInfo(f).code ~ " ";
+                if (domain.length) return OpenValue.number(Kind.real_,atom,"(Known.apply" ~ name ~ shown(x[0],y) ~ " " ~ domain ~ ")");
+                auto outside = partially ? below(f == Builtin.logR ? Bound.least : Bound.above,x[0].form) : null;
+                if (outside.length) return OpenValue.missing("(Known.outside" ~ name ~ x[0].proof ~ " (" ~ (f == Builtin.logR ? "not_lt.2 " : "not_le.2 ") ~ outside ~ "))");
+                need(f == Builtin.logR ? Bound.above : Bound.least,x[0].form);
+                return z;
             case Builtin.sinR, Builtin.cosR, Builtin.sinhR, Builtin.coshR, Builtin.tanhR, Builtin.atanR, Builtin.erfR, Builtin.erfcR, Builtin.erfiR:
                 return functions && plain ? closed(op,value,sort,x) : OpenValue.init;
             case Builtin.minR, Builtin.maxR:
@@ -674,10 +778,11 @@ struct OpenEvaluation {
                 return apply(op.op,cast(uint)op.value,op.sort,n.b == uint.max ? 1 : 2,(uint i) => term(i ? n.b : n.a));
             case BoundOp.conditional:
                 auto p = term(n.a);
+                if (p.absent) return OpenValue.missing("(Known.missing_condition _ _ " ~ p.proof ~ ")");
                 if (p.kind != Kind.truth) return OpenValue.init;
                 if (p.value.length) {
                     auto z = term(p.holds ? n.b : n.c);
-                    if (z.kind != Kind.real_) return OpenValue.init;
+                    if (z.kind != Kind.real_ && !z.absent) return OpenValue.init;
                     z.proof = "(Known.chosen_" ~ p.value ~ " _ " ~ p.proof ~ " " ~ z.proof ~ ")";
                     return z;
                 }
@@ -688,6 +793,7 @@ struct OpenEvaluation {
                 auto x = term(n.b);
                 if (functions) given = outer ~ Given(other,true,h);
                 auto y = x.known ? term(n.c) : x;
+                if (x.absent || y.absent) return behind(p.data,x.absent);
                 if (x.kind != Kind.real_ || y.kind != Kind.real_) return OpenValue.init;
                 return OpenValue.pieces(Kind.real_,"(.add (.mask " ~ p.data ~ " " ~ x.piece ~ ") (.mask " ~ other ~ " " ~ y.piece ~ "))",
                     "(Known.chosen " ~ p.proof ~ " (fun " ~ h ~ " => " ~ x.proof ~ ") (fun " ~ h ~ " => " ~ y.proof ~ "))");
@@ -705,10 +811,17 @@ struct OpenEvaluation {
                 return x.parts[cast(size_t)q.re.integer].at("(Known.entry " ~ x.proof ~ " " ~ i.proof ~ " (of_decide_eq_true rfl) rfl)");
             case BoundOp.defined:
                 auto x = term(n.a);
+                if (x.absent) return OpenValue.decided(false,"(Known.absent " ~ x.proof ~ ")");
                 return x.known ? OpenValue.decided(true,"(Known." ~ (x.kind == Kind.exact ? "present_number " : "present ") ~ x.proof ~ ")") : x;
             case BoundOp.guard:
                 auto p = term(n.a), x = p.holds ? term(n.b) : OpenValue.init;
-                if (x.known) x.proof = "(Known." ~ (x.kind == Kind.exact ? "guard_number " : "guard ") ~ p.proof ~ " " ~ x.proof ~ ")";
+                if (p.absent) return OpenValue.missing("(Known.missing_left Binding.guardValue " ~ p.proof ~ ")");
+                if (partially && p.fails) return OpenValue.missing("(Known.missing_guard _ " ~ p.proof ~ ")");
+                if (partially && p.kind == Kind.truth && !p.value.length) {
+                    if (!needed.length) needed = p.data;
+                    return behind(p.data,false);
+                }
+                if (x.known) x.proof = "(Known." ~ (x.kind == Kind.exact ? "guard_number " : x.absent ? "guarded " : "guard ") ~ p.proof ~ " " ~ x.proof ~ ")";
                 return x;
             case BoundOp.distributionMass:
                 auto x = term(n.a);

@@ -61,6 +61,12 @@ struct ObservedTerms {
     string unit;    // that the shown law has mass one, for a relation that says nothing on its mass
     bool program;   // the terms spell out the program, which the answer is by definition
     bool conditioned; // There can be no mass, and then no mean.
+    /// The statements for a program with parameters, on a distribution `@d@`:
+    /// that on its law `@law@` with the share of the failures `@p@`, on this
+    /// share, and on the mean `@mean@`.
+    string lawClaim, failureClaim, meanClaim;
+    string valid;   // what is assumed of the parameters
+    bool partially; // These numbers can have no value.
     /// What `evaluated` says: the answer is this program, which the terms are
     /// about, or the claim on `@answer@`. The proof, and definitions for it.
     string value, claim, evaluation, definitions;
@@ -132,6 +138,8 @@ struct Report {
     /// The cases of the parameters in which there is a law, if this depends on them.
     static struct Case { string condition; Report report; }
     Case[] cases, means;
+    string domain; // where the program has a value
+    string[uint] limits; // The report is only for parameters with these conditions.
     bool symbolicLaw; // the terminal literal refers to scalar parameters of ξ
     string leanMean; // a first moment referring to those same parameters
 
@@ -195,6 +203,8 @@ struct Report {
         }
         return explicitCases || !parts.length ? text ~ "0" : parts.join("+");
     }
+    // Where the program has a value.
+    package string within(string s) const @safe { return domain.length && s !is null ? "guard(" ~ domain ~ "," ~ s ~ ")" : s; }
     // Something that stays together behind a condition.
     private static bool factor(string s) @safe {
         uint open;
@@ -226,7 +236,7 @@ struct Report {
     string pointView(string axis, bool cumulative = false, bool numericBits = true) const @safe {
         import std.array : join;
         import std.string : startsWith;
-        if (cases.length) return inCases(cases,(ref const Report r) => r.pointView(axis,cumulative,numericBits));
+        if (cases.length || domain.length) return within(inCases(cases,(ref const Report r) => r.pointView(axis,cumulative,numericBits)));
         if (cumulative && lowerRay.display.length) {
             import std.string : replace;
             return lowerRay.display.replace("@axis@",axis);
@@ -249,7 +259,7 @@ struct Report {
     /// and average in the certificate. The scalar branch has already
     /// been checked for totality by checkedAlternatives.
     string conditionalMean(Arena a, ref FunctionSyntax syntax, FunctionResult result) {
-        if (means.length && law.mean.length) return inCases(means,(ref const Report r) => r.law.mean,true);
+        if (means.length && law.mean.length) return within(inCases(means,(ref const Report r) => r.law.mean,true));
         if (relation != "CheckedChoice" || !law.mean.length) return law.mean;
         auto value = result.bindings.node(probe.choice.integral.output);
         return branch(syntax.scalar.format(a,a.at(value.data)),true);
@@ -259,7 +269,7 @@ struct Report {
     string measure(string axis, bool numericBits = false, bool explicitCases = false) const @safe {
         import std.string : replace;
         import std.array : join;
-        if (cases.length) return inCases(cases,(ref const Report r) => r.measure(axis,numericBits),explicitCases);
+        if (cases.length || domain.length) return within(inCases(cases,(ref const Report r) => r.measure(axis,numericBits),explicitCases));
         auto text = law.display;
         auto index = axis.length ? "[" ~ axis ~ "]" : "";
         if (indexed) return text.replace("@axis@",axis);
@@ -469,11 +479,6 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             }
         }
     }
-    if (normalize && !markers && syntax !is null) {
-        import qsym.symmetric : symmetricLaw;
-        auto symmetric = symmetricLaw(a,result,axis,*syntax);
-        if (symmetric.available) return symmetric;
-    }
     if (markers && normalize && !mean) {
         import qsym.gaussiantrial : gaussianTrial;
         auto trial = gaussianTrial(a,result);
@@ -501,8 +506,8 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         // The mean can depend on more conditions on the parameters than the law.
         import qsym.choicereport : choiceReport;
         import qsym.densityreport : densityReport;
-        auto choices = choiceReport(a,result,markers,normalize,variables(syntax),true);
-        report = choices.available ? choices : densityReport(a,result,markers,normalize,variables(syntax),true);
+        auto choices = whole(choiceReport(a,result,markers,normalize,variables(syntax),true));
+        report = choices.available ? choices : whole(densityReport(a,result,markers,normalize,variables(syntax),true));
     }
     if (mean && report.relation.among("BoundedEq","ImageEq","MarkedBoundedEq","BoundedNormalized","MarkedBoundedNormalized") && !report.provesMean)
         report = Report.init;
@@ -648,11 +653,6 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     if (r is null && mean && !errorOnly && normalize && !hasNegativeScale(a,result)) {
         auto zero = centeredMean(a,result,markers);
         if (zero.available) return zero;
-    }
-    if (r is null && normalize && !mean && !errorOnly && markers && syntax !is null) {
-        import qsym.symmetric : markedAtoms;
-        auto symbolic = markedAtoms(a,result,*syntax);
-        if (symbolic.available) return symbolic;
     }
     if (r is null || normalize && mean && r.surviving.zero) return report;
     if (unitLaw && (!normalize || !r.evidence.zero)) {
@@ -1707,6 +1707,16 @@ private Report closureReport(Arena a, FunctionResult result, bool markers, bool 
 
 /// The names of the parameters of a program.
 private const(Parameter)[] variables(FunctionSyntax* syntax) { return syntax is null ? null : syntax.scalar.variables; }
+// One that holds for all parameters.
+private Report whole(Report r) { return r.limits.length ? Report.init : r; }
+/// For some of the parameters, if nothing is found for all of them.
+Report limitedReport(Arena a, FunctionResult result, bool markers, bool normalize, bool mean, ref FunctionSyntax syntax) {
+    import qsym.choicereport : choiceReport;
+    import qsym.densityreport : densityReport;
+    if (!syntax.scalar.variables.length || result.bindings is null || result.exhausted) return Report.init;
+    auto choices = choiceReport(a,result,markers,normalize,syntax.scalar.variables,mean);
+    return choices.available ? choices : densityReport(a,result,markers,normalize,syntax.scalar.variables,mean);
+}
 
 private Report markedDensity(Arena a, FunctionResult result, bool normalize = true, string axis = "@axis@", const(Parameter)[] parameters = null) {
     import qsym.sweepreport : sweepReport;
@@ -1734,7 +1744,7 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
     auto cells = cylinderReport(a,result,true,normalize);
     if (cells.available) return cells;
     import qsym.densityreport : densityReport;
-    auto density = densityReport(a,result,true,normalize,parameters);
+    auto density = whole(densityReport(a,result,true,normalize,parameters));
     if (density.available) return density;
     import qsym.cylinderrow : cylinderRows;
     return cylinderRows(a,result,true,normalize,axis);
@@ -1937,7 +1947,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto relative = relativeWeights(a,result,markers);
     if (relative.available) return relative;
     import qsym.choicereport : choiceReport;
-    auto choices = choiceReport(a,result,markers,true,variables(syntax));
+    auto choices = whole(choiceReport(a,result,markers,true,variables(syntax)));
     if (choices.available) return choices;
     import qsym.splinereport : splineReport;
     import qsym.partitionreport : partitionReport;
@@ -1990,7 +2000,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto cells = cylinderReport(a,result,false,true);
     if (cells.available) return cells;
     import qsym.densityreport : densityReport;
-    auto density = densityReport(a,result,false,true,variables(syntax));
+    auto density = whole(densityReport(a,result,false,true,variables(syntax)));
     if (density.available) return density;
     auto row = rowReport(a,result);
     return row.available ? row : probeReport(a,result,false,true,syntax);
@@ -2360,7 +2370,7 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         auto remainder = zeroDensityReport(a,result,markers,false);
         if (remainder.law.literal.length) return remainder;
         import qsym.choicereport : choiceReport;
-        auto choices = choiceReport(a,result,markers,false,variables(syntax));
+        auto choices = whole(choiceReport(a,result,markers,false,variables(syntax)));
         if (choices.available) return choices;
         // A transport preserves mass, including off-support failure
         // markers. The same witness is valid before normalization.
@@ -2404,7 +2414,7 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto cells = cylinderReport(a,result,false,false);
             if (cells.available) return cells;
             import qsym.densityreport : densityReport;
-            auto density = densityReport(a,result,false,false,variables(syntax));
+            auto density = whole(densityReport(a,result,false,false,variables(syntax)));
             if (density.available) return density;
             auto row = rowReport(a,result);
             if (row.available) return row;
@@ -2485,9 +2495,10 @@ unittest {
         assert(law.law.error == "[u≠v]");
         assert(observe(term,false).law.error == "0");
     }
-    // A partial predicate or payload cannot certify a zero-or-unit law.
+    // A partial predicate cannot certify a zero-or-unit law, and a partial
+    // payload matters only where it is reached.
     assert(!observe("if (1/u)=0 then δ(5) else zeroD(ℕ)").available);
-    assert(!observe("if u≠v then δ(1/v) else zeroD(ℝ)").available);
+    assert(observe("if u≠v then δ(1/v) else zeroD(ℝ)").measure("x") == "guard(u=0∨v≠0,[u≠v∧v≠0]·δ(v⁻¹)[x])");
 }
 
 unittest {

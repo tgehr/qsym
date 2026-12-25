@@ -87,6 +87,7 @@ private theorem test_label {F G : Label → ℝ} : ∀ {e : Program} {xs : List 
     show partialIntegral volume _ = partialIntegral volume _
     congr 1
     exact funext fun x => congrArg (Value.mul _) (test_label (e := e) fun l hl => h (l.drawn w) (List.mem_map_of_mem hl))
+  | .undefined, _, _ => rfl
 
 /-- There are finitely many labels, so that every test of them is bounded. -/
 theorem label_test {e : Program} (pos : e.nonneg = true) {M : ℝ} (mass : e.test one [] = some M) (g : Label → ℝ) : e.test (fun v _ => g v) [] = some (total (fun v _ => g v) e.leaves []) := by
