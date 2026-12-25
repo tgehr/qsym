@@ -9,13 +9,13 @@ import qsym.celltree : Writer;
 import qsym.collected : outcomeType;
 import qsym.cylinder : Leaf, Reading;
 import qsym.drawdata : Definitions;
-import qsym.evidence : Range, Reasons, Stated, one, zero;
+import qsym.evidence : Range, Reasons, Stated, nat, one, sample, zero;
 import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
-import qsym.realdata : Bound, Data, nonnegative, sure;
+import qsym.realdata : Bound, Data, facts, nonnegative, sure;
 import qsym.report : ObservedTerms;
-import std.algorithm : canFind, max;
+import std.algorithm : all, any, canFind, max;
 import std.array : join;
 import std.conv : text, to;
 import std.range : retro;
@@ -114,14 +114,15 @@ package struct NumberProgram {
 private struct Compact {
     Sums a;
 
-    private bool polynomial(Data t) {
+    // `wholeTerm`: bounded where the variables are.
+    private bool local(Data t) {
         switch (t.head) {
             case ".inv": return number(t.args[0]);
-            case ".div": return polynomial(t.args[0]) && number(t.args[1]);
-            case ".fn": return false;
-            case ".neg", ".pow", ".term": return polynomial(t.args[0]);
-            case ".mask": return polynomial(t.args[1]);
-            case ".add", ".sub", ".mul": return polynomial(t.args[0]) && polynomial(t.args[1]);
+            case ".div": return local(t.args[0]) && number(t.args[1]);
+            case ".fn": return ![".log",".power"].canFind(t.args[0].head) && local(t.args[1]);
+            case ".neg", ".pow", ".term": return local(t.args[0]);
+            case ".mask": return local(t.args[1]);
+            case ".add", ".sub", ".mul": return local(t.args[0]) && local(t.args[1]);
             default: return true;
         }
     }
@@ -134,7 +135,7 @@ private struct Compact {
         enum many = 64;
         Sum[] c;
         Q q;
-        return polynomial(d) && a.polynomial(a.read(d,many),many-1,c) && c.length == 2 && c[1].number(q) && (upper ? q < Q(0) : q > Q(0));
+        return d.polynomial.known && a.polynomial(a.read(d,many),many-1,c) && c.length == 2 && c[1].number(q) && (upper ? q < Q(0) : q > Q(0));
     }
     private bool ended(Data w, bool upper) {
         switch (w.head) {
@@ -149,12 +150,12 @@ private struct Compact {
         switch (e.head) {
             case ".void": return true;
             case ".point":
-                foreach (r; e.args[1].args) if (!polynomial(r)) return false;
+                foreach (r; e.args[1].args) if (!local(r)) return false;
                 return true;
-            case ".scale": return polynomial(e.args[0]) && of(e.args[1]);
+            case ".scale": return local(e.args[0]) && of(e.args[1]);
             case ".choose": return of(e.args[1]) && of(e.args[2]);
             case ".add": return of(e.args[0]) && of(e.args[1]);
-            case ".draw": return polynomial(e.args[0]) && ended(e.args[0],false) && ended(e.args[0],true) && of(e.args[1]);
+            case ".draw": return local(e.args[0]) && ended(e.args[0],false) && ended(e.args[0],true) && of(e.args[1]);
             default: return false;
         }
     }
@@ -278,12 +279,18 @@ package struct Certificate {
     private bool inner(Data w, size_t k, size_t total, bool same, out Inner d) {
         a.at = null;
         foreach (i; 0 .. k) a.at ~= [0.3141L,-0.7712L,1.6180L,-1.4142L][i%4]*(1+0.1L*i);
+        Sum[] signs;
+        return inner(w,k,total,same,null,d,signs);
+    }
+    // The same for values with these facts, at the present ones. The tree is right wherever the last sums are positive.
+    private bool inner(Data w, size_t k, size_t total, bool same, Stated[] facts, out Inner d, out Sum[] signs) {
         auto at = a.at;
         auto i = new Integral(a,w,total);
         auto r = i.solve(k);
         if (!r.ok) return fail("no integral of " ~ w.toString ~ ": " ~ i.trouble);
+        signs = r.signs;
         a.at = at;
-        auto n = new Reasons(a,new Range[k],null);
+        auto n = new Reasons(a,new Range[k],facts);
         auto t = new Writer(a,w,total,definitions);
         auto x = t.write(r.tree,n);
         d.value = r.value;
@@ -394,7 +401,134 @@ package struct Certificate {
     string massive(Total all, string name) {
         return "(Distribution.Cells.mass_value (M := " ~ a.data(all.value,0).toString ~ ") (ns := " ~ given ~ ") (ks := " ~ closed.shown ~ ") (W := " ~ name ~ ") (evaluated γ ξ ρ) rfl rfl)";
     }
-    /// `Program.traced`: a tree for every integral of one, or of one and the
+    /// `Cause`: why the weights of a leaf times the size of its result can be
+    /// integrated over its draws, whatever the `k` variables outside are.
+    private bool cause(Leaf l, size_t k, bool results, out string shown) {
+        auto r = results && l.results.length ? l.results[0] : Data.init;
+        // Conditions with variables outside are not needed often.
+        Leaf.Factor[] rest;
+        bool[] left;
+        foreach (f; l.ws) {
+            left ~= f.data.head == ".mask" && f.data.args[1] == Data.of(".term",one) && !f.data.reads((i) => i+f.behind < l.k);
+            if (!left[$-1]) rest ~= f;
+        }
+        while (left.length && !left[$-1]) left = left[0 .. $-1];
+        auto old = failure;
+        bool found(Data t) {
+            foreach (all_; left.length ? [false,true] : [true]) {
+                auto w = mul(Data.of(".term",t),factors(all_ ? l.ws : rest,(i) => Data.atom(i)));
+                uint fuel = 12;
+                auto before = definitions;
+                if (cases(w,k,k+l.k,null,fuel,shown)) {
+                    if (!all_) shown = text("(.free ",left," ",shown,")");
+                    failure = old; // of ways that were tried before
+                    return true;
+                }
+                definitions = before;
+            }
+            return false;
+        }
+        if (found(r.known ? Data.of(".add",one,big(l.k,r)) : one)) return true;
+        string notes;
+        Data b;
+        if (!r.known || !bounded(l,k,r,b,notes) || !found(Data.of(".add",one,b))) return false;
+        shown = "(.capped " ~ b.toString ~ " " ~ notes ~ " " ~ shown ~ ")";
+        return true;
+    }
+    // A number that the result does not exceed where there are weights.
+    private bool bounded(Leaf l, size_t k, Data r, out Data b, out string notes) {
+        auto w = factors(l.ws,(i) => Data.atom(i));
+        auto n = k+l.k;
+        real largest = 0;
+        size_t some;
+        foreach (t; 0 .. 600) {
+            import std.math : abs, exp, isFinite;
+            a.at = null;
+            foreach (i; 0 .. n) {
+                auto x = (t+1)*(0.6180339887L+0.1327L*i)%1, y = exp(6*x-4);
+                a.at ~= (t>>i&1) ? y : -y;
+            }
+            if (!alive(w,n)) continue;
+            auto x = abs(a.value(a.read(r,n)));
+            if (!x.isFinite) continue;
+            if (x > 64) return false;
+            ++some;
+            largest = max(largest,x);
+        }
+        a.at = null;
+        if (some < 8) return false;
+        auto whole = cast(uint)(largest+1-1e-9L);
+        b = whole < 2 ? one : nat(whole);
+        // The conditions of the weights, wherever they are positive.
+        Stated[] hs;
+        void tells(Data w) {
+            if (w.head == ".mask") foreach (f; facts(w.args[0],true)) hs ~= Stated(f.bound,f.t);
+            if (w.head == ".mask") tells(w.args[1]);
+            if (w.head == ".mul") foreach (x; w.args) tells(x);
+        }
+        tells(w);
+        uint t;
+        if (!sample(a,n,hs,t)) return false;
+        // First as they are, then written as expressions of their own.
+        foreach (simple; [false,true]) {
+            auto m = new Reasons(a,new Range[n],hs);
+            if (simple) foreach (h; hs) {
+                auto x = a.read(h.t,n);
+                m.tries(h.bound,a.data(a.sign(x) < 0 ? a.negated(x) : x,n));
+            }
+            if (!m.need(Bound.least,Data.of(".sub",b,r)) || !m.need(Bound.least,Data.of(".add",b,r))) continue;
+            a.at = null;
+            notes = m.shown;
+            return true;
+        }
+        a.at = null;
+        return false;
+    }
+    // Whether there are weights at the present values.
+    private bool alive(Data w, size_t n) {
+        bool holds(Data c) {
+            real x(size_t i) { return a.value(a.read(c.args[i],n)); }
+            switch (c.head) {
+                case ".le": return x(0) <= x(1);
+                case ".lt": return x(0) < x(1);
+                case ".not": return !holds(c.args[0]);
+                case ".and": return holds(c.args[0]) && holds(c.args[1]);
+                case ".or": return holds(c.args[0]) || holds(c.args[1]);
+                default: return c.args.length && c.args[0].head == "true";
+            }
+        }
+        switch (w.head) {
+            case ".mask": return holds(w.args[0]) && alive(w.args[1],n);
+            case ".mul": return alive(w.args[0],n) && alive(w.args[1],n);
+            case ".add": return alive(w.args[0],n) || alive(w.args[1],n);
+            default: return true;
+        }
+    }
+    // A tree, or trees for both signs of an expression in the variables outside.
+    private bool cases(Data w, size_t k, size_t total, Stated[] known, ref uint fuel, out string shown) {
+        uint t;
+        if (!sample(a,k,known,t)) return fail("no values of the variables outside");
+        if (!fuel) return fail("too many cases");
+        --fuel;
+        auto at = a.at.dup;
+        Inner d;
+        Sum[] signs;
+        if (inner(w,k,total,false,known,d,signs)) {
+            shown = "(.tree " ~ d.notes ~ " " ~ d.tree ~ ")";
+            return true;
+        }
+        a.at = at;
+        auto n = new Reasons(a,new Range[k],known);
+        Data e;
+        foreach (s; signs) if (!n.tries(Bound.above,a.data(s,k))) { e = a.data(s,k); break; }
+        a.at = null;
+        if (!e.known) return false;
+        string x, y;
+        if (!cases(w,k,total,Stated(Bound.above,e) ~ known,fuel,x) || !cases(w,k,total,Stated(Bound.least,Data.of(".neg",e)) ~ known,fuel,y)) return false;
+        shown = "(.split " ~ e.toString ~ " " ~ x ~ " " ~ y ~ ")";
+        return true;
+    }
+    /// `Program.traced`: a reason for every integral of one, or of one and the
     /// absolute values of the results, over a draw and those inside it.
     bool traced(Data e, size_t k, bool results, ref string[] ds, out Leaf[] leaves) {
         Leaf[] times(Leaf[] ls, Data w) { Leaf[] all; foreach (l; ls) all ~= l.times(Leaf.Factor(0,w)); return all; }
@@ -415,11 +549,9 @@ package struct Certificate {
                 if (!traced(e.args[1],k+1,results,ds,p)) return false;
                 foreach (l; p) {
                     leaves ~= l.drawn(Leaf.Factor(0,e.args[0]));
-                    auto w = leaves[$-1];
-                    auto x = !results || !w.results.length ? one : Data.of(".add",one,big(w.results[0]));
-                    Inner d;
-                    if (!inner(mul(Data.of(".term",x),factors(w.ws,(i) => Data.atom(i))),k,k+w.k,false,d)) return false;
-                    ds ~= "(" ~ d.notes ~ ", " ~ d.tree ~ ")";
+                    string c;
+                    if (!cause(leaves[$-1],k,results,c)) return false;
+                    ds ~= c;
                 }
                 return true;
             default: return false;
@@ -448,17 +580,20 @@ package Data quotient(Sums a, Sum x, Sum y) {
     Q q;
     return y.parts.length < 2 || x.zero || Sums.multiple(x,y,q) ? a.data(a.over(x,y),0) : Data.of(".div",a.data(x,0),a.data(y,0));
 }
-/// `Term.big`: an expression that is not smaller than the absolute value of another one.
-private Data big(Data t) {
+/// `Term.big`: an expression that is not smaller than the absolute value of
+/// another one, up to a factor that does not depend on the first `k` variables.
+private Data big(size_t k, Data t) {
     Data absolute(Data x) {
         return [".zero",".one",".nat"].canFind(x.head) || x.head == ".fn" && [".exp",".sqrt",".abs"].canFind(x.args[0].head) ? x : Data.of(".fn",Data(".abs"),x);
     }
-    Data x(size_t i) { return big(t.args[i]); }
+    bool outside(Data t) { return t.reads((i) => i >= k); }
+    Data x(size_t i) { return big(k,t.args[i]); }
+    if (outside(t)) return one;
     switch (t.head) {
         case ".neg": return x(0);
         case ".add", ".sub": return Data.of(".add",x(0),x(1));
-        case ".mul": return Data.of(".mul",x(0),x(1));
-        case ".div": return Data.of(".div",x(0),absolute(t.args[1]));
+        case ".mul": return x(0).times(x(1));
+        case ".div": return outside(t.args[1]) ? x(0) : Data.of(".div",x(0),absolute(t.args[1]));
         case ".inv": return Data.of(".inv",absolute(t.args[0]));
         case ".pow": return Data.of(".pow",x(0),t.args[1]);
         default: return absolute(t);

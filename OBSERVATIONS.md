@@ -303,10 +303,20 @@ build/qsym observe --expectation 'bindD(weightD(λ(t:ℝ).exp(-(t-1)^2/2),lebesg
 # 2
 ```
 
+It can also be the other way around. Then the mean is found from the density:
+
+```sh
+build/qsym observe --expectation 'bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(y:ℝ).δ(sqrt(x^2+y^2))))'
+# sqrt(2)⁻¹·sqrt(π)
+```
+
 A result can have both signs. So the certificate also shows that the integral
-of its absolute value exists: the draws are between polynomials in the ones
-before them, or they have the moments that the result needs, or there is a tree
-for a function that is not smaller.
+of its absolute value over every draw exists, whatever the draws before it are.
+There are several ways. The draws are between polynomials in the ones before
+them, and the result is bounded on bounded sets. Or they have the moments that
+the result needs. Or there is a tree for a function that is not smaller, up to a
+factor that does not depend on the draw. This tree can have cases for the draws
+before, and a result such as x/(x+y) for positive draws is not larger than one.
 
 ## Differentiating an observation
 

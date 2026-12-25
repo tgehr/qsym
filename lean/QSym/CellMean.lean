@@ -147,4 +147,108 @@ end
 #qsym_check_axioms marked_mean
 #qsym_check_axioms marked_moment
 
+/-! By the density. It can be known where the integral of the results over the draws is not elementary. -/
+
+/-- The points, times their masses. -/
+def located : List (Term × Term) → Term
+  | [] => .zero
+  | b :: bs => (b.1.times b.2).plus (located bs)
+
+/-- The integral of a number with the density that is shown, and the points. -/
+def centred (hs : List Fact) (y : Option Piece) (T : Tree) (bs : List (Term × Term)) : Option Term := match y with
+  | none => some (located bs)
+  | some y => (T.value (.mul (.term (.atom 0)) y) 1 hs none none).map fun v => v.plus (located bs)
+
+private theorem good_one {h : List ℝ → ℝ} {xs : List ℝ} (i : Integrable fun y => h (y :: xs)) : Good 1 h xs ∧ over 1 h xs = ∫ y, h (y :: xs) := by
+  have same : (fun v : Fin 1 → ℝ => h (List.ofFn v ++ xs)) = (fun y => h (y :: xs)) ∘ MeasurableEquiv.funUnique (Fin 1) ℝ := funext fun v => by
+    show h _ = h (v default :: xs)
+    rw [List.ofFn_succ, List.ofFn_zero]; rfl
+  have g : Good 1 h xs := by
+    unfold Good; rw [same]
+    exact ((volume_preserving_funUnique (Fin 1) ℝ).integrable_comp_emb (MeasurableEquiv.measurableEmbedding _)).2 i
+  exact ⟨g, (peel g).2.2.trans (integral_congr_ae (.of_forall fun y => over_zero h _))⟩
+
+private theorem centred_value {hs : List Fact} (k : ∀ f ∈ hs, Fact.holds [] f) {y : Option Piece} {T : Tree} {bs : List (Term × Term)} {v : Term} (i : Integrable fun z => seen y z * z)
+    (h : centred hs y T bs = some v) : v.denote [] = (∫ z, seen y z * z) + (located bs).denote [] := by
+  cases y with
+  | none =>
+    cases h
+    rw [show (∫ z, seen none z * z) = 0 from (integral_congr_ae (.of_forall fun z => zero_mul z)).trans (integral_zero ℝ ℝ), zero_add]
+  | some y =>
+    obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.1 h
+    have same : (fun z => (Piece.mul (.term (.atom 0)) y).denote [z]) = fun z => seen (some y) z * z := funext fun z => mul_comm z _
+    obtain ⟨g, o⟩ := good_one (h := (Piece.mul (.term (.atom 0)) y).denote) (xs := []) (same ▸ i)
+    rw [Term.plus_value, ← (Tree.total hu (.inr g) k).2, o, same]
+
+private theorem located_value {keep : Label → Bool} {s : Label} (ks : keep s = true) : ∀ bs : List (Term × Term), spots (kept keep (some 0)) s bs = (located bs).denote []
+  | [] => rfl
+  | b :: bs => by
+    show b.1.denote [] * kept keep (some 0) s (numbers [b.2] []) + spots _ s bs = ((b.1.times b.2).plus (located bs)).denote []
+    rw [located_value ks bs, Term.plus_value, Term.times_value, show kept keep (some 0) s (numbers [b.2] []) = b.2.denote [] from if_pos ks]
+
+section
+variable {e : Program} {bs : List (Term × Term)} {fs : List Fate} {x : Sorted} {y : Option Piece} {c K M v w : Term} {N N' : Option Names}
+  {hs : List Fact} {G : Grid} {ts : List (List Tree × Option Names)} {E : Evidence} {T : Tree} {s : Label} {keep : Label → Bool}
+
+private theorem spread_total (k : ∀ f ∈ hs, Fact.holds [] f) (pos : e.nonneg = true) {m : ℝ} (mass : e.test one [] = some m) (ev : E.shows true e = true) (h : sorted s (bs.map Prod.snd) e.leaves fs = some x)
+    (ks : keep s = true) (lost : keep [] = false ∨ x.failing = []) (hy : dense hs c x.moving y G = true) (hb : massive hs c x.staying ts bs = true) (hw : ((centred hs y T bs).any fun u => u.agrees hs N v) = true) :
+    c.denote [] * total (kept keep (some 0)) e.leaves [] = v.denote [] := by
+  have good := (exist (Program.positive pos) (kept_slow keep).1 ev).2
+  have masses := (Program.settled (Program.positive pos) mass mild_one).2
+  have dense_ := dense_spec k (sorted_sums mild_one.tame h (settled_leaves pos mass mild_one)).good hy
+  obtain ⟨i, e⟩ := shown_total (s := s) (kept_tame keep _) h (fun l hl => ⟨weigh_nonneg (Program.positive pos) l hl, masses l hl, good l hl⟩) dense_ (massive_spec k hb)
+  have id : ∀ z, single (kept keep (some 0)) s z = z := fun z => if_pos ks
+  simp only [id] at i e
+  cases hu : centred hs y T bs with
+  | none => rw [hu] at hw; cases hw
+  | some u =>
+    rw [hu] at hw
+    rw [← Term.agrees_value k (show u.agrees hs N v = true from hw), centred_value k i hu, e, located_value ks]
+    rcases lost with l | l
+    · rw [show kept keep (some 0) [] (numbers [] []) = 0 from if_neg (by rw [l]; exact Bool.false_ne_true), mul_zero, add_zero]
+    · rw [l]; simp [summed]
+
+private theorem raw_test {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} (hd : Reads make d e []) (pos : e.nonneg = true) (ev : E.shows true e = true) {t : α → Option ℝ}
+    (ht : ∀ v x, t (make v x) = some (kept keep (some 0) v x)) : (d.bind fun a => integrate a t) = some (total (kept keep (some 0)) e.leaves []) :=
+  (hd t _ (kept_tame _ _) ht).trans (Program.test_total e [] (exist (Program.positive pos) (kept_slow keep).1 ev).1)
+
+private theorem mass_test {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} (m : Massive d M hs) (hd : Reads make d e []) : e.test one [] = some (M.denote []) :=
+  (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).symm.trans m.1
+
+theorem spread_moment {d : Option (D ℝ)} (m : Massive d M hs) (hd : Reads number d e []) (pos : e.nonneg = true) (ev : E.shows true e = true) (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = [])
+    (hy : dense hs .one x.moving y G = true) (hb : massive hs .one x.staying ts bs = true) (hw : ((centred hs y T bs).any fun u => u.agrees hs N v) = true) : RawIntegral d (fun x => x) (v.denote []) :=
+  (raw_test (keep := everyone) hd pos ev fun _ _ => rfl).trans (congrArg some ((one_mul _).symm.trans (spread_total (keep := everyone) m.2 pos (mass_test m hd) ev h rfl (.inr none_) hy hb hw)))
+
+theorem spread_mean {d : Option (D ℝ)} (m : Massive d M hs) (hd : Reads number d e []) (pos : e.nonneg = true) (ev : E.shows true e = true) (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = [])
+    (hy : dense hs c x.moving y G = true) (hb : massive hs c x.staying ts bs = true) (hw : ((centred hs y T bs).any fun u => u.agrees hs N v) = true) (hM : M.evident hs .above = true) (hc : (c.times M).agrees hs N' .one = true) :
+    ConditionalMean d (fun x => x) (v.denote []) := by
+  have one : c.denote [] * M.denote [] = 1 := by rw [← Term.times_value]; exact Term.agrees_value m.2 hc
+  refine ⟨_, Term.evident_spec (g := .above) m.2 hM, m.1, (raw_test (keep := everyone) hd pos ev fun _ _ => rfl).trans (congrArg some ?_)⟩
+  rw [← spread_total (keep := everyone) m.2 pos (mass_test m hd) ev h rfl (.inr none_) hy hb hw, ← mul_assoc, mul_comm (M.denote []), one, one_mul]
+
+theorem marked_spread_moment {d : Option (D (D ℝ))} (m : Massive d M hs) (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (ev : E.shows true e = true) (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x)
+    (hy : dense hs .one x.moving y G = true) (hb : massive hs .one x.staying ts bs = true) (hw : ((centred hs y T bs).any fun u => u.agrees hs N v) = true) : RawIntegral (bindValue d (some some)) (fun x => x) (v.denote []) :=
+  (success_tests d fun x => x).trans ((raw_test (keep := succeeds) hd pos ev fun v x => by cases v <;> rfl).trans
+    (congrArg some ((one_mul _).symm.trans (spread_total (keep := succeeds) m.2 pos (mass_test m hd) ev h rfl (.inl rfl) hy hb hw))))
+
+theorem marked_spread_mean {d : Option (D (D ℝ))} (m : Massive d M hs) (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (ev : E.shows true e = true) (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x)
+    (hy : dense hs c x.moving y G = true) (hb : massive hs c x.staying ts bs = true) (hw : ((centred hs y T bs).any fun u => u.agrees hs N w) = true)
+    {t : List Tree × Option Names} (hK : weighs hs c (remaining succeeds e.leaves) t.1 t.2 K = true) (hc : (c.evident hs .above && K.evident hs .above) = true) (hv : (K.times v).agrees hs N' w = true) :
+    ConditionalMean (bindValue d (some some)) (fun x => x) (v.denote []) := by
+  obtain ⟨hc, hk⟩ := Bool.and_eq_true_iff.1 hc
+  have pc : 0 < c.denote [] := Term.evident_spec (g := .above) m.2 hc
+  have pk : 0 < K.denote [] := Term.evident_spec (g := .above) m.2 hk
+  have mass := (weighs_spec m.2 hK).1
+  have r : 0 < summed (remaining succeeds e.leaves) [] := pos_of_mul_pos_right (mass.symm ▸ pk) pc.le
+  refine ⟨_, r, (success_tests d fun _ => 1).trans ?_, (success_tests d fun x => x).trans ((raw_test (keep := succeeds) hd pos ev fun v x => by cases v <;> rfl).trans (congrArg some ?_))⟩
+  · exact ((hd _ (kept succeeds none) (kept_tame _ _) fun v x => by cases v <;> rfl).trans (Program.test_total e [] (exist (Program.positive pos) (kept_slow succeeds).2 ev).1)).trans
+      (congrArg some (remaining_total succeeds _))
+  · refine mul_left_cancel₀ (ne_of_gt pc) ?_
+    rw [spread_total (keep := succeeds) m.2 pos (mass_test m hd) ev h rfl (.inl rfl) hy hb hw, ← Term.agrees_value m.2 hv, Term.times_value, ← mass, mul_assoc]
+end
+#qsym_check_axioms spread_mean
+#qsym_check_axioms spread_moment
+#qsym_check_axioms marked_spread_mean
+#qsym_check_axioms marked_spread_moment
+
 end QSym.Distribution.Cells

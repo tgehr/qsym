@@ -96,8 +96,11 @@ structure Sums (f : Label → (ℕ → ℝ) → ℝ) (s : Label) (ys : List Term
   length : x.staying.length = ys.length
   good : ∀ᵐ z, ∀ d ∈ x.moving, Good d.1 d.2.denote [z]
 
-private theorem sorted_all {ys : List Term} (hf : Mild f) (n : ℕ) : ∀ {ls : List Leaf} {fs : List Fate} {x : Sorted}, ls.length = n → sorted s ys ls fs = some x →
-    (∀ l ∈ ls, (∀ vs, 0 ≤ weigh l.ws vs) ∧ Good l.k (l.value one) []) → Sums f s ys ls x := by
+/-- The weights of a leaf are not negative, and it can be integrated with and without the test. -/
+def Settled (f : Label → (ℕ → ℝ) → ℝ) (l : Leaf) : Prop := (∀ vs, 0 ≤ weigh l.ws vs) ∧ Good l.k (l.value one) [] ∧ Good l.k (l.value f) []
+
+private theorem sorted_all {ys : List Term} (hf : Tame f) (n : ℕ) : ∀ {ls : List Leaf} {fs : List Fate} {x : Sorted}, ls.length = n → sorted s ys ls fs = some x →
+    (∀ l ∈ ls, Settled f l) → Sums f s ys ls x := by
   induction n using Nat.strong_induction_on with
   | _ n ih =>
     intro ls fs x hn h all
@@ -114,10 +117,10 @@ private theorem sorted_all {ys : List Term} (hf : Mild f) (n : ℕ) : ∀ {ls : 
         obtain ⟨w, hw, h⟩ := Option.bind_eq_some_iff.1 h
         obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 h
         have t := ih _ (by rw [← hn]; exact Nat.lt_succ_self _) rfl hx fun l hl => all l (List.mem_cons_of_mem _ hl)
-        obtain ⟨pos, good⟩ := all _ List.mem_cons_self
+        obtain ⟨-, mass, good⟩ := all _ List.mem_cons_self
         obtain ⟨a, b, m, rfl⟩ := thick_spec hw []
-        obtain ⟨i, e⟩ := leaf_law m pos good hf
-        have g := leaf_good m pos good
+        obtain ⟨i, e⟩ := leaf_law m hf good
+        have g := leaf_good m mass
         have split_ : (fun z => summed ((n, dense n p a b ws) :: x.moving) [z] * single f v z) =
             fun z => over n (dense n p a b ws).denote [z] * single f v z + summed x.moving [z] * single f v z := funext fun z => add_mul _ _ _
         refine ⟨?_, ?_, t.length, by filter_upwards [g, t.good] with z h k d hd using (List.mem_cons.1 hd).elim (fun e => e ▸ h) (k d)⟩
@@ -133,8 +136,8 @@ private theorem sorted_all {ys : List Term} (hf : Mild f) (n : ℕ) : ∀ {ls : 
         obtain ⟨ps, hw, h⟩ := Option.bind_eq_some_iff.1 h
         obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 h
         have t := ih _ (by rw [← hn]; exact Nat.lt_succ_self _) rfl hx fun l hl => all l (List.mem_cons_of_mem _ hl)
-        obtain ⟨pos, good⟩ := all _ List.mem_cons_self
-        obtain ⟨i, e, g⟩ := turn_law hw pos good hf
+        obtain ⟨pos, mass, good⟩ := all _ List.mem_cons_self
+        obtain ⟨i, e, g⟩ := turn_law hw pos mass hf good
         have split_ : (fun z => summed (ps.map (n, ·) ++ x.moving) [z] * single f v z) =
             fun z => (ps.map fun w => over n w.denote [z]).sum * single f v z + summed x.moving [z] * single f v z := funext fun z => by
           unfold summed; rw [List.map_append, List.sum_append, List.map_map, add_mul]; rfl
@@ -154,7 +157,6 @@ private theorem sorted_all {ys : List Term} (hf : Mild f) (n : ℕ) : ∀ {ls : 
         obtain ⟨rfl, hy, hr⟩ := hv
         obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 h
         have t := ih _ (by rw [← hn]; exact Nat.lt_succ_self _) rfl hx fun l hl => all l (List.mem_cons_of_mem _ hl)
-        obtain ⟨-, good⟩ := all _ List.mem_cons_self
         have fixed : ∀ vs : List ℝ, numbers [r] vs = numbers [r] [] := fun vs => funext fun j => by
           cases j with
           | zero => exact Term.reads_value (ok := fun _ => false) (fun _ h => by cases h) r hr
@@ -166,14 +168,13 @@ private theorem sorted_all {ys : List Term} (hf : Mild f) (n : ℕ) : ∀ {ls : 
     · rename_i k ws ls fs
       obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 h
       have t := ih _ (by rw [← hn]; exact Nat.lt_succ_self _) rfl hx fun l hl => all l (List.mem_cons_of_mem _ hl)
-      obtain ⟨-, good⟩ := all _ List.mem_cons_self
       refine ⟨t.integrable, ?_, t.length, t.good⟩
       show over k _ [] + total f ls [] = _ + _ + (over k _ [] + summed x.failing []) * _
       rw [still (g := numbers [] []) fun vs => rfl, t.value]; ring
     · cases h
 
-theorem sorted_sums {ys : List Term} (hf : Mild f) {ls : List Leaf} {fs : List Fate} {x : Sorted} (h : sorted s ys ls fs = some x)
-    (all : ∀ l ∈ ls, (∀ vs, 0 ≤ weigh l.ws vs) ∧ Good l.k (l.value one) []) : Sums f s ys ls x := sorted_all hf _ rfl h all
+theorem sorted_sums {ys : List Term} (hf : Tame f) {ls : List Leaf} {fs : List Fate} {x : Sorted} (h : sorted s ys ls fs = some x)
+    (all : ∀ l ∈ ls, Settled f l) : Sums f s ys ls x := sorted_all hf _ rfl h all
 end
 #qsym_check_axioms sorted_sums
 
@@ -238,6 +239,23 @@ private theorem points_test (bs : List (Term × Term)) : (points s bs).test f []
     show Value.add (Value.mul (some _) (some _)) ((points s bs).test f []) = _
     rw [ih]; rfl
 
+/-- What the leaves add up to, by the law that is shown. -/
+theorem shown_total (hf : Tame f) {ls : List Leaf} {bs : List (Term × Term)} {fs : List Fate} {x : Sorted} (hs : sorted s (bs.map Prod.snd) ls fs = some x) (all : ∀ l ∈ ls, Settled f l)
+    {c : Term} {y : Option Piece} (hy : Found c x.moving y) (hb : Weighed c x.staying bs) : Integrable (fun z => seen y z * single f s z) ∧
+      c.denote [] * total f ls [] = (∫ z, seen y z * single f s z) + spots f s bs + c.denote [] * summed x.failing [] * f [] (numbers [] []) := by
+  have S := sorted_sums (s := s) hf hs all
+  have same : (fun z => c.denote [] * (summed x.moving [z] * single f s z)) =ᵐ[volume] fun z => seen y z * single f s z := by
+    filter_upwards [hy] with z h
+    rw [← mul_assoc, h]
+  refine ⟨(S.integrable.const_mul _).congr same, ?_⟩
+  rw [S.value, mul_add, mul_add, ← integral_const_mul, integral_congr_ae same, weighed_value hb]; ring
+
+/-- The leaves of a program with a mass. -/
+theorem settled_leaves {e : Program} (pos : e.nonneg = true) {M : ℝ} (mass : e.test one [] = some M) (hf : Mild f) : ∀ l ∈ e.leaves, Settled f l := fun l hl =>
+  have p := weigh_nonneg (Program.positive pos) l hl
+  have g := (Program.settled (Program.positive pos) mass mild_one).2 l hl
+  ⟨p, g, good_test hf p g⟩
+
 /-- The tests of a program, by the law that is shown. -/
 theorem density_tests {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {M : ℝ} (hM : massValue d = some M)
     {bs : List (Term × Term)} {fs : List Fate} {x : Sorted} (hs : sorted s (bs.map Prod.snd) e.leaves fs = some x) {c : Term} {y : Option Piece}
@@ -247,13 +265,8 @@ theorem density_tests {α : Type} {make : Label → (ℕ → ℝ) → α} {d : O
       (shown s y (visible bs)).test f [] = some ((∫ z, seen y z * single f s z) + spots f s bs) := by
   have mass : e.test one [] = some M := (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).symm.trans hM
   obtain ⟨v, -⟩ := Program.settled (Program.positive pos) mass hf
-  have S := sorted_sums (s := s) hf hs fun l hl => ⟨weigh_nonneg (Program.positive pos) l hl, (Program.settled (Program.positive pos) mass mild_one).2 l hl⟩
-  have same : (fun z => c.denote [] * (summed x.moving [z] * single f s z)) =ᵐ[volume] fun z => seen y z * single f s z := by
-    filter_upwards [hy] with z h
-    rw [← mul_assoc, h]
-  have i : Integrable fun z => seen y z * single f s z := (S.integrable.const_mul _).congr same
-  refine ⟨_, (hd t f hf.tame ht).trans v, ?_, ?_⟩
-  · rw [S.value, mul_add, mul_add, ← integral_const_mul, integral_congr_ae same, weighed_value hb]; ring
+  obtain ⟨i, value⟩ := shown_total (s := s) hf.tame hs (settled_leaves pos mass hf) hy hb
+  refine ⟨_, (hd t f hf.tame ht).trans v, value, ?_⟩
   · rw [← spots_visible bs]
     cases y with
     | none =>
@@ -270,7 +283,7 @@ end
 theorem sorted_good {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {M : ℝ} (hM : massValue d = some M)
     {s : Label} {ys : List Term} {fs : List Fate} {x : Sorted} (hs : sorted s ys e.leaves fs = some x) : ∀ᵐ z, ∀ p ∈ x.moving, Good p.1 p.2.denote [z] := by
   have mass : e.test one [] = some M := (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).symm.trans hM
-  exact (sorted_sums mild_one hs fun l hl => ⟨weigh_nonneg (Program.positive pos) l hl, (Program.settled (Program.positive pos) mass mild_one).2 l hl⟩).good
+  exact (sorted_sums mild_one.tame hs (settled_leaves pos mass mild_one)).good
 
 /-! Reports on numbers, and on marked ones. -/
 

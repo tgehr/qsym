@@ -230,6 +230,14 @@ struct Definitions {
         code ~= "\ndef " ~ name ~ " : " ~ type ~ " :=\n  " ~ term ~ "\n";
         return name;
     }
+    /// A statement that Lean finds by computation, which is used more than once.
+    string claim(string name, string statement) {
+        foreach (ref e; entries) if (e.type == statement) return e.name;
+        name = text(name,entries.length);
+        entries ~= Entry(name,statement,"rfl");
+        code ~= "\ntheorem " ~ name ~ " : " ~ statement ~ " := rfl\n";
+        return name;
+    }
     /// The same for a long term. The time in which Lean reads a definition grows
     /// with the square of its length.
     string brief(string name, string type, string term) { return term.length < 800 ? term : add(name,type,term); }
