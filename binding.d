@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedMoving,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -1528,6 +1528,17 @@ final class Bindings{
 			return false;
 		}
 		return go(nodes[rows].a,0);
+	}
+	// Whether a term reads a component of a tuple that it has written out.
+	private bool readsTuple(uint x){
+		Table!(uint,bool) seen;
+		bool go(uint x){
+			if(seen.get(x,false)) return false; seen.set(x,true); auto q=nodes[x];
+			if((q.op==BoundOp.first||q.op==BoundOp.rest||q.op==BoundOp.get)&&(nodes[q.a].op==BoundOp.pair||nodes[q.a].op==BoundOp.vectorCons)) return true;
+			foreach(y;[q.a,q.b,q.c]) if(y!=uint.max&&go(y)) return true;
+			return false;
+		}
+		return go(x);
 	}
 	// Above zero while it is asked whether a recursion that is a product has a
 	// closed form otherwise.
@@ -14963,6 +14974,12 @@ final class Bindings{
 				if(accumulatorShape(rows,accumulator,true)) return 1;
 			}
 		}
+		// So does any on a counter and a scalar that calls itself one below the
+		// counter.
+		if(q.op==BoundOp.fixed){
+			CounterRows rows; if(counterRows(q.a,rows)) return 1;
+			uint test; auto choice=branchedRows(at(id),test); if(choice!=BoundTerm.init&&counterRows(node(choice).a,rows)) return 1;
+		}
 		// A recursion on a counter and several accumulators applied at a state
 		// that reads the binder: opened, its counter is a parameter of the
 		// recursion on vectors from the accumulators.
@@ -22033,6 +22050,8 @@ final class Bindings{
 			proofs~=BindingStep(rule,from,to,left,right,extra); return cast(uint)proofs.length-1;
 		}
 		Result delegate(BoundTerm,uint) @safe visit,visitFully;
+		// How many exposed forms of finite sums are being read.
+		uint exposures;
 		// Whether what the last stage reads is the result, not rows for a solver.
 		bool ownResult;
 		// A failed domain test has no role in the exported proof. Search in
@@ -36672,6 +36691,130 @@ final class Bindings{
 			}
 			return reading;
 		}
+		// The readings of recursions by the way of a value that moves with their
+		// counter, in massReadings, or uint.max.
+		Table!(uint,uint) movingReadings;
+		// For a recursion on a counter and a scalar whose rows, but for a base at
+		// the counter zero, are a multiple of the call one below the counter at a
+		// value that does not read the recursion, and one more term: the base
+		// where that value arrives times the product of the factors on its way,
+		// and the sum of the terms on the way, each times the factors before it.
+		// The way is a recursion on the steps, and this is taken where it is
+		// solved. The reading: that function, the proofs that the rows at a
+		// counter and a value and what they are read as have one normal form, and
+		// the base, the value of the call, the factor and the term there, with
+		// whether each is a function of the counter too,
+		// and the normal form of the solution.
+		uint[] movingReading(BoundTerm fn,uint depth){
+			uint[] none; auto rows=at(node(fn).a),ctx=context(fn),nat=scalarType(Sort.natural); CounterRows s;
+			if(!counterRows(rows.id,s)){ uint test; auto choice=branchedRows(fn,test); if(choice==BoundTerm.init||!counterRows(node(choice).a,s)) return none; }
+			auto arrow=pool.view(type(rows)),state=arrow.fields[0],value=arrow.fields[1],moves=scalarType(s.accumulator);
+			// One call, outside tests of its own.
+			uint call=uint.max; bool several;
+			void find(uint x) @safe{
+				if(several||!depends(at(x),1)) return; auto q=nodes[x];
+				if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==1){ several=call!=uint.max&&call!=x; call=x; return; }
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) find(c);
+			}
+			find(s.step); if(several||call==uint.max) return none;
+			auto next=stateElements(nodes[call].b,2)[1]; if(depends(at(next),1)) return none;
+			BoundTerm number(Scope c,uint k){ return scalar(c,arena.number(Number(k),s.value)); }
+			BoundTerm natural(Scope c,uint k){ return scalar(c,arena.natural_(k)); }
+			BoundTerm plus(BoundTerm x,BoundTerm y){ return primitive(scalarOperator(type(x),TensorOp.add),[x,y]); }
+			BoundTerm times(BoundTerm x,BoundTerm y){ return primitive(scalarOperator(type(x),TensorOp.mul),[x,y]); }
+			BoundTerm nonzero_(BoundTerm x){ return primitive(arena.call(Builtin.nonzeroN,[arena.natural_(0)]),[x]); }
+			BoundTerm not_(BoundTerm p){ return primitive(arena.not_(arena.boolean(false)),[p]); }
+			BoundTerm masked(BoundTerm p,BoundTerm x){ return primitive(arena.mask(arena.boolean(false),arena.number(Number(0),elementSort(type(x)))),[p,x]); }
+			BoundTerm less(BoundTerm x,BoundTerm y){ return primitive(arena.call(Builtin.subN,[arena.natural_(1),arena.natural_(1)]),[x,y]); }
+			BoundTerm lifted(BoundTerm x,Scope c){ return raised(x,c,cast(uint)(contexts[c.index].length-contexts[context(x).index].length)); }
+			// A term of the rows at this counter and value, without the recursion.
+			BoundTerm put(uint x,Scope to,BoundTerm counter,BoundTerm moved) @safe{
+				BoundTerm[] values=[tuple(to,[counter,moved],state),bottom(to,type(fn))]; auto own=cast(uint)contexts[ctx.index].length,more=cast(uint)contexts[to.index].length-own; foreach(i;0..own) values~=variable(to,more+i);
+				BoundTerm go(uint x) @safe{
+					if(!depends(at(x),0)) return substitute(at(x),to,values); auto c=stateComponent(x,0); if(c<2) return c?moved:counter;
+					auto q=nodes[x]; if(q.op==BoundOp.variable||bindsVariable(q.op)) return substitute(at(x),to,values);
+					BoundTerm[] children; foreach(y;[q.a,q.b,q.c]) if(y!=uint.max) children~=go(y); return rebuild(at(x),to,children);
+				}
+				return go(x);
+			}
+			auto cb=push(ctx,moves),cv=push(push(ctx,nat),moves),n=variable(cv,1),u=variable(cv,0),one=number(cv,1),zero=number(cv,0);
+			// The rows as a multiple of the call and another term.
+			bool affine(uint x,out BoundTerm factor,out BoundTerm rest) @safe{
+				if(x==call){ factor=one; rest=zero; return true; }
+				if(!depends(at(x),1)){ factor=zero; rest=put(x,cv,n,u); return true; }
+				auto q=nodes[x]; if(q.op!=BoundOp.primitive||q.b==uint.max) return false; BoundTerm a,b,c,d;
+				bool sum=primitiveOp(x,Op.add),product=primitiveOp(x,Op.mul); if(primitiveOp(x,Op.builtin)){ auto f=arena.view(arena.at(q.data)).value; sum=f==Builtin.addN||f==Builtin.addZ||f==Builtin.addQ; product=f==Builtin.mulN||f==Builtin.mulZ||f==Builtin.mulQ; }
+				if(!sum&&!product||types[q.type]!=value||!affine(q.a,a,b)||!affine(q.b,c,d)) return false;
+				if(sum){ factor=a==zero?c:c==zero?a:plus(a,c); rest=b==zero?d:d==zero?b:plus(b,d); return true; }
+				if(a!=zero&&c!=zero) return false; auto with_=a==zero?b:d,f=a==zero?c:a,r=a==zero?d:b;
+				factor=f==one?with_:times(with_,f); rest=r==zero?zero:times(with_,r); return true;
+			}
+			BoundTerm factor,rest; if(!affine(s.step,factor,rest)) return none;
+			// The base, the value of the call, the factor and the term, as functions
+			// of the value, and of the counter where they read it.
+			bool counted(BoundTerm x){ return depends(x,1); }
+			BoundTerm closed(BoundTerm x){
+				if(counted(x)) return lambda(lambda(x)); BoundTerm[] values=[variable(cb,0),bottom(cb,nat)]; foreach(i;0..contexts[ctx.index].length) values~=variable(cb,cast(uint)i+1); return lambda(substitute(x,cb,values));
+			}
+			auto step=put(next,cv,n,u); BoundTerm[4] parts=[lambda(put(s.base,cb,natural(cb,0),variable(cb,0))),closed(step),closed(factor),closed(rest)]; bool[4] counts=[false,counted(step),counted(factor),counted(rest)];
+			BoundTerm at_(uint i,Scope c,BoundTerm k,BoundTerm x){ auto f=lifted(parts[i],c); return apply(counts[i]?apply(f,k):f,x); }
+			auto cp=push(ctx,state),counter=get(variable(cp,0),natural(cp,0)),start=get(variable(cp,0),natural(cp,1)); bool products=factor!=one||rest==zero,sums=rest!=zero;
+			BoundTerm way(Scope c){
+				auto ch=push(push(c,pool.function_(nat,moves)),nat),m=variable(ch,0),before=less(m,natural(ch,1));
+				return fixed(lambda(plus(masked(not_(nonzero_(m)),lifted(start,ch)),masked(nonzero_(m),at_(1,ch,less(lifted(counter,ch),before),apply(variable(ch,1),before))))));
+			}
+			auto along=tryForward(lambda(way(cp))); if(along==uint.max||containsOpen(along)) return none;
+			// What the factor or the term is at a step of the way, and the product
+			// of the first factors, with this as it is or in its normal form.
+			BoundTerm reached(uint i,Scope c){ auto k=variable(c,0); return at_(i,c,less(lifted(counter,c),k),apply(way(c),k)); }
+			BoundTerm product(Scope c,bool normal,out uint proof){
+				auto ch=push(push(c,pool.function_(nat,value)),nat),m=variable(ch,0),before=less(m,natural(ch,1)); auto kernel=lambda(reached(2,push(ch,nat))),given=kernel;
+				if(normal){ auto r=visit(kernel,depth+1); proof=r.proof; kernel=at(r.output); }
+				auto call_=apply(variable(ch,1),before),zero_=masked(not_(nonzero_(m)),number(ch,1)); auto rows_=lambda(plus(zero_,masked(nonzero_(m),times(call_,apply(kernel,before))))),result=fixed(rows_);
+				if(normal){
+					BoundTerm same(BoundTerm x,BoundTerm y,uint[3] by){ proof=emit(BindingRule.congr,x.id,y.id,by[0],by[1],by[2]); return y; } uint refl(uint x){ return emit(BindingRule.refl,x,x); }
+					auto from=apply(given,before),to=apply(kernel,before); same(from,to,[proof,refl(before.id),uint.max]);
+					auto from2=times(call_,from),to2=times(call_,to); same(from2,to2,[refl(call_.id),proof,uint.max]);
+					auto from3=masked(nonzero_(m),from2),to3=masked(nonzero_(m),to2); same(from3,to3,[refl(nonzero_(m).id),proof,uint.max]); auto from4=plus(zero_,from3); same(from4,plus(zero_,to3),[refl(zero_.id),proof,uint.max]);
+					same(lambda(from4),rows_,[proof,uint.max,uint.max]); same(fixed(lambda(from4)),result,[proof,uint.max,uint.max]);
+				}
+				return result;
+			}
+			auto ck=push(cp,nat); uint whole=uint.max;
+			// The solution, and the proof of its form with normal factors.
+			BoundTerm solution(bool normal){
+				uint p1=uint.max,p2=uint.max; auto based=apply(lifted(parts[0],cp),apply(way(cp),counter)); if(!products) return lambda(plus(based,finiteSum(lambda(reached(3,ck)),counter)));
+				auto all=product(cp,normal,p1),first=times(based,apply(all,counter)); BoundTerm terms,summed; if(sums){ terms=times(apply(product(ck,normal,p2),variable(ck,0)),reached(3,ck)); summed=finiteSum(lambda(terms),counter); }
+				if(normal){
+					uint refl(uint x){ return emit(BindingRule.refl,x,x); } uint none_=uint.max; auto raw=product(cp,false,none_),before=times(based,apply(raw,counter));
+					whole=emit(BindingRule.congr,before.id,first.id,refl(based.id),emit(BindingRule.congr,nodes[before.id].b,nodes[first.id].b,p1,refl(counter.id)));
+					if(sums){
+						auto rawTerms=times(apply(product(ck,false,none_),variable(ck,0)),reached(3,ck)),rawSum=finiteSum(lambda(rawTerms),counter);
+						auto q=emit(BindingRule.congr,rawTerms.id,terms.id,emit(BindingRule.congr,nodes[rawTerms.id].a,nodes[terms.id].a,p2,refl(variable(ck,0).id)),refl(nodes[terms.id].b));
+						q=emit(BindingRule.congr,rawSum.id,summed.id,emit(BindingRule.congr,nodes[rawSum.id].a,nodes[summed.id].a,q),refl(counter.id)); whole=emit(BindingRule.congr,plus(before,rawSum).id,plus(first,summed).id,whole,q);
+					}
+				}
+				return lambda(sums?plus(first,summed):first);
+			}
+			auto target=solution(false),shown=target; if(products){ shown=solution(true); whole=emit(BindingRule.congr,target.id,shown.id,whole); }
+			auto solved=tryForward(shown); if(solved==uint.max||containsOpen(solved)||nodes[solved].op!=BoundOp.lambda) return none;
+			// The rows at a counter and a value.
+			auto cg=push(push(push(ctx,type(fn)),nat),moves),given=variable(cg,2),k=variable(cg,1),v=variable(cg,0);
+			auto plain=lambda(lambda(lambda(apply(raised(rows,cg,2),tuple(cg,[k,v],state)))));
+			auto form=lambda(lambda(lambda(plus(masked(not_(nonzero_(k)),apply(lifted(parts[0],cg),v)),masked(nonzero_(k),plus(times(at_(2,cg,k,v),apply(given,tuple(cg,[less(k,natural(cg,1)),at_(1,cg,k,v)],state))),at_(3,cg,k,v)))))));
+			// Up to the order of products and sums with the call, or as polynomials.
+			auto normal=tryForward(plain),other=tryForward(form); if(normal==uint.max||other==uint.max) return none; auto left=reaching(plain,normal,depth+1),right=reaching(form,other,depth+1); if(left.output!=normal||right.output!=other) return none;
+			auto same=right.proof;
+			if(normal!=other){
+				uint q; if(termReordering(other,normal,"ρ").length) q=emit(BindingRule.reordered,other,normal);
+				else{
+					uint[] outer; auto a=normal,b=other; foreach(_;0..3){ if(nodes[a].op!=BoundOp.lambda||nodes[b].op!=BoundOp.lambda) return none; outer~=[b,a]; a=nodes[a].a; b=nodes[b].a; }
+					if(!strictPolynomialsAgree(b,a)) return none; q=emit(BindingRule.strictSame,b,a); foreach_reverse(i;0..3) q=emit(BindingRule.congr,outer[2*i],outer[2*i+1],q);
+				}
+				same=emit(BindingRule.trans,form.id,normal,right.proof,q);
+			}
+			uint[] reading=[target.id,left.proof,same,shown.id,whole,products,sums]; foreach(i,p;parts) reading~=[p.id,counts[i]]; reading~=solved; return reading;
+		}
 		// A term with a scalar as it reads where a test above it holds, and the
 		// proofs of the two readings under that test.
 		BoundTerm underTest(BoundTerm t,uint depth,bool all,out uint left,out uint right,out uint extra){
@@ -40201,10 +40344,12 @@ final class Bindings{
 						// is normalized back to the summand as it was, which is still
 						// being visited: then the sum stays as it is, and the cycle is
 						// no sign of a budget that ran out.
-						auto before=exhausted;
-						auto tail=visit(out_,depth+1);
-						if(tail.output==result.output) exhausted=before;
-						else{
+						// So where it is normalized back to a form of the sum before this
+						// one, which that is read as then.
+						auto before=exhausted; bool first=!exposures;
+						++exposures; auto tail=visit(out_,depth+1); --exposures;
+						if(tail.output==result.output||first&&active.get(tail.output,false)) exhausted=before;
+						if(tail.output!=result.output){
 							auto rest=emit(BindingRule.trans,result.output,tail.output,sp,tail.proof);
 							result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
 							active.set(t.id,false);memo.set(t.id,result);return result;
@@ -40884,6 +41029,20 @@ final class Bindings{
 									if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } totalReadings.set(result.output,known);
 								}
 								if(known!=uint.max){ next=at(massReadings[known][0]); rule=BindingRule.fixedTotals; extra=known; }
+								else{
+									known=movingReadings.get(result.output,uint.max-1);
+									if(known==uint.max-1){
+										movingReadings.set(result.output,uint.max); auto reading=movingReading(at(result.output),depth); known=uint.max;
+										if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } movingReadings.set(result.output,known);
+									}
+									if(known!=uint.max){
+										// The solution, and then with the factors in their normal form.
+										auto reading=massReadings[known]; ++steps; chain~=RewriteFrame(t.id,result.output,result.proof,emit(BindingRule.fixedMoving,result.output,reading[0],uint.max,uint.max,known));
+										if(reading[4]!=uint.max) chain~=RewriteFrame(reading[0],reading[0],emit(BindingRule.refl,reading[0],reading[0]),reading[4]);
+										auto r=reaching(at(reading[3]),reading[$-1],depth+1); if(r.output!=reading[$-1]) return Result(reading[3],uint.max);
+										chain~=RewriteFrame(reading[3],reading[3],emit(BindingRule.refl,reading[3],reading[3]),r.proof); return Result(r.output,uint.max);
+									}
+								}
 							}
 						}
 					}
@@ -41856,6 +42015,23 @@ final class Bindings{
 				chain~=written?RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),step):RewriteFrame(t.id,result.output,result.proof,step);
 				return Result(next.id,uint.max);
 			}
+			// The factors of a product that read components of a tuple, as those of a
+			// solution at a state have them, in their normal form.
+			if(current.op==BoundOp.fixed&&steps<budget&&indexedProduct(current.a)){
+				auto rows=nodes[current.a],choice=nodes[rows.a],step=nodes[choice.b]; auto factor=step.op==BoundOp.primitive&&step.b!=uint.max?nodes[step.b]:step;
+				if(factor.op==BoundOp.apply&&nodes[factor.a].op==BoundOp.lambda&&readsTuple(factor.a)){
+					auto normal=visit(at(factor.a),depth+1);
+					if(normal.output!=factor.a){
+						uint refl(uint x){ return emit(BindingRule.refl,x,x); } uint proof=normal.proof; auto x=at(normal.output);
+						foreach(outer;[step.b,choice.b,rows.a,current.a,result.output]){
+							auto q=nodes[outer]; BoundTerm[] children; uint[3] by=[uint.max,uint.max,uint.max]; auto place=outer==choice.b||outer==rows.a?1:0;
+							foreach(i,c;[q.a,q.b,q.c]) if(c!=uint.max){ children~=i==place?x:at(c); by[i]=i==place?proof:refl(c); }
+							x=inheritHint(at(outer),rebuild(at(outer),context(at(outer)),children)); proof=emit(BindingRule.congr,outer,x.id,by[0],by[1],by[2]);
+						}
+						++steps; chain~=RewriteFrame(t.id,result.output,result.proof,proof); return Result(x.id,uint.max);
+					}
+				}
+			}
 			if(current.op==BoundOp.fixed&&steps<budget){
 				uint proof; auto plain=withoutApplications(at(result.output),proof);
 				if(plain.id==result.output&&domains) plain=withOrderedCalls(at(result.output),proof);
@@ -42610,7 +42786,7 @@ final class Bindings{
 				switch(x.op){
 					case BoundOp.primitive,BoundOp.guard,BoundOp.defined,BoundOp.holds,
 					BoundOp.conditional,BoundOp.pair,BoundOp.vectorCons,BoundOp.get,
-					BoundOp.first,BoundOp.rest,BoundOp.tensor:break;
+					BoundOp.first,BoundOp.rest,BoundOp.tensor,BoundOp.apply:break;
 					default:return null;
 				}
 				string children(bool swap) @safe {
@@ -46715,6 +46891,7 @@ final class Bindings{
 			if(p.rule==BindingRule.rangeBinomial||p.rule==BindingRule.binomialSeries) stack~=p.extra;
 			if(p.rule==BindingRule.sumFactorial) stack~=p.extra;
 			if(p.rule==BindingRule.choiceShared) stack~=result.massReadings[p.extra][1..3];
+			if(p.rule==BindingRule.fixedMoving){ auto r=result.massReadings[p.extra]; stack~=[r[7],r[9],r[11],r[13]]; }
 			if(p.rule==BindingRule.fixedTotals){ auto r=result.massReadings[p.extra]; stack~=r[1..3]~r[4..6]; if(r[3]!=uint.max) stack~=r[3]; }
 			if(p.rule==BindingRule.fixedApp&&p.extra!=uint.max){ auto r=result.massReadings[p.extra]; stack~=r[r[0]==uint.max?1:4]; }
 			// The terms where the test holds, and with a variable for the test.
@@ -55085,6 +55262,38 @@ final class Bindings{
 					bool none,all; auto on=part(p.from,true,none),off=part(p.from,false,all);
 					proof=".ofEq (fun ξ ρ => Recursion.Branches.chosen"~(negated?"_not ":" ")~ha~" "~on~" "~(all?"(fun h => ("~off~" h).trans "~zero~".symm)":off)~" "~missing(p.from)~")"; break;
 				}
+				case BindingRule.fixedMoving:{
+					auto reading=result.massReadings[p.extra],fnType=types[nodes[p.from].type],arrow=pool.view(fnType),form=counterState(arrow.fields[0]),rows=nodes[n.a].a;
+					auto state=leanType(arrow.fields[0]),sort=elementSort(arrow.fields[1]),moves=elementSort(pool.view(types[nodes[reading[7]].type]).fields[0]),S=leanType(pool.view(types[nodes[reading[7]].type]).fields[0]); enum Nt=".scalar .natural";
+					string cons(string t,string v,string env){ return "(Binding.Env.cons (a := "~t~") (some "~v~") "~env~")"; }
+					string op(Sort q,string f){ return q==Sort.natural?"AffineRecurrence."~f~"N":q==Sort.integer?"AffineRecurrence."~f~"Z":q==Sort.rational?"AffineRecurrence."~f~"Q":"rfl"; }
+					string alone(uint i){ return "(fun (s : ("~S~" : Binding.Ty).denote) => "~name(nodes[reading[7+2*i]].a)~".eval ξ "~cons(S,"s","ρ")~")"; }
+					string two(uint i){ return reading[8+2*i]?"(fun (k : ℕ) (s : ("~S~" : Binding.Ty).denote) => "~name(nodes[nodes[reading[7+2*i]].a].a)~".eval ξ "~cons(S,"s",cons(Nt,"k","ρ"))~")":"(fun (_ : ℕ) => "~alone(i)~")"; }
+					string along(string f,uint i){ return reading[8+2*i]?"("~f~" := Recursion.Moving.reached "~two(i)~")":"("~f~" := fun T _ k => (T.bind (fun t => (some k).bind t)).bind "~alone(i)~")"; }
+					string there(uint i){ return reading[8+2*i]?"(fun t n k h => Recursion.Moving.reached_at _ t n k h)":"(fun _ _ _ _ => rfl)"; }
+					auto g=cons(leanType(fnType),"g","ρ"),W=two(1);
+					auto call="(fun g k s => (Tensor.pairValue (Functions.subN.apply (some k) (some 1)) (Tensor.consValue ("~W~" k s) Tensor.nilValue)).bind g)"; if(form.shape!="pair") call="(fun g k s => (Tensor.consValue (Functions.subN.apply (some k) (some 1)) (Tensor.consValue ("~W~" k s) Tensor.nilValue)).bind g)";
+					auto one=sort==Sort.real_?"AffineRecurrence.oneR":sort==Sort.complex?"AffineRecurrence.oneC":sort==Sort.rational?"AffineRecurrence.oneQ":"rfl",zero=sort==Sort.rational?"(congrArg some (div_one (0 : ℚ)))":sort==Sort.real_?"AffineRecurrence.zeroR":sort==Sort.complex?"AffineRecurrence.zeroC":"rfl";
+					// Which of the factors and the terms the solution reads.
+					bool products=reading[5]!=0,sums=reading[6]!=0;
+					auto total="(Recursion.moving_total "~form.make~" "~form.counter~" "~form.accumulator~" Accumulate."~form.shape~"_state (fun _ _ => rfl) (fun _ _ => rfl) "~op(sort,"add")~" "~op(sort,"mul")~
+						"
+    (F := (fun g => "~name(n.a)~".eval ξ "~g~")) (fun g p => "~name(rows)~".eval ξ "~cons(state,"p",g)~") (fun _ => rfl)
+    "~alone(0)~" "~W~" "~two(2)~" "~two(3)~
+						"
+    "~call~" (fun g n s => Accumulate.call_"~form.shape~" g n _)
+    (fun g n s => congrFun (Option.some.inj (congrFun (Option.some.inj (congrFun (Option.some.inj (("~proofName(reading[1])~".sound ξ ρ).trans ("~proofName(reading[2])~".sound ξ ρ).symm)) g)) n)) s))";
+					auto step=reading[10]?"(w := Recursion.Moving.moved "~W~") (fun n m h o => Recursion.Moving.moved_at _ n m h o)":"(w := fun _ _ o => o.bind "~alone(1)~") (fun _ _ _ _ => rfl)";
+					proof=".ofEq (fun ξ ρ => Recursion.moving_"~(!sums?"product "~op(moves,"add")~" "~op(sort,"add")~" "~op(sort,"mul")~" "~one~"
+    "~total~" (fun _ _ => "~zero~")
+    "~step~" "~along("a",2)~" "~there(2):
+						!products?"sum "~op(moves,"add")~" "~op(sort,"add")~"
+    "~total~" (fun _ _ => "~one~")
+    "~step~" "~along("d",3)~" "~there(3):
+						"value "~op(moves,"add")~" "~op(sort,"add")~" "~op(sort,"mul")~" "~one~"
+    "~total~"
+    "~step~" "~along("a",2)~" "~along("d",3)~" "~there(2)~" "~there(3))~")"; break;
+				}
 				case BindingRule.sumTurned:{
 					auto sort=elementSort(types[n.type]); enum Nt="Binding.Env.cons (a := .scalar .natural)";
 					auto t="(fun (o : Option ℕ) => "~name(nodes[n.a].a)~".eval ξ ("~Nt~" o ρ))",bound="("~name(nodes[p.to].b)~".eval ξ ρ)";
@@ -55093,6 +55302,7 @@ final class Bindings{
 					else proof=".ofEq (fun ξ ρ => Recursion.Totals.series_turned"~(p.extra==1?"_from":"")~" "~weight~" "~t~" "~bound~
 						" (fun j => congrFun (Option.some.inj (("~proofName(p.left)~".sound ξ ρ).trans ("~proofName(p.right)~".sound ξ ρ).symm)) j))"; break;
 				}
+				case BindingRule.reordered:proof=".ofEq (fun ξ ρ => "~termReordering(p.from,p.to,"ρ")~")"; break;
 				case BindingRule.strictSame:proof=".ofEq (fun ξ ρ => "~strictPolynomialProof(p.from,p.to)~")"; break;
 				case BindingRule.sumTotal:{
 					// At each argument, by what the terms are in the range there.

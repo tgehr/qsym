@@ -543,6 +543,18 @@ private Case[] cases(){
 		Case("ValuedSequencePower","λ(m:ℕ).μ(E:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(E(n sub 1),λ(x:ℝ).δ(∑(k:ℕ).[k<m]*x))","λ(m:ℕ). λ(n:ℕ). δ(m^n:ℝ)"),
 		Case("ValuedSequenceAffine","λ(m:ℕ).μ(E:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(E(n sub 1),λ(x:ℝ).δ(1+∑(k:ℕ).[k<m]*(x+k)))","λ(m:ℕ). λ(n:ℕ). δ(m^n+[m=1]·n+[m≠1]·((m·(1/2·m-1/2)+1)·(m-1)⁻¹·(m^n-1)):ℝ)"),
 		Case("ValuedSequenceRows","λ(m:ℕ).μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else seq(E(n sub 1),∑(k:ℕ).[k<m]*E(n sub 1))","λ(m:ℕ). λ(n:ℕ). (m^n:ℝ)"),
+		// Recursions on a counter and a value that moves with it: with a factor, with
+		// another term, with both, and without a base.
+		Case("MovingExponential","μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then t else exp(t)*g(n sub 1)(t/2)","λ(n:ℕ). λ(t:ℝ). t·(1/2)^n·exp(t·(-2·(1/2)^n+2))"),
+		Case("MovingGaussian","λ(b:ℝ).μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then exp(b*t) else exp(t^2/2)*g(n sub 1)(t/2)","λ(b:ℝ). λ(n:ℕ). λ(t:ℝ). exp(b·t·(1/2)^n-2/3·t^2·((1/2)^n)^2+2/3·t^2)"),
+		Case("MovingProduct","μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then t else (1+t)*g(n sub 1)(t/2)","λ(n:ℕ). λ(t:ℝ). t·(∏(x<n). t·(1/2)^x+1)·(1/2)^n",false),
+		Case("MovingSum","μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then t else exp(t)+g(n sub 1)(t+1)","λ(n:ℕ). λ(t:ℝ). t+n+(exp(n)-1)·(e-1)⁻¹·exp(t)"),
+		Case("MovingBoth","μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then 1 else exp(t)*g(n sub 1)(t/2)+exp(t)","λ(n:ℕ). λ(t:ℝ). [n≠0]·((∑(x:ℕ). [x<n]·(exp(-t·(1/2)^x)))·exp(2·t))+exp(t·(-2·(1/2)^n+2))",false),
+		Case("MovingCounted","μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then t else n*g(n sub 1)(t+1)","λ(n:ℕ). λ(t:ℝ). t·tgamma(n+1)+n·tgamma(n+1)"),
+		Case("MovingShift","μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then t else exp(t)*g(n sub 1)(t+1)","λ(n:ℕ). λ(t:ℝ). (t+n)·exp(t·n+n·(1/2·n-1/2))"),
+		Case("MovingParameter","λ(a:ℝ).μ(g:ℕ→ℝ→ℝ).λ(n:ℕ).λ(t:ℝ).if n=0 then t else 2*g(n sub 1)(t+a)","λ(a:ℝ). λ(n:ℕ). λ(t:ℝ). (a·n+t)·2^n"),
+		Case("MovingNatural","μ(g:ℕ→ℕ→ℕ).λ(n:ℕ).λ(t:ℕ).if n=0 then 1 else t*g(n sub 1)(t+1)","λ(n:ℕ). λ(t:ℕ). ∏(x<n). t+x"),
+		Case("MovingZeroBase","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).[get(p,0)≠0]*(f(get(p,0) sub 1,get(p,1)+1)+get(p,1))","λ(x:ℕ^2). [(get(x,0))≠0]·((get(x,0))·(get(x,1)))+floorN((get(x,0))·(1/2·(get(x,0))-1/2))"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
