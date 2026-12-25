@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,equalSides,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -37007,6 +37007,17 @@ final class Bindings{
 		}
 		// The proof that two terms are alike, by their normal forms, which may be
 		// written in another order or be one strict polynomial; or uint.max.
+		// Two functions to numbers whose equation reads true at all arguments.
+		uint equalSides(uint f,uint g,uint depth){
+			uint a=f,b=g,k; Sort sort; while(nodes[a].op==BoundOp.lambda&&nodes[b].op==BoundOp.lambda){ a=nodes[a].a; b=nodes[b].a; ++k; }
+			if(nodes[a].context!=nodes[b].context||nodes[a].type!=nodes[b].type||!pool.scalarSort(types[nodes[a].type],sort)||!numeric(sort)||containsFixed(a)||containsFixed(b)) return uint.max;
+			auto x=at(a),y=at(b),cx=context(x); BoundTerm whole(BoundTerm v){ return sort==Sort.natural?primitive(arena.call(Builtin.castNZ,[arena.natural_(0)]),[v]):v; }
+			auto z=arena.number(Number(0),sort==Sort.natural?Sort.integer:sort),less=scalar(cx,arena.number(Number(-1),arena.sort(z)));
+			auto apart=primitive(arena.nonzero(z),[primitive(arena.add(z,z,true),[whole(x),primitive(arena.mul(z,z,true),[less,whole(y)])])]);
+			auto same=primitive(arena.not_(arena.boolean(false)),[apart]),yes=scalar(cx,arena.boolean(true)); foreach(_;0..k){ same=lambda(same); yes=lambda(yes); }
+			if(tryForward(same)!=yes.id) return uint.max; auto shown=reaching(same,yes.id,depth+1);
+			return shown.output!=yes.id?uint.max:emit(BindingRule.equalSides,f,g,shown.proof,uint.max,k);
+		}
 		// Under its binders, the value of a guard that it is undefined with.
 		uint withoutGuard(uint x,out uint proof){
 			auto q=nodes[x]; BoundTerm value; proof=uint.max;
@@ -37024,7 +37035,7 @@ final class Bindings{
 					if(q!=uint.max) between=emit(BindingRule.converse,plain,g,q); if(p!=uint.max) between=between==uint.max?p:emit(BindingRule.trans,f,g,p,between);
 				}else if(strictPolynomialsAgree(f,g)) between=emit(BindingRule.strictSame,f,g);
 				else if(termReordering(f,g,"ρ").length) between=emit(BindingRule.reordered,f,g);
-				else return uint.max;
+				else{ between=equalSides(f,g,depth); if(between==uint.max) return uint.max; }
 			}
 			auto l=reaching(x,f,depth+1),r=reaching(y,g,depth+1); if(l.output!=f||r.output!=g) return uint.max;
 			auto back=emit(BindingRule.converse,g,y.id,r.proof); if(between!=uint.max) back=emit(BindingRule.trans,f,y.id,between,back);
@@ -56487,6 +56498,17 @@ final class Bindings{
 				case BindingRule.rangeEmbedded:{
 					auto sort=elementSort(types[n.type]);
 					proof=".ofEq (fun ξ ρ => Recursion.Embedding.range_"~(sort==Sort.natural?"natural":"integer")~" (fun i => "~name(nodes[n.a].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ)) ("~name(n.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.equalSides:{
+					// By the equation at all arguments.
+					uint a=p.from,b=p.to; string env="ρ",same="("~proofName(p.left)~".sound ξ ρ)",open_,close_; Sort sort;
+					foreach(j;0..p.extra){
+						auto T=leanType(pool.view(types[nodes[a].type]).fields[0]),x="x"~to!string(j); a=nodes[a].a; b=nodes[b].a;
+						env="(Binding.Env.cons (a := "~T~") (some "~x~") "~env~")"; same="(congrFun (Option.some.inj "~same~") "~x~")"; open_~="congrArg some (funext (fun "~x~" => "; close_~="))";
+					}
+					pool.scalarSort(types[nodes[a].type],sort); auto law=sort==Sort.natural?"natural":sort==Sort.integer?"integer":sort==Sort.rational?"rational":sort==Sort.real_?"real":"complex";
+					auto less=sort==Sort.real_?" (Numeric.calculate_real_neg_one ξ _ rfl)":sort==Sort.complex?" (EqualSides.complex_neg_one ξ _ rfl)":"";
+					proof=".ofEq (fun ξ ρ => "~open_~"EqualSides."~law~" (x := "~name(a)~".eval ξ "~env~") (y := "~name(b)~".eval ξ "~env~") "~same~less~close_~")"; break;
 				}
 				case BindingRule.strictSame:proof=".ofEq (fun ξ ρ => "~strictPolynomialProof(p.from,p.to)~")"; break;
 				case BindingRule.sumTotal:{

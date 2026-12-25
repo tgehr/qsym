@@ -893,6 +893,10 @@ private Case[] cases(){
 		Case("WalkPoint","λ(k:ℤ).λ(n:ℕ).massD(weightD(λ(x:ℤ).[x=k],(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0:ℤ) else bindD(f(n sub 1),λ(x:ℤ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x-1)))))(n)))","λ(k:ℤ). λ(n:ℕ). ([2·divN(floorN(n+k),2)=n+k]·([divN(floorN(n+k),2)≤n]·(choose(n,divN(floorN(n+k),2))·(1/2)^n)):ℝ)"),
 		Case("WalkPositive","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℝ).max(x,0),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(p,δ(x+1)),scaleD(1-p,δ(x-1)))))(n)))","λ(p:ℝ). λ(n:ℕ). ∑(x:ℕ). [x<n+1]·(choose(n,x)·p^x·(-p+1)^(n sub x)·max(-n+2·x,0))"),
 		Case("WalkReciprocal","λ(n:ℕ).massD(weightD(λ(x:ℕ).(1:ℝ)/(x+1),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x)))))(n)))","λ(n:ℕ). ∑(x:ℕ). [x<n+1]·((choose(n,x)·(1/2)^n·(x+1)⁻¹:ℝ))"),
+		// Walks whose steps double, halve or square.
+		Case("EqualSidesDoubled","λ(k:ℕ).λ(n:ℕ).massD(weightD(λ(x:ℕ).[x=k],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(2*x)),scaleD(1/2,δ(x)))))(n)))","λ(k:ℕ). λ(n:ℕ). ∑(x:ℕ). [x<n+1]·(([2^x=k]·(choose(n,x)·(1/2)^n):ℝ))"),
+		Case("EqualSidesHalved","λ(n:ℕ).massD(weightD(λ(x:ℝ).log(x),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(1/2,δ(2*x)),scaleD(1/2,δ(x/2)))))(n)))","λ(n:ℕ). (0:ℝ)"),
+		Case("EqualSidesRoot","λ(n:ℕ).massD(weightD(λ(x:ℝ).sqrt(x),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(1/2,δ(4*x)),scaleD(1/2,δ(x)))))(n)))","λ(n:ℕ). ((3/2)^n:ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
