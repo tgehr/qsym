@@ -251,7 +251,7 @@ private Case[] cases(){
 		Case("VanishingFactorRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1-1/(n:ℚ))+1","λ(n:ℕ). [n=0]+[n≠0]·(1/2·n+1/2)"),
 		Case("AccumulateScaledCall","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else 2*f((get(p,0) sub 1,get(p,1)+1))+1","λ(p:ℕ×ℝ). ((get(p,1))+(get(p,0))+1)·2^(get(p,0))-1"),
 		Case("AccumulateTwoCalls","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℝ). (a+1/2·n)·2^n"),
-		Case("AccumulateNaturalCalls","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). floorN(1/2·n·2^n)+a·2^n"),
+		Case("AccumulateNaturalCalls","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). divN(n·2^n,2)+a·2^n"),
 		Case("AccumulateIntegerCalls","μ(f:ℕ→ℤ→ℤ).λ(n:ℕ).λ(a:ℤ).if n=0 then a else f(n sub 1)(a)-2*f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℤ). 2·n·(-1)^n+a·(-1)^n",false),
 		Case("AccumulateCounted","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a+n)+a","λ(n:ℕ). λ(a:ℝ). a·(n+1)+n·(n·(1/3·n+1/2)+1/6)"),
 		// The means of the values and the squares of a walk by one either way.
@@ -674,7 +674,7 @@ private Case[] cases(){
 		Case("ClimbFlippedSum","μ(f:ℤ→ℤ).λ(n:ℤ).if n<5 then (if n=2 then f(n+1) else f(n+1)+3) else 1","λ(n:ℤ). ([n≤4]·(3·(floorN(floorN(-n+5)-3)+floorN(min(floorN(-n+5),2)))+1)+[5≤n]:ℤ)"),
 		Case("ClimbPhaseAffine","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥10 then 1 else (if n≥5 then 2*f(n+1)+1 else 3*f(n+1))","λ(n:ℤ). [10≤n]+[n≤9]·([5≤floorN(-n+10)]·(63·3^(floorN(-n+10) sub 5))+[floorN(-n+10)≤4]·(2·2^floorN(-n+10)-1))"),
 		Case("ClimbPhaseStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥10 then 1 else (if 5<n then 2*f(n+1)+1 else 3*f(n+1))","λ(n:ℤ). [10≤n]+[n≤9]·([4≤floorN(-n+10)]·(31·3^(floorN(-n+10) sub 4))+[floorN(-n+10)≤3]·(2·2^floorN(-n+10)-1))"),
-		Case("ClimbPhaseBelow","μ(f:ℤ→ℝ).λ(n:ℤ).if 10≤n then 1 else (if n<5 then f(n+1)+n else 2*f(n+1))","λ(n:ℤ). ([10≤n]+[n≤9]·([floorN(-n+10)≤4]·2^floorN(-n+10)+[5≤floorN(-n+10)]·(-1/2·floorN(-n+10)^2+19/2·floorN(-n+10)-3)):ℝ)"),
+		Case("ClimbPhaseBelow","μ(f:ℤ→ℝ).λ(n:ℤ).if 10≤n then 1 else (if n<5 then f(n+1)+n else 2*f(n+1))","λ(n:ℤ). ([10≤n]+[n≤9]·([floorN(-n+10)≤4]·2^floorN(-n+10)+[5≤floorN(-n+10)]·(19/2·floorN(-n+10)-1/2·floorN(-n+10)^2-3)):ℝ)"),
 		Case("ClimbPhaseAtMost","μ(f:ℤ→ℝ).λ(n:ℤ).if 10≤n then 1 else (if n≤5 then f(n+1)+n else 2*f(n+1))","λ(n:ℤ). ([10≤n]+[n≤9]·([floorN(-n+10)≤3]·2^floorN(-n+10)+[4≤floorN(-n+10)]·(19/2·floorN(-n+10)-1/2·floorN(-n+10)^2-14)):ℝ)"),
 		// A threshold of the index that every index of the step passes or fails
 		// takes its row there, in countdowns and in climbs: the low phase is

@@ -8,6 +8,7 @@ import qsym.radical:Radical;
 import qsym.embeddings:Embeddings;
 import qsym.predicates:Predicates;
 import std.algorithm:sort;
+import std.bigint:BigInt;
 import qsym.generated.rules;
 import qsym.table:Table;
 import qsym.number:Rational,Number;
@@ -840,9 +841,41 @@ package final class Engine{
 		}
 		return true;
 	}
+	// Whether a term is zero with one of its terms replaced by a value: in
+	// arithmetic modulo a prime, with a number for each variable and for each
+	// other operation at the numbers of its operands. That it is not tells that
+	// the value does not follow from the term being zero. Where another operation
+	// reads the replaced term, it is not known.
+	private bool vanishes(Term t,Term from,Term to){
+		enum ulong p=2147483647; Table!(uint,ulong) seen; bool unknown; uint fuel=1<<14;
+		static ulong mixed(ulong x){ x=(x^(x>>30))*0xbf58476d1ce4e5b9UL; x=(x^(x>>27))*0x94d049bb133111ebUL; return (x^(x>>31))%p; }
+		static ulong power(ulong x,ulong k){ ulong r=1; for(;k;k>>=1){ if(k&1) r=r*x%p; x=x*x%p; } return r; }
+		ulong value(Term x) @safe{
+			if(unknown) return 0; if(x==from) x=to; auto old=seen.get(x.id,ulong.max); if(old!=ulong.max) return old;
+			if(!fuel){ unknown=true; return 0; } --fuel; auto n=a.view(x); ulong r;
+			ulong child(uint i){ return value(a.viewChild(x,i)); }
+			if(a.isNumber(x)&&a.number(x).im.zero){
+				static ulong whole(BigInt v){ auto k=(v%BigInt(cast(long)p)).toLong(); return k<0?k+p:k; }
+				auto q=a.number(x).re; r=whole(q.numerator)*power(whole(q.denominator),p-2)%p;
+			}else{
+				auto f=n.op==Op.builtin?cast(Builtin)n.value:Builtin.pi;
+				if(n.op==Op.add||n.op==Op.builtin&&(f==Builtin.addN||f==Builtin.addZ||f==Builtin.addQ)) r=(child(0)+child(1))%p;
+				else if(n.op==Op.mul||n.op==Op.builtin&&(f==Builtin.mulN||f==Builtin.mulZ||f==Builtin.mulQ)) r=child(0)*child(1)%p;
+				else if(n.op==Op.pow&&n.value>=0) r=power(child(0),n.value);
+				else if(n.op==Op.inv||n.op==Op.builtin&&f==Builtin.invQ) r=power(child(0),p-2);
+				else if(n.op==Op.conj||n.op==Op.builtin&&f>=Builtin.castNZ&&f<=Builtin.castRC) r=child(0);
+				else{
+					foreach(id;a.viewPostorder(x)) unknown|=id==from.id;
+					r=mixed(((cast(ulong)n.op<<40)^(cast(ulong)n.value<<8)^n.arity)+0x9e3779b97f4a7c15UL); if(!n.arity) r=mixed(r^(cast(ulong)x.id<<20)); foreach(i;0..n.arity) r=mixed(r*31+child(i)+1);
+				}
+			}
+			seen.set(x.id,r); return r;
+		}
+		return value(t)==0||unknown;
+	}
 	private bool discreteSubstitute(Term t,uint ctx,out Proof result){
 		auto s=a.sort(t);
-		struct Candidate{ Term value; size_t variables; }
+		struct Candidate{ Term value; size_t variables; } Term equation;
 		Candidate[] candidates; Table!(uint,bool) seen;
 		void add(Term value){
 			if(!promotes(a.sort(value),s)) return;
@@ -853,6 +886,8 @@ package final class Engine{
 				budget.spend(); if(id==t.id) return;
 				if(a.view(a.at(id)).op==Op.variable) ++count;
 			}
+			// Not a value that the term is in, and one that makes the equation hold.
+			if(!(a.isNumber(value)&&a.number(value).zero)&&!vanishes(equation,t,value)) return;
 			candidates~=Candidate(value,count);
 		}
 		foreach(f;known(ctx)){
@@ -860,8 +895,10 @@ package final class Engine{
 			if(!f.known||n.op!=Op.not_) continue;
 			n=a.view(a.at(n.a));
 			if(n.op!=Op.builtin||(n.value!=Builtin.nonzeroN&&n.value!=Builtin.nonzeroZ&&n.value!=Builtin.nonzeroQ)) continue;
+			equation=a.at(n.a); bool here; foreach(id;a.viewPostorder(equation)) here|=embeddings.source(a.at(id))==t;
+			if(!here) continue;
 			add(a.number(Number(0),s));
-			foreach(id;a.viewPostorder(a.at(n.a))){
+			foreach(id;a.viewPostorder(equation)){
 				budget.spend(); auto v=embeddings.source(a.at(id));
 				if(!numeric(a.sort(v))) continue;
 				add(v);
