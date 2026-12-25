@@ -50,10 +50,27 @@ theorem known_holds (ns : List Note) : ∀ f ∈ known ns, Fact.holds [] f := by
   | none => exact fun _ h => absurd h List.not_mem_nil
   | some hs => exact noted_spec h fun _ h => absurd h List.not_mem_nil
 
+/-- A number with a factor is this one, by the form of a quotient or by a comparison. -/
+def scaled (hs : List Fact) (c v : Term) (N : Option Names) (b : Term) : Bool :=
+  (match b with
+    | .div a d => c.is (.inv d) && v.agrees hs N a
+    | _ => false) || (c.times v).agrees hs N b
+
+theorem scaled_value {hs : List Fact} {us : List ℝ} (k : ∀ f ∈ hs, Fact.holds us f) {c v : Term} {N : Option Names} {b : Term} (h : scaled hs c v N b = true) : c.denote us * v.denote us = b.denote us := by
+  rcases Bool.or_eq_true_iff.1 h with h | h
+  · cases b with
+    | div a d =>
+      obtain ⟨i, h⟩ := Bool.and_eq_true_iff.1 h
+      rw [Term.is_spec i, Term.agrees_value k h]
+      show (d.denote us)⁻¹ * a.denote us = a.denote us / d.denote us
+      rw [mul_comm, div_eq_mul_inv]
+    | _ => cases h
+  · rw [← Term.times_value]; exact Term.agrees_value k h
+
 /-- Such a sum with a factor, where no variable is left. -/
 def weighs (hs : List Fact) (c : Term) (ds : List (ℕ × Piece)) (Ts : List Tree) (N : Option Names) (b : Term) : Bool :=
   nonnegative ds && match values hs ds Ts with
-    | some v => (c.times v).agrees hs N b
+    | some v => scaled hs c v N b
     | none => false
 
 theorem weighs_spec {hs : List Fact} (k : ∀ f ∈ hs, Fact.holds [] f) {c : Term} {ds : List (ℕ × Piece)} {Ts : List Tree} {N : Option Names} {b : Term} (h : weighs hs c ds Ts N b = true) :
@@ -62,10 +79,63 @@ theorem weighs_spec {hs : List Fact} (k : ∀ f ∈ hs, Fact.holds [] f) {c : Te
   split at h
   · rename_i v hv
     obtain ⟨e, g⟩ := values_spec k (fun d hd => .inl (nonnegative_spec n d hd)) hv
-    have a := Term.agrees_value k h
-    rw [Term.times_value] at a
-    exact ⟨by rw [e, a], g⟩
+    exact ⟨by rw [e]; exact scaled_value k h, g⟩
   · cases h
+
+/-- One of the integrals is positive. -/
+def lively (hs : List Fact) : List (ℕ × Piece) → List Tree → Bool
+  | d :: ds, T :: Ts => T.live d.2 d.1 hs none none || lively hs ds Ts
+  | _, _ => false
+
+theorem lively_spec {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) : ∀ {ds : List (ℕ × Piece)} {Ts : List Tree} {v : Term}, (∀ d ∈ ds, ∀ xs, 0 ≤ d.2.denote xs) →
+    values hs ds Ts = some v → lively hs ds Ts = true → 0 < summed ds us
+  | [], _, _, _, _, l => by cases l
+  | _ :: _, [], _, _, _, l => by cases l
+  | d :: ds, T :: Ts, v, n, e, l => by
+    obtain ⟨u, hu, e⟩ := Option.bind_eq_some_iff.1 e
+    obtain ⟨u', hu', rfl⟩ := Option.map_eq_some_iff.1 e
+    have pos := n d (List.mem_cons_self ..)
+    have rest := fun c hc => n c (List.mem_cons_of_mem _ hc)
+    have here : 0 ≤ over d.1 d.2.denote us := integral_nonneg fun v => pos _
+    have there : 0 ≤ summed ds us := List.sum_nonneg fun x hx => by obtain ⟨c, hc, rfl⟩ := List.mem_map.1 hx; exact integral_nonneg fun v => rest c hc _
+    show 0 < over d.1 d.2.denote us + summed ds us
+    rcases Bool.or_eq_true_iff.1 l with l | l
+    · exact add_pos_of_pos_of_nonneg (Tree.alive pos hu l h) there
+    · exact add_pos_of_nonneg_of_pos here (lively_spec h rest hu' l)
+
+/-- How a sum of integrals is found that is not negative. If its sign is needed and is not evident, one of the integrals is positive in a part of its range. -/
+structure Weight where
+  positive : Bool
+  Ts : List Tree
+  N : Option Names
+
+def Weight.shows (hs : List Fact) (ds : List (ℕ × Piece)) (M : Term) (W : Weight) : Bool := weighs hs .one ds W.Ts W.N M && (!W.positive || lively hs ds W.Ts)
+
+/-- The facts about numbers with the sign of this one, and more that follow. -/
+def signed (positive : Bool) (M : Term) (ns ks : List Note) : List Fact := (noted ks (bif positive then (.above, M) :: known ns else known ns)).getD []
+
+theorem signed_holds {positive : Bool} {M : Term} {ns ks : List Note} (p : positive = true → 0 < M.denote []) : ∀ f ∈ signed positive M ns ks, Fact.holds [] f := by
+  unfold signed
+  cases h : noted ks _ with
+  | none => exact fun _ h => absurd h List.not_mem_nil
+  | some hs =>
+    refine noted_spec h fun f hf => ?_
+    cases positive with
+    | false => exact known_holds ns f hf
+    | true => exact (List.mem_cons.1 hf).elim (fun e => e ▸ p rfl) (known_holds ns f)
+
+theorem Weight.spec {ns : List Note} {ds : List (ℕ × Piece)} {M : Term} {W : Weight} (h : W.shows (known ns) ds M = true) (ks : List Note) :
+    summed ds [] = M.denote [] ∧ ∀ f ∈ signed W.positive M ns ks, Fact.holds [] f := by
+  obtain ⟨w, l⟩ := Bool.and_eq_true_iff.1 h
+  have e := (weighs_spec (known_holds ns) w).1
+  rw [show Term.denote [] .one = 1 from rfl, one_mul] at e
+  refine ⟨e, signed_holds fun p => ?_⟩
+  rw [p] at l
+  obtain ⟨n, w⟩ := Bool.and_eq_true_iff.1 w
+  split at w
+  · rename_i v hv
+    exact e ▸ lively_spec (known_holds ns) (nonnegative_spec n) hv l
+  · cases w
 
 /-! The density on every cell. -/
 
@@ -188,13 +258,10 @@ theorem mass_spec : ∀ {e : Program} {Ds : List Drawn} {x : Term × List Drawn}
 /-- The integrals of the whole weights. -/
 def wholes (e : Program) : List (ℕ × Piece) := e.leaves.map fun l => (l.k, factors .atom l.ws)
 
-private theorem summed_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {E : Evidence} (he : E.shows false e = true)
-    {Ts : List Tree} {N : Option Names} {M : Term} {ns : List Note} (hm : weighs (known ns) .one (wholes e) Ts N M = true) : massValue d = some (M.denote []) := by
+private theorem summed_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {E : Evidence} (he : E.shows false e = true) :
+    massValue d = some (summed (wholes e) []) := by
   have t := (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).trans (Program.test_total e [] (exist (Program.positive pos) mild_one.slow he).1)
   refine (show massValue d = _ from t).trans (congrArg some ?_)
-  have w := (weighs_spec (known_holds ns) hm).1
-  rw [show Term.denote [] .one = 1 from rfl, one_mul] at w
-  rw [← w]
   unfold total summed wholes
   rw [List.map_map]
   refine congrArg List.sum (List.map_congr_left fun l _ => ?_)
@@ -202,55 +269,65 @@ private theorem summed_value {α : Type} {make : Label → (ℕ → ℝ) → α}
   show weigh l.ws _ * 1 = (factors .atom l.ws).denote _
   rw [mul_one]; exact (factors_value (fun _ => rfl) l.ws).symm
 
+/-- The mass of the program is this number, and these are facts. -/
+def Massive {α : Type} (d : Option (D α)) (M : Term) (hs : List Fact) : Prop := massValue d = some (M.denote []) ∧ ∀ f ∈ hs, Fact.holds [] f
+
 /-- How the mass of a program is found: by those of its draws, or as a sum of integrals over all of them. -/
 inductive Mass where
   | drawn (Ds : List Drawn) (N : Option Names)
-  | summed (E : Evidence) (Ts : List Tree) (N : Option Names)
+  | summed (E : Evidence) (W : Weight)
 
 def Mass.shows (hs : List Fact) (e : Program) (M : Term) : Mass → Bool
   | .drawn Ds N => match e.mass Ds with
     | some x => x.1.agrees hs N M
     | none => false
-  | .summed E Ts N => E.shows false e && weighs hs .one (wholes e) Ts N M
+  | .summed E W => E.shows false e && W.shows hs (wholes e) M
 
-theorem mass_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {ns : List Note} {M : Term} :
-    ∀ {W : Mass}, W.shows (known ns) e M = true → massValue d = some (M.denote [])
+/-- The facts that can be used where the mass is known. -/
+def Mass.facts (M : Term) (ns ks : List Note) : Mass → List Fact
+  | .drawn _ _ => signed false M ns ks
+  | .summed _ W => signed W.positive M ns ks
+
+theorem mass_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {ns ks : List Note} {M : Term} :
+    ∀ {W : Mass}, W.shows (known ns) e M = true → Massive d M (W.facts M ns ks)
   | .drawn Ds N, h => by
     replace h : (match e.mass Ds with | some x => x.1.agrees (known ns) N M | none => false) = true := h
     split at h
     · rename_i x hx
-      exact ((hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).trans (mass_spec (Program.positive pos) hx [])).trans (congrArg some (Term.agrees_value (known_holds ns) h))
+      exact ⟨((hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).trans (mass_spec (Program.positive pos) hx [])).trans (congrArg some (Term.agrees_value (known_holds ns) h)), signed_holds fun h => by cases h⟩
     · cases h
-  | .summed _ _ _, h => summed_value hd pos (Bool.and_eq_true_iff.1 h).1 (Bool.and_eq_true_iff.1 h).2
+  | .summed _ _, h => by
+    obtain ⟨e, h⟩ := Bool.and_eq_true_iff.1 h
+    exact (Weight.spec h ks).imp_left fun w => (summed_value hd pos e).trans (congrArg some w)
 
 section
-variable {e : Program} {bs : List (Term × Term)} {fs : List Fate} {x : Sorted} {y : Option Piece} {c p M : Term} {W : Mass} {N' : Option Names}
-  {ns : List Note} {G : Grid} {ts : List (List Tree × Option Names)} {t : List Tree × Option Names}
+variable {e : Program} {bs : List (Term × Term)} {fs : List Fate} {x : Sorted} {y : Option Piece} {c p M : Term} {N' : Option Names}
+  {hs : List Fact} {G : Grid} {ts : List (List Tree × Option Names)} {t : List Tree × Option Names}
 
-private theorem factor_value (h : (c.times M).agrees (known ns) N' .one = true) : c.denote [] * M.denote [] = 1 := by
-  have := Term.agrees_value (known_holds ns) h
+private theorem factor_value (k : ∀ f ∈ hs, Fact.holds [] f) (h : (c.times M).agrees hs N' .one = true) : c.denote [] * M.denote [] = 1 := by
+  have := Term.agrees_value k h
   rwa [Term.times_value] at this
 
-theorem report {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
-    (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = []) (hy : dense (known ns) c x.moving y G = true) (hb : massive (known ns) c x.staying ts bs = true)
-    (hc : (c.times M).agrees (known ns) N' .one = true) : BoundedNormalized d (some (Uniform.Sweep.law y (visible bs))) :=
-  density_report hd pos (mass_value hd pos hm) h none_ (dense_spec (known_holds ns) hy) (massive_spec (known_holds ns) hb) (factor_value hc)
+theorem report {d : Option (D ℝ)} (m : Massive d M hs) (hd : Reads number d e []) (pos : e.nonneg = true)
+    (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = []) (hy : dense hs c x.moving y G = true) (hb : massive hs c x.staying ts bs = true)
+    (hc : (c.times M).agrees hs N' .one = true) : BoundedNormalized d (some (Uniform.Sweep.law y (visible bs))) :=
+  density_report hd pos m.1 h none_ (dense_spec m.2 hy) (massive_spec m.2 hb) (factor_value m.2 hc)
 
-theorem raw {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
-    (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = []) (hy : dense (known ns) .one x.moving y G = true) (hb : massive (known ns) .one x.staying ts bs = true) :
+theorem raw {d : Option (D ℝ)} (m : Massive d M hs) (hd : Reads number d e []) (pos : e.nonneg = true)
+    (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = []) (hy : dense hs .one x.moving y G = true) (hb : massive hs .one x.staying ts bs = true) :
     BoundedEq d (some (Uniform.Sweep.law y (visible bs))) :=
-  density_raw hd pos (mass_value hd pos hm) h none_ (dense_spec (known_holds ns) hy) (massive_spec (known_holds ns) hb) rfl
+  density_raw hd pos m.1 h none_ (dense_spec m.2 hy) (massive_spec m.2 hb) rfl
 
-theorem marked_report {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
-    (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x) (hy : dense (known ns) c x.moving y G = true) (hb : massive (known ns) c x.staying ts bs = true)
-    (hp : weighs (known ns) c x.failing t.1 t.2 p = true) (hc : (c.times M).agrees (known ns) N' .one = true) :
+theorem marked_report {d : Option (D (D ℝ))} (m : Massive d M hs) (hd : Reads (flagged number) d e []) (pos : e.nonneg = true)
+    (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x) (hy : dense hs c x.moving y G = true) (hb : massive hs c x.staying ts bs = true)
+    (hp : weighs hs c x.failing t.1 t.2 p = true) (hc : (c.times M).agrees hs N' .one = true) :
     MarkedBoundedNormalized d (withFailure (some (Uniform.Sweep.law y (visible bs))) (p.denote [])) :=
-  marked_density_report hd pos (mass_value hd pos hm) h (dense_spec (known_holds ns) hy) (massive_spec (known_holds ns) hb) (weighs_spec (known_holds ns) hp).1 (factor_value hc)
+  marked_density_report hd pos m.1 h (dense_spec m.2 hy) (massive_spec m.2 hb) (weighs_spec m.2 hp).1 (factor_value m.2 hc)
 
-theorem marked_raw {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
-    (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x) (hy : dense (known ns) .one x.moving y G = true) (hb : massive (known ns) .one x.staying ts bs = true)
-    (hp : weighs (known ns) .one x.failing t.1 t.2 p = true) : MarkedBoundedEq d (withFailure (some (Uniform.Sweep.law y (visible bs))) (p.denote [])) :=
-  marked_density_raw hd pos (mass_value hd pos hm) h (dense_spec (known_holds ns) hy) (massive_spec (known_holds ns) hb) (weighs_spec (known_holds ns) hp).1 rfl
+theorem marked_raw {d : Option (D (D ℝ))} (m : Massive d M hs) (hd : Reads (flagged number) d e []) (pos : e.nonneg = true)
+    (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x) (hy : dense hs .one x.moving y G = true) (hb : massive hs .one x.staying ts bs = true)
+    (hp : weighs hs .one x.failing t.1 t.2 p = true) : MarkedBoundedEq d (withFailure (some (Uniform.Sweep.law y (visible bs))) (p.denote [])) :=
+  marked_density_raw hd pos m.1 h (dense_spec m.2 hy) (massive_spec m.2 hb) (weighs_spec m.2 hp).1 rfl
 end
 #qsym_check_axioms report
 #qsym_check_axioms raw

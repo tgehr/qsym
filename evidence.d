@@ -157,6 +157,15 @@ package final class Reasons {
         hs = Stated(g,t) ~ hs;
         return true;
     }
+    /// The same, where it is no failure if there is no reason.
+    bool tries(Bound g, Data t) {
+        auto old = failure, facts = hs, names = notes;
+        if (need(g,t)) return true;
+        failure = old;
+        hs = facts;
+        notes = names;
+        return false;
+    }
     // By the operations in it.
     private bool parts(Bound g, Data t) {
         int sign(Data x) { return a.sign(read(x)); }

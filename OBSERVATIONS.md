@@ -263,6 +263,15 @@ limits at the ends. Signs that this needs are read from the form of an
 expression. Where they are not evident, a note gives an equal expression that
 has the sign by its form.
 
+A law is divided by its total mass, which must not be zero. For a condition such
+as x < y between two draws this is not evident from the number. It is enough
+then that the weights are positive on one of the cells:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(y:ℝ).if x<y then δ(x+y) else zeroD(ℝ)))'
+# ([0≤x∧x<1]·(e-exp(-x·(1/2)+1))+[1≤x∧x≤2]·(-exp(-x·(1/2)+1)+exp(-x+2)))·λ[x]
+```
+
 Two expressions are equal if their difference is zero with the functions in
 the place of variables. The certificate names the functions, and rules for
 those that are products or sums of others. Lean computes the difference at one

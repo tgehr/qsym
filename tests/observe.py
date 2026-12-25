@@ -761,11 +761,17 @@ with tempfile.TemporaryDirectory() as directory:
     assert len(steps) == 2 and all(f"(affine{i}_" in line for i, line in enumerate(steps))
 
     # The normalizer has a negative coefficient, 1 - exp(-1)/2.
-    laplace = "weightD(λ(x:ℝ).exp(-abs(x))/2,lebesgueD())"
-    restricted = f"bindD({laplace},λ(x:ℝ).if x<1 then δ(x) else zeroD(ℝ))"
+    restricted = "weightD(λ(x:ℝ).[x<1]*exp(-abs(x))/2,lebesgueD())"
     assert observe("--lean", proof, restricted) == "([exp(-1)≠2∧x<1]·((-1/2·exp(-1)+1)⁻¹·(1/2)·exp(-abs(x))))·λ[x]"
     code = proof.read_text(encoding="utf-8")
     assert "RealTerm.positive_of_equal" in code and not FORBIDDEN.search(code)
+    # Where a condition is on a path, the weights are positive in a cell.
+    laplace = "weightD(λ(x:ℝ).exp(-abs(x))/2,lebesgueD())"
+    conditioned = f"bindD({laplace},λ(x:ℝ).if x<1 then δ(x) else zeroD(ℝ))"
+    assert observe("--lean", proof, conditioned) == (
+        "(([0≤x∧x≤1]·(1/2·exp(-x))+[x<0]·(1/2·exp(x)))·(-1/2·exp(-1)+1)⁻¹)·λ[x]")
+    code = proof.read_text(encoding="utf-8")
+    assert "(.summed (.moments" in code and "⟨true, [" in code
 
 # Every certificate shall be a term. Those of independent cells are not yet.
 assert len(tactics) <= 1, tactics

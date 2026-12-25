@@ -3,7 +3,7 @@
 /// is elementary.
 module qsym.meanreport;
 
-import qsym.cellproof : Certificate, NumberProgram, Part, mul;
+import qsym.cellproof : Certificate, NumberProgram, Part, mul, quotient;
 import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena;
@@ -20,7 +20,19 @@ package struct Mean {
     string proof;
 
     /// The mass of a program without markers is given, with its name.
-    static bool of(ref Certificate e, NumberProgram p, bool normalize, Sum mass, string shown, out Mean m) {
+    static bool of(ref Certificate e, NumberProgram p, bool normalize, Certificate.Total mass, string name, out Mean m) {
+        auto markers = p.markers;
+        if (markers || !normalize) {
+            // The mass is that of the successes, or it is not used.
+            auto x = Certificate(new Sums);
+            x.definitions = e.definitions;
+            if (!found(x,p,normalize,Certificate.Total.init,name,m)) return false;
+            e.definitions = x.definitions;
+            return true;
+        }
+        return found(e,p,normalize,mass,name,m);
+    }
+    private static bool found(ref Certificate e, NumberProgram p, bool normalize, Certificate.Total mass, string name, out Mean m) {
         auto a = e.a;
         auto markers = p.markers;
         string evidence;
@@ -30,24 +42,23 @@ package struct Mean {
             whole ~= p.whole(l);
             first ~= Part(l.k,mul(Data.of(".term",l.results[0]),whole[$-1].w));
         }
-        Certificate.Total t, s;
+        Certificate.Total t;
+        string weight;
+        if (normalize && markers && !e.weigh(whole,true,mass,weight)) return false;
         if (!e.total(first,t)) return false;
         auto w = m.value = a.data(t.value,0);
         auto text = "(E := " ~ evidence ~ ") (w := " ~ w.toString ~ ") (Us := [" ~ t.trees.join(", ") ~ "]) (N := " ~ e.same(t.raw,w) ~ ")";
+        auto M = a.data(mass.value,0);
         if (normalize) {
-            if (markers) {
-                if (!e.total(whole,s)) return false;
-                mass = s.value;
-            }
-            auto M = a.data(mass,0);
             if (!e.closed.need(Bound.above,M)) return false;
-            m.value = a.data(a.over(t.value,mass),0);
-            shown = !markers ? "(W := " ~ shown ~ ")" : "(Ts := [" ~ s.trees.join(", ") ~ "]) (N₀ := " ~ e.same(s.raw,M) ~ ")";
-            text ~= "\n    (M := " ~ M.toString ~ ") " ~ shown ~ " (v := " ~ m.value.toString ~ ") (N' := " ~ e.same(M.times(m.value),w) ~ ")";
+            m.value = quotient(a,t.value,mass.value);
+            text ~= " (v := " ~ m.value.toString ~ ") (N' := " ~ (m.value == Data.of(".div",w,M) ? "none" : e.same(M.times(m.value),w)) ~ ")";
         }
         if (e.closed.failure.length || e.failure.length) return false;
-        m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "mean" : "moment") ~ " (ns := " ~ e.closed.shown ~ ") " ~ text ~
-            "\n    (evaluated γ ξ ρ) rfl rfl rfl" ~ (normalize ? " rfl rfl" : "") ~ ")";
+        auto facts = !normalize ? "(Distribution.Cells.known_holds " ~ e.closed.shown ~ ")" : !markers ? e.massive(mass,name) :
+            "(Distribution.Cells.kept_value (M := " ~ M.toString ~ ") (ns := " ~ e.given ~ ") (ks := " ~ e.closed.shown ~ ") (W := " ~ weight ~ ") rfl)";
+        m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "mean" : "moment") ~ " " ~ text ~
+            "\n    " ~ facts ~ "\n    (evaluated γ ξ ρ) rfl rfl rfl" ~ (normalize ? " rfl" : "") ~ ")";
         return true;
     }
     void write(Shown shown, ref Report report) {
@@ -74,10 +85,10 @@ Report meanReport(Arena a, FunctionResult result, bool markers, bool normalize) 
     if (normalize && !markers) {
         Part[] whole;
         foreach (l; p.leaves) whole ~= p.whole(l);
-        if (!e.mass(p.data,whole,all,mass)) return none(e);
+        if (!e.mass(p.data,whole,true,all,mass)) return none(e);
     }
     Mean mean;
-    if (!Mean.of(e,p,normalize,all.value,mass,mean)) return none(e);
+    if (!Mean.of(e,p,normalize,all,mass,mean)) return none(e);
     Report report;
     report.relation = "Mean";
     report.terms = new ObservedTerms;
@@ -113,6 +124,9 @@ Report meanReport(Arena a, FunctionResult result, bool markers, bool normalize) 
     check(draw("x","[0≤t]*exp(-2*t)","δ(x)"),"1/2","(.moments");
     check(draw("x","[0≤t]*exp(-2*t)","δ(x)"),"1/4","(.moments",false,false);
     check(draw("x",rate,"if x<1 then δ(zeroD(ℝ)) else δ(δ(x))"),"2","(.moments",true);
+    // A mass that is a sum, and is positive as the weights are so somewhere.
+    check(draw("x",rate,draw("y",normal,"if x<y then δ(x) else zeroD(ℝ)")),"(1/2-sqrt(2·π)⁻¹)·(1/2·exp(1/2)·erf(sqrt(2)⁻¹)-1/2·exp(1/2)+1/2)⁻¹","(.moments");
+    check(draw("x",rate,draw("y","[x≤t∧t≤x+1]","if y<1/2 then δ(x*y) else zeroD(ℝ)")),"(19/4·exp(-1/2)-23/8)·(exp(-1/2)-1/2)⁻¹","(.moments");
     // There is no mean, or the integral is not elementary.
     check(draw("x","[1≤t]*(t^2)⁻¹","δ(x)"),null,null);
     check(draw("x",normal,"δ(exp(x)/(1+exp(x)))"),null,null);

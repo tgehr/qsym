@@ -7,7 +7,7 @@ module qsym.densityreport;
 import qsym.binding : BoundOp, Scope;
 import qsym.cellintegral : Cells, Integral;
 import qsym.celltree : Writer, up;
-import qsym.cellproof : Certificate, NumberProgram, Part, factors, list, mask, mul;
+import qsym.cellproof : Certificate, NumberProgram, Part, factors, list, mask, mul, quotient;
 import qsym.cylinder : Leaf;
 import qsym.drawdata : Definitions;
 import qsym.evidence : Reasons, Stated, one, zero;
@@ -228,7 +228,7 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     auto s = e.a;
     Certificate.Total all_;
     string mass;
-    if (!e.mass(p.data,whole,all_,mass)) return none;
+    if (!e.mass(p.data,whole,normalize,all_,mass)) return none;
     auto M = s.data(all_.value,0);
     Q total;
     auto rational = all_.value.number(total);
@@ -248,8 +248,13 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
             raws ~= x.raw;
         }
         foreach (x; raws.retro) t.raw = x.plus(t.raw);
-        t.value = s.mul(s.read(c,0),t.value);
         return true;
+    }
+    // Their part of the mass, and the names for `scaled`.
+    Data share(ref Certificate.Total t, out string names) {
+        auto x = normalize ? quotient(s,t.value,all_.value) : s.data(t.value,0);
+        names = normalize && x == Data.of(".div",s.data(t.value,0),M) ? e.same(t.raw,x.args[0]) : e.same(c.times(t.raw),x);
+        return x;
     }
     Density density;
     if (!Density.of(e,moving,c,density)) return none;
@@ -257,13 +262,14 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     Data[] weights;
     foreach (i, ref x; points) {
         if (!part(stays[i],x.mass)) return none;
-        weights ~= s.data(x.mass.value,0);
-        pointTrees ~= "([" ~ x.mass.trees.join(", ") ~ "], " ~ e.same(c.times(x.mass.raw),weights[$-1]) ~ ")";
+        string names;
+        weights ~= share(x.mass,names);
+        pointTrees ~= "([" ~ x.mass.trees.join(", ") ~ "], " ~ names ~ ")";
     }
     Certificate.Total failure;
     if (markers && !part(fails,failure)) return none;
-    auto lost = s.data(failure.value,0);
-    auto lostNames = markers ? e.same(c.times(failure.raw),lost) : null;
+    string lostNames;
+    auto lost = share(failure,lostNames);
 
     if (e.closed.failure.length) { e.fail(e.closed.failure); return none; }
 
@@ -303,20 +309,19 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     auto parts = e.definitions.add("parts",ns ~ "Sorted","⟨" ~ list(moving) ~ ",\n    [" ~ staying.join(", ") ~ "],\n    " ~ list(failing) ~ "⟩");
     auto shape = e.definitions.add("density","RealTerm.Piece",density.data.toString);
     auto grid = e.definitions.add("grid","Distribution.Cells.Grid",density.grid);
-    auto facts = e.definitions.add("facts","List RealTerm.Note",e.closed.shown);
     auto terms = new ObservedTerms;
     terms.definitions = e.definitions.code;
     p.evaluated(terms,name);
     terms.law = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ (normalize ? " (c := " ~ c.toString ~ ")" : "") ~ " (M := " ~ M.toString ~
         ") (y := some " ~ shape ~ ") (bs := [" ~ atoms.join(", ") ~ "]) (x := " ~ parts ~ ") (fs := [" ~ fates.join(", ") ~ "])" ~ (markers ? " (p := " ~ lost.toString ~ ")" : "") ~
-        "\n    (ns := " ~ facts ~ ") (W := " ~ mass ~ ") (G := " ~ grid ~ ") (ts := [" ~ pointTrees.join(", ") ~ "])" ~
+        "\n    (G := " ~ grid ~ ") (ts := [" ~ pointTrees.join(", ") ~ "])" ~
         (markers ? " (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~ (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~
-        "\n    (evaluated γ ξ ρ) rfl rfl rfl" ~ (markers ? "" : " rfl") ~ " rfl rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
+        "\n    " ~ e.massive(all_,mass) ~ "\n    (evaluated γ ξ ρ) rfl rfl" ~ (markers ? "" : " rfl") ~ " rfl rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
     report.relation = (markers ? "Marked" : "") ~ (normalize ? "BoundedNormalized" : "BoundedEq");
     report.indexed = true;
     report.terms = terms;
     Mean mean;
-    if (Mean.of(e,p,normalize,all_.value,mass,mean)) {
+    if (Mean.of(e,p,normalize,all_,mass,mean)) {
         terms.definitions = e.definitions.code;
         mean.write(terms_,report);
     }
@@ -340,7 +345,7 @@ private string grouped(string s) {
     import qsym.ir : Session;
     import std.string : replace;
     auto session = Session.open(), a = session.arena;
-    enum unit = "[0≤t∧t≤1]", normal = "exp(-t^2/2)/sqrt(2*π)";
+    enum unit = "[0≤t∧t≤1]", normal = "exp(-t^2/2)/sqrt(2*π)", rate = "[0≤t]*exp(-t)";
     string draw(string x, string body, string weight = unit) { return "bindD(weightD(λ(t:ℝ)." ~ weight ~ ",lebesgueD()),λ(" ~ x ~ ":ℝ)." ~ body ~ ")"; }
     Report law(string term, bool markers = false, bool normalize = true) {
         FunctionSyntax syntax;
@@ -363,6 +368,10 @@ private string grouped(string s) {
     check(draw("x",draw("y","if x<1/2 then δ(x*y) else δ((3:ℝ))")),"([0<z∧z≤1/2]·(-log(2)-log(z)))·λ[z]+(1/2)·δ(3)[z]","25/16");
     check(draw("x","if x<0 then δ(0:ℝ) else δ(x)",normal),"([0≤z]·(sqrt(2·π)⁻¹·exp(-1/2·z^2)))·λ[z]+(1/2)·δ(0)[z]","sqrt(2·π)⁻¹");
     check(draw("x",draw("y","if x*y<1/2 then δ(x+y) else zeroD(ℝ)")),"([0≤z∧z<1]·z+[1≤z∧z<sqrt(2)]·(-z+2)+[sqrt(2)≤z∧z≤3/2]·(-z-sqrt(z^2-2)+2))·λ[z]","3/4",false,false);
+    // Masses that are not evidently positive, but the weights are so somewhere.
+    check(draw("x",draw("y","if x<y then δ(x+y) else zeroD(ℝ)"),rate),"([0≤z∧z<1]·(e-exp(-z·(1/2)+1))+[1≤z∧z≤2]·(-exp(-z·(1/2)+1)+exp(-z+2)))·λ[z]","-3/2·e+5");
+    check(draw("x",draw("y","if x<y then if y<1/2 then δ(1:ℝ) else δ(x+y) else zeroD(ℝ)"),rate),
+        "([1≤z∧z≤2]·(-exp(-z·(1/2)+1)+exp(-z+2))+[1/2≤z∧z<1]·(e-exp(-z+3/2)))·λ[z]+(-1/2·e+exp(1/2))·δ(1)[z]","3/8·e-3·exp(1/2)+5");
     // Nothing beside the density, or no density.
     check(draw("x",draw("y","if x*y<0 then δ(x) else zeroD(ℝ)")),"0","0",false,false);
     check(draw("x",draw("y","if x*y<0 then δ(x) else δ((3:ℝ))")),"δ(3)[z]","3");
