@@ -1852,6 +1852,16 @@ rewrite recovery_real_inverse_base(x:ℝ,y:ℝ):powerR(x⁻¹,y)⇒powerR(x,y)�
 rewrite recovery_real_even_inner(x:ℝ,y:ℝ,n:NatParam):powerR(x^(n+n+2),y)⇒powerR(abs(x),(real(n)+real(n)+2)*y);
 
 rule natural_floor_cast(n:ℕ):floorN(toℝ(n))⇒n;
+rewrite natural_floored_minimum_nonzero(n:ℕ,c:ℝ):nonzeroN(floorN(min(toℝ(n),c)))⇒nonzeroN(n) when literal(c),1≤c;
+rewrite natural_floored_maximum_nonzero(n:ℕ,c:ℝ):nonzeroN(floorN(max(toℝ(n),c)))⇒true when literal(c),1≤c,defined(n);
+rewrite natural_floored_minimum_lower(n:ℕ,c:ℝ,k:ℕ):k≤floorN(min(toℝ(n),c))⇒k≤n when literal(c),literal(k),toℝ(k)≤c;
+rewrite natural_floored_minimum_below(n:ℕ,c:ℝ,k:ℕ):k≤floorN(min(toℝ(n),c))⇒false when literal(c),literal(k),k≠0,c<toℝ(k),defined(n);
+rewrite natural_floored_minimum_upper(n:ℕ,c:ℝ,k:ℕ):floorN(min(toℝ(n),c))≤k⇒n≤k when literal(c),literal(k),toℝ(k)+1≤c;
+rewrite natural_floored_minimum_above(n:ℕ,c:ℝ,k:ℕ):floorN(min(toℝ(n),c))≤k⇒true when literal(c),literal(k),c<toℝ(k)+1,defined(n);
+rewrite natural_floored_maximum_lower(n:ℕ,c:ℝ,k:ℕ):k≤floorN(max(toℝ(n),c))⇒k≤n when literal(c),literal(k),c<toℝ(k);
+rewrite natural_floored_maximum_below(n:ℕ,c:ℝ,k:ℕ):k≤floorN(max(toℝ(n),c))⇒true when literal(c),literal(k),toℝ(k)≤c,defined(n);
+rewrite natural_floored_maximum_upper(n:ℕ,c:ℝ,k:ℕ):floorN(max(toℝ(n),c))≤k⇒n≤k when literal(c),literal(k),c<toℝ(k)+1;
+rewrite natural_floored_maximum_above(n:ℕ,c:ℝ,k:ℕ):floorN(max(toℝ(n),c))≤k⇒false when literal(c),literal(k),toℝ(k)+1≤c,defined(n);
 rewrite natural_floor_nonpositive(x:ℝ):floorN(x)⇒0 when x≤0;
 lemma natural_floor_exact(x:ℝ,n:ℕ):floorN(x)⇒n when toℝ(n)≤x,x<toℝ(n)+1,defined(n);
 

@@ -7,6 +7,7 @@ import QSym.MaskJoin
 import QSym.OrderJoin
 import QSym.OrderArithmetic
 import QSym.FlooredExtremes
+import QSym.FlooredTests
 import QSym.NaturalLog
 import QSym.PowerPredecessor
 import QSym.PowerDistance
@@ -13288,6 +13289,82 @@ theorem r_natural_floor_cast (v_n : Option (Ty.denote .natural)) :
   all_goals qsym_rule
 
 #qsym_check_axioms r_natural_floor_cast
+
+theorem r_natural_floored_minimum_nonzero (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real))
+    (hp1 : Value.Refines (Value.le (some (((1) : Int) : ℝ)) v_c) (some true)) :
+    Value.Refines (Functions.nonzeroN.apply (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c))) (Functions.nonzeroN.apply v_n) := qsym_cached% by
+  exact Value.refines_natural_floored_minimum_nonzero v_n v_c hp1
+
+#qsym_check_axioms r_natural_floored_minimum_nonzero
+
+theorem r_natural_floored_maximum_nonzero (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real))
+    (hp1 : Value.Refines (Value.le (some (((1) : Int) : ℝ)) v_c) (some true))
+    (hp2 : Value.Defined v_n) :
+    Value.Refines (Functions.nonzeroN.apply (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c))) (some true) := qsym_cached% by
+  exact Value.refines_natural_floored_maximum_nonzero v_n v_c hp1 hp2
+
+#qsym_check_axioms r_natural_floored_maximum_nonzero
+
+theorem r_natural_floored_minimum_lower (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real)) (v_k : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Value.le (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k))) v_c) (some true)) :
+    Value.Refines (Functions.leN.apply v_k (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c))) (Functions.leN.apply v_k v_n) := qsym_cached% by
+  exact Value.refines_natural_floored_minimum_lower v_n v_c v_k hp2
+
+#qsym_check_axioms r_natural_floored_minimum_lower
+
+theorem r_natural_floored_minimum_below (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real)) (v_k : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Functions.nonzeroZ.apply (Functions.castNZ.apply v_k)) (some true))
+    (hp3 : Value.Refines (Value.lt v_c (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k)))) (some true))
+    (hp4 : Value.Defined v_n) :
+    Value.Refines (Functions.leN.apply v_k (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c))) (some false) := qsym_cached% by
+  exact Value.refines_natural_floored_minimum_below v_n v_c v_k hp2 hp3 hp4
+
+#qsym_check_axioms r_natural_floored_minimum_below
+
+theorem r_natural_floored_minimum_upper (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real)) (v_k : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Value.le (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k))) (some (((1) : Int) : ℝ))) v_c) (some true)) :
+    Value.Refines (Functions.leN.apply (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c)) v_k) (Functions.leN.apply v_n v_k) := qsym_cached% by
+  exact Value.refines_natural_floored_minimum_upper v_n v_c v_k hp2
+
+#qsym_check_axioms r_natural_floored_minimum_upper
+
+theorem r_natural_floored_minimum_above (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real)) (v_k : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Value.lt v_c (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k))) (some (((1) : Int) : ℝ)))) (some true))
+    (hp3 : Value.Defined v_n) :
+    Value.Refines (Functions.leN.apply (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c)) v_k) (some true) := qsym_cached% by
+  exact Value.refines_natural_floored_minimum_above v_n v_c v_k hp2 hp3
+
+#qsym_check_axioms r_natural_floored_minimum_above
+
+theorem r_natural_floored_maximum_lower (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real)) (v_k : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Value.lt v_c (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k)))) (some true)) :
+    Value.Refines (Functions.leN.apply v_k (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c))) (Functions.leN.apply v_k v_n) := qsym_cached% by
+  exact Value.refines_natural_floored_maximum_lower v_n v_c v_k hp2
+
+#qsym_check_axioms r_natural_floored_maximum_lower
+
+theorem r_natural_floored_maximum_below (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real)) (v_k : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Value.le (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k))) v_c) (some true))
+    (hp3 : Value.Defined v_n) :
+    Value.Refines (Functions.leN.apply v_k (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c))) (some true) := qsym_cached% by
+  exact Value.refines_natural_floored_maximum_below v_n v_c v_k hp2 hp3
+
+#qsym_check_axioms r_natural_floored_maximum_below
+
+theorem r_natural_floored_maximum_upper (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real)) (v_k : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Value.lt v_c (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k))) (some (((1) : Int) : ℝ)))) (some true)) :
+    Value.Refines (Functions.leN.apply (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c)) v_k) (Functions.leN.apply v_n v_k) := qsym_cached% by
+  exact Value.refines_natural_floored_maximum_upper v_n v_c v_k hp2
+
+#qsym_check_axioms r_natural_floored_maximum_upper
+
+theorem r_natural_floored_maximum_above (v_n : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real)) (v_k : Option (Ty.denote .natural))
+    (hp2 : Value.Refines (Value.le (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_k))) (some (((1) : Int) : ℝ))) v_c) (some true))
+    (hp3 : Value.Defined v_n) :
+    Value.Refines (Functions.leN.apply (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c)) v_k) (some false) := qsym_cached% by
+  exact Value.refines_natural_floored_maximum_above v_n v_c v_k hp2 hp3
+
+#qsym_check_axioms r_natural_floored_maximum_above
 
 theorem r_natural_floor_nonpositive (v_x : Option (Ty.denote .real))
     (hp0 : Value.Refines (Value.le v_x (some (((0) : Int) : ℝ))) (some true)) :

@@ -761,6 +761,18 @@ private Case[] cases(){
 		Case("MaximumOfMinimum","λ(n:ℕ).λ(k:ℕ).max(floorN(min(n,k)),1)","λ(n:ℕ). λ(k:ℕ). max(min(n,k),1)"),
 		Case("MinimumRepeated","λ(n:ℕ).λ(k:ℕ).min(floorN(min(n,k)),k)","λ(n:ℕ). λ(k:ℕ). min(n,k)"),
 		Case("MinimumKept","λ(n:ℕ).λ(x:ℝ).min(floorN(min(n,x)),2)","λ(n:ℕ). λ(x:ℝ). min(floorN(min(n,x)),2)"),
+		// Tests of minima and maxima of a natural and a literal.
+		Case("TestedMinimumNonzero","λ(n:ℕ).[floorN(min(n,4))≠0]*floorN(min(n,2))","λ(n:ℕ). floorN(min(n,2))"),
+		Case("TestedMinimumLower","λ(n:ℕ).2≤floorN(min(n,4))","λ(n:ℕ). 2≤n"),
+		Case("TestedMinimumUpper","λ(n:ℕ).floorN(min(n,4))≤2","λ(n:ℕ). n≤2"),
+		Case("TestedMinimumBeyond","λ(n:ℕ).5≤floorN(min(n,4))","λ(n:ℕ). false"),
+		Case("TestedMinimumWithin","λ(n:ℕ).floorN(min(n,9/2))≤4","λ(n:ℕ). true"),
+		Case("TestedMaximumNonzero","λ(n:ℕ).[floorN(max(n,4))≠0]*n","λ(n:ℕ). n"),
+		Case("TestedMaximumLower","λ(n:ℕ).5≤floorN(max(n,4))","λ(n:ℕ). 5≤n"),
+		Case("TestedMaximumUpper","λ(n:ℕ).floorN(max(n,4))≤7","λ(n:ℕ). n≤7"),
+		Case("TestedMaximumWithin","λ(n:ℕ).floorN(max(n,4))≤3","λ(n:ℕ). false"),
+		Case("TestedMinimumPartial","λ(n:ℕ→ℕ).5≤floorN(min(n(0),4))","λ(n:{n:ℕ→ℕ | (0∈domain(n))}). false"),
+		Case("TestedMinimumKept","λ(n:ℕ).λ(k:ℕ).k≤floorN(min(n,4))","λ(n:ℕ). λ(k:ℕ). k≤floorN(min(n,4))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
