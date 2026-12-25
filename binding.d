@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	turningCases,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -700,6 +700,9 @@ final class Bindings{
 	// read the mass of a recursion, masses are not read as recursions on
 	// masses.
 	private uint standardMasses;
+	// The sums by the sides of the orders at which their terms turn that were
+	// asked: 1, or 2 for those that are taken.
+	private Table!(uint,ubyte) turnedSums;
 	private bool checkingMassDomain;
 	// Inside the reading of rows whose variables are values but free, as the
 	// rows of a sum below the argument at the plain sum: a guard of the
@@ -22655,6 +22658,34 @@ final class Bindings{
 			}
 			return at(go(t.id,proof,0));
 		}
+		// Whether a term outside of its binders takes the lesser or the greater of
+		// two reals or an absolute value that reads the last variable.
+		bool turns(uint id,uint depth=0){
+			auto q=nodes[id]; if(depth>64||q.op!=BoundOp.primitive&&q.op!=BoundOp.guard||!depends(at(id),0)) return false;
+			return turningAt(id)!=uint.max||q.a!=uint.max&&turns(q.a,depth+1)||q.b!=uint.max&&turns(q.b,depth+1);
+		}
+		// Such a term with the two sides of the order of the two, or of the sign, in
+		// the place of these, and the proof by congruence down to them.
+		BoundTerm turnedCases(BoundTerm t,out uint proof){
+			auto real_=arena.real_(0);
+			uint go(uint x,out uint p) @safe{
+				p=emit(BindingRule.refl,x,x); if(!turns(x)) return x; auto q=nodes[x];
+				BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; size_t k; bool changed;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ uint cp; auto r=go(c,cp); changed|=r!=c; children~=at(r); parts[k++]=cp; }
+				auto result=x; if(changed){ result=rebuild(at(x),context(at(x)),children).id; p=emit(BindingRule.congr,x,result,parts[0],parts[1],parts[2]); }
+				if(turningAt(x)==uint.max) return result;
+				auto n=nodes[result],scope_=context(at(x)); auto u=at(n.a); BoundTerm next;
+				// On the side of w from u on, x, and on the other one, y.
+				BoundTerm sides(BoundTerm u,BoundTerm w,BoundTerm x,BoundTerm y){
+					BoundTerm under(BoundTerm test,BoundTerm z) @safe{ return primitive(arena.mask(arena.boolean(false),real_),[test,z]); }
+					return primitive(arena.add(real_,real_,true),[under(primitive(arena.le(real_,real_),[u,w]),x),under(primitive(arena.lt(real_,real_),[w,u]),y)]);
+				}
+				if(n.b==uint.max) next=sides(scalar(scope_,real_),u,u,primitive(arena.mul(real_,real_,true),[scalar(scope_,arena.real_(-1)),u]));
+				else{ auto w=at(n.b); next=arena.view(arena.at(n.data)).value==Builtin.minR?sides(u,w,u,w):sides(u,w,w,u); }
+				p=emit(BindingRule.trans,x,next.id,p,emit(BindingRule.turningCases,result,next.id)); return next.id;
+			}
+			return at(go(t.id,proof));
+		}
 		// The reading of a recursion by a function `guess` of its argument, in the
 		// scope with it, with the measure of the arguments and the bounds of the
 		// runs, for naturals alone, where that satisfies the rows.
@@ -42727,6 +42758,26 @@ final class Bindings{
 					if(shorter) reverse(reversed());
 				}
 			}
+			// A sum whose terms take the lesser or the greater of two values or an
+			// absolute value is that of the two sides of the order at which these
+			// turn, where it is taken so: over all naturals, below the bound.
+			if(next==BoundTerm.init&&steps<budget&&(current.op==BoundOp.summation||current.op==BoundOp.finiteSum)&&nodes[current.a].op==BoundOp.lambda&&turns(nodes[current.a].a)){
+				Sort sort; bool finite=current.op==BoundOp.finiteSum; pool.scalarSort(types[current.type],sort);
+				uint cases; auto terms=at(nodes[current.a].a),turned=turnedCases(terms,cases),chosen=inheritHint(at(current.a),lambda(turned)); auto sum=finite?finiteSum(chosen,at(current.b)):summation(chosen),whole=sum;
+				if(finite){
+					auto row=context(terms); uint[] outer; foreach(i;0..contexts[ctx.index].length) outer~=cast(uint)(i+1);
+					auto zero=arena.natural_(0),below=primitive(arena.call(Builtin.ltN,[zero,zero]),[variable(row,0),rename(at(current.b),row,outer)]);
+					whole=summation(inheritHint(at(current.a),lambda(primitive(arena.mask(arena.boolean(false),arena.number(Number(0),sort)),[below,turned]))));
+				}
+				if(!turnedSums.get(whole.id,0)){ turnedSums.set(whole.id,1); auto taken=tryForward(whole); if(taken!=uint.max&&!holdsSum(taken)) turnedSums.set(whole.id,2); }
+				if(turnedSums.get(whole.id,0)==2){
+					next=whole; auto p=emit(BindingRule.congr,current.a,chosen.id,cases); rule=BindingRule.congr; predicateDomain=p; excludedZero=uint.max;
+					if(finite){
+						rule=BindingRule.trans; predicateDomain=emit(BindingRule.congr,result.output,sum.id,p,emit(BindingRule.refl,current.b,current.b));
+						excludedZero=emit(BindingRule.converse,sum.id,whole.id,emit(BindingRule.sumRange,whole.id,sum.id,uint.max,uint.max,current.b));
+					}
+				}
+			}
 			// A scalar under a guard is simplified there: its own domain joins
 			// the guard, so both sides are defined together. A total scalar was
 			// simplified as a leaf; this one is partial.
@@ -53938,6 +53989,12 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Binding.mask_missing_guard ("~name(n.a)~".eval ξ ρ))"; break;
 				case BindingRule.maskGuardZero:
 					proof=".ofEq (fun ξ ρ => Binding.mask_guard_moved ("~name(n.a)~".eval ξ ρ) ("~name(nodes[n.b].a)~".eval ξ ρ) ("~name(nodes[n.b].b)~".eval ξ ρ))"; break;
+				case BindingRule.turningCases:{
+					auto next=nodes[p.to]; string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					if(n.b!=uint.max){ bool lesser=arena.view(arena.at(n.data)).value==Builtin.minR; proof=".ofEq (fun ξ ρ => TurningCases."~(lesser?"lesser ":"greater ")~v(n.a)~" "~v(n.b)~")"; break; }
+					string literal(uint id,string q){ return "(Numeric.calculate_sound ξ n"~to!string(nodes[id].data)~" "~q~" rfl)"; }
+					proof=".ofEq (fun ξ ρ => TurningCases.absolute "~literal(nodes[nodes[next.a].a].a,"(0 : ℚ)")~" "~literal(nodes[nodes[next.b].b].a,"(-1 : ℚ)")~" "~v(n.a)~")"; break;
+				}
 				case BindingRule.maskChoiceZero:{
 					bool swap=(p.extra&1)!=0,neg=(p.extra&2)!=0;
 					auto live=nodes[swap?n.b:n.a],zero=nodes[swap?n.a:n.b],atom=neg?zero.a:live.a,sort=elementSort(types[n.type]);

@@ -8,6 +8,7 @@ import QSym.OrderJoin
 import QSym.OrderArithmetic
 import QSym.FlooredExtremes
 import QSym.FlooredTests
+import QSym.TurningCases
 import QSym.ChoiceExtremes
 import QSym.NaturalLog
 import QSym.PowerPredecessor
