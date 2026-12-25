@@ -7,7 +7,7 @@ module qsym.densityreport;
 import qsym.binding : BoundOp, Scope;
 import qsym.cellintegral : Cells, Integral;
 import qsym.celltree : Writer, up;
-import qsym.cellproof : Certificate, NumberProgram, Part, factors, list, mask, mul, quotient, sloped;
+import qsym.cellproof : Certificate, Line, Moved, NumberProgram, Part, factors, list, mask, mul, quotient;
 import qsym.cylinder : Leaf;
 import qsym.drawdata : Definitions;
 import qsym.evidence : Reasons, Stated, one, zero;
@@ -15,62 +15,23 @@ import qsym.formalsum : Atom, Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
 import qsym.meanreport : Mean;
-import qsym.realdata : Bound, Data, nonzero;
+import qsym.realdata : Bound, Data;
 import qsym.report : ObservedTerms, Report;
 import qsym.shownterm : Shown;
 import qsym.spec : Parameter;
 import qsym.text : Syntax;
 import qsym.turning : Turned, Turning;
-import std.algorithm : SwapStrategy, all, canFind, map, min, sort;
+import std.algorithm : SwapStrategy, all, canFind, count, map, min, sort;
 import std.array : join;
 import std.conv : text, to;
 import std.math : isFinite;
-import std.range : retro;
+import std.range : iota, retro;
 
 @safe:
 
 private alias Q = Rational;
 
 /* The leaves of a program whose results move with a draw. */
-
-/// A result that is a line in the draw `p` of `n+1`, in place of this draw.
-private struct Line {
-    size_t n, p;
-    Data slope, rest;
-
-    static bool of(size_t n, size_t p, Data r, out Line x) {
-        x.n = n;
-        x.p = p;
-        auto behind = (size_t i) => Data.atom(i < p ? i+1 : i == p ? 0 : i <= n ? i : i+1);
-        bool free(Data t) { return t.reads((i) => i != n); }
-        return r.put(behind).line(x.slope,x.rest) && x.slope.known && free(x.slope) && free(x.rest) && sloped(n,x.slope);
-    }
-    /// `Cylinder.dense`: the density of the result at the variable `n`, before the others are integrated.
-    Part dense(Leaf.Factor[] ws) {
-        auto draw = Data.of(".div",Data.of(".sub",Data.atom(n),rest),slope);
-        auto w = factors(ws,(i) => i < p ? Data.atom(i) : i == p ? draw : i <= n ? Data.atom(i-1) : Data.atom(i));
-        return w.known ? Part(n,mask(nonzero(slope),mul(Data.of(".term",Data.of(".inv",Data.of(".fn",Data(".abs"),slope))),w))) : Part.init;
-    }
-    /// Whether it is not defined for all values of the other draws.
-    bool partial() {
-        static bool open(Data t) {
-            Data x;
-            if (t.head == ".div") x = t.args[1];
-            if (t.head == ".inv") x = t.args[0];
-            if (t.head == ".fn" && (t.args[0].head == ".log" || t.args[0].head == ".sqrt")) x = t.args[1];
-            if (x.known && !x.closed) return true;
-            foreach (y; t.args) if (open(y)) return true;
-            return false;
-        }
-        return open(slope) || open(rest);
-    }
-    /// Numbers are the simplest slopes, and then products of draws.
-    uint rank() {
-        if (slope.closed) return 0;
-        auto p = slope.polynomial;
-        return p.known && p.parts.length == 1 ? 1 : 2;
-    }
-}
 
 /// How the result of a leaf takes the place of one of its draws.
 private struct Move {
@@ -110,27 +71,58 @@ private struct Density {
     Shown.Part[] parts;
     Data data;   // `Piece`
     string grid; // the cells with the integrals on each of them
-    bool apart;  // whether the factor of the integrals stands in front
+    Data apart = one; // the factor of the integrals that stands in front
 
-    /// The integrals have the factor `c`. If this is a product of roots, it is
-    /// a part of the values.
+    /// The integrals have the factor `c`. Its roots and what it cancels are parts
+    /// of the values.
     static bool of(ref Certificate e, Part[] ds, Data c, out Density d) {
         auto a = e.a;
-        Integral[] is_;
-        foreach (x; ds) is_ ~= new Integral(a,x.w,x.n+1);
-        auto grid = new Cells(a,is_);
+        auto before = new string[ds.length];
+        Cells grid;
+        bool found(Part[] ds) {
+            a.at = null;
+            Integral[] is_;
+            foreach (x; ds) is_ ~= new Integral(a,x.w,x.n+1);
+            grid = new Cells(a,is_);
+            return grid.cells.length != 0;
+        }
+        if (!found(ds)) {
+            e.fail("no density: " ~ grid.trouble);
+            // Lines take the places of some of the other variables.
+            uint fuel = 12;
+            bool moved(ref Part d, ref string first, size_t depth) {
+                if (found([d])) return true;
+                if (depth) foreach (m; Moved.of(d.w,d.n)) {
+                    if (!fuel) return false;
+                    --fuel;
+                    auto x = Part(d.n,m.w);
+                    auto y = first ~ m.before;
+                    if (moved(x,y,depth-1)) { d = x; first = y; return true; }
+                }
+                return false;
+            }
+            ds = ds.dup;
+            foreach (i, ref x; ds) if (!moved(x,before[i],x.n > 1 ? x.n-1 : 0)) return false;
+            if (!found(ds)) return false;
+            e.failure = null;
+        }
         auto cells = grid.cells;
-        if (!cells.length) return e.fail("no density: " ~ grid.trouble);
-        auto factor = a.read(c,0);
-        d.apart = factor.parts.length != 1 || !factor.parts[0].powers.all!(x => a.atoms[x.atom].kind == Atom.Kind.function_ && [".sqrt",".pi"].canFind(a.atoms[x.atom].name));
+        auto factor = a.read(c,0), mass = a.inverse(factor), some = mass.known ? Sums.common(mass) : Sum.none;
+        bool apart = factor.parts.length != 1 || !factor.parts[0].powers.all!(x => a.atoms[x.atom].kind == Atom.Kind.function_ && [".sqrt",".pi"].canFind(a.atoms[x.atom].name));
+        bool split = apart && some.known && mass.parts.length > 1 && some.parts[0].powers.length;
+        if (apart) d.apart = split ? Data.of(".inv",a.data(a.over(mass,some),0)) : c;
         // The value on every cell. Cells with the same one are one piece.
-        Sum[] values;
+        Sum[] values, whole;
         foreach (x; cells) {
             auto v = Sum.init;
             foreach (f; x.found) v = a.add(v,f.value);
-            values ~= a.cancelled(d.apart ? v : a.mul(v,factor));
             if (!v.known) return e.fail("no value of the density");
+            values ~= a.cancelled(split ? a.over(v,some) : v);
+            whole ~= a.cancelled(a.mul(v,factor));
         }
+        // The factor can cancel something in all of them.
+        bool shorter(size_t i) { return whole[i].known && whole[i].parts.length < values[i].parts.length || values[i].zero; }
+        if (!apart || iota(values.length).all!shorter) { d.apart = one; values = whole; }
         bool finite(Sum v, Sum at) { return a.put(v,0,at).known && a.value(a.put(v,0,at)).isFinite; }
         for (size_t i; i < cells.length;) {
             auto j = i;
@@ -152,7 +144,7 @@ private struct Density {
             if (x.condition.known) t = mask(x.condition,t);
             d.data = i ? Data.of(".add",t,d.data) : t;
         }
-        if (d.apart) d.data = mul(Data.of(".term",c),d.data);
+        if (d.apart != one) d.data = mul(Data.of(".term",d.apart),d.data);
         // The cells.
         Data[] ends;
         foreach (i, x; cells) {
@@ -175,7 +167,9 @@ private struct Density {
                 auto r = w.write(x.found[i].tree,n);
                 if (w.failure.length) return e.fail(w.failure);
                 e.definitions = w.definitions;
-                trees ~= r.tree;
+                string after;
+                foreach (_; 0 .. before[i].count("(.line")) after ~= ")";
+                trees ~= before[i] ~ r.tree ~ after;
                 raws ~= r.value;
             }
             auto raw = zero;
@@ -318,7 +312,7 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     auto terms_ = Shown(a,b);
     string formula(Data t) { return terms_.number(t); }
     auto open = b.push(ctx,b.scalarType(Sort.real_));
-    auto pdf = grouped(syntax.format(a,b.lower(b.substitute(terms_.sum(density.parts,density.apart ? c : one,open),ctx,[b.scalar(ctx,a.variable(Sort.real_,0))]))));
+    auto pdf = grouped(syntax.format(a,b.lower(b.substitute(terms_.sum(density.parts,density.apart,open),ctx,[b.scalar(ctx,a.variable(Sort.real_,0))]))));
     Report report;
     auto law = &report.law;
     string[] shown;
@@ -455,6 +449,18 @@ private string grouped(string s) {
     check(draw("x",draw("y","if x<y then δ(x+y) else zeroD(ℝ)"),rate),"([0≤z∧z<1]·(e-exp(-z·(1/2)+1))+[1≤z∧z≤2]·(-exp(-z·(1/2)+1)+exp(-z+2)))·λ[z]","-3/2·e+5");
     check(draw("x",draw("y","if x<y then if y<1/2 then δ(1:ℝ) else δ(x+y) else zeroD(ℝ)"),rate),
         "([1≤z∧z≤2]·(-exp(-z·(1/2)+1)+exp(-z+2))+[1/2≤z∧z<1]·(e-exp(-z+3/2)))·λ[z]+(-1/2·e+exp(1/2))·δ(1)[z]","3/8·e-3·exp(1/2)+5");
+    // Integrals that need a line in the draws in the place of one of them.
+    enum later = "exp(-(t-1)^2/2)/sqrt(2*π)", plain = "exp(-t^2/2)", moved = "exp(-(t-1)^2/2)";
+    check(draw("x",draw("y","if x<y then δ(x) else zeroD(ℝ)",later),normal),
+        "((sqrt(2·π)⁻¹·(1/2)·exp(-1/2·z^2)·erf(-z·sqrt(2)⁻¹+sqrt(2)⁻¹)+sqrt(2·π)⁻¹·(1/2)·exp(-1/2·z^2))·(1/2·erf(1/2)+1/2)⁻¹)·λ[z]","-(1/2·erf(1/2)+1/2)⁻¹·sqrt(π)⁻¹·(1/2)·exp(-1/4)");
+    check(draw("x",draw("y","if x<y then δ(x) else δ(y)",later),normal),
+        "(sqrt(2·π)⁻¹·(1/2)·exp(-1/2·z^2)·erf(-z·(1/2)·sqrt(2)+1/2·sqrt(2))-sqrt(2·π)⁻¹·(1/2)·exp(-1/2·(z-1)^2)·erf(z·(1/2)·sqrt(2))+sqrt(2·π)⁻¹·(1/2)·exp(-1/2·z^2)+sqrt(2·π)⁻¹·(1/2)·exp(-1/2·(z-1)^2))·λ[z]","-1/2·erf(1/2)+1/2-sqrt(π)⁻¹·exp(-1/4)");
+    check(draw("x",draw("y",draw("w","if x<y then if x<w then δ(x) else δ(w) else if y<w then δ(y) else δ(w)",normal),normal),normal),
+        "(sqrt(2·π)⁻¹·(3/4)·erf(z·sqrt(2)⁻¹)^2·exp(-1/2·z^2)-sqrt(2·π)⁻¹·(3/2)·exp(-1/2·z^2)·erf(z·sqrt(2)⁻¹)+sqrt(2·π)⁻¹·(3/4)·exp(-1/2·z^2))·λ[z]","-sqrt(π)⁻¹·(3/2)");
+    // The mass has factors that are above, too, or cancels.
+    check(draw("x",draw("y","if x<y then δ(x) else zeroD(ℝ)",moved),plain),
+        "((-sqrt(2·π)⁻¹·exp(-1/2·z^2)·erf(z·sqrt(2)⁻¹-sqrt(2)⁻¹)+sqrt(2·π)⁻¹·exp(-1/2·z^2))·(erf(1/2)+1)⁻¹)·λ[z]","-(erf(1/2)+1)⁻¹·sqrt(π)⁻¹·exp(-1/4)");
+    check(draw("x",draw("y","if x<y then δ(x+y) else zeroD(ℝ)",moved),plain),"(sqrt(π)⁻¹·(1/2)·exp(-1/4·(z-1)^2))·λ[z]","1");
     // Results with an inverse, for a part of the line or for some values of the other draws.
     check(draw("x","δ(x^2)",normal),"([0<z]·((sqrt(z)·sqrt(2·π))⁻¹·exp(-z·(1/2))))·λ[z]","1");
     check(draw("x","δ(exp(x))"),"([1≤z∧z≤e]·z⁻¹)·λ[z]","e-1");

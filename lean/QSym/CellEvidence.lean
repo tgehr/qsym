@@ -1,4 +1,5 @@
 import QSym.CellGrowth
+import QSym.CellMove
 
 /-!
 Evidence that the integrals of the tests of a program exist: its draws are
@@ -183,7 +184,7 @@ inductive Cause where
 
 /-- The function that is integrated is `t` times the weights `ws` over `k` draws, for a result `r`. -/
 def Cause.shows (r : Option Term) (k : ℕ) : Cause → List Fact → Term → List (ℕ × Piece) → Bool
-  | .tree ns T, hs, t, ws => ((noted ns hs).bind fun ks => T.value (.mul (.term t) (factors .atom ws)) k ks none none).isSome
+  | .tree ns T, hs, t, ws => ((noted ns hs).bind fun ks => T.result (.mul (.term t) (factors .atom ws)) k ks).isSome
   | .split e a b, hs, t, ws => a.shows r k ((.above, e) :: hs) t ws && b.shows r k ((.least, .neg e) :: hs) t ws
   | .free ds a, hs, t, ws => (factors .atom (without ds ws)).sure [] && a.shows r k hs t (without ds ws)
   | .capped B ns a, hs, _, ws => match r with
@@ -201,7 +202,7 @@ theorem Cause.shows_spec {us : List (ℕ × Piece)} (posu : ∀ vs, 0 ≤ weigh 
     obtain ⟨v, hv⟩ := Option.isSome_iff_exists.1 h
     obtain ⟨ks, hn, hv⟩ := Option.bind_eq_some_iff.1 hv
     have value : ∀ vs, (Piece.mul (.term t) (factors .atom ws)).denote vs = t.denote vs * weigh ws vs := fun vs => congrArg (t.denote vs * ·) (factors_value (fun _ => rfl) ws)
-    have g := (Tree.total hv (.inl fun ys => (mul_nonneg (low ys) ((posu ys).trans (more ys))).trans_eq (value ys).symm) (noted_spec hn holds) (us := xs)).1
+    have g := (Tree.result_total hv (.inl fun ys => (mul_nonneg (low ys) ((posu ys).trans (more ys))).trans_eq (value ys).symm) (noted_spec hn holds) (us := xs)).1
     refine (Integrable.const_mul g C).mono' m.aestronglyMeasurable (.of_forall fun v => ?_)
     have one : 0 ≤ size r (List.ofFn v ++ xs) := by
       cases r with

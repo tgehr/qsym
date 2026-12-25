@@ -383,6 +383,8 @@ inductive Tree where
   | sharp (ns : List Note) (F : Term) (N : Option Names) (T : Tree) (l r : List Pole)
   /-- The value is written in another way. -/
   | same (N : Option Names) (v : Term) (T : Tree)
+  /-- Before all others, the variable `p` is replaced by a line in it, which is the last one to be integrated. See `Tree.result`. -/
+  | line (p : ℕ) (r : Term) (T : Tree)
 
 /-- What holds of a variable in its range. -/
 def within (lo hi : Option Term) : List Fact :=
@@ -438,6 +440,7 @@ def Tree.value (w : Piece) : Tree → ℕ → List Fact → Option Term → Opti
           (sharpAt false ks hs F l lo).bind fun A => (sharpAt true ks hs F r hi).map fun B => B.minus A else none
     else none
   | .same N v T, n, hs, lo, hi => (T.value w n hs lo hi).bind fun u => bif u.agrees hs N v then some v else none
+  | .line _ _ _, _, _, _, _ => none
 
 /-- What this says. -/
 def Worth (w : Piece) (us : List ℝ) (v : Term) (lo hi : Option Term) : ℕ → Prop
@@ -680,6 +683,7 @@ theorem Tree.value_spec {w : Piece} : ∀ {T : Tree} {n : ℕ} {hs : List Fact} 
     split_ifs at e with a
     cases e
     exact (ih hu f h).of_eq (Term.agrees_value h a)
+  | line p r T => exact fun e => by cases e
 #qsym_check_axioms Tree.value_spec
 
 /-- The integral over some variables, where nothing is assumed of the others. -/
@@ -815,6 +819,7 @@ theorem Tree.live_spec {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) : ∀ {T : 
     obtain ⟨u', hu, -⟩ := Option.bind_eq_some_iff.1 e
     unfold live at l
     exact ih hu l h
+  | line p r T => exact fun e => by cases e
 #qsym_check_axioms Tree.live_spec
 
 theorem Tree.alive {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) {T : Tree} {n : ℕ} {hs : List Fact} {v : Term} (e : T.value w n hs none none = some v) (l : T.live w n hs none none = true)

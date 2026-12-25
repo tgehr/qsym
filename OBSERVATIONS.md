@@ -272,6 +272,15 @@ build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(x:�
 # ([0≤x∧x<1]·(e-exp(-x·(1/2)+1))+[1≤x∧x≤2]·(-exp(-x·(1/2)+1)+exp(-x+2)))·λ[x]
 ```
 
+An integral can be elementary in other coordinates only. So a line in the draws,
+such as the difference that a condition compares, can take the place of one of
+them. This is how normal draws are compared:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).exp(-(t-1)^2/2),lebesgueD()),λ(y:ℝ).if x<y then δ(x+y) else zeroD(ℝ)))'
+# (sqrt(π)⁻¹·(1/2)·exp(-1/4·(x-1)^2))·λ[x]
+```
+
 A result that is a line in one of the draws is solved for it. Other results
 are solved on ranges on which they are rising or falling, such as squares,
 reciprocals, roots, exponentials, logarithms and absolute values of lines and

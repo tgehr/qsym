@@ -507,6 +507,25 @@ with tempfile.TemporaryDirectory() as directory:
         code = proof.read_text(encoding="utf-8")
         assert f"Distribution.Cells.{by} " in code and not FORBIDDEN.search(code)
 
+    # Normal draws are compared in other coordinates.
+    later = "weightD(λ(t:ℝ).exp(-(t-1)^2/2)/sqrt(2*π),lebesgueD())"
+    for law, density, mean in (
+        (f"bindD({normal},λ(x:ℝ).bindD({later},λ(y:ℝ).if x<y then δ(x+y) else zeroD(ℝ)))",
+         "(sqrt(π)⁻¹·(1/2)·exp(-1/4·(x-1)^2))·λ[x]", "1"),
+        (f"bindD({normal},λ(x:ℝ).bindD({later},λ(y:ℝ).if x<y then δ(y-x) else zeroD(ℝ)))",
+         "([0≤x]·((1/2·erf(1/2)+1/2)⁻¹·sqrt(π)⁻¹·(1/2)·exp(-1/4·(x-1)^2)))·λ[x]",
+         "(1/2·erf(1/2)+1/2+sqrt(π)⁻¹·exp(-1/4))·(1/2·erf(1/2)+1/2)⁻¹"),
+        (f"bindD({normal},λ(x:ℝ).bindD({later},λ(y:ℝ).if x<y then δ(x) else δ(y)))",
+         "(sqrt(2·π)⁻¹·(1/2)·exp(-1/2·x^2)·erf(-x·sqrt(2)⁻¹+sqrt(2)⁻¹)"
+         "-sqrt(2·π)⁻¹·(1/2)·exp(-1/2·(x-1)^2)·erf(x·sqrt(2)⁻¹)"
+         "+sqrt(2·π)⁻¹·(1/2)·exp(-1/2·x^2)+sqrt(2·π)⁻¹·(1/2)·exp(-1/2·(x-1)^2))·λ[x]",
+         "-1/2·erf(1/2)+1/2-sqrt(π)⁻¹·exp(-1/4)"),
+    ):
+        assert observe(law) == density, observe(law)
+        assert observe("--lean", proof, "--expectation", law) == mean, observe("--expectation", law)
+        code = proof.read_text(encoding="utf-8")
+        assert "Distribution.Cells.mean" in code and "(.line " in code and not FORBIDDEN.search(code)
+
     # Results that are not a line in any of the draws are solved for one. A
     # result has to be defined everywhere.
     for law, density in (
