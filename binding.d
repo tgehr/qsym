@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -39277,6 +39277,25 @@ final class Bindings{
 
 			bool constantSet(uint id,bool value){ auto n=nodes[id]; return n.op==BoundOp.set&&isTrue(n.a,value); }
 			BoundTerm both(BoundTerm x,BoundTerm y){ return primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[x,y]); }
+			// Where a root, a logarithm, a quotient of naturals or a power is there,
+			// read from its arguments, or BoundTerm.init.
+			BoundTerm definedPartial(BoundNode f){
+				if(f.op!=BoundOp.primitive) return BoundTerm.init; auto q=arena.view(arena.at(f.data)); if(q.op!=Op.builtin) return BoundTerm.init;
+				auto x=at(f.a),z=arena.real_(0),one=arena.natural_(1); Number c;
+				bool literal(uint id){ return nodes[id].op==BoundOp.scalar&&literalNumber(arena.at(nodes[id].data),c)&&c.im.zero; }
+				BoundTerm from(Term op){ return holds(primitive(op,[scalar(context(x),z),x])); }
+				switch(cast(Builtin)q.value){
+					case Builtin.sqrtR: return from(arena.le(z,z));
+					case Builtin.logR: case Builtin.log2R: case Builtin.log10R: return from(arena.lt(z,z));
+					case Builtin.divN: return both(defined(x),holds(primitive(arena.call(Builtin.nonzeroN,[one]),[at(f.b)])));
+					case Builtin.logN: return literal(f.a)&&c.re>Rational(1)?defined(at(f.b)):BoundTerm.init;
+					case Builtin.powQZ: case Builtin.powRZ: return literal(f.a)&&!c.re.zero?defined(at(f.b)):BoundTerm.init;
+					case Builtin.powerR:
+						if(literal(f.a)&&c.re>Rational(0)) return defined(at(f.b));
+						return !literal(f.b)||c.re.denominator==1?BoundTerm.init:from(c.re>Rational(0)?arena.le(z,z):arena.lt(z,z));
+					default: return BoundTerm.init;
+				}
+			}
 			bool guardReady(uint id){
 				auto g=nodes[id];
 				// Let pointwise normalization resolve domain queries first. Lifting
@@ -41932,6 +41951,7 @@ final class Bindings{
 							next=holds(primitive(arena.nonzero(z),[at(child.a)])); rule=BindingRule.definedReciprocal;
 						}else if(child.op==BoundOp.primitive&&arena.view(arena.at(child.data)).op==Op.not_){
 							next=defined(at(child.a)); rule=BindingRule.definedNot;
+						}else if((next=definedPartial(child))!=BoundTerm.init){ rule=BindingRule.definedPartial;
 						}else if(presentDifferences&&child.op==BoundOp.primitive&&child.b!=uint.max&&primitiveOp(current.a,Op.builtin)&&
 							arena.view(arena.at(child.data)).value==Builtin.subN&&{ ulong k; return naturalLiteral(child.b,k); }()){
 							// A natural less a literal is defined where the natural is and the
@@ -52804,6 +52824,19 @@ final class Bindings{
 				case BindingRule.definedDifference:{
 					auto f=nodes[n.a]; ulong k; enforce(naturalLiteral(f.b,k),"missing literal of a difference");
 					proof=".ofEq (fun ξ ρ => Binding.defined_sub_literal ("~name(f.a)~".eval ξ ρ) (Numeric.calculate_sound ξ n"~to!string(nodes[f.b].data)~" ("~to!string(k)~" : ℕ) rfl))"; break;
+				}
+				case BindingRule.definedPartial:{
+					auto f=nodes[n.a]; auto op=cast(Builtin)arena.view(arena.at(f.data)).value; string v(uint x){ return " ("~name(x)~".eval ξ ρ)"; }
+					string literal(uint x){ Number c; enforce(literalNumber(arena.at(nodes[x].data),c),"missing literal of a domain"); return " (Numeric.calculate_sound ξ n"~to!string(nodes[x].data)~" "~SourceCertificates.q(c.re)~" rfl)"; }
+					string zero(){ return " (Numeric.calculate_real_zero ξ n"~to!string(nodes[nodes[nodes[p.to].a].a].data)~" rfl)"; }
+					string law; if(op==Builtin.divN) law="quotient"~v(f.a)~v(f.b);
+					else if(op==Builtin.logN) { ulong b; enforce(naturalLiteral(f.a,b),"missing base of a logarithm"); law="log_literal"~v(f.b)~" (Numeric.calculate_sound ξ n"~to!string(nodes[f.a].data)~" ("~to!string(b)~" : ℕ) rfl) rfl"; }
+					else if(op==Builtin.powQZ) law="power_rational"~v(f.b)~literal(f.a)~" rfl";
+					else if(op==Builtin.powRZ) law="power_real"~v(f.b)~literal(f.a)~" rfl";
+					else if(op!=Builtin.powerR) law=(op==Builtin.sqrtR?"sqrt":op==Builtin.logR?"log":op==Builtin.log2R?"log2":"log10")~v(f.a)~zero();
+					else if(nodes[p.to].op==BoundOp.defined) law="power_base"~v(f.b)~literal(f.a)~" rfl";
+					else{ Number c; literalNumber(arena.at(nodes[f.b].data),c); law=(c.re>Rational(0)?"power_exponent":"power_negative")~v(f.a)~zero()~literal(f.b)~" rfl rfl"; }
+					proof=".ofEq (fun ξ ρ => Binding.defined_"~law~")"; break;
 				}
 				case BindingRule.definedReciprocal:
 					proof=".ofEq (fun ξ ρ => Binding.defined_reciprocal"~(primitiveOp(n.a,Op.builtin)?"_rat":"")~" ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;

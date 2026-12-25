@@ -84,7 +84,7 @@ int main(string[] args){
   Ring("IntegerCeiling","μ(f:ℕ→ℤ).λ(n:ℕ).if n≤1 then (1:ℤ) else f(divN(1+n,2))-1","λ(n:ℕ). [2≤n]·(-(logN(2,n sub 1)+1))+1"),
   Ring("RationalCeiling","μ(f:ℕ→ℚ).λ(n:ℕ).if n≤1 then (1:ℚ) else f(divN(n+1,2))+1","λ(n:ℕ). ([2≤n]·(logN(2,n sub 1)+1)+1:ℚ)"),
   Ring("RealCeiling","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 0 else f(divN(n+1,2))+1/2","λ(n:ℕ). ([2≤n]·(1/2·(logN(2,n sub 1)+1)):ℝ)"),
-  Ring("IntegerCutoff","μ(f:ℕ→ℤ).λ(n:ℕ).if n≤2 then (1:ℤ) else f(divN(n,5))-1","λ(n:ℕ). -(logN(5,divN(n,3))+[3≤n])+1"),
+  Ring("IntegerCutoff","μ(f:ℕ→ℤ).λ(n:ℕ).if n≤2 then (1:ℤ) else f(divN(n,5))-1","λ(n:ℕ). [3≤n]·(-(logN(5,divN(n,3))+1))+1"),
   Ring("RationalCutoff","μ(f:ℕ→ℚ).λ(n:ℕ).if n<8 then (0:ℚ) else f(divN(n,5))+1","λ(n:ℕ). (logN(5,divN(n,8))+[8≤n]:ℚ)"),
   Ring("RealDigits","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(divN(n,3))+1/2","λ(n:ℕ). (1/2·(logN(3,n)+[n≠0]):ℝ)"),
   Ring("RealLogarithm","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 1 else f(divN(n,2))+1","λ(n:ℕ). (logN(2,n)+1:ℝ)"),

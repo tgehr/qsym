@@ -605,7 +605,7 @@ private Case[] cases(){
 	Case("ScalarParameterDomainCast","λ(h:ℕ→ℕ).defined(toℝ(h(0)))","(ℕ→ℕ)→𝔹","λ(h:ℕ→ℕ). (0∈domain(h))"),
 	Case("ScalarParameterDomainScalar","defined(sin(a))","𝔹","true"),
 	Case("ScalarParameterDomainInverse","λ(h:ℕ→ℝ).defined(h(0)⁻¹)","(ℕ→ℝ)→𝔹","λ(h:ℕ→ℝ). holds(h(0)≠0)"),
-	Case("ScalarParameterDomainSquareRoot","λ(h:ℕ→ℝ).defined(sqrt(h(0)))","(ℕ→ℝ)→𝔹","λ(h:ℕ→ℝ). defined(sqrt(h(0)))"),
+	Case("ScalarParameterDomainSquareRoot","λ(h:ℕ→ℝ).defined(sqrt(h(0)))","(ℕ→ℝ)→𝔹","λ(h:ℕ→ℝ). holds(0≤h(0))"),
 	Case("ScalarParameterDomainMask","λ(h:ℕ→ℝ).defined([a<0]·h(0))","(ℕ→ℝ)→𝔹","λ(h:ℕ→ℝ). 0≤a∨((0∈domain(h)))"),
 	Case("ScalarParameterDomainAbsent","defined(sin(undefined(ℝ)))","𝔹","false"),
 	Case("ConditionalChartDensity","densityAtD(Λx.λ[sin(x+a⁻¹)],0)","ℝ","guard(a≠0,abs(cos(a⁻¹)))"),
@@ -6447,7 +6447,7 @@ private Case[] cases(){
 	Case("ParameterMaskMassMissingParameter","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=1/a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a≠0∧((a⁻¹∈domain(f)))}). (0:ℝ)"),
 	Case("ParameterMaskMassSelected","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∧p(x)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | defined([p(a)]·f(a))}). (0:ℝ)"),
 	Case("ParameterMaskMassReverse","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[p(x)∧x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:ℝ→ℝ). ∫dx ([p(x)∧x=a]·f(x))·λ[x]"),
-	Case("ParameterMaskMassNonlinear","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a)∈domain(f))))∧(holds((sqrt(a)∈domain(f))))}). (0:ℝ)"),
+	Case("ParameterMaskMassNonlinear","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧((-sqrt(a)∈domain(f)))∧((sqrt(a)∈domain(f)))}). (0:ℝ)"),
 	Case("ParameterMaskMassIrrationalNegative","λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=-sqrt(3)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→ℝ","λ(f:{f:ℝ→ℝ | (-sqrt(3)∈domain(f))}). (0:ℝ)"),
 	Case("ParameterMaskMassHole","λ(a:ℝ).massD(weightD(λ(x:ℝ).[x=a]·(1/x),lebesgueD()))","ℝ→ℝ","λ(a:{a:ℝ | a≠0}). (0:ℝ)"),
 	Case("ParameterMaskMassGraph","λ(a:ℝ).λ(p:ℝ→𝔹).massD(pushforwardOnD(λ(x:ℝ).x=a∧p(x),λ(x:ℝ).λ(y:ℝ).x+y))","ℝ→(ℝ→𝔹)→ℝ","λ(a:ℝ). λ(p:{p:ℝ→𝔹 | (a∈domain(p))}). (0:ℝ)"),
@@ -6522,12 +6522,12 @@ private Case[] cases(){
 	Case("SelectedUnionMassInterior","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x=a∧p(x))∨x=2]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:{f:ℝ→ℝ | (defined([p(a)∨a=2]·f(a)))∧((defined(a=2∧p(2)))∧(((2:ℝ)∈domain(f))))}). (0:ℝ)"),
 	Case("SelectedUnionMassOtherFirst","λ(a:ℝ).λ(p:ℝ→𝔹).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[p(x)∧(x=a∨x=2)]·(f(x)),lebesgueD()))","ℝ→(ℝ→𝔹)→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(p:ℝ→𝔹). λ(f:ℝ→ℝ). ∫dx ([p(x)∧(x=a∨x=2)]·f(x))·λ[x]"),
 	Case("SelectedUnionMassOpen","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x=a∨x<2]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:ℝ→ℝ). ∫dx ([x=a∨x<2]·f(x))·λ[x]"),
-	Case("QuadraticMaskMassSymbolic","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a)∈domain(f))))∧(holds((sqrt(a)∈domain(f))))}). (0:ℝ)"),
-	Case("QuadraticMaskMassMovingCentre","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2+a*x=b]·(f(x)),lebesgueD()))","ℝ→ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(b:ℝ). λ(f:{f:ℝ→ℝ | 1/4·a^2+b<0∨(defined(sqrt(1/4·a^2+b)))∧((-a·(1/2)-sqrt(1/4·a^2+b)∈domain(f)))∧((-a·(1/2)+sqrt(1/4·a^2+b)∈domain(f)))}). (0:ℝ)"),
-	Case("QuadraticMaskMassTranslated","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(2*x-3)^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a·(1/4))+3/2∈domain(f))))∧(holds((sqrt(a·(1/4))+3/2∈domain(f))))}). (0:ℝ)"),
-	Case("QuadraticMaskMassConcave","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[-x^2+2*x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | 1<a∨a≤1∧(holds((-sqrt(-a+1)+1∈domain(f))))∧(holds((sqrt(-a+1)+1∈domain(f))))}). (0:ℝ)"),
-	Case("QuadraticMaskMassPartialInput","λ(g:ℝ→ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=g(2)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→(ℝ→ℝ)→ℝ","λ(g:ℝ→ℝ). λ(f:{f:ℝ→ℝ | g(2)<0∨(defined(sqrt(g(2))))∧((-sqrt(g(2))∈domain(f)))∧((sqrt(g(2))∈domain(f)))}). (0:ℝ)"),
-	Case("QuadraticMaskMassShifted","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x-a)^2=b]·(f(x)),lebesgueD()))","ℝ→ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(b:ℝ). λ(f:{f:ℝ→ℝ | b<0∨0≤b∧(holds((a-sqrt(b)∈domain(f))))∧(holds((a+sqrt(b)∈domain(f))))}). (0:ℝ)"),
+	Case("QuadraticMaskMassSymbolic","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧((-sqrt(a)∈domain(f)))∧((sqrt(a)∈domain(f)))}). (0:ℝ)"),
+	Case("QuadraticMaskMassMovingCentre","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2+a*x=b]·(f(x)),lebesgueD()))","ℝ→ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(b:ℝ). λ(f:{f:ℝ→ℝ | 1/4·a^2+b<0∨0≤1/4·a^2+b∧((-a·(1/2)-sqrt(1/4·a^2+b)∈domain(f)))∧((-a·(1/2)+sqrt(1/4·a^2+b)∈domain(f)))}). (0:ℝ)"),
+	Case("QuadraticMaskMassTranslated","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(2*x-3)^2=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧((-sqrt(a·(1/4))+3/2∈domain(f)))∧((sqrt(a·(1/4))+3/2∈domain(f)))}). (0:ℝ)"),
+	Case("QuadraticMaskMassConcave","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[-x^2+2*x=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | 1<a∨a≤1∧((-sqrt(-a+1)+1∈domain(f)))∧((sqrt(-a+1)+1∈domain(f)))}). (0:ℝ)"),
+	Case("QuadraticMaskMassPartialInput","λ(g:ℝ→ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2=g(2)]·(f(x)),lebesgueD()))","(ℝ→ℝ)→(ℝ→ℝ)→ℝ","λ(g:ℝ→ℝ). λ(f:{f:ℝ→ℝ | g(2)<0∨(holds(0≤g(2)))∧((-sqrt(g(2))∈domain(f)))∧((sqrt(g(2))∈domain(f)))}). (0:ℝ)"),
+	Case("QuadraticMaskMassShifted","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[(x-a)^2=b]·(f(x)),lebesgueD()))","ℝ→ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(b:ℝ). λ(f:{f:ℝ→ℝ | b<0∨0≤b∧((a-sqrt(b)∈domain(f)))∧((a+sqrt(b)∈domain(f)))}). (0:ℝ)"),
 	Case("QuadraticMaskMassNegativeBranch","massD(weightD(λ(x:ℝ).[x^2=-1]·(undefined(ℝ)),lebesgueD()))","ℝ","0"),
 	Case("QuadraticMaskMassPositiveHole","massD(weightD(λ(x:ℝ).[x^2=2]·(1/(x^2-2)),lebesgueD()))","ℝ","∫dx (guard(x≠-sqrt(2)∧x≠sqrt(2),(0:ℝ)))·λ[x]"),
 	Case("QuadraticMaskMassVertexHole","massD(weightD(λ(x:ℝ).[x^2=0]·(1/x),lebesgueD()))","ℝ","undefined(ℝ)"),
@@ -6538,7 +6538,7 @@ private Case[] cases(){
 	Case("QuadraticMaskMassCubic","λ(a:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^3=a]·(f(x)),lebesgueD()))","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:ℝ→ℝ). ∫dx ([x^3=a]·f(x))·λ[x]"),
 	Case("QuadraticMaskMassStrict","λ(a:ℝ).massD(weightD(λ(x:ℝ).[x^2=1/a]·(1),lebesgueD()))","ℝ→ℝ","λ(a:{a:ℝ | a≠0}). (0:ℝ)"),
 	Case("QuadraticMaskMassCoefficientHole","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).massD(weightD(λ(x:ℝ).[x^2+x/a=b]·(f(x)),lebesgueD()))","ℝ→ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(b:ℝ). λ(f:{f:ℝ→ℝ | b+a⁻¹·a⁻¹·(1/4)<0∨a≠0∧0≤b+(a^2)⁻¹·(1/4)∧(holds((-sqrt(b+a⁻¹·a⁻¹·(1/4))-a⁻¹·(1/2)∈domain(f))))∧(holds((sqrt(b+a⁻¹·a⁻¹·(1/4))-a⁻¹·(1/2)∈domain(f))))}). (0:ℝ)"),
-	Case("QuadraticMaskMassSurface","λ(a:ℝ).λ(f:ℝ→ℝ).∫dx [x²=a]·f(x)·λ[x]","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧(holds((-sqrt(a)∈domain(f))))∧(holds((sqrt(a)∈domain(f))))}). (0:ℝ)"),
+	Case("QuadraticMaskMassSurface","λ(a:ℝ).λ(f:ℝ→ℝ).∫dx [x²=a]·f(x)·λ[x]","ℝ→(ℝ→ℝ)→ℝ","λ(a:ℝ). λ(f:{f:ℝ→ℝ | a<0∨0≤a∧((-sqrt(a)∈domain(f)))∧((sqrt(a)∈domain(f)))}). (0:ℝ)"),
 	Case("RetryCountdownObserverSymbolic","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). ((1/2)^n:ℝ)"),
 	Case("RetryCountdownObserverSigned","λ(n:ℕ).massD(weightD(λ(x:ℝ).-x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1/4,f(n sub 1))))(n)))","ℕ→ℝ","λ(n:ℕ). (-7·(1/2)^n:ℝ)"),
 	Case("RetryCountdownObserverAmplification","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((7:ℝ)) else addD(scaleD(1/2,f(n)),scaleD(1,f(n sub 1))))(n))","ℕ→ℝ","λ(n:ℕ). (2^n:ℝ)"),
@@ -8990,7 +8990,7 @@ private void run(string directory){
 			if(c.name=="ScalarParameterDomainInteger") enforce(certificate.indexOf("Binding.defined_total_function2 ")>=0,c.name);
 			if(c.name=="ScalarParameterDomainInverse") enforce(certificate.indexOf("Binding.defined_reciprocal ")>=0,c.name);
 			if(c.name=="ScalarParameterDomainSquareRoot"||c.name=="ScalarParameterDomainMask")
-				enforce(certificate.indexOf("Binding.defined_total_function")<0&&(text.indexOf("defined(")>=0)==(c.name=="ScalarParameterDomainSquareRoot"),c.name);
+				enforce(certificate.indexOf("Binding.defined_total_function")<0&&(text.indexOf("holds(")>=0)==(c.name=="ScalarParameterDomainSquareRoot"),c.name);
 			if(c.name=="ScalarParameterDomainMask") enforce(certificate.indexOf("Recursion.defined_mask_split ")>=0,c.name);
 		}
 		if(c.name.indexOf("ConditionalChart")==0){

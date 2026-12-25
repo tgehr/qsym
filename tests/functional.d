@@ -816,9 +816,21 @@ private Case[] cases(){
 		// Tests that are defined in any case, or wherever the ones before them hold.
 		Case("HeldMember","λ(f:ℕ→ℝ).λ(n:ℕ).defined(f(n))","λ(f:ℕ→ℝ). λ(n:ℕ). (n∈domain(f))"),
 		Case("HeldScalar","λ(a:ℝ).λ(b:ℝ).λ(f:ℝ→ℝ).[holds(0≤1/4*a^2+b)]·f(1)","λ(a:ℝ). λ(b:ℝ). λ(f:ℝ→ℝ). [0≤1/4·a^2+b]·f(1)"),
-		Case("HeldConjunct","λ(a:ℝ).λ(f:ℝ→ℝ).0≤a∧holds(sqrt(a)∈domain(f))","λ(a:ℝ). λ(f:ℝ→ℝ). 0≤a∧(holds((sqrt(a)∈domain(f))))"),
+		Case("HeldConjunct","λ(a:ℝ).λ(f:ℝ→ℝ).0≤a∧holds(sqrt(a)∈domain(f))","λ(a:ℝ). λ(f:ℝ→ℝ). 0≤a∧((sqrt(a)∈domain(f)))"),
 		Case("HeldConjunctCall","λ(f:ℕ→ℝ).λ(n:ℕ).n∈domain(f)∧holds(f(n)≠0)","λ(f:ℕ→ℝ). λ(n:ℕ). ((n∈domain(f)))∧f(n)≠0"),
 		Case("HeldKept","λ(f:ℕ→ℝ).λ(n:ℕ).holds(f(n)≠0)","λ(f:ℕ→ℝ). λ(n:ℕ). holds(f(n)≠0)"),
+		// Where partial operations are there, read from their arguments.
+		Case("DomainRoot","λ(f:ℕ→ℝ).λ(n:ℕ).defined(sqrt(f(n)))","λ(f:ℕ→ℝ). λ(n:ℕ). holds(0≤f(n))"),
+		Case("DomainRootPositive","λ(f:ℕ→ℝ).λ(n:ℕ).defined(sqrt(exp(f(n))))","λ(f:ℕ→ℝ). λ(n:ℕ). (n∈domain(f))"),
+		Case("DomainLogarithm","λ(f:ℕ→ℝ).λ(n:ℕ).defined(log2(f(n)))","λ(f:ℕ→ℝ). λ(n:ℕ). holds(0<f(n))"),
+		Case("DomainPowerBase","λ(f:ℕ→ℝ).λ(n:ℕ).defined(2^f(n))","λ(f:ℕ→ℝ). λ(n:ℕ). (n∈domain(f))"),
+		Case("DomainPowerInteger","λ(g:ℕ→ℤ).λ(n:ℕ).defined((1/2)^g(n))","λ(g:ℕ→ℤ). λ(n:ℕ). (n∈domain(g))"),
+		Case("DomainPowerExponent","λ(f:ℕ→ℝ).λ(n:ℕ).defined(f(n)^(3/2))","λ(f:ℕ→ℝ). λ(n:ℕ). holds(0≤f(n))"),
+		Case("DomainPowerNegative","λ(f:ℕ→ℝ).λ(n:ℕ).defined(f(n)^(-1/2))","λ(f:ℕ→ℝ). λ(n:ℕ). holds(0<f(n))"),
+		Case("DomainPowerOpen","λ(f:ℕ→ℝ).λ(g:ℕ→ℝ).λ(n:ℕ).defined(f(n)^g(n))","λ(f:ℕ→ℝ). λ(g:ℕ→ℝ). λ(n:ℕ). defined(f(n)^g(n))"),
+		Case("DomainQuotient","λ(f:ℕ→ℕ).λ(n:ℕ).defined(divN(f(n),n))","λ(f:ℕ→ℕ). λ(n:ℕ). ((n∈domain(f)))∧n≠0"),
+		Case("DomainQuotientSuccessor","λ(n:ℕ).λ(k:ℕ).defined(divN(n+k,k+1))","λ(n:ℕ). λ(k:ℕ). true"),
+		Case("DomainNaturalLogarithm","λ(f:ℕ→ℕ).λ(n:ℕ).defined(logN(2,f(n)))","λ(f:ℕ→ℕ). λ(n:ℕ). (n∈domain(f))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
