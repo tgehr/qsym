@@ -872,6 +872,8 @@ private Case[] cases(){
 		Case("IndexCasesPrior","λ(f:ℕ→ℝ).λ(n:ℕ).[n=0]*f(0)+[n≠0]*(f(n sub 1)+f(n))","λ(f:ℕ→ℝ). λ(n:ℕ). [n=0]·f(0)+[n≠0]·(f(n sub 1)+f(n))"),
 		Case("IndexCasesTwo","λ(m:ℕ).λ(n:ℕ).[m≠0]*(∑(x:ℕ).[x<m]*(x+n)⁻¹)+[n≠0]*(∑(x:ℕ).[x<n]*(x+1)⁻¹)","λ(m:ℕ). λ(n:ℕ). (∑(x:ℕ). [x<m]·((x+n)⁻¹))+(∑(x:ℕ). [x<n]·((x+1)⁻¹))"),
 		Case("IndexCasesKept","λ(n:ℕ).[n≠0]*(1/2)+[n=0]","λ(n:ℕ). [n≠0]·(1/2)+[n=0]"),
+		Case("RangeFactorPoint","λ(n:ℕ).λ(k:ℕ).∑(x:ℕ).[x<n+1]·((choose(n,x):ℝ)*(λ(y:ℕ).([y=k]:ℝ))(x))","λ(n:ℕ). λ(k:ℕ). ([k≤n]·choose(n,k):ℝ)"),
+		Case("RangeFactorHalf","λ(n:ℕ).∑(x:ℕ).[x<n+1]·((choose(n,x):ℝ)*((λ(y:ℕ).([2*y=n]:ℝ))(x)*(1/2)^n))","λ(n:ℕ). ([2·divN(n,2)=n]·(choose(n,divN(n,2))·(1/2)^n):ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

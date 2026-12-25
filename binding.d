@@ -40998,6 +40998,17 @@ final class Bindings{
 						active.set(t.id,false);memo.set(t.id,result);return result;
 					}
 				}
+				// A test of the index in a factor, where the others have a value.
+				if(steps<budget){
+					uint factored_; auto masked=supportFactor(at(nodes[current.a].a),depth,factored_);
+					if(masked!=BoundTerm.init){
+						auto fn=inheritHint(at(current.a),lambda(masked)),out_=finiteSum(fn,at(current.b));
+						auto step=emit(BindingRule.congr,result.output,out_.id,emit(BindingRule.congr,current.a,fn.id,factored_),emit(BindingRule.refl,current.b,current.b)); ++steps;
+						auto tail=visit(out_,depth+1),rest=emit(BindingRule.trans,result.output,tail.output,step,tail.proof);
+						result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
+						active.set(t.id,false);memo.set(t.id,result);return result;
+					}
+				}
 				auto summand=nodes[nodes[current.a].a];
 				if(steps<budget){
 					auto rounded=roundSumBounds(at(nodes[current.a].a),true);
