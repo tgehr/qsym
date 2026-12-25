@@ -36409,6 +36409,28 @@ final class Bindings{
 			scope(exit){ swap(memo,apartMemo); swap(active,apartActive); swap(opened,apartOpened); }
 			return fully?visitFully(t,depth):visit(t,depth);
 		}
+		// A value that is asked for first and read after that, as f(n) in
+		// seq(f(n),∑_{k<m} f(n)), where what follows does not need it as it is
+		// written: that with the value, which is there then, as a parameter, and
+		// applied to it, where it needs it in this form. A sum of one value over
+		// an index is a multiple of it.
+		Table!(uint,bool) plainSequences;
+		Result valuedSequence(BoundTerm t,uint depth){
+			auto miss=Result(uint.max,uint.max),s=node(t); bool[] path; if(plainSequences.get(t.id,false)) return miss;
+			auto kind=pool.view(types[nodes[s.a].type]).kind; plainSequences.set(t.id,true);
+			if(kind==TypeKind.function_||kind==TypeKind.distribution||closedScalar(at(s.a))||strictPath(s.b,s.a,path)) return miss;
+			auto value=at(s.a),body=abstracted(at(s.b),value); if(!depends(body,0)||beta(body,value)!=t) return miss;
+			auto fn=lambda(body); auto form=tryForward(fn); if(form==uint.max||form==fn.id||nodes[form].op!=BoundOp.lambda) return miss;
+			auto applied=apply(at(form),value),read=beta(at(nodes[form].a),value); if(node(read).op!=BoundOp.sequence) return miss;
+			auto rest=at(node(read).b),guarded=guard(defined(value),rest); ubyte side; bool[] needed; if(!strictGuard(guarded.id,side,needed,false,false)) return miss;
+			auto known=reaching(fn,form,depth+1); if(known.output!=form) return miss;
+			auto redex=apply(fn,value); auto refl=emit(BindingRule.refl,value.id,value.id);
+			auto proof=emit(BindingRule.trans,read.id,rest.id,emit(BindingRule.seqGuard,read.id,guarded.id),emit(BindingRule.guardStrict,guarded.id,rest.id,uint.max,uint.max,0));
+			proof=emit(BindingRule.trans,applied.id,rest.id,emit(BindingRule.beta,applied.id,read.id),proof);
+			proof=emit(BindingRule.trans,redex.id,rest.id,emit(BindingRule.congr,redex.id,applied.id,known.proof,refl),proof);
+			plainSequences.set(t.id,false);
+			return Result(rest.id,emit(BindingRule.trans,t.id,rest.id,emit(BindingRule.converse,t.id,redex.id,emit(BindingRule.beta,redex.id,t.id)),proof));
+		}
 		// The readings of recursions by the totals of their values, in massReadings,
 		// or uint.max.
 		Table!(uint,uint) totalReadings;
@@ -40495,7 +40517,12 @@ final class Bindings{
 				else if(domains){
 					auto op=nodes[current.a].op;
 					if(op==BoundOp.typeValue||op==BoundOp.set||op==BoundOp.global||op==BoundOp.domain||op==BoundOp.defined||op==BoundOp.holds){ next=at(current.b); rule=BindingRule.seqTotal; }
-					else{ next=guard(defined(at(current.a)),at(current.b)); rule=BindingRule.seqGuard; }
+					else{
+						if(steps<budget){
+							auto valued=valuedSequence(at(result.output),depth);
+							if(valued.output!=uint.max){ ++steps; chain~=RewriteFrame(t.id,result.output,result.proof,valued.proof); return Result(valued.output,uint.max); }
+						}
+						 next=guard(defined(at(current.a)),at(current.b)); rule=BindingRule.seqGuard; }
 				}
 				if(next!=BoundTerm.init&&steps>=budget){ next=BoundTerm.init; exhausted=true; }
 			}
@@ -52309,7 +52336,9 @@ final class Bindings{
 				}
 				case BindingRule.appScalarUndefined:
 					proof=".appScalarUndefined "~name(n.a)~" n"~to!string(nodes[n.b].data)~" QSym.BindingScalar"~to!string(p.extra)~".DomainCertificate.domain_correct"; break;
-				case BindingRule.definedFixed:proof=".ofEq (fun ξ ρ => congrArg Binding.definedValue (fixed"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
+				case BindingRule.definedFixed:
+					// One that is no program has the values on which its iterates settle.
+					proof=nodes[n.a].op==BoundOp.fixed&&!programBody(at(nodes[n.a].a))?".ofEq (fun ξ ρ => rfl)":".ofEq (fun ξ ρ => congrArg Binding.definedValue (fixed"~to!string(n.a)~dimArg~" γ ξ ρ))"; break;
 				case BindingRule.fixedApp:{
 					auto body=nodes[nodes[n.a].a].a;
 					auto large=deepVariable[body] || treeSizes[body]>directBetaLimit || treeSizes[nodes[p.to].b]>largeShiftLimit;
