@@ -51,6 +51,7 @@ def of : Term → Option Line
     | none => l.number.map fun q => times q k
   | .div a b => (of a).bind fun k => (of b).bind fun l => l.number.map fun q => times q⁻¹ k
   | .pow a n => (of a).bind fun k => k.number.map fun q => (q ^ n, [])
+  | .fn _ _ => none
 
 theorem dot_plus : ∀ (cs ds : List ℚ) (vs : List ℝ), dot (plus cs ds) vs = dot cs vs + dot ds vs
   | [], _, _ => by simp [plus, dot]
@@ -141,6 +142,7 @@ theorem of_value (vs : List ℝ) : ∀ (t : Term) {l : Line}, of t = some l → 
     obtain ⟨k, hk, h⟩ := Option.bind_eq_some_iff.1 h
     obtain ⟨q, hq, rfl⟩ := Option.map_eq_some_iff.1 h
     rw [Term.denote, iha hk, number_value hq]; simp [value, dot]
+  | fn => intro l h; cases h
 end Line
 
 /-- The value of an expression without variables. -/

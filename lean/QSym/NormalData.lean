@@ -59,17 +59,8 @@ private theorem Weight.at_sum (w : Weight) (xs : List ℝ) {e : Poly} (h : (sum 
 and `r` is the size of the slope. -/
 def Weight.observed (w : Weight) (r : ℝ) (u : Term) : Weight := ⟨r⁻¹ * w.k, w.exps.map (Term.write [u] 0)⟩
 
-private theorem write_one (u : Term) (xs : List ℝ) (t : Term) : (t.write [u] 0).denote xs = t.denote (u.denote xs :: xs) := by
-  induction t with
-  | atom i => cases i <;> rfl
-  | neg a ih => exact congrArg (-·) ih
-  | inv a ih => exact congrArg (·⁻¹) ih
-  | add a b iha ihb => exact congrArg₂ (· + ·) iha ihb
-  | sub a b iha ihb => exact congrArg₂ (· - ·) iha ihb
-  | mul a b iha ihb => exact congrArg₂ (· * ·) iha ihb
-  | div a b iha ihb => exact congrArg₂ (· / ·) iha ihb
-  | pow a n ih => exact congrArg (· ^ n) ih
-  | _ => rfl
+private theorem write_one (u : Term) (xs : List ℝ) (t : Term) : (t.write [u] 0).denote xs = t.denote (u.denote xs :: xs) :=
+  Term.put_value (fun i => by cases i <;> rfl) t
 
 private theorem exponentials_write (u : Term) (xs : List ℝ) : ∀ es : List Term, exponentials xs (es.map (Term.write [u] 0)) = exponentials (u.denote xs :: xs) es
   | [] => rfl
