@@ -5,7 +5,7 @@ module qsym.celltree;
 
 import qsym.drawdata : Definitions;
 import qsym.cellintegral : Tree;
-import qsym.definite : Known = Written;
+import qsym.definite : Definite;
 import qsym.evidence : End, Range, Reasons, Stated, fn, nat, one, pow, zero;
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
@@ -481,18 +481,18 @@ package final class Writer {
             auto f = primitive(c,n.depth);
             foreach (p; poles(f)) m.need(Bound.apart,p);
             // Beside functions with known integrals.
-            Known[] ds;
+            Definite.Written[] ds;
             auto whole = diff(f);
             if (c.definite.length) {
-                ds = Known.of(a,c.definite,n.depth);
-                whole = whole.plus(Known.bodies(c.range.hi.infinite ? Data.atom(0).minus(up(a.data(c.range.lo.at,n.depth))) : up(a.data(c.range.hi.at,n.depth)).minus(Data.atom(0)),ds));
+                ds = Definite.Written.of(a,c.definite,n.depth);
+                whole = whole.plus(Definite.Written.bodies(c.range.hi.infinite ? Data.atom(0).minus(up(a.data(c.range.lo.at,n.depth))) : up(a.data(c.range.hi.at,n.depth)).minus(Data.atom(0)),ds));
             }
             auto names = compared(m,whole,x);
             a.at = a.at[0 .. n.depth];
             Pole[] left, right;
             auto lo = atEnd(n,m,c.at,f,c.range.lo,left), hi = atEnd(n,m,c.at,f,c.range.hi,right);
-            values ~= hi.minus(lo).plus(Known.totals(ds));
-            foreach (d; ds) { n.need(Bound.above,d.a); n.need(Bound.above,d.b); }
+            values ~= hi.minus(lo).plus(Definite.Written.totals(ds));
+            foreach (d; ds) foreach (y; d.positive) n.need(Bound.above,y);
             auto plain = !left.length && !right.length && !ds.length;
             if (!plain && i && !c.range.hi.infinite) n.need(Bound.above,ends[i].minus(ends[i-1]));
             string list(Pole[] zs) { return "[" ~ zs.map!(z => z.toString).join(", ") ~ "]"; }

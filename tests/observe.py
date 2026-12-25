@@ -521,6 +521,8 @@ with tempfile.TemporaryDirectory() as directory:
          "1/2·δ(1)[x]+(1/2·erf(sqrt(2)⁻¹))·δ(2)[x]+(-1/2·erf(sqrt(2)⁻¹)+1/2)·δ(3)[x]", "-1/2·erf(sqrt(2)⁻¹)+2"),
         (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ((x<y,0<x))))",
          "1/8·δ(true,true)[x]+3/8·δ(true,false)[x]+3/8·δ(false,true)[x]+1/8·δ(false,false)[x]", "(1/2,1/2)"),
+        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(0<x∧x<2*y)))",
+         "(-π⁻¹·(1/2)·atan(1/2)+1/4)·δ(true)[x]+(π⁻¹·(1/2)·atan(1/2)+3/4)·δ(false)[x]", "-π⁻¹·(1/2)·atan(1/2)+1/4"),
         (f"bindD({rate},λ(x:ℝ).if x<1 then δ(π) else δ(3:ℝ))",
          "exp(-1)·δ(3)[x]+(-exp(-1)+1)·δ(π)[x]", "-exp(-1)·π+3·exp(-1)+π"),
     ):
@@ -674,6 +676,13 @@ with tempfile.TemporaryDirectory() as directory:
         (f"bindD({rate},λ(x:ℝ).bindD({rate},λ(y:ℝ).bindD({rate},λ(z:ℝ).δ((x+y)*z))))", "([0<x]·(2·besselK(1,2·sqrt(x))·sqrt(x)))·λ[x]"),
         (f"bindD({unit},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ((2*x-1)*y+3)))", "(E1(1/2·(x-3)^2)·sqrt(2·π)⁻¹·(1/2))·λ[x]"),
         (f"bindD({unit},λ(x:ℝ).bindD({rate},λ(y:ℝ).δ(x*y)))", "([0<x]·E1(x))·λ[x]"),
+        # Other integrals that are known over a half-line.
+        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(x^2-y^2)))",
+         "([0<x]·(besselK(0,x·(1/2))·π⁻¹·(1/2))+[x<0]·(besselK(0,-x·(1/2))·π⁻¹·(1/2)))·λ[x]"),
+        (f"bindD({rate},λ(v:ℝ).bindD({normal},λ(x:ℝ).if v<0 then δ(0:ℝ) else δ(sqrt(v)*x)))",
+         "([x<0]·(sqrt(2)⁻¹·exp(x·sqrt(2)))+[0≤x]·(sqrt(2)⁻¹·exp(-x·sqrt(2))))·λ[x]"),
+        (f"bindD({unit},λ(v:ℝ).bindD({normal},λ(x:ℝ).δ(v*x^2)))",
+         "([0<x]·(erf(sqrt(2)⁻¹·sqrt(x))+(sqrt(x)·sqrt(π))⁻¹·sqrt(2)·exp(-x·(1/2))-1))·λ[x]"),
         # Products, and selections of one of the draws.
         (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(x*(1+y)+x*y)))",
          "([0≤x∧x<1]·(1/2·log(3))+[1≤x∧x≤3]·(1/2·log(3)-1/2·log(x)))·λ[x]"),

@@ -333,6 +333,18 @@ build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:�
 # ([0<x]·E1(x))·λ[x]
 ```
 
+Some more integrals of this kind are known, with half of a whole number as `n`,
+with a root of a quadratic function beside `exp(-a·x^2)`, and with an error
+function beside it. These are for draws with a random variance, for differences
+of squares, and for sectors:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(v:ℝ).bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(x:ℝ).if v<0 then zeroD(ℝ) else δ(sqrt(v)*x)))'
+# ([x<0]·(sqrt(2)⁻¹·exp(x·sqrt(2)))+[0≤x]·(sqrt(2)⁻¹·exp(-x·sqrt(2))))·λ[x]
+build/qsym observe 'bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(y:ℝ).δ(0<x∧x<2*y)))'
+# (-π⁻¹·(1/2)·atan(1/2)+1/4)·δ(true)[x]+(π⁻¹·(1/2)·atan(1/2)+3/4)·δ(false)[x]
+```
+
 There is no such report when an integral is not known, as for a product of
 normal draws whose means are not zero. The mean can be known all the same:
 

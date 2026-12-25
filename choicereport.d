@@ -270,6 +270,11 @@ private Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
     check(draw("x",draw("y","δ(x^2+y^2≤1)",both),both),"(1/4·π)·δ(true)+(-1/4·π+1)·δ(false)","1/4·π");
     check(draw("x",draw("y","δ(x*y<1/4)",both),both),"(1/4·log(2)+5/8)·δ(true)+(-1/4·log(2)+3/8)·δ(false)","1/4·log(2)+5/8");
     check(draw("x",draw("y",draw("w","δ(y^2-4*x*w≥0)",both),both),both),"(1/12·log(2)+41/72)·δ(true)+(-1/12·log(2)+31/72)·δ(false)","1/12·log(2)+41/72");
+    // Sectors, and a condition on a square.
+    check(draw("x",draw("y","δ(0<x∧x<2*y)",normal),normal),"(-π⁻¹·(1/2)·atan(1/2)+1/4)·δ(true)+(π⁻¹·(1/2)·atan(1/2)+3/4)·δ(false)","-π⁻¹·(1/2)·atan(1/2)+1/4");
+    check(draw("x",draw("y","δ(1<x∧x-1<2*(y+3))","exp(-(t+3)^2/2)/sqrt(2*π)"),"exp(-(t-1)^2/2)/sqrt(2*π)"),"(-π⁻¹·(1/2)·atan(1/2)+1/4)·δ(true)+(π⁻¹·(1/2)·atan(1/2)+3/4)·δ(false)","-π⁻¹·(1/2)·atan(1/2)+1/4");
+    check(draw("x",draw("y",draw("w","δ(x<y∧x<2*w)",normal),normal),normal),"(π⁻¹·(1/2)·atan(1/3)+1/4)·δ(true)+(-π⁻¹·(1/2)·atan(1/3)+3/4)·δ(false)","π⁻¹·(1/2)·atan(1/3)+1/4");
+    check(draw("x",draw("y","δ(y^2<x)",normal),rate),"sqrt(3)⁻¹·δ(true)+(1-sqrt(3)⁻¹)·δ(false)","sqrt(3)⁻¹");
     // Angles with tangents that are roots.
     check(draw("x",draw("y","δ(x*x+x*y+y*y<1)")),"(3·sqrt(3))⁻¹·π·δ(true)+(1-sqrt(3)⁻¹·(1/3)·π)·δ(false)","(3·sqrt(3))⁻¹·π");
     check(draw("x","δ(x<-sqrt(3))","((1+t^2)*π)⁻¹"),"1/6·δ(true)+5/6·δ(false)","1/6");
