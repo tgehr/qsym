@@ -934,6 +934,8 @@ private Case[] cases(){
 		Case("ChoiceKept","λ(x:ℝ).λ(y:ℝ).if x≤y then x else y+1","λ(x:ℝ). λ(y:ℝ). [y<x]·(y+1)+[x≤y]·x"),
 		Case("ConjugateParts","λ(n:ℕ).cimag((1-2*ⅈ)^n)+cimag((1+2*ⅈ)^n)","λ(n:ℕ). (0:ℝ)"),
 		Case("ConjugateBounded","λ(z:ℂ).λ(n:ℕ).[cimag(z)<0]*(creal(z^n)-creal(conj(z)^n))","λ(z:ℂ). λ(n:ℕ). (0:ℝ)"),
+		Case("RotatingCycle","λ(n:ℕ).get(((((2/3:ℝ),(0:ℝ),(1/3:ℝ)),((1/3:ℝ),(2/3:ℝ),(0:ℝ)),((0:ℝ),(1/3:ℝ),(2/3:ℝ)))^n)@((1:ℝ),(0:ℝ),(0:ℝ)),0)","λ(n:ℕ). 2/3·creal((1/6·ⅈ·sqrt(3)+1/2)^n)+1/3"),
+		Case("RotatingWalk","λ(n:ℕ).massD(weightD(λ(x:ℕ).[x=0],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(2/3,δ(x)),scaleD(1/3,if x<2 then δ(x+1) else δ(0)))))(n)))","λ(n:ℕ). 2/3·creal((1/6·ⅈ·sqrt(3)+1/2)^n)+1/3"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

@@ -563,7 +563,7 @@ private struct DomainRank{
 	ulong offset; uint shifted=uint.max;
 }
 private struct SpectralFact{ Term input; Result domain,value; bool numeric; }
-private struct SpectralSolution{ uint source,target,size; bool diagonal; Term[] matrix,vector; Term first,second,minus; SpectralFact[] parameters,checks; uint split; uint[4] blocks; bool repeated,nilpotent,cubeZero,zeroRoot,jordan,chain,triple; Term[] roots,components; Number pivot,twin; bool chains; uint polynomial; bool[] kinds; bool pair; Term[] pairU,pairW; Term pairR,pairS,pairT,pairP; }
+private struct SpectralSolution{ uint source,target,size; bool diagonal; Term[] matrix,vector; Term first,second,minus; SpectralFact[] parameters,checks; uint split; uint[4] blocks; bool repeated,nilpotent,cubeZero,zeroRoot,jordan,chain,triple; Term[] roots,components; Number pivot,twin; bool chains; uint polynomial; bool[] kinds; bool pair,turned; Term[] pairU,pairW; Term pairR,pairS,pairT,pairP; }
 struct BindingResult{
 	BoundTerm input,output;
 	bool exhausted;
@@ -20817,8 +20817,10 @@ final class Bindings{
 							// of the other two roots.
 							if(!determinant.zero&&!rationalCubicRoot(trace,pairs,determinant,solution.pivot)) return BoundTerm.init;
 							auto rest=trace-solution.pivot,product=pairs-solution.pivot*rest,rho=solution.pivot;
-							auto twice=(rho*rho-rest*rho+product).zero;
-							if((rest*rest-Number(4)*product).zero||twice){
+							auto twice=(rho*rho-rest*rho+product).zero,apart=rest*rest-Number(4)*product;
+							// Without other real roots the seed is split along ρ and beside it.
+							if(sort==Sort.real_&&apart.re<Rational(0)) solution.chains=true;
+							else if(apart.zero||twice){
 								// A double root σ≠0 beside a simple one: the seed splits into
 								// an eigenvector and a chain of length two, as for a triangular
 								// matrix.
@@ -20984,14 +20986,15 @@ final class Bindings{
 			if(pair){
 				// The part u along λ²+bλ+c is certified by its rational links
 				// Au=w and Aw=-bw-cu; its roots r,s=(-b±√D)/2 enter the closed
-				// form only.
+				// form only, or the parts r and s of a root r+sⅈ where D<0.
 				auto discriminant=b*b-Number(4)*c;
-				if(sort!=Sort.real_||discriminant.re<=Rational(0)) return BoundTerm.init;
-				auto root=simplify(arena,arena.call(Builtin.sqrtR,[arena.number(discriminant,Sort.real_)]),options);
+				if(sort!=Sort.real_||discriminant.zero) return BoundTerm.init;
+				solution.turned=discriminant.re<Rational(0);
+				auto root=simplify(arena,arena.call(Builtin.sqrtR,[arena.number(solution.turned?-discriminant:discriminant,Sort.real_)]),options);
 				if(root.exhausted) return BoundTerm.init;
 				Term compact(Term x){ auto r=simplify(arena,x,options); return r.exhausted?Term.init:arena.castTo(r.output,sort); }
 				auto delta=arena.castTo(root.output,sort),half=number(Number(1)/Number(2));
-				auto r=compact(arena.mul(arena.add(number(-b),delta),half)),s=compact(arena.mul(difference(number(-b),delta),half));
+				auto r=solution.turned?number(-b/Number(2)):compact(arena.mul(arena.add(number(-b),delta),half)),s=compact(arena.mul(solution.turned?delta:difference(number(-b),delta),half));
 				if(r==Term.init||s==Term.init) return BoundTerm.init;
 				solution.pair=true; solution.pairR=r; solution.pairS=s; solution.pairT=number(-b); solution.pairP=number(c);
 				solution.pairU=pairU; solution.pairW=pairW;
@@ -21054,9 +21057,10 @@ final class Bindings{
 					auto rhs=arena.add(arena.mul(solution.pairT,pw[i],true),arena.mul(neg,arena.mul(solution.pairP,pu[i],true),true),true);
 					if(!check(difference(rowOf(pw,i),rhs),true)) return BoundTerm.init;
 				}
-				if(!check(difference(arena.add(solution.pairR,solution.pairS,true),solution.pairT),true)||
-					!check(difference(arena.mul(solution.pairR,solution.pairS,true),solution.pairP),true)||
-					!check(arena.inv(difference(solution.pairR,solution.pairS)),false)) return BoundTerm.init;
+				auto r=solution.pairR,s=solution.pairS;
+				if(!check(difference(arena.add(r,solution.turned?r:s,true),solution.pairT),true)||
+					!check(difference(solution.turned?arena.add(arena.mul(r,r,true),arena.mul(s,s,true),true):arena.mul(r,s,true),solution.pairP),true)||
+					!check(arena.inv(solution.turned?s:difference(r,s)),false)) return BoundTerm.init;
 			}
 		}
 		if(solution.jordan){
@@ -21150,7 +21154,7 @@ final class Bindings{
 				Term[] column; foreach(k;0..3) column~=solution.matrix[k*3+j];
 				if(!check(step(stepVector(column),i),true)) return BoundTerm.init;
 			}
-		}else if(!solution.diagonal&&!solution.jordan&&!solution.triple){
+		}else if(!solution.diagonal&&!solution.chains&&!solution.jordan&&!solution.triple){
 			auto a=solution.matrix[0],b=solution.matrix[1],c=solution.matrix[size],d=solution.matrix[size+1];
 			Number av,bv,cv,dv; literalNumber(a,av); literalNumber(b,bv); literalNumber(c,cv); literalNumber(d,dv);
 			auto trace=arena.number(av+dv,sort);
@@ -21222,6 +21226,13 @@ final class Bindings{
 				if(solution.pair){
 					// Spectral.value of the pair part at this coordinate.
 					auto x=solution.pairU[i],y=solution.pairW[i],r=solution.pairR,s=solution.pairS,m=solution.minus;
+					if(solution.turned){
+						// RotationSpectra.value, by the powers of r+sⅈ.
+						auto z=arena.add(arena.call(Builtin.castRC,[r]),arena.mul(arena.call(Builtin.castRC,[s]),arena.number(Number(Rational(0),Rational(1)),Sort.complex),true),true);
+						Term part_(Builtin f){ return arena.call(f,[arena.call(Builtin.powCN,[z,argument])]); }
+						auto second=arena.mul(arena.mul(arena.add(y,arena.mul(m,arena.mul(r,x,true),true),true),arena.inv(s),true),part_(Builtin.imC),true);
+						value=arena.add(value,arena.add(arena.mul(x,part_(Builtin.reC),true),second,true),true); output~=restore(value); continue;
+					}
 					auto gap=arena.inv(arena.add(r,arena.mul(m,s,true),true));
 					auto first=arena.mul(arena.mul(arena.add(y,arena.mul(m,arena.mul(s,x,true),true),true),gap,true),arena.call(power,[r,argument]),true);
 					auto second=arena.mul(arena.mul(arena.add(arena.mul(r,x,true),arena.mul(m,y,true),true),gap,true),arena.call(power,[s,argument]),true);
@@ -21283,9 +21294,10 @@ final class Bindings{
 			if(!block){
 				auto a=values,trace=a[0]+a[4]+a[8],pairs=a[0]*a[4]+a[0]*a[8]+a[4]*a[8]-a[1]*a[3]-a[2]*a[6]-a[5]*a[7];
 				delta=a[3].zero&&a[6].zero&&a[7].zero&&a[4]==a[8]&&!a[4].zero&&a[0]!=a[4]?(a[0]-a[4])*(a[0]-a[4]):trace*trace-Number(4)*pairs;
+				if(delta.re<Rational(0)) delta=Number(0);
 			}
 		}
-		// Larger matrices split along real roots only.
+		// Larger matrices split along real roots and beside a pair of others.
 		if(size>3) delta=Number(0);
 		auto target=delta.re<Rational(0)?Sort.complex:Sort.real_,leaf=scalarType(target),vec=pool.vector(leaf,size),mat=pool.vector(vec,size);
 		// A real matrix is lifted only to ℂ, where its complex roots split it:
@@ -51523,8 +51535,8 @@ final class Bindings{
 					string[] l0,l1;
 					foreach(i;0..d) l0~=chainFact("ChainSpectra.step "~add~" "~mul~" "~rows~" "~uRaw~" "~to!string(i)~" = ("~wRaw~" "~to!string(i)~")");
 					foreach(i;0..d) l1~=chainFact("ChainSpectra.step "~add~" "~mul~" "~rows~" "~wRaw~" "~to!string(i)~" = "~add~" ("~mul~" "~raw(s.pairT)~" ("~wRaw~" "~to!string(i)~")) ("~mul~" "~raw(s.minus)~" ("~mul~" "~raw(s.pairP)~" ("~uRaw~" "~to!string(i)~")))");
-					auto hsum=chainFact(add~" "~raw(s.pairR)~" "~raw(s.pairS)~" = "~raw(s.pairT));
-					auto hprod=chainFact(mul~" "~raw(s.pairR)~" "~raw(s.pairS)~" = "~raw(s.pairP));
+					auto hsum=chainFact(add~" "~raw(s.pairR)~" "~raw(s.turned?s.pairR:s.pairS)~" = "~raw(s.pairT));
+					auto hprod=chainFact((s.turned?add~" ("~mul~" "~raw(s.pairR)~" "~raw(s.pairR)~") ("~mul~" "~raw(s.pairS)~" "~raw(s.pairS)~")":mul~" "~raw(s.pairR)~" "~raw(s.pairS))~" = "~raw(s.pairP));
 					auto hpair="(QSym.Spectral"~tag~"_1_"~to!string(index++)~".DomainCertificate.domain_correct ξ)";
 					pairArgs=" "~vector(uv)~" "~vector(wv)~" "~val(s.pairR)~" "~val(s.pairS)~" "~val(s.pairT)~" "~val(s.pairP);
 					pairLinks=" "~cases(l0)~" "~cases(l1)~" "~hsum~" "~hprod~" "~hpair;
@@ -51534,7 +51546,7 @@ final class Bindings{
 				auto inv=sort==Sort.rational?"Functions.invQ.apply":"Value.inv",hi=sort==Sort.rational?"Spectral.invQ":"rfl";
 				bool inverse=!s.polynomial||s.pair;
 				auto ops=add~" "~mul~(inverse?" "~inv:"")~" "~pow~" "~cast_~" "~ha~" "~hm~(inverse?" "~hi:"")~" "~hp~" RepeatedSpectra.cast"~suffix;
-				auto rule="ChainSpectra.value"~(s.polynomial?"_polynomial":"")~(s.pair?"_pair":"");
+				auto rule=s.turned?"RotationSpectra."~(s.polynomial?"polynomial":"value")~"_turned":"ChainSpectra.value"~(s.polynomial?"_polynomial":"")~(s.pair?"_pair":"");
 				auto dims=" (d := "~to!string(d-1)~") (m := "~to!string(parts-1)~")";
 				if(s.polynomial) dims~=" (k := "~to!string(width-1)~")";
 				auto head=rule~dims~" "~ops~units~" "~vector(av)~" "~vector(vv)~(s.polynomial?"":" "~vector(kinds))~" "~vector(rv)~" "~vector(cv);

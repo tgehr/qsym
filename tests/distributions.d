@@ -4726,7 +4726,7 @@ private Case[] cases(){
 	// predecessors, through the guards of the calls that the draws apply.
 	Case("RandomMassThreeCalls","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤2 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).bindD(f(n sub 3),λ(c:ℕ).addD(scaleD(1/3,δ(a)),addD(scaleD(1/3,δ(b)),scaleD(1/3,δ(c))))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("RandomMassThreeCallsSkipped","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤2 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).bindD(f(n sub 3),λ(c:ℕ).addD(scaleD(1/2,δ(a)),scaleD(1/2,δ(c)))))))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
-	Case("RandomMomentThreeCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤2 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).bindD(f(n sub 3),λ(c:ℕ).addD(scaleD(1/3,δ(a)),addD(scaleD(1/3,δ(b)),scaleD(1/3,δ(c))))))))(n)))","ℕ→ℝ","λ(n:ℕ). get((((((0:ℝ),(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)),((1/3:ℝ),(1/3:ℝ),(1/3:ℝ)))^n)@((0:ℝ),(1:ℝ),(2:ℝ))),0)"),
+	Case("RandomMomentThreeCalls","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤2 then δ(n) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 2),λ(b:ℕ).bindD(f(n sub 3),λ(c:ℕ).addD(scaleD(1/3,δ(a)),addD(scaleD(1/3,δ(b)),scaleD(1/3,δ(c))))))))(n)))","ℕ→ℝ","λ(n:ℕ). -7/6·sqrt(2)·cimag((1/3·ⅈ·sqrt(2)-1/3)^n)-4/3·creal((1/3·ⅈ·sqrt(2)-1/3)^n)+4/3"),
 	// A randomized search that halves its argument, and a walk that loses
 	// mass at each step.
 	Case("RandomMomentHalving","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(n) else bindD(f(divN(n,2)),λ(v:ℕ).addD(scaleD(1/2,δ(v+1)),scaleD(1/2,δ(v)))))(n)))","ℕ→ℝ","λ(n:ℕ). (divN(n,2^logN(2,n))+1/2·logN(2,n):ℝ)"),
