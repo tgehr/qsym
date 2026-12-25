@@ -746,6 +746,13 @@ private Case[] cases(){
 		// Sums and recursions with powers whose bases have factors in common.
 		Case("BaseFactorsSquare","λ(a:ℝ).λ(n:ℕ).∑(x:ℕ).[x<n]*(a^x)^2","λ(a:ℝ). λ(n:ℕ). [a≠-1∧a≠1]·(((a^2)^n-1)·(a^2-1)⁻¹)+[a=-1∨a=1]·n"),
 		Case("BaseFactorsMaximum","λ(p:ℝ).λ(n:ℕ).∑(x:ℕ).[x<n]*(1-(1-p)^x)^2","λ(p:ℝ). λ(n:ℕ). [p≠0]·(2·p⁻¹·(-p+1)^n-2·p⁻¹)+[p≠0∧p≠2]·((((-p+1)^2)^n-1)·(p^2-2·p)⁻¹)+[p=0]·(-2·n)+n+[p=0∨p=2]·n"),
+		// Generating functions of recursions that give distributions.
+		Case("ObservedThinningZero","λ(m:ℕ).λ(n:ℕ).massD(weightD(λ(x:ℕ).[x=0],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(m) else bindD(f(n sub 1),λ(x:ℕ).rangeD(x+1,λ(k:ℕ).scaleD(choose(x,k)*(1/2)^x,δ(k)))))(n)))","λ(m:ℕ). λ(n:ℕ). ((-(1/2)^n+1)^m:ℝ)"),
+		Case("ObservedThinning","λ(t:ℝ).λ(m:ℕ).λ(n:ℕ).massD(weightD(λ(x:ℕ).t^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(m) else bindD(f(n sub 1),λ(x:ℕ).rangeD(x+1,λ(k:ℕ).scaleD(choose(x,k)*(1/2)^x,δ(k)))))(n)))","λ(t:ℝ). λ(m:ℕ). λ(n:ℕ). ((t-1)·(1/2)^n+1)^m"),
+		Case("ObservedThinningThird","λ(n:ℕ).massD(weightD(λ(x:ℕ).(1/2)^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(3) else bindD(f(n sub 1),λ(x:ℕ).rangeD(x+1,λ(k:ℕ).scaleD(choose(x,k)*(1/3)^k*(2/3)^(x sub k),δ(k)))))(n)))","λ(n:ℕ). ((-1/2·(1/3)^n+1)^3:ℝ)"),
+		Case("ObservedAffine","λ(t:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℝ).exp(t*x),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(f(n sub 1),λ(x:ℝ).δ(x/2+1)))(n)))","λ(t:ℝ). λ(n:ℕ). exp(t·(-(1/2)^n+2))"),
+		Case("ObservedDoubling","λ(n:ℕ).massD(weightD(λ(x:ℕ).[x=0],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(x:ℕ).scaleD(1/2,δ(0))+scaleD(1/2,δ(2*x))))(n)))","λ(n:ℕ). (-(1/2)^n+1:ℝ)"),
+		Case("ObservedPick","λ(t:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).t^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(x:ℕ).δ(x+1)))))(n)))","λ(t:ℝ). λ(n:ℕ). [n≠0]·(t·(∏(x<n sub 1). t·(x+1)⁻¹+1)·n⁻¹)+[n=0]"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
