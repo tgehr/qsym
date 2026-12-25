@@ -749,6 +749,8 @@ fact complex_norm_nonnegative(z:ℂ):0≤cabs(z);
 rewrite complex_norm_mask(p:𝔹,z:ℂ):cabs([p]*z)⇒[p]*cabs(z);
 rule conjugate_real_part(z:ℂ):creal(conj(z))⇒creal(z);
 rewrite conjugate_imaginary_part(z:ℂ):cimag(conj(z))⇒-cimag(z);
+rewrite conjugate_power_real_part(z:ℂ,n:ℕ):creal(powCN(z,n))⇒creal(powCN(conj(z),n)) when cimag(z)<0;
+rewrite conjugate_power_imaginary_part(z:ℂ,n:ℕ):cimag(powCN(z,n))⇒-cimag(powCN(conj(z),n)) when cimag(z)<0;
 rule conjugate_real_cast(x:ℝ):conj(toℂ(x))⇒toℂ(x);
 rewrite conjugate_cartesian(x:ℝ,y:ℝ):conj(cfromri(x,y))⇒cfromri(x,-y);
 rewrite complex_conjugate_product(z:ℂ):z*conj(z)⇒toℂ(cabs(z)^2);

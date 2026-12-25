@@ -8,6 +8,7 @@ import QSym.OrderJoin
 import QSym.OrderArithmetic
 import QSym.FlooredExtremes
 import QSym.FlooredTests
+import QSym.ConjugatePowers
 import QSym.TurningCases
 import QSym.ChoiceExtremes
 import QSym.NaturalLog
@@ -5658,6 +5659,20 @@ theorem r_conjugate_imaginary_part (v_z : Option (Ty.denote .complex)) :
   all_goals qsym_rule
 
 #qsym_check_axioms r_conjugate_imaginary_part
+
+theorem r_conjugate_power_real_part (v_z : Option (Ty.denote .complex)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.lt (Functions.imC.apply v_z) (some (((0) : Int) : ℝ))) (some true)) :
+    Value.Refines (Functions.reC.apply (Functions.powCN.apply v_z v_n)) (Functions.reC.apply (Functions.powCN.apply (Value.conj v_z) v_n)) := qsym_cached% by
+  exact Value.refines_conjugate_power_real_part v_z v_n hp0
+
+#qsym_check_axioms r_conjugate_power_real_part
+
+theorem r_conjugate_power_imaginary_part (v_z : Option (Ty.denote .complex)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.lt (Functions.imC.apply v_z) (some (((0) : Int) : ℝ))) (some true)) :
+    Value.Refines (Functions.imC.apply (Functions.powCN.apply v_z v_n)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.imC.apply (Functions.powCN.apply (Value.conj v_z) v_n))) := qsym_cached% by
+  exact Value.refines_conjugate_power_imaginary_part v_z v_n hp0
+
+#qsym_check_axioms r_conjugate_power_imaginary_part
 
 theorem r_conjugate_real_cast (v_x : Option (Ty.denote .real)) :
     Value.Refines (Value.conj (Functions.castRC.apply v_x)) (Functions.castRC.apply v_x) := qsym_cached% by

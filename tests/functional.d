@@ -932,6 +932,8 @@ private Case[] cases(){
 		Case("ChoiceLiteral","λ(n:ℕ).if n<5 then n else 4","λ(n:ℕ). floorN(min(n,4))"),
 		Case("ChoiceTest","λ(m:ℕ).λ(n:ℕ).λ(k:ℕ).(if m<n then n else m)≤k","λ(m:ℕ). λ(n:ℕ). λ(k:ℕ). m≤k∧n≤k"),
 		Case("ChoiceKept","λ(x:ℝ).λ(y:ℝ).if x≤y then x else y+1","λ(x:ℝ). λ(y:ℝ). [y<x]·(y+1)+[x≤y]·x"),
+		Case("ConjugateParts","λ(n:ℕ).cimag((1-2*ⅈ)^n)+cimag((1+2*ⅈ)^n)","λ(n:ℕ). (0:ℝ)"),
+		Case("ConjugateBounded","λ(z:ℂ).λ(n:ℕ).[cimag(z)<0]*(creal(z^n)-creal(conj(z)^n))","λ(z:ℂ). λ(n:ℕ). (0:ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
