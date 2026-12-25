@@ -9,9 +9,9 @@ import std.conv:to;
 import std.exception:enforce;
 @safe:
 
-// Exported declarations share a uniform environment argument and namespace.
-package enum leanExportOptions="set_option linter.dupNamespace false\n"~
-    "set_option linter.unusedVariables false\n";
+// Exported declarations share a uniform environment argument and namespace,
+// about which linters would complain. They would take their time for nothing.
+package enum leanExportOptions="set_option linter.all false\n";
 enum leanExportHeader="import QSym\n"~leanExportOptions;
 
 private string name(uint i){ return "n"~to!string(i); }

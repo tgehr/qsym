@@ -189,7 +189,7 @@ private struct Certificate {
         Data raw = zero; // as Lean finds it
         string[] trees;
     }
-    bool total(Part[] ds, out Total t, bool named = true) {
+    bool total(Part[] ds, out Total t) {
         Data[] raws;
         foreach (d; ds) {
             a.at = null;
@@ -197,10 +197,11 @@ private struct Certificate {
             auto r = i.solve(0);
             if (!r.ok) return fail("no integral of " ~ d.w.toString ~ ": " ~ i.trouble);
             a.at = null;
-            auto w = new Writer(a,d.w,d.n);
+            auto w = new Writer(a,d.w,d.n,definitions);
             auto x = w.write(r.tree,closed);
             if (w.failure.length) return fail(w.failure);
-            t.trees ~= named ? definitions.add("tree","Distribution.Cells.Tree",x.tree) : x.tree;
+            definitions = w.definitions;
+            t.trees ~= x.tree;
             t.value = a.add(t.value,r.value);
             raws ~= x.value;
         }
@@ -208,7 +209,7 @@ private struct Certificate {
         a.at = null;
         return t.value.known;
     }
-    string same(Data s, Data t) { a.at = null; return closed.same(s,t); }
+    string same(Data s, Data t) { a.at = null; return definitions.brief("names","Option RealTerm.Names",closed.same(s,t)); }
 
     /// The mass of a draw, if it is the same for all values of the `k` ones before it.
     static struct Drawn {
@@ -225,8 +226,9 @@ private struct Certificate {
         foreach (i; 0 .. k) if (a.has(r.value,i)) return fail("a mass that is not the same everywhere");
         a.at = at;
         auto n = new Reasons(a,new Range[k],null);
-        auto t = new Writer(a,w,k+1);
+        auto t = new Writer(a,w,k+1,definitions);
         auto x = t.write(r.tree,n);
+        definitions = t.definitions;
         d.value = r.value;
         d.mass = a.data(r.value,0);
         auto names = n.same(x.value,d.mass);
@@ -290,8 +292,9 @@ private struct Mean {
     Data value;
     string proof;
 
-    static bool of(Leaf[] ls, bool markers, bool normalize, out Mean m) {
+    static bool of(Leaf[] ls, bool markers, bool normalize, ref Definitions definitions, out Mean m) {
         auto e = Certificate(new Sums);
+        e.definitions = definitions;
         auto a = e.a;
         Part[2][] halves;
         Part[] whole;
@@ -304,7 +307,7 @@ private struct Mean {
         foreach (i; 0 .. 2) {
             Part[] ds;
             foreach (h; halves) ds ~= h[i];
-            if (!e.total(ds,t[i],false)) return false;
+            if (!e.total(ds,t[i])) return false;
         }
         auto value = Sums.minus(t[0].value,t[1].value), w = a.data(value,0);
         auto names = e.same(t[0].raw.minus(t[1].raw),w);
@@ -312,7 +315,7 @@ private struct Mean {
         m.value = w;
         if (normalize) {
             Certificate.Total s;
-            if (!e.total(whole,s,false)) return false;
+            if (!e.total(whole,s)) return false;
             auto S = a.data(s.value,0);
             if (!e.closed.need(Bound.above,S)) return false;
             m.value = a.data(a.over(value,s.value),0);
@@ -320,6 +323,7 @@ private struct Mean {
             text ~= " (S := " ~ S.toString ~ ") (v := " ~ m.value.toString ~ ") (Ts := [" ~ s.trees.join(", ") ~ "]) (N := " ~ same ~ ") (N' := " ~ quotient ~ ")";
         }
         if (e.closed.failure.length || e.failure.length) return false;
+        definitions = e.definitions;
         m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "mean" : "moment") ~ " (ns := " ~ e.closed.shown ~ ") " ~ text ~
             "\n    (evaluated γ ξ ρ) rfl rfl" ~ (normalize ? " rfl rfl" : "") ~ ")";
         return true;
@@ -384,18 +388,20 @@ private struct Density {
             if (i && !x.range.hi.infinite) e.closed.need(Bound.above,ends[i].minus(ends[i-1]));
         }
         string[] all;
+        string named(string s) { return e.definitions.brief("grid","Distribution.Cells.Grid",s); }
         foreach (x; cells) {
             a.at = [x.at];
-            auto shown = new Writer(a,d.data,1);
+            auto shown = new Writer(a,d.data,1,Definitions.init);
             auto hs = shown.within(x.range,0);
             foreach (h; e.closed.hs) hs ~= Stated(h.bound,up(h.t));
             auto n = new Reasons(a,[x.range],hs);
             string[] trees;
             Data[] raws;
             foreach (i, y; ds) {
-                auto w = new Writer(a,y.w,y.n+1);
+                auto w = new Writer(a,y.w,y.n+1,e.definitions);
                 auto r = w.write(x.found[i].tree,n);
                 if (w.failure.length) return e.fail(w.failure);
+                e.definitions = w.definitions;
                 trees ~= r.tree;
                 raws ~= r.value;
             }
@@ -406,12 +412,13 @@ private struct Density {
             auto u = shown.along(n,d.data,way);
             auto names = n.same(c.times(raw),u);
             if (shown.failure.length || n.failure.length) return e.fail(shown.failure.length ? shown.failure : n.failure);
-            all ~= "(.cell " ~ n.shown ~ " [" ~ trees.join(", ") ~ "] " ~ way ~ " " ~ names ~ ")";
+            all ~= named("(.cell " ~ e.definitions.brief("notes","List RealTerm.Note",n.shown) ~ " [" ~ trees.join(", ") ~ "] " ~ way ~ " " ~
+                e.definitions.brief("names","Option RealTerm.Names",names) ~ ")");
         }
         a.at = null;
         if (e.closed.failure.length) return e.fail(e.closed.failure);
         d.grid = all[$-1];
-        foreach_reverse (i; 0 .. all.length-1) d.grid = "(.cut " ~ ends[i].toString ~ " " ~ all[i] ~ "\n    " ~ d.grid ~ ")";
+        foreach_reverse (i; 0 .. all.length-1) d.grid = named("(.cut " ~ ends[i].toString ~ " " ~ all[i] ~ " " ~ d.grid ~ ")");
         return true;
     }
 }
@@ -697,8 +704,9 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         Leaf[] kept;
         foreach (l; p.leaves) if (!markers || l.label.length) kept ~= l;
         Mean mean;
-        if (Mean.of(kept,markers,normalize,mean)) {
+        if (Mean.of(kept,markers,normalize,e.definitions,mean)) {
             Q q;
+            terms.definitions = e.definitions.code;
             terms.mean = mean.proof;
             law.mean = s.read(mean.value,0).number(q) ? q.toString : formula(mean.value);
             report.leanMean = mean.value.written(null);

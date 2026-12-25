@@ -219,14 +219,20 @@ package string ranges(const Interval[] boxes) {
 /// Definitions that a certificate needs before its theorems.
 struct Definitions {
     string code;
-    private uint count;
+    private static struct Entry { string name, type, term; }
+    private Entry[] entries;
 
-    /// The name of the definition of a term.
+    /// The name of the definition of a term, which can have one already.
     string add(string name, string type, string term) {
-        name = text(name,count++);
+        foreach (ref e; entries) if (e.type == type && (e.term == term || e.name == term)) return e.name;
+        name = text(name,entries.length);
+        entries ~= Entry(name,type,term);
         code ~= "\ndef " ~ name ~ " : " ~ type ~ " :=\n  " ~ term ~ "\n";
         return name;
     }
+    /// The same for a long term. The time in which Lean reads a definition grows
+    /// with the square of its length.
+    string brief(string name, string type, string term) { return term.length < 800 ? term : add(name,type,term); }
     string add(DrawData x) { return add("draws",splineNames ~ "Draws",x.term); }
     string add(ExitData x) { return add("exits",splineNames ~ "Exits",x.term); }
 }

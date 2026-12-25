@@ -3,6 +3,7 @@
 /// that every step gets the facts that it needs.
 module qsym.celltree;
 
+import qsym.drawdata : Definitions;
 import qsym.cellintegral : Tree;
 import qsym.evidence : End, Range, Reasons, Stated, fn, nat, one, pow, zero;
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
@@ -124,8 +125,10 @@ package final class Writer {
     Data w;
     size_t total;
     string failure;
+    /// Long parts of trees have names.
+    Definitions definitions;
 
-    this(Sums a, Data w, size_t total) { this.a = a; this.w = w; this.total = total; }
+    this(Sums a, Data w, size_t total, Definitions definitions) { this.a = a; this.w = w; this.total = total; this.definitions = definitions; }
 
     /// A tree with the value that it has in Lean.
     static struct Written {
@@ -350,6 +353,7 @@ package final class Writer {
         return all.plus(a.data(f,depth+1,true));
     }
 
+    private string tree(string t) { return definitions.brief("tree","Distribution.Cells.Tree",t); }
     private Written written(Tree t, Reasons n) {
         string way;
         if (t.leaf) { auto value = along(n,w,way); return Written("(.leaf " ~ way ~ ")",value); }
@@ -378,11 +382,12 @@ package final class Writer {
             a.at = a.at[0 .. n.depth];
             auto lo = atEnd(n,f,c.range.lo), hi = atEnd(n,f,c.range.hi);
             values ~= hi.minus(lo);
-            parts ~= "(.whole " ~ m.shown ~ " " ~ f.toString ~ " " ~ names ~ " " ~ x.tree ~ ")";
+            parts ~= tree("(.whole " ~ definitions.brief("notes","List RealTerm.Note",m.shown) ~ " " ~ definitions.brief("primitive","RealTerm.Term",f.toString) ~ " " ~
+                definitions.brief("names","Option RealTerm.Names",names) ~ " " ~ x.tree ~ ")");
         }
         a.at = a.at[0 .. n.depth];
         auto r = Written(parts[$-1],values[$-1]);
-        foreach_reverse (i; 0 .. parts.length-1) r = Written("(.cut " ~ ends[i].toString ~ " " ~ parts[i] ~ " " ~ r.tree ~ ")",values[i].plus(r.value));
+        foreach_reverse (i; 0 .. parts.length-1) r = Written(tree("(.cut " ~ ends[i].toString ~ " " ~ parts[i] ~ " " ~ r.tree ~ ")"),values[i].plus(r.value));
         needed(n);
         return r;
     }
