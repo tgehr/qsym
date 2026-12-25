@@ -41621,27 +41621,17 @@ final class Bindings{
 						// it in another form. The solvers can have used up the searches.
 						else if(domains&&steps<budget&&!reflecting&&!thresholdNesting&&!peelSuppressed(result.output)&&!thresholdSuppressed(result.output)&&!readAsItIs(result.output)){
 							auto searchesLeft=forwardSearch; forwardSearch=budget; scope(exit) forwardSearch=searchesLeft;
-							auto known=verifiedReadings.get(result.output,uint.max-1);
-							if(known==uint.max-1){
-								auto reading=verifiedReading(at(result.output),depth); known=uint.max;
-								if(!reading.length) reading=valuedReading(at(result.output),depth);
+							uint readBy(ref Table!(uint,uint) readings,scope uint[] delegate(BoundTerm,uint) @safe read) @safe{
+								auto known=readings.get(result.output,uint.max-1); if(known!=uint.max-1) return known;
+								// It is not asked again inside its reading.
+								readings.set(result.output,uint.max); auto reading=read(at(result.output),depth); known=uint.max;
 								if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
-								verifiedReadings.set(result.output,known);
+								readings.set(result.output,known); return known;
 							}
-							if(known!=uint.max){ next=at(massReadings[known][0]); rule=BindingRule.fixedVerified; extra=known; }
-							else{
-								known=totalReadings.get(result.output,uint.max-1);
-								if(known==uint.max-1){
-									totalReadings.set(result.output,uint.max); auto reading=totalReading(at(result.output),depth); known=uint.max;
-									if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } totalReadings.set(result.output,known);
-								}
-								if(known!=uint.max){ next=at(massReadings[known][0]); rule=BindingRule.fixedTotals; extra=known; }
-								else{
-									known=movingReadings.get(result.output,uint.max-1);
-									if(known==uint.max-1){
-										movingReadings.set(result.output,uint.max); auto reading=movingReading(at(result.output),depth); known=uint.max;
-										if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } movingReadings.set(result.output,known);
-									}
+							uint known; bool readAs(BindingRule read) @safe{ if(known==uint.max) return false; next=at(massReadings[known][0]); rule=read; extra=known; return true; }
+							known=readBy(verifiedReadings,(BoundTerm x,uint d) @safe{ auto r=verifiedReading(x,d); return r.length?r:valuedReading(x,d); }); if(!readAs(BindingRule.fixedVerified)){
+								known=readBy(totalReadings,&totalReading); if(!readAs(BindingRule.fixedTotals)){
+									known=readBy(movingReadings,&movingReading);
 									if(known!=uint.max){
 										// The solution, and then with the factors in their normal form.
 										auto reading=massReadings[known]; ++steps; chain~=RewriteFrame(t.id,result.output,result.proof,emit(BindingRule.fixedMoving,result.output,reading[0],uint.max,uint.max,known));
@@ -41649,26 +41639,9 @@ final class Bindings{
 										auto r=reaching(at(reading[3]),reading[$-1],depth+1); if(r.output!=reading[$-1]) return Result(reading[3],uint.max);
 										chain~=RewriteFrame(reading[3],reading[3],emit(BindingRule.refl,reading[3],reading[3]),r.proof); return Result(r.output,uint.max);
 									}
-									known=fractionReadings.get(result.output,uint.max-1);
-									if(known==uint.max-1){
-										fractionReadings.set(result.output,uint.max); auto reading=fractionReading(at(result.output),depth); known=uint.max;
-										if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } fractionReadings.set(result.output,known);
-									}
-									if(known!=uint.max){ next=at(massReadings[known][0]); rule=BindingRule.fixedFraction; extra=known; }
-									else{
-										known=convolutionReadings.get(result.output,uint.max-1);
-										if(known==uint.max-1){
-											convolutionReadings.set(result.output,uint.max); auto reading=convolutionReading(at(result.output),depth); known=uint.max;
-											if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } convolutionReadings.set(result.output,known);
-										}
-										if(known!=uint.max){ next=at(massReadings[known][0]); rule=BindingRule.fixedConvolution; extra=known; }
-										else{
-											known=reducedReadings.get(result.output,uint.max-1);
-											if(known==uint.max-1){
-												reducedReadings.set(result.output,uint.max); auto reading=reducedReading(at(result.output),depth); known=uint.max;
-												if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } reducedReadings.set(result.output,known);
-											}
-											if(known!=uint.max){ next=at(massReadings[known][0]); rule=BindingRule.fixedReduced; extra=known; }
+									known=readBy(fractionReadings,&fractionReading); if(!readAs(BindingRule.fixedFraction)){
+										known=readBy(convolutionReadings,&convolutionReading); if(!readAs(BindingRule.fixedConvolution)){
+											known=readBy(reducedReadings,&reducedReading); readAs(BindingRule.fixedReduced);
 										}
 									}
 								}
