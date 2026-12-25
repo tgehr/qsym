@@ -273,6 +273,7 @@ import QSym.InverseSum
 import QSym.MaskJoin
 import QSym.OrderJoin
 import QSym.OrderArithmetic
+import QSym.FlooredExtremes
 import QSym.NaturalLog
 import QSym.PowerPredecessor
 import QSym.PowerDistance

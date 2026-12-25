@@ -753,6 +753,14 @@ private Case[] cases(){
 		Case("ObservedAffine","λ(t:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℝ).exp(t*x),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(f(n sub 1),λ(x:ℝ).δ(x/2+1)))(n)))","λ(t:ℝ). λ(n:ℕ). exp(t·(-(1/2)^n+2))"),
 		Case("ObservedDoubling","λ(n:ℕ).massD(weightD(λ(x:ℕ).[x=0],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(x:ℕ).scaleD(1/2,δ(0))+scaleD(1/2,δ(2*x))))(n)))","λ(n:ℕ). (-(1/2)^n+1:ℝ)"),
 		Case("ObservedPick","λ(t:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).t^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(x:ℕ).δ(x+1)))))(n)))","λ(t:ℝ). λ(n:ℕ). [n≠0]·(t·(∏(x<n sub 1). t·(x+1)⁻¹+1)·n⁻¹)+[n=0]"),
+		// Minima and maxima inside of others.
+		Case("MinimumNested","λ(n:ℕ).min(floorN(min(n,4)),2)","λ(n:ℕ). min(n,2)"),
+		Case("MinimumLiterals","λ(x:ℝ).min(min(x,4),2)","λ(x:ℝ). min(x,2)"),
+		Case("MaximumLiterals","λ(x:ℝ).max(max(x,4),2)","λ(x:ℝ). max(x,4)"),
+		Case("MinimumOfMaximum","λ(n:ℕ).min(floorN(max(n,2)),5)","λ(n:ℕ). min(max(n,2),5)"),
+		Case("MaximumOfMinimum","λ(n:ℕ).λ(k:ℕ).max(floorN(min(n,k)),1)","λ(n:ℕ). λ(k:ℕ). max(min(n,k),1)"),
+		Case("MinimumRepeated","λ(n:ℕ).λ(k:ℕ).min(floorN(min(n,k)),k)","λ(n:ℕ). λ(k:ℕ). min(n,k)"),
+		Case("MinimumKept","λ(n:ℕ).λ(x:ℝ).min(floorN(min(n,x)),2)","λ(n:ℕ). λ(x:ℝ). min(floorN(min(n,x)),2)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
