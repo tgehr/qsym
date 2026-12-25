@@ -2096,7 +2096,8 @@ final class Bindings{
 		m[free]=Rational(1); foreach(i,p;pivots) m[p]=-rows[i][free]; return true;
 	}
 	// A function of the natural n with these values at the first naturals: a
-	// polynomial of low degree from some argument on, and one before, or the
+	// polynomial of low degree, or a linear function and a multiple of the
+	// powers of a number, from some argument on, and one before, or the
 	// root, the logarithm, the inverse or the exponential of a polynomial, or
 	// a fraction of linear functions of n or of the power of a number to n, as
 	// the iterates of a fraction of linear functions are.
@@ -2177,13 +2178,42 @@ final class Bindings{
 			}
 			return r;
 		}
+		// The numbers c, d, a and q for which the values from a to b are
+		// c+d·k+a·q^k, with more values than these need.
+		bool powered(size_t a,size_t b,size_t spare,out Rational[] numbers){
+			if(b-a<4+spare) return false; auto v=values[a..a+4]; auto x=v[2]-2*v[1]+v[0],y=v[3]-2*v[2]+v[1]; Rational q,first,step,scale;
+			if(x==0||y==0||!rational(y/x,q)||q.zero||q==Rational(1)||fabs(y/x)>64) return false; auto ratio=approximate(q),f=x/((ratio-1)*(ratio-1));
+			if(!rational(f,scale)||!rational(v[1]-v[0]-f*(ratio-1),step)||!rational(v[0]-f,first)) return false;
+			foreach(i;a..b){ real k=i-a,z=approximate(first)+approximate(step)*k+approximate(scale)*ratio^^cast(int)(i-a); if(fabs(z-values[i])>1e-9L*(1+fabs(z))) return false; }
+			// By the argument itself.
+			foreach(_;0..a) scale=scale/q; numbers=[first-step*Rational(cast(long)a),step,scale,q]; return true;
+		}
+		// Of naturals as a difference, and in the sort of the values only where
+		// all numbers are in it.
+		BoundTerm writtenPowers(Rational[] numbers){
+			bool whole=true; foreach(c;numbers) whole&=c.integral; if(sort==Sort.natural) whole&=numbers[3]>Rational(0);
+			auto to=whole||sort==Sort.rational||sort==Sort.real_?sort:Sort.real_; auto field=scalarType(to),none=arena.number(Number(0),to); BoundTerm[2] sums;
+			auto power=to==Sort.natural?Builtin.powNN:to==Sort.integer?Builtin.powZN:to==Sort.rational?Builtin.powQN:Builtin.powRN;
+			BoundTerm[3] terms=[BoundTerm.init,embedded(n,to),primitive(arena.call(power,[none,arena.natural_(0)]),[scalar(ctx,arena.number(Number(numbers[3]),to)),n])];
+			foreach_reverse(i,c;numbers[0..3]){
+				if(c.zero) continue; bool less=to==Sort.natural&&c<Rational(0); if(less) c=-c; auto factor=scalar(ctx,arena.number(Number(c),to));
+				auto term=i?c.one?terms[i]:primitive(scalarOperator(field,TensorOp.mul),[factor,terms[i]]):factor;
+				sums[less]=sums[less]==BoundTerm.init?term:primitive(scalarOperator(field,TensorOp.add),[sums[less],term]);
+			}
+			auto r=sums[0]==BoundTerm.init?scalar(ctx,none):sums[0]; if(sums[1]!=BoundTerm.init) r=primitive(arena.call(Builtin.subN,[arena.natural_(0),arena.natural_(0)]),[r,sums[1]]);
+			if(to!=sort) r=primitive(arena.call(sort==Sort.natural?Builtin.floorN:Builtin.floorR,[arena.real_(0)]),[r]);
+			return r;
+		}
+		BoundTerm piece(size_t a,size_t b,size_t spare,size_t more){
+			Rational[] numbers; return polynomial(a,b,spare,numbers)?written(numbers):powered(a,b,more,numbers)?writtenPowers(numbers):BoundTerm.init;
+		}
 		Rational[] later,earlier;
 		foreach(start;0..count-7){
-			if(!polynomial(start,count,4,later)) continue;
-			if(!start) return written(later);
-			if(!polynomial(0,start,start==1?0:start>4?2:1,earlier)) return BoundTerm.init;
+			auto last=piece(start,count,4,4); if(last==BoundTerm.init) continue;
+			if(!start) return last;
+			auto first=piece(0,start,start==1?0:start>4?2:1,2); if(first==BoundTerm.init) return first;
 			bound=start; auto test=primitive(arena.call(Builtin.ltN,[arena.natural_(0),arena.natural_(0)]),[n,scalar(ctx,arena.natural_(start))]);
-			return conditional(test,written(earlier),written(later));
+			return conditional(test,first,last);
 		}
 		if(sort!=Sort.real_&&sort!=Sort.rational) return BoundTerm.init;
 		auto kept=values.dup; auto zero=arena.number(Number(0),sort);

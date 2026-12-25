@@ -6247,7 +6247,7 @@ private Case[] cases(){
 	Case("RankedMassNestedOutcome","massD((μ(f:ℕ→Distribution(Distribution(ℝ))).λ(n:ℕ).if n≤1 then δ(δ((n:ℝ))) else addD(scaleD(1/2,f(n sub 1)),scaleD(1/2,f(n sub 2))))(1000))","ℝ","1"),
 	Case("RankedMassSigned","massD((μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n≤1 then δ((n:ℝ)) else addD(scaleD(2,f(n sub 1)),scaleD(-1,f(n sub 2))))(1000))","ℝ","1"),
 	// The second call sits under a binder for the first sample.
-	Case("NestedRankMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),"~nestedRank("n sub 2")~"(n)))","ℕ→ℝ","λ(n:ℕ). (-4/9·(-1/2)^n+1/3·n+4/9:ℝ)"),
+	Case("NestedRankMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),"~nestedRank("n sub 2")~"(n)))","ℕ→ℝ","λ(n:ℕ). (1/3·n-4/9·(-1/2)^n+4/9:ℝ)"),
 	Case("NestedRankMissing","defined(massD("~nestedRank("n sub 2","n=0")~"(1)))","𝔹","false"),
 	Case("NestedRankSame",nestedRank("n"),"ℕ→Distribution(ℕ)",""),
 	Case("NestedRankSample",nestedRank("u sub 1"),"ℕ→Distribution(ℕ)",""),

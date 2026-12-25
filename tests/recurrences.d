@@ -583,6 +583,12 @@ private Case[] cases(){
 		Case("NestedThresholdMasks","λ(a:ℕ→ℝ).μ(s:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else [n≠1]*(a(n)*s(n sub 1))+[n=1]*5","λ(a:ℕ→ℝ). λ(n:ℕ). [n≠0]·(5·(∏(x<n sub 1). a(x+2)))+[n=0]"),
 		Case("NestedThresholdPowers","λ(x:ℝ).μ(s:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else if n=1 then 1 else (1+x^(n sub 1))*s(n sub 1)","λ(x:ℝ). λ(n:ℕ). [n≠0]·(∏(x1<n sub 1). x^(x1+1)+1)"),
 		Case("NestedThresholdTotals","λ(x:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*x^k)","λ(x:ℝ). λ(n:ℕ). [n≠0]·(∏(x1<n sub 1). x^(x1+1)+1)+[n=0]"),
+		// Powers guessed from the first values.
+		Case("PowerGuessMaximum","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else max(2*f(n sub 1),f(n sub 1)+1)","λ(n:ℕ). (2^n:ℝ)"),
+		Case("PowerGuessAbsolute","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else abs(1-2*f(n sub 1))","λ(n:ℕ). (2^n+1:ℝ)"),
+		Case("PowerGuessCapped","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else min(2*f(n sub 1),100)","λ(n:ℕ). [n≤6]·2^n+[7≤n]·100"),
+		Case("PowerGuessThird","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else min(f(n sub 1)/3,1/2)","λ(n:ℕ). ((1/3)^n:ℝ)"),
+		Case("PowerGuessDirac","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(f(n sub 1),λ(x:ℝ).δ(max(2*x,x+1)))","λ(n:ℕ). δ(2^n:ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -974,7 +980,7 @@ private Case[] cases(){
 		Case("HistoryWeightedRestBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·(f(k)+1)","λ(n:ℕ). (2^n-1:ℝ)"),
 		Case("HistoryWeightedRestShifted","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k)+2)","λ(n:ℕ). [n=0]+[n≠0]·(5·2^(n sub 1)-2)"),
 		Case("HistoryWeightedRestIndexBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·(f(k)+k)","λ(n:ℕ). (2^n-n-1:ℝ)"),
-		Case("HistoryWeightedRestScaled","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·(2*f(k)+1)","λ(n:ℕ). [n≠0]·(3/2·3^(n sub 1)-1/2)"),
+		Case("HistoryWeightedRestScaled","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·(2*f(k)+1)","λ(n:ℕ). (1/2·3^n-1/2:ℝ)"),
 		Case("HistoryWeightedRestReflected","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+1)","λ(n:ℕ). [n=0]+[n≠0]·(7/2·3^(n sub 1)-1/2)"),
 		// With the weight outside the sum, as the cost of quicksort inside it.
 		Case("HistoryWeightedRestAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
