@@ -22852,6 +22852,23 @@ final class Bindings{
 			auto measure=samples.ceiling?primitive(arena.mask(arena.boolean(false),zero),[counted(Builtin.leN,n,natural(cn,samples.ceiling)),counted(Builtin.subN,natural(cn,samples.ceiling),n)]):n;
 			return verifiedBy(fn,guess,measure,bounds,depth);
 		}
+		// A recursion on the naturals whose rows take the greater or the lesser of
+		// the value before and of numbers that grow or fall along it: the rows with
+		// the first value in place of the one before, or that of the first of these
+		// at every later argument, where that satisfies the rows.
+		uint[] startedReading(BoundTerm fn,uint depth){
+			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),arrow=pool.view(type(rows)),nat=scalarType(Sort.natural); Sort sort;
+			if(node(rows).op!=BoundOp.lambda||arrow.fields[0]!=nat||!pool.scalarSort(arrow.fields[1],sort)||!numeric(sort)||sort==Sort.complex||!programBody(rows)) return none;
+			bool extreme; foreach(id;reachable(node(rows).a)) if(primitiveOp(id,Op.builtin)&&depends(at(id),1)){ auto f=arena.view(arena.at(nodes[id].data)).value; extreme|=f==Builtin.maxR||f==Builtin.minR; } if(!extreme) return none;
+			auto cf=context(rows),cn=push(ctx,nat),n=variable(cn,0); auto outer=cast(uint)contexts[ctx.index].length; auto first=tryForward(lambda(apply(rows,scalar(cf,arena.natural_(0)))));
+			if(first==uint.max||nodes[first].op!=BoundOp.lambda||depends(at(nodes[first].a),0)||containsOpen(first)||containsFixed(first)) return none;
+			BoundTerm[] plain=[bottom(ctx,type(fn))]; foreach(i;0..outer) plain~=variable(ctx,i); auto x=substitute(at(nodes[first].a),ctx,plain);
+			// The rows at an argument, with the first value in place of the calls.
+			BoundTerm started(BoundTerm m){ BoundTerm[] values=[m,lambda(raised(x,push(cn,nat),2))]; foreach(i;0..outer) values~=variable(cn,i+1); return substitute(at(node(rows).a),cn,values); }
+			auto along=verifiedBy(fn,started(n),n,[1,2],depth); if(along.length) return along;
+			auto later=conditional(primitive(arena.not_(arena.boolean(false)),[primitive(arena.nonzero(arena.natural_(0)),[n])]),raised(x,cn,1),started(scalar(cn,arena.natural_(1))));
+			return verifiedBy(fn,later,n,[1,2],depth);
+		}
 		// A recursion on the naturals whose rows, with its calls read as values
 		// that are there, are those of one that is solved: a sum of one call over
 		// an index that it does not read is a multiple of the call then, and a
@@ -42498,7 +42515,7 @@ final class Bindings{
 								readings.set(result.output,known); return known;
 							}
 							uint known; bool readAs(BindingRule read) @safe{ if(known==uint.max) return false; next=at(massReadings[known][0]); rule=read; extra=known; return true; }
-							known=readBy(verifiedReadings,(BoundTerm x,uint d) @safe{ auto r=verifiedReading(x,d); return r.length?r:valuedReading(x,d); }); if(!readAs(BindingRule.fixedVerified)){
+							known=readBy(verifiedReadings,(BoundTerm x,uint d) @safe{ auto r=verifiedReading(x,d); if(!r.length) r=valuedReading(x,d); return r.length?r:startedReading(x,d); }); if(!readAs(BindingRule.fixedVerified)){
 								known=readBy(totalReadings,&totalReading); if(!readAs(BindingRule.fixedTotals)){
 									known=readBy(movingReadings,&movingReading);
 									if(known!=uint.max){

@@ -8,6 +8,7 @@ import QSym.OrderJoin
 import QSym.OrderArithmetic
 import QSym.FlooredExtremes
 import QSym.FlooredTests
+import QSym.NestedExtremes
 import QSym.ConjugatePowers
 import QSym.TurningCases
 import QSym.ChoiceExtremes
@@ -5195,6 +5196,100 @@ theorem r_real_max_literals (v_x : Option (Ty.denote .real)) (v_c : Option (Ty.d
   all_goals qsym_rule
 
 #qsym_check_axioms r_real_max_literals
+
+theorem r_real_nested_maximum_right (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.le v_y v_z) (some true)) :
+    Value.Refines (Functions.maxR.apply (Functions.maxR.apply v_x v_y) v_z) (Functions.maxR.apply v_x v_z) := qsym_cached% by
+  exact Value.refines_real_nested_maximum_right v_x v_y v_z hp0
+
+#qsym_check_axioms r_real_nested_maximum_right
+
+theorem r_real_nested_maximum_left (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.le v_x v_z) (some true)) :
+    Value.Refines (Functions.maxR.apply (Functions.maxR.apply v_x v_y) v_z) (Functions.maxR.apply v_y v_z) := qsym_cached% by
+  exact Value.refines_real_nested_maximum_left v_x v_y v_z hp0
+
+#qsym_check_axioms r_real_nested_maximum_left
+
+theorem r_real_nested_maximum_right_turned (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.le v_y v_z) (some true)) :
+    Value.Refines (Functions.maxR.apply v_z (Functions.maxR.apply v_x v_y)) (Functions.maxR.apply v_z v_x) := qsym_cached% by
+  exact Value.refines_real_nested_maximum_right_turned v_x v_y v_z hp0
+
+#qsym_check_axioms r_real_nested_maximum_right_turned
+
+theorem r_real_nested_maximum_left_turned (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.le v_x v_z) (some true)) :
+    Value.Refines (Functions.maxR.apply v_z (Functions.maxR.apply v_x v_y)) (Functions.maxR.apply v_z v_y) := qsym_cached% by
+  exact Value.refines_real_nested_maximum_left_turned v_x v_y v_z hp0
+
+#qsym_check_axioms r_real_nested_maximum_left_turned
+
+theorem r_real_nested_minimum_right (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.le v_z v_y) (some true)) :
+    Value.Refines (Functions.minR.apply (Functions.minR.apply v_x v_y) v_z) (Functions.minR.apply v_x v_z) := qsym_cached% by
+  exact Value.refines_real_nested_minimum_right v_x v_y v_z hp0
+
+#qsym_check_axioms r_real_nested_minimum_right
+
+theorem r_real_nested_minimum_left (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.le v_z v_x) (some true)) :
+    Value.Refines (Functions.minR.apply (Functions.minR.apply v_x v_y) v_z) (Functions.minR.apply v_y v_z) := qsym_cached% by
+  exact Value.refines_real_nested_minimum_left v_x v_y v_z hp0
+
+#qsym_check_axioms r_real_nested_minimum_left
+
+theorem r_real_nested_minimum_right_turned (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.le v_z v_y) (some true)) :
+    Value.Refines (Functions.minR.apply v_z (Functions.minR.apply v_x v_y)) (Functions.minR.apply v_z v_x) := qsym_cached% by
+  exact Value.refines_real_nested_minimum_right_turned v_x v_y v_z hp0
+
+#qsym_check_axioms r_real_nested_minimum_right_turned
+
+theorem r_real_nested_minimum_left_turned (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) (v_z : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Value.le v_z v_x) (some true)) :
+    Value.Refines (Functions.minR.apply v_z (Functions.minR.apply v_x v_y)) (Functions.minR.apply v_z v_y) := qsym_cached% by
+  exact Value.refines_real_nested_minimum_left_turned v_x v_y v_z hp0
+
+#qsym_check_axioms r_real_nested_minimum_left_turned
+
+theorem r_real_nested_whole_maximum (v_m : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply v_z))))))) v_y) (Functions.maxR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply v_z))) v_y) := qsym_cached% by
+  exact Value.refines_real_nested_whole_maximum v_m v_z v_y
+
+#qsym_check_axioms r_real_nested_whole_maximum
+
+theorem r_real_nested_whole_maximum_turned (v_m : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_z)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m)))))))) v_y) (Functions.maxR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_z)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m)))) v_y) := qsym_cached% by
+  exact Value.refines_real_nested_whole_maximum_turned v_m v_z v_y
+
+#qsym_check_axioms r_real_nested_whole_maximum_turned
+
+theorem r_real_nested_whole_minimum (v_m : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Functions.leZ.apply (some ((0) : ℤ)) v_z) (some true)) :
+    Value.Refines (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply v_z))))))) v_y) (Functions.minR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply v_z))) v_y) := qsym_cached% by
+  exact Value.refines_real_nested_whole_minimum v_m v_z v_y hp0
+
+#qsym_check_axioms r_real_nested_whole_minimum
+
+theorem r_real_nested_whole_minimum_turned (v_m : Option (Ty.denote .natural)) (v_z : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .real))
+    (hp0 : Value.Refines (Functions.leZ.apply (some ((0) : ℤ)) v_z) (some true)) :
+    Value.Refines (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_z)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m)))))))) v_y) (Functions.minR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_z)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m)))) v_y) := qsym_cached% by
+  exact Value.refines_real_nested_whole_minimum_turned v_m v_z v_y hp0
+
+#qsym_check_axioms r_real_nested_whole_minimum_turned
+
+theorem r_real_nested_integer_maximum (v_z : Option (Ty.denote .integer)) (v_w : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.floorR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_z)) (Functions.castQR.apply (Functions.castZQ.apply v_w)))))) v_y) (Functions.maxR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_z)) (Functions.castQR.apply (Functions.castZQ.apply v_w))) v_y) := qsym_cached% by
+  exact Value.refines_real_nested_integer_maximum v_z v_w v_y
+
+#qsym_check_axioms r_real_nested_integer_maximum
+
+theorem r_real_nested_integer_minimum (v_z : Option (Ty.denote .integer)) (v_w : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.floorR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_z)) (Functions.castQR.apply (Functions.castZQ.apply v_w)))))) v_y) (Functions.minR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_z)) (Functions.castQR.apply (Functions.castZQ.apply v_w))) v_y) := qsym_cached% by
+  exact Value.refines_real_nested_integer_minimum v_z v_w v_y
+
+#qsym_check_axioms r_real_nested_integer_minimum
 
 theorem r_real_max_repeated (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
     Value.Refines (Functions.maxR.apply (Functions.maxR.apply v_x v_y) v_y) (Functions.maxR.apply v_x v_y) := qsym_cached% by

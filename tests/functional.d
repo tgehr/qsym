@@ -950,6 +950,7 @@ private Case[] cases(){
 		Case("StagesThree","λ(a:ℚ).λ(n:ℕ).get(((a,(0:ℚ),(1:ℚ)),((1:ℚ),(1:ℚ),(0:ℚ)),((0:ℚ),(0:ℚ),(2:ℚ)))^n@((1:ℚ),(0:ℚ),(1:ℚ)),0)","λ(a:ℚ). λ(n:ℕ). a^n+[a=2]·(1/2·2^n·n)+[a≠2]·(1/2·2^n·(1/2·a-1)⁻¹·((1/2·a)^n-1))"),
 		Case("StagesVariance","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(a:ℕ).bindD(f(n sub 1),λ(b:ℕ).addD(scaleD(p,δ(a+b)),scaleD(1-p,δ(0))))))(n)))","λ(p:ℝ). λ(n:ℕ). [n≠0]·(2·p·([p≠0∧p≠1/2]·((-(2·p)^n+(4·p^2)^n)·(4·p^2-2·p)⁻¹)+[p=0∨p=1/2]·(n·(4·p^2)^(n sub 1))))+(2·p)^n"),
 		Case("StagesKept","λ(a:ℝ).λ(n:ℕ).get(((a,(1:ℝ)),((1:ℝ),(1:ℝ)))^n@((1:ℝ),(1:ℝ)),0)","λ(a:ℝ). λ(n:ℕ). get(((((a,(1:ℝ)),((1:ℝ),(1:ℝ)))^n)@((1:ℝ),(1:ℝ))),0)"),
+		Case("NestedGreatest","λ(x:ℝ).λ(n:ℕ).max(max(x,n),n+1)","λ(x:ℝ). λ(n:ℕ). max(x,n+1)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

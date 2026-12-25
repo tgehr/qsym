@@ -680,6 +680,12 @@ private Case[] cases(){
 		Case("MonomialSquareBefore","λ(x:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then x else f(n sub 1)^2*f(n sub 2)^3","λ(x:ℝ). λ(n:ℕ). x^floorN(1/4·3^n-1/4·(-1)^n)·x^floorN(1/4·3^n+3/4·(-1)^n)"),
 		Case("MonomialParameter","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)^2*(p+p-p)","λ(p:ℝ). λ(n:ℕ). p^(2^n-1)"),
 		Case("MonomialKept","λ(x:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then x else n*f(n sub 1)^3","λ(x:ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n=0]·x+[n≠0]·(f(n sub 1)^3·n)"),
+		// The greatest and the least of numbers that grow or fall along a recursion.
+		Case("RunningGreatest","λ(x:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then x else max(f(n sub 1),n)","λ(x:ℝ). λ(n:ℕ). [n=0]·x+[n≠0]·max(x,n)"),
+		Case("RunningLeast","λ(x:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then x else min(5-2*n,f(n sub 1))","λ(x:ℝ). λ(n:ℕ). [n=0]·x+[n≠0]·min(-2·n+5,x)"),
+		Case("RunningFirst","λ(x:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then x else max(f(n sub 1),1/(n+1))","λ(x:ℝ). λ(n:ℕ). [n=0]·x+[n≠0]·max(x,1/2)"),
+		Case("RunningNaturals","λ(k:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then k else if f(n sub 1)<n then n else f(n sub 1)","λ(k:ℕ). λ(n:ℕ). floorN(max(k,n))"),
+		Case("RunningKept","λ(g:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then g(0) else max(f(n sub 1),g(n))","λ(g:ℕ→ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n=0]·g(0)+[n≠0]·max(f(n sub 1),g(n))"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
