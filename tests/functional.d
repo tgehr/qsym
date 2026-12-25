@@ -715,6 +715,13 @@ private Case[] cases(){
 		Case("CallTestsComponent","λ(p:ℕ×ℕ).λ(k:ℕ).¬(k<get(p,0))∨k<get(p,0)+1","λ(p:ℕ^2). λ(k:ℕ). true"),
 		Case("CallTestsArgument","λ(f:ℕ→ℕ).λ(k:ℕ).f(k)≤k∨k<f(k)","λ(f:ℕ→ℕ). λ(k:{k:ℕ | (k∈domain(f))}). true"),
 		Case("CallTestsKept","λ(f:ℕ→ℕ).λ(k:ℕ).f(1)≤k∨k+1<f(1)","λ(f:ℕ→ℕ). λ(k:ℕ). f(1)≤k∨k+1<f(1)"),
+		// The number of a product in a sum among its factors.
+		Case("ClearedFactorSum","λ(n:ℕ).λ(x:ℝ).2*x*(1/2*n+1/2)","λ(n:ℕ). λ(x:ℝ). x·(n+1)"),
+		Case("ClearedFactorCall","λ(n:ℕ).λ(f:ℝ→ℝ).2*f(n)*(1/2*n+1/2)+n-1","λ(n:ℕ). λ(f:ℝ→ℝ). f(n:ℝ)·(n+1)+n-1"),
+		Case("ClearedFactorContent","λ(n:ℕ).λ(x:ℝ).3*x*(1/2*n+1/2)","λ(n:ℕ). λ(x:ℝ). 3·x·(1/2·n+1/2)"),
+		Case("ClearedFactorSign","λ(x:ℝ).λ(y:ℝ).-x*(-y+1)","λ(x:ℝ). λ(y:ℝ). x·(y-1)"),
+		Case("ClearedFactorKept","λ(x:ℝ).λ(y:ℝ).2*x*(y+1/2)","λ(x:ℝ). λ(y:ℝ). 2·x·(y+1/2)"),
+		Case("ClearedFactorComplex","λ(z:ℂ).λ(w:ℂ).2*z*(1/2*w+1/2)","λ(z:ℂ). λ(w:ℂ). z·(w+1)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

@@ -1677,6 +1677,22 @@ package final class Engine{
 		bool others; Term beside; foreach(k,ref r;terms) if(k!=left_&&k!=right_){ beside=others?a.add(beside,r.whole):r.whole; others=true; }
 		result=others?d.congr(t,[p,d.refl(beside,ctx)],ctx):p; return true;
 	}
+	// A product with its number in a sum among its factors, where the sum gets
+	// smaller by it, as x·(n+1) for 2·x·(n/2+1/2).
+	private bool cleared(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(n.op!=Op.mul||n.sort!=Sort.real_&&n.sort!=Sort.complex) return false;
+		auto parts=d.regions.terms(t,Op.mul,budget); auto front=parts.length;
+		foreach(i,e;parts) if(a.isNumber(e.term)){ if(front<parts.length||e.count!=1) return false; front=i; }
+		if(front==parts.length||parts.length<3) return false; auto number=parts[front].term;
+		foreach(i,e;parts){
+			if(e.count!=1||a.view(e.term).op!=Op.add) continue;
+			auto sum=a.at(e.term.id),inside=go(a.mul(number,sum),ctx); if(a.view(inside.after).op!=Op.add||writtenSize(inside.after)>=writtenSize(sum)) continue;
+			if(!rewritesLeft) throw new Limit;
+			--rewritesLeft; Term beside; bool any; foreach(k,ref f;parts) if(k!=i&&k!=front){ auto g=a.region(Op.mul,n.sort,[f]); beside=any?a.mul(beside,g):g; any=true; }
+			result=d.congr(t,[inside,d.refl(beside,ctx)],ctx); return true;
+		}
+		return false;
+	}
 	private bool splitPower(Term t,uint ctx,out Proof result){
 		auto n=a.view(t); if(n.op!=Op.builtin||n.value!=Builtin.powQN&&n.value!=Builtin.powRN&&n.value!=Builtin.powCN) return false;
 		auto x=a.at(n.a),number=x,e=a.view(a.at(n.b));
@@ -2251,7 +2267,7 @@ package final class Engine{
 				if(!taken){ budget.remaining=before; rewritesLeft=rewrites; budget.exhausted=exhausted; }
 			}
 			Proof smaller;
-			if(compact&&!probe&&!premiseDepth&&!field.expandPowers&&compacted(p.after,ctx,smaller)){ p=d.trans(p,smaller,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); }
+			if(compact&&!probe&&!premiseDepth&&!field.expandPowers&&(compacted(p.after,ctx,smaller)||cleared(p.after,ctx,smaller))){ p=d.trans(p,smaller,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); }
 			memoize(k,p); return p;
 		}catch(Limit e){ budget.exhausted=true; return d.refl(t,ctx); }
 	}

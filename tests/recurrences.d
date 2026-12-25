@@ -846,7 +846,7 @@ private Case[] cases(){
 		Case("BoundComplement","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else c+(1-c)*f(n sub 1)","λ(c:ℝ). λ(n:ℕ). -(-c+1)^n+1"),
 		Case("BoundScaled","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (2*c)*f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). [c≠1/2]·(((2·c)^n-1)·(2·c-1)⁻¹)+[c=1/2]·n"),
 		Case("BoundForcing","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (1-p)*f(n sub 1)+p*2^n","λ(p:ℝ). λ(n:ℕ). p·([p≠-1]·((-2·2^n+2·(-p+1)^n)·(-p-1)⁻¹)+[p=-1]·(2^n·n))+(-p+1)^n"),
-		Case("BoundIndexed","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else p*f(n sub 1)+(1-p)*n","λ(p:ℝ). λ(n:ℕ). [p≠1]·((-p·p^n-(-p+1)·n+p)·(p-1)⁻¹)"),
+		Case("BoundIndexed","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else p*f(n sub 1)+(1-p)*n","λ(p:ℝ). λ(n:ℕ). [p≠1]·((-p·p^n+(p-1)·n+p)·(p-1)⁻¹)"),
 		// Parameters in the arithmetic around the call and at the start.
 		Case("BoundDrift","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+2*p-p","λ(p:ℝ). λ(n:ℕ). p·n"),
 		Case("BoundStart","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then p else f(n sub 1)+p","λ(p:ℝ). λ(n:ℕ). p·n+p"),
