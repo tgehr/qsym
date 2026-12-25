@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,indexCases,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,indexCases,fixedObserved,fixedMoving,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -37000,6 +37000,64 @@ final class Bindings{
 			auto back=emit(BindingRule.converse,g,y.id,r.proof); if(between!=uint.max) back=emit(BindingRule.trans,f,y.id,between,back);
 			return emit(BindingRule.trans,x.id,y.id,l.proof,back);
 		}
+		// The readings of recursions through a square of a linear function of their
+		// call, in massReadings, or uint.max.
+		Table!(uint,uint) squareReadings;
+		// For a recursion on the naturals with real values whose rows, but for the
+		// value x at zero, are a·v²+b·v+c for the value v before with numbers a, b
+		// and c, where y=a·v+s for s=b/2 turns v into y² or into y²-2: by the
+		// powers y^2^n of the first y, or, for a number x, by those of the two
+		// numbers with the sum y and the product 1, or by the cosine of 2^n·w for
+		// y=2·cos(w). The reading: that function, which of these it is, the numbers
+		// a, b, c, s, 1/a, -1, 1 and 0 or 2, x, the two numbers or w, and the proofs
+		// that the rows at zero and at n+1 are these and of the equations of the
+		// numbers.
+		uint[] squareReading(BoundTerm fn,uint depth){
+			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),arrow=pool.view(type(rows)),nat=scalarType(Sort.natural),reals=scalarType(Sort.real_);
+			if(node(rows).op!=BoundOp.lambda||arrow.fields[0]!=nat||arrow.fields[1]!=reals||!programBody(rows)) return none;
+			bool square; foreach(id;reachable(node(rows).a)) if(depends(at(id),1)){ auto q=nodes[id]; if(primitiveOp(id,Op.pow)||primitiveOp(id,Op.mul)&&depends(at(q.a),1)&&depends(at(q.b),1)) square=true; } if(!square) return none;
+			auto zero=arena.real_(0),none_=arena.natural_(0),cf=push(ctx,type(fn)),cn=push(cf,nat),cm=push(ctx,nat),n=variable(cn,0),m=variable(cm,0); auto outer=cast(uint)contexts[ctx.index].length;
+			BoundTerm natural(Scope c,uint k){ return scalar(c,arena.natural_(k)); } BoundTerm number(Scope c,Rational q){ return scalar(c,arena.number(Number(q),Sort.real_)); }
+			bool literal(uint id,out Rational q){ Number v; if(id==uint.max||nodes[id].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[id].data),v)||!v.im.zero) return false; q=v.re; return true; }
+			// The rows at a number where the function has a value everywhere.
+			bool sampled(Rational value,uint k,out Rational q){
+				BoundTerm[] values=[natural(ctx,k),lambda(number(push(ctx,nat),value))]; foreach(i;0..outer) values~=variable(ctx,i);
+				return literal(tryForward(substitute(at(node(rows).a),ctx,values)),q);
+			}
+			Rational[4] r; foreach(i;0..4) if(!sampled(Rational(i),1,r[i])) return none;
+			auto two=Rational(2),half=Rational(1)/two,a=(r[2]-two*r[1]+r[0])*half,b=r[1]-r[0]-a,c=r[0]; if(a.zero||r[3]!=Rational(9)*a+Rational(3)*b+c) return none;
+			auto s=b*half,t=s*s-s-a*c; if(!t.zero&&t!=two) return none;
+			auto at0=lambda(apply(rows,natural(cf,0))),first=tryForward(at0); if(first==uint.max||nodes[first].op!=BoundOp.lambda||depends(at(nodes[first].a),0)||containsOpen(first)||containsFixed(first)) return none;
+			BoundTerm[] outside=[bottom(ctx,type(fn))]; foreach(i;0..outer) outside~=variable(ctx,i); auto x=substitute(at(nodes[first].a),ctx,outside);
+			BoundTerm add(BoundTerm x,BoundTerm y){ return primitive(arena.add(zero,zero,true),[x,y]); } BoundTerm mul(BoundTerm x,BoundTerm y){ return primitive(arena.mul(zero,zero,true),[x,y]); }
+			BoundTerm lifted(BoundTerm x,Scope to){ return raised(x,to,cast(uint)(contexts[to.index].length-contexts[context(x).index].length)); }
+			BoundTerm power(BoundTerm x,BoundTerm k){ return primitive(arena.call(Builtin.powRN,[zero,none_]),[x,k]); } auto steps_=primitive(arena.call(Builtin.powNN,[none_,none_]),[natural(cm,2),m]);
+			BoundTerm e(Rational q){ return number(ctx,q); } auto start=add(mul(e(a),x),e(s)),one=e(Rational(1)),less=e(Rational(-1));
+			bool shown=true; uint same(BoundTerm x,BoundTerm y){ if(!shown) return uint.max; auto q=agreeing(x,y,depth); shown=q!=uint.max; return q; }
+			auto call=apply(variable(cn,1),n),ahead=primitive(arena.add(none_,none_,true),[n,natural(cn,1)]);
+			auto proofs_=[same(at0,lambda(lifted(x,cf))),same(lambda(lambda(apply(raised(rows,cn,1),ahead))),lambda(lambda(add(add(mul(number(cn,a),mul(call,call)),mul(number(cn,b),call)),number(cn,c)))))];
+			if(!shown) return none; proofs_~=[same(add(e(s),e(s)),e(b)),same(add(add(mul(e(a),e(c)),e(s)),e(t)),mul(e(s),e(s))),same(mul(e(a),e(Rational(1)/a)),one)];
+			BoundTerm there; uint kind; BoundTerm[] parts;
+			if(t.zero) there=power(lifted(start,cm),steps_);
+			else{
+				// The first y is a number.
+				Rational from; if(!literal(x.id,from)) return none; auto y=a*from+s,size=y<Rational(0)?-y:y;
+				Term simple(Term w){ auto v=simplify(arena,w); return v.exhausted?w:arena.castTo(v.output,Sort.real_); } Term real_(Rational q){ return arena.number(Number(q),Sort.real_); }
+				if(size>two){
+					// The two numbers with the sum y and the product 1.
+					kind=1; auto width=arena.call(Builtin.sqrtR,[real_(y*y-Rational(4))]);
+					foreach(sign;[1,-1]) parts~=scalar(ctx,simple(arena.mul(real_(half),arena.add(real_(y),arena.mul(real_(Rational(sign)),width)))));
+					there=add(power(lifted(parts[0],cm),steps_),power(lifted(parts[1],cm),steps_)); proofs_~=[same(add(parts[0],parts[1]),start),same(mul(parts[0],parts[1]),one)];
+				}else{
+					// Values that come back are read as such.
+					if(size==two||size==Rational(1)||size.zero) return none;
+					kind=2; parts=[scalar(ctx,simple(arena.call(Builtin.acosR,[real_(y*half)])))]; BoundTerm turned(BoundTerm w){ return mul(number(context(w),two),primitive(arena.call(Builtin.cosR,[zero]),[w])); }
+					there=turned(mul(realIndex(steps_),lifted(parts[0],cm))); proofs_~=same(turned(parts[0]),start);
+				}
+			}
+			if(!shown) return none; auto target=inheritHint(rows,lambda(mul(add(there,lifted(mul(less,e(s)),cm)),number(cm,Rational(1)/a)))); uint[] reading=[target.id,kind];
+			foreach(q;[e(a),e(b),e(c),e(s),e(Rational(1)/a),less,one,e(t),x]~parts) reading~=q.id; return reading~proofs_;
+		}
 		// The readings of recursions through a fraction of linear functions of
 		// their call, in massReadings, or uint.max.
 		Table!(uint,uint) fractionReadings;
@@ -41754,11 +41812,11 @@ final class Bindings{
 										auto r=reaching(at(reading[3]),reading[$-1],depth+1); if(r.output!=reading[$-1]) return Result(reading[3],uint.max);
 										chain~=RewriteFrame(reading[3],reading[3],emit(BindingRule.refl,reading[3],reading[3]),r.proof); return Result(r.output,uint.max);
 									}
-									known=readBy(fractionReadings,&fractionReading); if(!readAs(BindingRule.fixedFraction)){
+									known=readBy(squareReadings,&squareReading); if(!readAs(BindingRule.fixedSquares)){ known=readBy(fractionReadings,&fractionReading); if(!readAs(BindingRule.fixedFraction)){
 										known=readBy(convolutionReadings,&convolutionReading); if(!readAs(BindingRule.fixedConvolution)){
 											known=readBy(reducedReadings,&reducedReading); readAs(BindingRule.fixedReduced);
 										}
-									}
+									} }
 								}
 							}
 						}
@@ -47732,6 +47790,7 @@ final class Bindings{
 			if(p.rule==BindingRule.sumFactorial) stack~=p.extra;
 			if(p.rule==BindingRule.choiceShared) stack~=result.massReadings[p.extra][1..3];
 			if(p.rule==BindingRule.fixedMoving){ auto r=result.massReadings[p.extra]; stack~=[r[7],r[9],r[11],r[13]]; }
+			if(p.rule==BindingRule.fixedSquares){ auto r=result.massReadings[p.extra]; stack~=r[2..11+r[1]%2*2+r[1]/2]; }
 			if(p.rule==BindingRule.fixedFraction){ auto r=result.massReadings[p.extra]; stack~=r[2..9]; if(r[1]&4) stack~=r[$-1]; }
 			if(p.rule==BindingRule.fixedReduced) stack~=result.massReadings[p.extra][1..3];
 			if(p.rule==BindingRule.fixedObserved) stack~=result.massReadings[p.extra][1..3];
@@ -56181,6 +56240,15 @@ final class Bindings{
 					auto reading=result.massReadings[p.extra],rows=nodes[n.a].a; auto T=leanType(types[nodes[p.from].type]); string sound(size_t i){ return "(Binding.Reduction.sound "~proofName(reading[3+i])~" ξ ρ)"; }
 					proof=".ofEq (fun ξ ρ => Recursion.Convolution.solution (G := fun g n => "~name(rows)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some n) (Binding.Env.cons (a := "~T~") (some g) ρ))) (fun _ => rfl)\n"~
 						"  "~sound(2)~" "~sound(3)~" rfl rfl (fun g => congrFun (Option.some.inj "~sound(0)~") g) (fun g n => congrFun (Option.some.inj (congrFun (Option.some.inj "~sound(1)~") g)) n))"; break;
+				}
+				case BindingRule.fixedSquares:{
+					auto r=result.massReadings[p.extra],rows=nodes[n.a].a,kind=r[1],proofs_=r[11+(kind==1?2:kind==2?1:0)..$]; auto T=leanType(types[nodes[p.from].type]);
+					string sound(size_t i){ return "(Binding.Reduction.sound "~proofName(proofs_[i])~" ξ ρ)"; }
+					string counted(uint id,string form=null){ auto data=nodes[id].data; Number v; enforce(literalNumber(arena.at(data),v)); return form.length?" (Numeric.calculate_real_"~form~" ξ n"~to!string(data)~" rfl)":" (Numeric.calculate_sound ξ n"~to!string(data)~" ("~v.re.toString~" : ℚ) rfl)"; }
+					string numbers; foreach(j;2..7) numbers~=counted(r[j]); numbers~=counted(r[7],"neg_one")~counted(r[8],"one")~counted(r[9],kind?null:"zero"); if(kind==2) numbers~=counted(r[10]);
+					string equations; foreach(j;2..proofs_.length) equations~=" "~sound(j);
+					proof=".ofEq (fun ξ ρ => Recursion.Squares."~["squares","pair","angle"][kind]~" (G := fun g n => "~name(rows)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some n) (Binding.Env.cons (a := "~T~") (some g) ρ))) (fun _ => rfl)"~numbers~"\n"~
+						"  (fun g => congrFun (Option.some.inj "~sound(0)~") g) (fun g n => congrFun (Option.some.inj (congrFun (Option.some.inj "~sound(1)~") g)) n)"~equations~")"; break;
 				}
 				case BindingRule.fixedFraction:{
 					auto reading=result.massReadings[p.extra],rows=nodes[n.a].a; bool signs=(reading[1]&1)!=0,alone=(reading[1]&2)!=0,ratio=(reading[1]&4)!=0; string unsigned,quotient;
