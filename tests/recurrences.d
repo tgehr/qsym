@@ -509,7 +509,7 @@ private Case[] cases(){
 		Case("CallsBelowBinomialConvolution","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(choose(n sub 1,k)*f(k)*f(n sub 1 sub k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(f((n sub 1) sub k)·f(k)·choose(n sub 1,k)))+[n=0]"),
 		Case("CallsBelowNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(∑(j:ℕ).[j≤k]*(f(j)*f(k sub j)))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(∑(j:ℕ). [j≤k]·(f(j)·f(k sub j))))+[n=0]"),
 		Case("CallsBelowTestedCall","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(if k=0 then 1 else f(k)/k)","λ(n:ℕ). (n+[n=0]:ℝ)"),
-		Case("CallsBelowNaturalConvolution","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*f(n sub 1 sub k))","μ(f:ℕ→ℕ). λ(n:ℕ). [n=0]+[n≠0]·(∑(k:ℕ). [k<n]·(f(k)·f((n sub 1) sub k)))"),
+		Case("CallsBelowNaturalConvolution","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*f(n sub 1 sub k))","λ(n:ℕ). divN(choose(2·n,n),n+1)"),
 		Case("CallsBelowRenewal","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1+(∑(j:ℕ).[1≤j∧j≤n]*(f(n sub j)*(1/2)^j))","λ(n:ℕ). ([n≠0]·(1/2·n+1/2):ℝ)"),
 		Case("CallsBelowInnerWeight","μ(f:ℕ→ℝ).λ(n:ℕ).if n≤1 then 0 else ∑(k:ℕ).[k<n sub 1]*((f(k)+1)/((n sub 1:ℕ):ℝ))","μ(f:ℕ→ℝ). λ(n:ℕ). [1<n]·(∑(k:ℕ). [k<n sub 1]·((f(k)+1)·(n sub 1)⁻¹))"),
 		Case("CallsBelowUnknownWeights","λ(a:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*a(n sub k))","λ(a:ℕ→ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(a(n sub k)·f(k)))+[n=0]"),
@@ -589,6 +589,12 @@ private Case[] cases(){
 		Case("PowerGuessCapped","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else min(2*f(n sub 1),100)","λ(n:ℕ). [n≤6]·2^n+[7≤n]·100"),
 		Case("PowerGuessThird","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else min(f(n sub 1)/3,1/2)","λ(n:ℕ). ((1/3)^n:ℝ)"),
 		Case("PowerGuessDirac","μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(f(n sub 1),λ(x:ℝ).δ(max(2*x,x+1)))","λ(n:ℕ). δ(2^n:ℝ)"),
+		// Sums of the products of two values.
+		Case("ConvolutionTrees","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*f(n sub 1 sub k))","λ(n:ℕ). (choose(2·n,n)·(n+1)⁻¹:ℝ)"),
+		Case("ConvolutionHalf","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1/2 else 1/2*(∑(k:ℕ).[k<n]*(f(k)*f((n sub 1) sub k)))","λ(n:ℕ). (choose(2·n,n)·(1/2·(1/4)^n)·(n+1)⁻¹:ℝ)",false),
+		Case("ConvolutionParameters","λ(a:ℝ).λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then a else c*(∑(k:ℕ).[k<n]*(f(n sub 1 sub k)*f(k)))","λ(a:ℝ). λ(c:ℝ). λ(n:ℕ). a·choose(2·n,n)·(n+1)⁻¹·(a·c)^n"),
+		Case("ConvolutionNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*f(n sub 1 sub k))","λ(n:ℕ). divN(choose(2·n,n),n+1)"),
+		Case("ConvolutionKept","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 1+∑(k:ℕ).[k<n]*(f(k)*f(n sub 1 sub k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·((∑(k:ℕ). [k<n]·(f((n sub 1) sub k)·f(k)))+1)+[n=0]"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -1056,7 +1062,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("Affine")==0) enforce(proof.indexOf("Recursion.affine_value ")>=0,c.name~" missing power of the factor");
 		if(c.name.indexOf("Verified")==0) enforce(proof.indexOf("Recursion.verified_value ")>=0,c.name~" missing induction on a measure");
 		if(c.name.indexOf("Completed")==0) enforce(proof.indexOf("Recursion.fixed_completed ")>=0,c.name~" missing values beyond the base");
-		if(c.name.indexOf("Prior")==0&&c.name!="PriorFirst"&&c.name!="PriorMean") enforce(proof.indexOf("Recursion.history_unfold ")>=0,c.name~" missing values below the argument");
+		if(c.name.indexOf("Prior")==0&&c.name!="PriorFirst"&&c.name!="PriorMean"&&c.name!="PriorCatalan") enforce(proof.indexOf("Recursion.history_unfold ")>=0,c.name~" missing values below the argument");
 		if(c.name.indexOf("Product")==0&&c.name!="ProductAffineKept") enforce(proof.indexOf("Recursion.product_value ")>=0,c.name~" missing product of the factors");
 		if(c.name.indexOf("DomainOfProduct")==0) enforce(proof.indexOf(c.name=="DomainOfProduct"?"Recursion.product_domain ":"Recursion.product_domain_below ")>=0,c.name~" missing domain of the product");
 		if(c.name.indexOf("Returned")==0&&c.name!="ReturnedKept"&&c.name!="ReturnedThree") enforce(proof.indexOf("Recursion.fixed_exit ")>=0,c.name~" missing end of the calls");

@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -36938,6 +36938,46 @@ final class Bindings{
 			uint[] reading=[target.id,(signs?1:0)|(alone?2:0)|(ratio?4:0)]; foreach(i;0..4) reading~=r(i).id;
 			reading~=[number(ctx,start).id,one.id,nought.id]~proofs_; return ratio?reading~number(ctx,quotient).id:reading;
 		}
+		// The readings of recursions through the sum of the products of two of their
+		// values, in massReadings, or uint.max.
+		Table!(uint,uint) convolutionReadings;
+		// For a recursion on the naturals with real values whose rows, but for a
+		// value a at zero, are a multiple c of the sum of the products of two of its
+		// values whose arguments add up to n-1, as the number of binary trees is:
+		// a·(c·a)^n times the n-th Catalan number. The reading: that function, the
+		// value and the factor, and the proofs that they are there and that the rows
+		// at zero and at n+1 are these.
+		uint[] convolutionReading(BoundTerm fn,uint depth){
+			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),arrow=pool.view(type(rows)),nat=scalarType(Sort.natural),reals=scalarType(Sort.real_);
+			if(node(rows).op!=BoundOp.lambda||arrow.fields[0]!=nat||arrow.fields[1]!=reals) return none;
+			// Two calls in a sum, and none outside.
+			bool outside; uint inside; void count(uint x,uint level) @safe{
+				auto q=nodes[x]; if(!depends(at(x),level+1)) return;
+				if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==level+1){ if(level==1) ++inside; else outside=true; return; }
+				if(q.op==BoundOp.variable||bindsVariable(q.op)&&(q.op!=BoundOp.lambda||level)){ outside=true; return; }
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) count(c,q.op==BoundOp.lambda?level+1:level);
+			}
+			count(node(rows).a,0); if(outside||inside!=2) return none;
+			auto zero=arena.real_(0),none_=arena.natural_(0),cf=push(ctx,type(fn)),cn=push(cf,nat),ck=push(cn,nat),n=variable(cn,0);
+			BoundTerm natural(Scope c,uint k){ return scalar(c,arena.natural_(k)); } BoundTerm mul(BoundTerm x,BoundTerm y){ return primitive(arena.mul(zero,zero,true),[x,y]); }
+			BoundTerm counted(Builtin f,BoundTerm x,BoundTerm y){ return primitive(arena.call(f,[none_,none_]),[x,y]); }
+			BoundTerm lifted(BoundTerm x,Scope c){ return raised(x,c,cast(uint)(contexts[c.index].length-contexts[context(x).index].length)); }
+			// The rows at a number where the function is one everywhere.
+			uint sampled(uint k){
+				BoundTerm[] values=[natural(ctx,k),lambda(scalar(push(ctx,nat),arena.real_(1)))]; foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,cast(uint)i);
+				auto r=tryForward(substitute(at(node(rows).a),ctx,values)); return r==uint.max||containsOpen(r)||containsFixed(r)?uint.max:r;
+			}
+			auto a=sampled(0),c=sampled(1); if(a==uint.max||c==uint.max) return none; auto start=at(a),factor=at(c);
+			bool shown=true; uint same(BoundTerm x,BoundTerm y){ if(!shown) return uint.max; auto q=agreeing(x,y,depth); shown=q!=uint.max; return q; }
+			auto yes=scalar(ctx,arena.boolean(true)),k=variable(ck,0),ahead=counted(Builtin.addN,n,natural(cn,1)); auto f=variable(ck,2);
+			auto products=lambda(mul(apply(f,k),apply(f,counted(Builtin.subN,variable(ck,1),k))));
+			auto proofs_=[same(lambda(apply(rows,natural(cf,0))),lambda(lifted(start,cf))),same(lambda(lambda(apply(raised(rows,cn,1),ahead))),lambda(lambda(mul(lifted(factor,cn),finiteSum(products,ahead))))),
+				same(defined(start),yes),same(defined(factor),yes)];
+			if(!shown) return none;
+			auto cm=push(ctx,nat),m=variable(cm,0),x=lifted(start,cm),y=lifted(factor,cm);
+			auto power=primitive(arena.call(Builtin.powRN,[zero,none_]),[mul(y,x),m]),trees=mul(realIndex(chooseN(counted(Builtin.mulN,natural(cm,2),m),m)),primitive(arena.inv(zero),[realIndex(counted(Builtin.addN,m,natural(cm,1)))]));
+			return [inheritHint(rows,lambda(mul(mul(x,power),trees))).id,start.id,factor.id]~proofs_;
+		}
 		// The readings of recursions by the way of a value that moves with their
 		// counter, in massReadings, or uint.max.
 		Table!(uint,uint) movingReadings;
@@ -41481,6 +41521,14 @@ final class Bindings{
 										if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } fractionReadings.set(result.output,known);
 									}
 									if(known!=uint.max){ next=at(massReadings[known][0]); rule=BindingRule.fixedFraction; extra=known; }
+									else{
+										known=convolutionReadings.get(result.output,uint.max-1);
+										if(known==uint.max-1){
+											convolutionReadings.set(result.output,uint.max); auto reading=convolutionReading(at(result.output),depth); known=uint.max;
+											if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } convolutionReadings.set(result.output,known);
+										}
+										if(known!=uint.max){ next=at(massReadings[known][0]); rule=BindingRule.fixedConvolution; extra=known; }
+									}
 								}
 							}
 						}
@@ -55736,6 +55784,11 @@ final class Bindings{
 					string missing(uint x) @safe{ auto q=nodes[x]; return !writtenSum(x)?ns~"missing "~related(q.a)~" _)":masked(q.a)?ns~"missing_first "~ha~" _ "~missing(q.a)~")":ns~"missing_second "~ha~" _ "~missing(q.b)~")"; }
 					bool none,all; auto on=part(p.from,true,none),off=part(p.from,false,all);
 					proof=".ofEq (fun ξ ρ => Recursion.Branches.chosen"~(negated?"_not ":" ")~ha~" "~on~" "~(all?"(fun h => ("~off~" h).trans "~zero~".symm)":off)~" "~missing(p.from)~")"; break;
+				}
+				case BindingRule.fixedConvolution:{
+					auto reading=result.massReadings[p.extra],rows=nodes[n.a].a; auto T=leanType(types[nodes[p.from].type]); string sound(size_t i){ return "(Binding.Reduction.sound "~proofName(reading[3+i])~" ξ ρ)"; }
+					proof=".ofEq (fun ξ ρ => Recursion.Convolution.solution (G := fun g n => "~name(rows)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some n) (Binding.Env.cons (a := "~T~") (some g) ρ))) (fun _ => rfl)\n"~
+						"  "~sound(2)~" "~sound(3)~" rfl rfl (fun g => congrFun (Option.some.inj "~sound(0)~") g) (fun g n => congrFun (Option.some.inj (congrFun (Option.some.inj "~sound(1)~") g)) n))"; break;
 				}
 				case BindingRule.fixedFraction:{
 					auto reading=result.massReadings[p.extra],rows=nodes[n.a].a; bool signs=(reading[1]&1)!=0,alone=(reading[1]&2)!=0,ratio=(reading[1]&4)!=0; string unsigned,quotient;
