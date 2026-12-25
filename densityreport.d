@@ -20,7 +20,7 @@ import qsym.realdata : Bound, Data, nonnegative, nonzero, sure;
 import qsym.report : ObservedTerms, Report;
 import qsym.spec : Parameter;
 import qsym.text : Syntax;
-import std.algorithm : all, canFind;
+import std.algorithm : all, canFind, max;
 import std.array : join;
 import std.conv : text, to;
 import std.math : isFinite;
@@ -154,6 +154,27 @@ private struct Compact {
     }
 }
 
+/// `Term.growth` and `Piece.growth`: the power of the variables like which this
+/// can grow, or -1 where none is known.
+private int growth(Data t) {
+    if (capped(t)) return 0;
+    int x(size_t i) { return growth(t.args[i]); }
+    int both(int delegate(int,int) @safe f) {
+        auto m = x(0), n = m < 0 ? m : x(1);
+        return n < 0 ? n : f(m,n);
+    }
+    switch (t.head) {
+        case ".atom": return 1;
+        case ".term", ".neg": return x(0);
+        case ".mask": return x(1);
+        case ".fn": return t.args[0].head == ".abs" || t.args[0].head == ".sqrt" ? x(1) : -1;
+        case ".add", ".sub": return both((m,n) => max(m,n));
+        case ".mul": return both((m,n) => m+n);
+        case ".div": return t.args[1].closed ? x(0) : -1;
+        case ".pow": auto m = x(0); return m < 0 ? m : m*t.args[1].head.to!int;
+        default: return -1;
+    }
+}
 // `Term.capped`: bounded for all values of the variables.
 private bool capped(Data t) {
     if (t.closed && t.head != ".mask" && t.head != ".term") return true;
@@ -211,10 +232,11 @@ private struct Certificate {
     }
     string same(Data s, Data t) { a.at = null; return definitions.brief("names","Option RealTerm.Names",closed.same(s,t)); }
 
-    /// The mass of a draw, if it is the same for all values of the `k` ones before it.
+    /// The integral of a function over a draw, which is the same expression for
+    /// all values of the `k` draws before it.
     static struct Drawn {
         Sum value;
-        Data mass;
+        Data shown;
         string term;
     }
     private bool draw(Data w, size_t k, out Drawn d) {
@@ -222,18 +244,17 @@ private struct Certificate {
         foreach (i; 0 .. k) a.at ~= [0.3141L,-0.7712L,1.6180L,-1.4142L][i%4]*(1+0.1L*i);
         auto at = a.at;
         auto r = (new Integral(a,w,k+1)).solve(k);
-        if (!r.ok) return fail("no mass of " ~ w.toString);
-        foreach (i; 0 .. k) if (a.has(r.value,i)) return fail("a mass that is not the same everywhere");
+        if (!r.ok) return fail("no integral of " ~ w.toString);
         a.at = at;
         auto n = new Reasons(a,new Range[k],null);
         auto t = new Writer(a,w,k+1,definitions);
         auto x = t.write(r.tree,n);
         definitions = t.definitions;
         d.value = r.value;
-        d.mass = a.data(r.value,0);
-        auto names = n.same(x.value,d.mass);
+        d.shown = a.data(r.value,k,true);
+        auto names = n.same(x.value,d.shown);
         if (t.failure.length || n.failure.length) return fail(t.failure.length ? t.failure : n.failure);
-        d.term = "⟨" ~ n.shown ~ ", " ~ x.tree ~ ", " ~ d.mass.toString ~ ", " ~ names ~ "⟩";
+        d.term = "⟨" ~ n.shown ~ ", " ~ x.tree ~ ", " ~ d.shown.toString ~ ", " ~ names ~ "⟩";
         a.at = null;
         return true;
     }
@@ -262,70 +283,96 @@ private struct Certificate {
             case ".draw":
                 Drawn d;
                 if (!draw(e.args[0],k,d)) return false;
+                if (!d.shown.closed) return fail("a mass that is not the same everywhere");
                 ds ~= d.term;
                 if (!drawn(e.args[1],k+1,ds,y,t)) return false;
                 value = a.mul(d.value,y);
-                raw = d.mass.times(t);
+                raw = d.shown.times(t);
                 return true;
             default: return false;
         }
     }
-    /// `Program.steady`: weights are bounded, and every draw has the same mass whatever was drawn before.
-    bool steady(Data e, size_t k, ref string[] ds) {
+    /// `Program.grows`: the power of the draws before these ones like which the
+    /// integrals grow, of one, or also of the results. A draw has evidence for
+    /// its mass, and for a moment that is needed inside.
+    bool grows(Data e, size_t k, bool results, ref string[] ds, out int n) {
+        int x, y;
+        bool power(Data t, out int n) { n = growth(t); return n >= 0 || fail("no power like which this grows: " ~ t.toString); }
         switch (e.head) {
-            case ".point", ".void": return true;
-            case ".scale": return capped(e.args[0]) && steady(e.args[1],k,ds);
-            case ".choose": return steady(e.args[1],k,ds) && steady(e.args[2],k,ds);
-            case ".add": return steady(e.args[0],k,ds) && steady(e.args[1],k,ds);
+            case ".point": return !results || !e.args[1].args.length || power(e.args[1].args[0],n);
+            case ".void": return true;
+            case ".scale":
+                if (!grows(e.args[1],k,results,ds,x) || !power(e.args[0],y)) return false;
+                n = x+y;
+                return true;
+            case ".choose", ".add":
+                if (!grows(e.args[$-2],k,results,ds,x) || !grows(e.args[$-1],k,results,ds,y)) return false;
+                n = max(x,y);
+                return true;
             case ".draw":
-                Drawn d;
-                if (!draw(e.args[0],k,d)) return false;
-                ds ~= d.term;
-                return steady(e.args[1],k+1,ds);
+                int inner;
+                if (!grows(e.args[1],k+1,results,ds,inner)) return false;
+                auto w = e.args[0];
+                foreach (d; inner ? [w,powered(inner,w)] : [w]) {
+                    Drawn v;
+                    if (!draw(d,k,v) || !power(v.shown,y)) return false;
+                    ds ~= v.term;
+                    if (d is w) n = inner+y; else n = max(n,y);
+                }
+                return true;
             default: return false;
         }
     }
+    /// `exist`: evidence that all integrals exist.
+    bool exist(Data e, bool results, out string shown) {
+        if ((Compact(new Sums)).of(e)) { shown = "none"; return true; }
+        string[] ds;
+        int n;
+        auto ok = grows(e,0,results,ds,n);
+        shown = "(some [" ~ ds.join(",\n    ") ~ "])";
+        return ok;
+    }
+}
+/// `powered`: a power of the absolute value of a draw, times its weight.
+private Data powered(int n, Data w) {
+    auto x = Data.atom(0);
+    return mul(Data.of(".term",Data.of(".pow",n%2 ? Data.of(".fn",Data(".abs"),x) : x,Data(n.to!string))),w);
 }
 
-/// `CellMean.lean`: the integral of the results of some leaves of a program with bounded draws, and its mean.
+/// `CellMean.lean`: the integral of the results of some leaves of a program, and its mean.
 private struct Mean {
     Data value;
     string proof;
 
-    static bool of(Leaf[] ls, bool markers, bool normalize, ref Definitions definitions, out Mean m) {
-        auto e = Certificate(new Sums);
-        e.definitions = definitions;
+    /// The mass is `M`, for which the proof has the arguments `mass`, or that of these leaves.
+    static bool of(ref Certificate e, Data program, Leaf[] ls, bool markers, bool normalize, Sum mass, string shown, out Mean m) {
         auto a = e.a;
-        Part[2][] halves;
-        Part[] whole;
+        string evidence;
+        if (!e.exist(program,true,evidence)) return false;
+        Part[] first, whole;
         foreach (l; ls) {
-            auto w = factors(l.ws,(i) => Data.atom(i)), r = l.results[0];
+            auto w = factors(l.ws,(i) => Data.atom(i));
             whole ~= Part(l.k,w);
-            halves ~= [Part(l.k,mask(Data.of(".le",zero,r),mul(Data.of(".term",r),w))),Part(l.k,mask(Data.of(".le",r,zero),mul(Data.of(".term",r.negated),w)))];
+            first ~= Part(l.k,mul(Data.of(".term",l.results[0]),w));
         }
-        Certificate.Total[2] t;
-        foreach (i; 0 .. 2) {
-            Part[] ds;
-            foreach (h; halves) ds ~= h[i];
-            if (!e.total(ds,t[i])) return false;
-        }
-        auto value = Sums.minus(t[0].value,t[1].value), w = a.data(value,0);
-        auto names = e.same(t[0].raw.minus(t[1].raw),w);
-        auto text = "(w := " ~ w.toString ~ ") (H := ⟨[" ~ t[0].trees.join(", ") ~ "], [" ~ t[1].trees.join(", ") ~ "], " ~ names ~ "⟩)";
-        m.value = w;
+        Certificate.Total t, s;
+        if (!e.total(first,t)) return false;
+        auto w = m.value = a.data(t.value,0);
+        auto text = "(Es := " ~ evidence ~ ") (w := " ~ w.toString ~ ") (Us := [" ~ t.trees.join(", ") ~ "]) (N := " ~ e.same(t.raw,w) ~ ")";
         if (normalize) {
-            Certificate.Total s;
-            if (!e.total(whole,s)) return false;
-            auto S = a.data(s.value,0);
-            if (!e.closed.need(Bound.above,S)) return false;
-            m.value = a.data(a.over(value,s.value),0);
-            auto same = e.same(s.raw,S), quotient = e.same(S.times(m.value),w);
-            text ~= " (S := " ~ S.toString ~ ") (v := " ~ m.value.toString ~ ") (Ts := [" ~ s.trees.join(", ") ~ "]) (N := " ~ same ~ ") (N' := " ~ quotient ~ ")";
+            if (markers) {
+                if (!e.total(whole,s)) return false;
+                mass = s.value;
+            }
+            auto M = a.data(mass,0);
+            if (!e.closed.need(Bound.above,M)) return false;
+            m.value = a.data(a.over(t.value,mass),0);
+            if (markers) shown = "(Ts := [" ~ s.trees.join(", ") ~ "]) (N₀ := " ~ e.same(s.raw,M) ~ ")";
+            text ~= "\n    (M := " ~ M.toString ~ ") " ~ shown ~ " (v := " ~ m.value.toString ~ ") (N' := " ~ e.same(M.times(m.value),w) ~ ")";
         }
         if (e.closed.failure.length || e.failure.length) return false;
-        definitions = e.definitions;
         m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "mean" : "moment") ~ " (ns := " ~ e.closed.shown ~ ") " ~ text ~
-            "\n    (evaluated γ ξ ρ) rfl rfl" ~ (normalize ? " rfl rfl" : "") ~ ")";
+            "\n    (evaluated γ ξ ρ) rfl rfl rfl" ~ (normalize ? " rfl rfl" : "") ~ ")";
         return true;
     }
 }
@@ -602,14 +649,9 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     string how;
     if (e.drawn(program,0,draws,all_.value,all_.raw)) how = "drawn [" ~ draws.join(",\n    ") ~ "] ";
     else {
-        auto first = e.failure;
         e.failure = null;
         all_ = all_.init;
-        draws = null;
-        if (e.steady(program,0,draws)) how = "(some [" ~ draws.join(",\n    ") ~ "])";
-        else if ((Compact(new Sums)).of(program)) how = "none";
-        else return none;
-        e.failure = null;
+        if (!e.exist(program,false,how)) return none;
         if (!e.total(whole,all_)) return none;
         how = "summed " ~ how ~ " [" ~ all_.trees.join(", ") ~ "] ";
     }
@@ -700,17 +742,15 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         "\n    (ns := " ~ facts ~ ") (W := " ~ mass ~ ") (G := " ~ grid ~ ") (ts := [" ~ pointTrees.join(", ") ~ "])" ~
         (markers ? " (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~ (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~
         "\n    (evaluated γ ξ ρ) rfl rfl rfl" ~ (markers ? "" : " rfl") ~ " rfl rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
-    if (Compact(new Sums).of(program)) {
-        Leaf[] kept;
-        foreach (l; p.leaves) if (!markers || l.label.length) kept ~= l;
-        Mean mean;
-        if (Mean.of(kept,markers,normalize,e.definitions,mean)) {
-            Q q;
-            terms.definitions = e.definitions.code;
-            terms.mean = mean.proof;
-            law.mean = s.read(mean.value,0).number(q) ? q.toString : formula(mean.value);
-            report.leanMean = mean.value.written(null);
-        }
+    Leaf[] kept;
+    foreach (l; p.leaves) if (!markers || l.label.length) kept ~= l;
+    Mean mean;
+    if (Mean.of(e,program,kept,markers,normalize,all_.value,"(W := " ~ mass ~ ")",mean)) {
+        Q q;
+        terms.definitions = e.definitions.code;
+        terms.mean = mean.proof;
+        law.mean = s.read(mean.value,0).number(q) ? q.toString : formula(mean.value);
+        report.leanMean = mean.value.written(null);
     }
     report.relation = (markers ? "Marked" : "") ~ (normalize ? "BoundedNormalized" : "BoundedEq");
     report.indexed = true;
@@ -746,17 +786,17 @@ private string grouped(string s) {
         if (r.law.display != shown.replace("z","@axis@") || r.law.mean != mean || r.law.error != error)
             throw new AssertError(r.law.display ~ " with mean " ~ r.law.mean ~ " and error " ~ r.law.error,__FILE__,line);
     }
-    // Products and quotients, for which the integrals are logarithms. Means need polynomials between bounds.
+    // Products and quotients, for which the integrals are logarithms.
     check(draw("x",draw("y",draw("w","δ(x*y+w)"))),"([0<z∧z<1]·(-z·log(z)+z)+[1<z∧z≤2]·(z·log(z-1)-z-log(z-1)+2))·λ[z]","3/4");
-    check(draw("x",draw("y","δ(x+y)"),"[1≤t∧t≤2]*t⁻¹"),"(([1≤z∧z<2]·log(z)+[2≤z∧z≤3]·(log(2)-log(z-1)))·log(2)⁻¹)·λ[z]");
+    check(draw("x",draw("y","δ(x+y)"),"[1≤t∧t≤2]*t⁻¹"),"(([1≤z∧z<2]·log(z)+[2≤z∧z≤3]·(log(2)-log(z-1)))·log(2)⁻¹)·λ[z]","1/2+log(2)⁻¹");
     // Results that are not lines in one of the draws have another one that is.
     check(draw("x",draw("y","δ(x^2+y)")),"([0≤z∧z<1]·sqrt(z)+[1≤z∧z≤2]·(-sqrt(z-1)+1))·λ[z]","5/6");
     // Draws without a bound.
-    check(draw("x",draw("y","δ(x+y)"),normal),"(1/2·erf(-z·sqrt(2)⁻¹+sqrt(2)⁻¹)+1/2·erf(z·sqrt(2)⁻¹))·λ[z]");
-    check(draw("x",draw("y","δ(x+y)"),"[0≤t]*exp(-t)"),"([0≤z∧z<1]·(-exp(-z)+1)+[1≤z]·(exp(-z+1)-exp(-z)))·λ[z]");
+    check(draw("x",draw("y","δ(x+y)"),normal),"(1/2·erf(-z·sqrt(2)⁻¹+sqrt(2)⁻¹)+1/2·erf(z·sqrt(2)⁻¹))·λ[z]","1/2");
+    check(draw("x",draw("y","δ(x+y)"),"[0≤t]*exp(-t)"),"([0≤z∧z<1]·(-exp(-z)+1)+[1≤z]·(exp(-z+1)-exp(-z)))·λ[z]","3/2");
     // Points beside the density, and paths that are lost or fail.
     check(draw("x",draw("y","if x<1/2 then δ(x*y) else δ((3:ℝ))")),"([0<z∧z≤1/2]·(-log(2)-log(z)))·λ[z]+(1/2)·δ(3)[z]","25/16");
-    check(draw("x","if x<0 then δ(0:ℝ) else δ(x)",normal),"([0≤z]·(sqrt(2·π)⁻¹·exp(-1/2·z^2)))·λ[z]+(1/2)·δ(0)[z]");
+    check(draw("x","if x<0 then δ(0:ℝ) else δ(x)",normal),"([0≤z]·(sqrt(2·π)⁻¹·exp(-1/2·z^2)))·λ[z]+(1/2)·δ(0)[z]","sqrt(2·π)⁻¹");
     check(draw("x",draw("y","if x*y<1/2 then δ(x+y) else zeroD(ℝ)")),"([0≤z∧z<1]·z+[1≤z∧z<sqrt(2)]·(-z+2)+[sqrt(2)≤z∧z≤3/2]·(-z-sqrt(z^2-2)+2))·λ[z]","3/4",false,false);
     // Nothing beside the density, or no density.
     check(draw("x",draw("y","if x*y<0 then δ(x) else zeroD(ℝ)")),"0","0",false,false);

@@ -1,26 +1,21 @@
 import QSym.CellGrid
 
 /-!
-Means of the results of programs whose draws are bounded. The part of a result
-that is not negative and that of its negation are integrated by trees, as the
-weights are.
+Means of the results of programs. A result can have both signs, but the
+integral of the results exists. So the antiderivatives of a tree find it.
 -/
 noncomputable section
 namespace QSym.Distribution.Cells
 open MeasureTheory Set RealTerm
 open Cylinder
 
-/-- A result where it is not negative, or its negation where it is not positive, times the weights. -/
-def half (up : Bool) (r : Term) (ws : List (ℕ × Piece)) : Piece :=
-  .mask (if up then .le .zero r else .le r .zero) (.mul (.term (if up then r else r.negate)) (factors .atom ws))
-
-/-- These functions for the leaves that are kept. Each has one result. -/
-def halves (keep : Label → Bool) (up : Bool) : List Leaf → Option (List (ℕ × Piece))
+/-- The results of the leaves that are kept, times the weights. Each leaf has one of them. -/
+def results (keep : Label → Bool) : List Leaf → Option (List (ℕ × Piece))
   | [] => some []
   | l :: ls => if keep l.v then match l.rs with
-      | [r] => (halves keep up ls).map ((l.k, half up r l.ws) :: ·)
+      | [r] => (results keep ls).map ((l.k, .mul (.term r) (factors .atom l.ws)) :: ·)
       | _ => none
-    else halves keep up ls
+    else results keep ls
 
 /-- The weights of the leaves that are kept. -/
 def remaining (keep : Label → Bool) : List Leaf → List (ℕ × Piece)
@@ -29,79 +24,33 @@ def remaining (keep : Label → Bool) : List Leaf → List (ℕ × Piece)
 
 private theorem own_factors (ws : List (ℕ × Piece)) (vs : List ℝ) : (factors .atom ws).denote vs = weigh ws vs := factors_value (fun _ => rfl) ws
 
-private theorem half_value (r : Term) (ws : List (ℕ × Piece)) (vs : List ℝ) : (half true r ws).denote vs - (half false r ws).denote vs = weigh ws vs * r.denote vs := by
-  show (if decide ((0 : ℝ) ≤ r.denote vs) = true then r.denote vs * _ else 0) - (if decide (r.denote vs ≤ (0 : ℝ)) = true then r.negate.denote vs * _ else 0) = _
-  rw [own_factors, Term.negate_value]
-  simp only [decide_eq_true_eq]
-  split_ifs with h k k
-  · rw [le_antisymm k h]; ring
-  · ring
-  · ring
-  · exact absurd (le_of_not_le h) k
-
-theorem halves_nonneg {keep : Label → Bool} {up : Bool} : ∀ {ls : List Leaf} {ps : List (ℕ × Piece)}, halves keep up ls = some ps →
-    (∀ d ∈ remaining keep ls, ∀ xs, 0 ≤ d.2.denote xs) → ∀ d ∈ ps, ∀ xs, 0 ≤ d.2.denote xs
-  | [], ps, h, _ => by cases h; exact fun _ hd => absurd hd List.not_mem_nil
-  | l :: ls, ps, h, n => by
-    unfold halves at h
-    unfold remaining at n
-    split_ifs at h n with k
+theorem results_spec {keep : Label → Bool} : ∀ {ls : List Leaf} {ds : List (ℕ × Piece)}, results keep ls = some ds → (∀ l ∈ ls, Good l.k (l.value (kept keep (some 0))) []) →
+    total (kept keep (some 0)) ls [] = summed ds [] ∧ ∀ d ∈ ds, Good d.1 d.2.denote []
+  | [], ds, h, _ => by cases h; exact ⟨rfl, fun _ h => absurd h List.not_mem_nil⟩
+  | l :: ls, ds, h, g => by
+    unfold results at h
+    have value : total (kept keep (some 0)) (l :: ls) [] = over l.k (l.value (kept keep (some 0))) [] + total (kept keep (some 0)) ls [] := rfl
+    split_ifs at h with k
     · split at h
       · rename_i r hr
-        obtain ⟨ps, h', rfl⟩ := Option.map_eq_some_iff.1 h
-        intro d hd xs
+        obtain ⟨ds, h', rfl⟩ := Option.map_eq_some_iff.1 h
+        obtain ⟨i, j⟩ := results_spec h' fun m hm => g m (List.mem_cons_of_mem _ hm)
+        have same : l.value (kept keep (some 0)) = (Piece.mul (.term r) (factors .atom l.ws)).denote := funext fun vs => by
+          show weigh l.ws vs * kept keep (some 0) l.v (numbers l.rs vs) = r.denote vs * (factors .atom l.ws).denote vs
+          rw [own_factors, hr, mul_comm]; unfold kept; rw [if_pos k]; rfl
+        rw [value, i, same]
+        refine ⟨rfl, fun d hd => ?_⟩
         rcases List.mem_cons.1 hd with rfl | hd
-        · have w := n _ (List.mem_cons_self ..) xs
-          cases up with
-          | true =>
-            show 0 ≤ if decide ((0 : ℝ) ≤ r.denote xs) = true then r.denote xs * _ else 0
-            simp only [decide_eq_true_eq]
-            split_ifs with h
-            · exact mul_nonneg h w
-            · exact le_rfl
-          | false =>
-            show 0 ≤ if decide (r.denote xs ≤ (0 : ℝ)) = true then r.negate.denote xs * _ else 0
-            rw [Term.negate_value]; simp only [decide_eq_true_eq]
-            split_ifs with h
-            · exact mul_nonneg (neg_nonneg.2 h) w
-            · exact le_rfl
-        · exact halves_nonneg h' (fun d hd => n d (List.mem_cons_of_mem _ hd)) d hd xs
+        · exact same ▸ g l (List.mem_cons_self ..)
+        · exact j d hd
       · cases h
-    · exact halves_nonneg h n
-
-theorem halves_total {keep : Label → Bool} : ∀ {ls : List Leaf} {ps qs : List (ℕ × Piece)}, halves keep true ls = some ps → halves keep false ls = some qs →
-    (∀ d ∈ ps, Good d.1 d.2.denote []) → (∀ d ∈ qs, Good d.1 d.2.denote []) → total (kept keep (some 0)) ls [] = summed ps [] - summed qs []
-  | [], ps, qs, hp, hq, _, _ => by cases hp; cases hq; simp [total, summed]
-  | l :: ls, ps, qs, hp, hq, gp, gq => by
-    unfold halves at hp hq
-    have value : total (kept keep (some 0)) (l :: ls) [] = over l.k (l.value (kept keep (some 0))) [] + total (kept keep (some 0)) ls [] := rfl
-    split_ifs at hp hq with k
-    · split at hp
-      · rename_i r hr
-        rw [hr] at hq
-        obtain ⟨ps, hp', rfl⟩ := Option.map_eq_some_iff.1 hp
-        obtain ⟨qs, hq', rfl⟩ := Option.map_eq_some_iff.1 hq
-        have rest := halves_total hp' hq' (fun d hd => gp d (List.mem_cons_of_mem _ hd)) fun d hd => gq d (List.mem_cons_of_mem _ hd)
-        have here : over l.k (l.value (kept keep (some 0))) [] = over l.k (half true r l.ws).denote [] - over l.k (half false r l.ws).denote [] := by
-          have g1 : Good l.k (half true r l.ws).denote [] := gp (l.k, half true r l.ws) (List.mem_cons_self ..)
-          have g2 : Good l.k (half false r l.ws).denote [] := gq (l.k, half false r l.ws) (List.mem_cons_self ..)
-          refine Eq.trans ?_ (integral_sub g1 g2)
-          refine integral_congr_ae (.of_forall fun u => ?_)
-          show weigh l.ws _ * kept keep (some 0) l.v (numbers l.rs _) = _
-          refine Eq.trans ?_ (half_value r l.ws _).symm
-          rw [hr]
-          unfold kept
-          rw [if_pos k]; rfl
-        rw [value, here, rest]
-        show _ = over _ _ [] + summed ps [] - (over _ _ [] + summed qs [])
-        ring
-      · cases hp
-    · rw [value, halves_total hp hq gp gq, show over l.k (l.value (kept keep (some 0))) [] = 0 from ?_, zero_add]
-      unfold over
-      refine integral_eq_zero_of_ae (.of_forall fun u => ?_)
-      show weigh l.ws _ * kept keep (some 0) l.v _ = 0
-      unfold kept
-      rw [if_neg k, mul_zero]
+    · obtain ⟨i, j⟩ := results_spec h fun m hm => g m (List.mem_cons_of_mem _ hm)
+      rw [value, i, show over l.k (l.value (kept keep (some 0))) [] = 0 from ?_, zero_add]
+      · exact ⟨rfl, j⟩
+      · refine integral_eq_zero_of_ae (.of_forall fun u => ?_)
+        show weigh l.ws _ * kept keep (some 0) l.v _ = 0
+        unfold kept
+        rw [if_neg k, mul_zero]
 
 theorem remaining_total (keep : Label → Bool) : ∀ ls : List Leaf, total (kept keep none) ls [] = summed (remaining keep ls) []
   | [] => rfl
@@ -120,76 +69,69 @@ theorem remaining_total (keep : Label → Bool) : ∀ ls : List Leaf, total (kep
       unfold kept
       rw [if_neg k, mul_zero]
 
-/-- How a mean is found: trees for the results that are not negative, for the others, and the functions in the comparison. -/
-structure Halves where
-  Ts : List Tree
-  Us : List Tree
-  N : Option Names
-
 /-- The integral of the results is this number. -/
-def Halves.shows (hs : List Fact) (keep : Label → Bool) (e : Program) (v : Term) (H : Halves) : Bool := match halves keep true e.leaves, halves keep false e.leaves with
-  | some ps, some qs => nonnegative (remaining keep e.leaves) && match values hs ps H.Ts, values hs qs H.Us with
-    | some a, some b => (a.minus b).agrees hs H.N v
-    | _, _ => false
-  | _, _ => false
+def brings (hs : List Fact) (keep : Label → Bool) (e : Program) (Ts : List Tree) (N : Option Names) (v : Term) : Bool :=
+  match (results keep e.leaves).bind fun ds => values hs ds Ts with
+  | some s => s.agrees hs N v
+  | none => false
 
-theorem Halves.value {hs : List Fact} (k : ∀ f ∈ hs, Fact.holds [] f) {keep : Label → Bool} {e : Program} {v : Term} {H : Halves} (h : H.shows hs keep e v = true) :
-    total (kept keep (some 0)) e.leaves [] = v.denote [] := by
-  unfold shows at h
+theorem brings_value {hs : List Fact} (k : ∀ f ∈ hs, Fact.holds [] f) {keep : Label → Bool} {e : Program} {Ts : List Tree} {N : Option Names} {v : Term}
+    (g : ∀ l ∈ e.leaves, Good l.k (l.value (kept keep (some 0))) []) (h : brings hs keep e Ts N v = true) : total (kept keep (some 0)) e.leaves [] = v.denote [] := by
+  unfold brings at h
   split at h
-  · rename_i ps qs hp hq
-    obtain ⟨n, h⟩ := Bool.and_eq_true_iff.1 h
-    have n := nonnegative_spec n
-    split at h
-    · rename_i a b ha hb
-      obtain ⟨u1, g1⟩ := values_spec k (halves_nonneg hp n) ha
-      obtain ⟨u2, g2⟩ := values_spec k (halves_nonneg hq n) hb
-      rw [halves_total hp hq g1 g2, u1, u2, ← Term.minus_value]; exact Term.agrees_value k h
-    · cases h
+  · rename_i s hs
+    obtain ⟨ds, hd, hs⟩ := Option.bind_eq_some_iff.1 hs
+    obtain ⟨t, g⟩ := results_spec hd g
+    rw [t, (values_spec k (fun d hd => .inr (g d hd)) hs).1, Term.agrees_value k h]
   · cases h
 
-/-- The mass of the results that are kept. -/
-def stays (hs : List Fact) (keep : Label → Bool) (e : Program) (S : Term) (Ts : List Tree) (N : Option Names) : Bool :=
-  S.evident hs .above && weighs hs .one (remaining keep e.leaves) Ts N S
-
-theorem stays_value {hs : List Fact} (k : ∀ f ∈ hs, Fact.holds [] f) {keep : Label → Bool} {e : Program} {S : Term} {Ts : List Tree} {N : Option Names} (h : stays hs keep e S Ts N = true) :
-    0 < S.denote [] ∧ total (kept keep none) e.leaves [] = S.denote [] := by
-  obtain ⟨p, h⟩ := Bool.and_eq_true_iff.1 h
-  have w := (weighs_spec k h).1
-  rw [show Term.denote [] .one = 1 from rfl, one_mul] at w
-  exact ⟨Term.evident_spec (g := .above) k p, (remaining_total keep _).trans w⟩
-
 section
-variable {e : Program} {S v w : Term} {H : Halves} {Ts : List Tree} {N N' : Option Names} {ns : List Note}
+variable {e : Program} {M S v w : Term} {W : Mass} {Ts Us : List Tree} {N N' N₀ : Option Names} {ns : List Note} {Es : Option (List Drawn)}
 
-private theorem mean_test {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} (hd : Reads make d e []) (c : e.compact = true) {keep : Label → Bool}
-    (hs : stays (known ns) keep e S Ts N = true) (hw : H.shows (known ns) keep e w = true) (hv : (S.times v).agrees (known ns) N' w = true) {t t' : α → Option ℝ}
-    (ht : ∀ v x, t (make v x) = some (kept keep none v x)) (ht' : ∀ v x, t' (make v x) = some (kept keep (some 0) v x)) :
-    ∃ z : ℝ, 0 < z ∧ (d.bind fun a => integrate a t) = some z ∧ (d.bind fun a => integrate a t') = some (z * v.denote []) := by
-  obtain ⟨p, m⟩ := stays_value (known_holds ns) hs
-  refine ⟨S.denote [], p, ((hd t _ (kept_tame _ _) ht).trans (Program.observed (kept_tame _ _) c [])).trans (congrArg some m), ((hd t' _ (kept_tame _ _) ht').trans (Program.observed (kept_tame _ _) c [])).trans (congrArg some ?_)⟩
-  rw [Halves.value (known_holds ns) hw, ← Term.agrees_value (known_holds ns) hv, Term.times_value]
+private theorem kept_slow (keep : Label → Bool) : Slow true (kept keep (some 0)) ∧ Slow true (kept keep none) := by
+  have one : ∀ x : ℕ → ℝ, (1 : ℝ) ≤ 1 + |x 0| := fun x => le_add_of_nonneg_right (abs_nonneg _)
+  refine ⟨⟨(kept_tame keep _).measurable, 1, fun v x => ?_⟩, (kept_tame keep _).measurable, 1, fun v x => ?_⟩
+  · show |if keep v = true then x 0 else 0| ≤ 1 * (1 + |x 0|)
+    rw [one_mul]; split
+    · exact le_add_of_nonneg_left zero_le_one
+    · rw [abs_zero]; exact zero_le_one.trans (one x)
+  · show |if keep v = true then (1 : ℝ) else 0| ≤ 1 * (1 + |x 0|)
+    rw [one_mul]; split
+    · rw [abs_one]; exact one x
+    · rw [abs_zero]; exact zero_le_one.trans (one x)
 
-theorem mean {d : Option (D ℝ)} (hd : Reads number d e []) (c : e.compact = true) (hs : stays (known ns) everyone e S Ts N = true) (hw : H.shows (known ns) everyone e w = true)
-    (hv : (S.times v).agrees (known ns) N' w = true) : ConditionalMean d (fun x => x) (v.denote []) :=
-  mean_test hd c hs hw hv (fun _ _ => rfl) fun _ _ => rfl
+/-- The integral of the result. -/
+private theorem first_test {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} (hd : Reads make d e []) (pos : e.nonneg = true) (c : exist true e Es = true) {keep : Label → Bool}
+    (hw : brings (known ns) keep e Us N w = true) {t : α → Option ℝ} (ht : ∀ v x, t (make v x) = some (kept keep (some 0) v x)) : (d.bind fun a => integrate a t) = some (w.denote []) := by
+  obtain ⟨f, g⟩ := exist_spec (Program.positive pos) (kept_slow keep).1 c
+  exact ((hd t _ (kept_tame _ _) ht).trans (Program.test_total e [] f)).trans (congrArg some (brings_value (known_holds ns) g hw))
 
-theorem moment {d : Option (D ℝ)} (hd : Reads number d e []) (c : e.compact = true) (hw : H.shows (known ns) everyone e w = true) : RawIntegral d (fun x => x) (w.denote []) :=
-  ((hd _ _ (kept_tame everyone (some 0)) fun _ _ => rfl).trans (Program.observed (kept_tame _ _) c [])).trans (congrArg some (Halves.value (known_holds ns) hw))
+private theorem quotient (hv : (M.evident (known ns) .above && (M.times v).agrees (known ns) N' w) = true) : 0 < M.denote [] ∧ w.denote [] = M.denote [] * v.denote [] := by
+  obtain ⟨p, a⟩ := Bool.and_eq_true_iff.1 hv
+  exact ⟨Term.evident_spec (g := .above) (known_holds ns) p, by rw [← Term.agrees_value (known_holds ns) a, Term.times_value]⟩
+
+theorem mean {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hW : W.shows (known ns) e M = true) (c : exist true e Es = true) (hw : brings (known ns) everyone e Us N w = true)
+    (hv : (M.evident (known ns) .above && (M.times v).agrees (known ns) N' w) = true) : ConditionalMean d (fun x => x) (v.denote []) := by
+  obtain ⟨p, q⟩ := quotient hv
+  exact ⟨_, p, mass_value hd pos hW, q ▸ first_test hd pos c hw fun _ _ => rfl⟩
+
+theorem moment {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (c : exist true e Es = true) (hw : brings (known ns) everyone e Us N w = true) : RawIntegral d (fun x => x) (w.denote []) :=
+  first_test hd pos c hw fun _ _ => rfl
 
 private theorem success_tests (d : Option (D (D ℝ))) (f : ℝ → ℝ) : ((bindValue d (some some)).bind fun a => integrate a fun x => some (f x)) =
     d.bind fun a => integrate a fun b => integrate b fun x => some (f x) := MixtureObservation.bind_test d some _
 
-theorem marked_mean {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (c : e.compact = true) (hs : stays (known ns) succeeds e S Ts N = true)
-    (hw : H.shows (known ns) succeeds e w = true) (hv : (S.times v).agrees (known ns) N' w = true) : ConditionalMean (bindValue d (some some)) (fun x => x) (v.denote []) := by
-  obtain ⟨z, hz, h1, h2⟩ := mean_test hd c hs hw hv (t := fun b => integrate b fun _ => some 1) (t' := fun b => integrate b fun x => some x)
-    (fun v x => by cases v <;> rfl) (fun v x => by cases v <;> rfl)
-  exact ⟨z, hz, (success_tests d fun _ => 1).trans h1, (success_tests d fun x => x).trans h2⟩
+theorem marked_mean {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hs : weighs (known ns) .one (remaining succeeds e.leaves) Ts N₀ M = true) (c : exist true e Es = true)
+    (hw : brings (known ns) succeeds e Us N w = true) (hv : (M.evident (known ns) .above && (M.times v).agrees (known ns) N' w) = true) : ConditionalMean (bindValue d (some some)) (fun x => x) (v.denote []) := by
+  obtain ⟨p, q⟩ := quotient hv
+  have m := (weighs_spec (known_holds ns) hs).1
+  rw [show Term.denote [] .one = 1 from rfl, one_mul, ← remaining_total] at m
+  refine ⟨_, p, (success_tests d fun _ => 1).trans ?_, (success_tests d fun x => x).trans (q ▸ first_test hd pos c hw fun v x => by cases v <;> rfl)⟩
+  exact ((hd _ (kept succeeds none) (kept_tame _ _) fun v x => by cases v <;> rfl).trans (Program.test_total e [] (exist_spec (Program.positive pos) (kept_slow succeeds).2 c).1)).trans (congrArg some m)
 
-theorem marked_moment {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (c : e.compact = true) (hw : H.shows (known ns) succeeds e w = true) :
+theorem marked_moment {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (c : exist true e Es = true) (hw : brings (known ns) succeeds e Us N w = true) :
     RawIntegral (bindValue d (some some)) (fun x => x) (w.denote []) :=
-  (success_tests d fun x => x).trans (((hd _ _ (kept_tame succeeds (some 0)) fun v x => by cases v <;> rfl).trans (Program.observed (kept_tame _ _) c [])).trans
-    (congrArg some (Halves.value (known_holds ns) hw)))
+  (success_tests d fun x => x).trans (first_test hd pos c hw fun v x => by cases v <;> rfl)
 end
 #qsym_check_axioms mean
 #qsym_check_axioms moment

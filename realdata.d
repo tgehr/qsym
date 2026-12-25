@@ -5,6 +5,7 @@ module qsym.realdata;
 
 import qsym.ir : Rational;
 import qsym.realterm : Polynomial, RealTerms, rationalForm;
+import std.algorithm : canFind;
 import std.array : join;
 import std.conv : text, to;
 
@@ -21,20 +22,26 @@ struct Data {
         return read(s,i);
     }
     private static Data read(string s, ref size_t i) {
-        while (i < s.length && s[i] == ' ') ++i;
-        if (i < s.length && s[i] == '(') {
-            ++i;
-            auto x = read(s,i);
-            for (;;) {
-                while (i < s.length && s[i] == ' ') ++i;
-                if (i >= s.length || s[i] == ')') break;
-                x.args ~= read(s,i);
+        // The arguments of a constructor, or the elements of a list or of a tuple.
+        Data[] until(char end) {
+            Data[] xs;
+            for (++i;;) {
+                while (i < s.length && (s[i] == ' ' || s[i] == ',')) ++i;
+                if (i >= s.length || s[i] == end) break;
+                xs ~= read(s,i);
             }
             ++i;
-            return x;
+            return xs;
+        }
+        while (i < s.length && s[i] == ' ') ++i;
+        if (i < s.length && s[i] == '[') return Data("[]",until(']'));
+        if (i < s.length && s[i] == '(') {
+            auto xs = until(')');
+            return xs.length ? Data(xs[0].head,xs[0].args ~ xs[1 .. $]) : Data.init;
         }
         auto from = i;
-        while (i < s.length && s[i] != ' ' && s[i] != ')' && s[i] != '(') ++i;
+        while (i < s.length && !" ()[],".canFind(s[i])) ++i;
+        if (i == from) ++i;
         return Data(s[from .. i]);
     }
     static Data atom(size_t i) { return Data(".atom",[Data(text(i))]); }
@@ -425,6 +432,8 @@ Data nonzero(Data t) { return Data.of(".not",Data.of(".and",Data.of(".le",t,Data
 unittest {
     auto x = Data.read("(.add (.mul (.atom 0) (.atom 1)) (.sub (.atom 1) (.fn .exp (.neg (.atom 2)))))");
     assert(Data.read(x.toString) == x && x.toString == "(.add (.mul (.atom 0) (.atom 1)) (.sub (.atom 1) (.fn .exp (.neg (.atom 2)))))");
+    auto point = Data.read("(.draw (.term .one) (.point [(true, 2)] [(.atom 0), .one]))").args[1];
+    assert(point.args[0].args.length == 1 && point.args[1].args == [Data.atom(0),Data(".one")]);
     Data slope, rest;
     assert(x.line(slope,rest) && slope.toString == "(.atom 0)" && rest.toString == "(.sub (.atom 0) (.fn .exp (.neg (.atom 1))))");
     assert(!Data.read("(.fn .log (.atom 0))").line(slope,rest) && !Data.read("(.pow (.atom 0) 2)").line(slope,rest));
