@@ -367,6 +367,9 @@ rule real_part_cartesian(x:ℝ,y:ℝ):creal(cfromri(x,y))⇒x;
 rule imag_part_cartesian(x:ℝ,y:ℝ):cimag(cfromri(x,y))⇒y;
 rule bool_eq_true(p:𝔹):eqB(p,true)⇒p;
 rule bool_eq_false(p:𝔹):eqB(p,false)⇒¬p;
+rule bool_true_eq(p:𝔹):eqB(true,p)⇒p;
+rule bool_false_eq(p:𝔹):eqB(false,p)⇒¬p;
+rule bool_not_eq_not(p:𝔹,q:𝔹):eqB(¬p,¬q)⇒eqB(p,q);
 
 # Elementary identities; partial functions retain their defined-input semantics.
 rule real_exp_product(x:ℝ,y:ℝ):exp(x)·exp(y)⇒exp(x+y);
@@ -1752,6 +1755,8 @@ rewrite complex_sqrt_partition(p:𝔹,q:𝔹,x:ℂ,y:ℂ):sqrt([p]*x+[q]*y)⇒[p
 rewrite complex_tanh_partition(p:𝔹,q:𝔹,x:ℂ,y:ℂ):tanh([p]*x+[q]*y)⇒[p]*tanh(x)+[q]*tanh(y) when q=¬p;
 rewrite complex_abs_partition(p:𝔹,q:𝔹,x:ℂ,y:ℂ):abs([p]*x+[q]*y)⇒[p]*abs(x)+[q]*abs(y) when q=¬p;
 rewrite bool_eq_self(p:𝔹):eqB(p,p)⇒true;
+rewrite bool_eq_not(p:𝔹):eqB(p,¬p)⇒false;
+rewrite bool_not_eq(p:𝔹):eqB(¬p,p)⇒false;
 rewrite natural_nonzero_mask(p:𝔹,x:ℕ):nonzeroN([p]*x)⇒p∧nonzeroN(x);
 rewrite integer_nonzero_mask(p:𝔹,x:ℤ):[p]*x≠0⇒p∧x≠0;
 rewrite rational_nonzero_mask(p:𝔹,x:ℚ):[p]*x≠0⇒p∧x≠0;

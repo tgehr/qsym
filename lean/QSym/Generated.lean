@@ -2859,6 +2859,27 @@ theorem r_bool_eq_false (v_p : Option (Ty.denote .bool)) :
 
 #qsym_check_axioms r_bool_eq_false
 
+theorem r_bool_true_eq (v_p : Option (Ty.denote .bool)) :
+    Value.Refines (Functions.eqB.apply (some true) v_p) v_p := qsym_cached% by
+  cases v_p
+  all_goals qsym_rule
+
+#qsym_check_axioms r_bool_true_eq
+
+theorem r_bool_false_eq (v_p : Option (Ty.denote .bool)) :
+    Value.Refines (Functions.eqB.apply (some false) v_p) (Value.not v_p) := qsym_cached% by
+  cases v_p
+  all_goals qsym_rule
+
+#qsym_check_axioms r_bool_false_eq
+
+theorem r_bool_not_eq_not (v_p : Option (Ty.denote .bool)) (v_q : Option (Ty.denote .bool)) :
+    Value.Refines (Functions.eqB.apply (Value.not v_p) (Value.not v_q)) (Functions.eqB.apply v_p v_q) := qsym_cached% by
+  cases v_p <;> cases v_q
+  all_goals qsym_rule
+
+#qsym_check_axioms r_bool_not_eq_not
+
 theorem r_real_exp_product (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
     Value.Refines (Value.mul (Functions.expR.apply v_x) (Functions.expR.apply v_y)) (Functions.expR.apply (Value.add v_x v_y)) := qsym_cached% by
   cases v_x <;> cases v_y
@@ -12600,6 +12621,20 @@ theorem r_bool_eq_self (v_p : Option (Ty.denote .bool)) :
   all_goals qsym_rule
 
 #qsym_check_axioms r_bool_eq_self
+
+theorem r_bool_eq_not (v_p : Option (Ty.denote .bool)) :
+    Value.Refines (Functions.eqB.apply v_p (Value.not v_p)) (some false) := qsym_cached% by
+  cases v_p
+  all_goals qsym_rule
+
+#qsym_check_axioms r_bool_eq_not
+
+theorem r_bool_not_eq (v_p : Option (Ty.denote .bool)) :
+    Value.Refines (Functions.eqB.apply (Value.not v_p) v_p) (some false) := qsym_cached% by
+  cases v_p
+  all_goals qsym_rule
+
+#qsym_check_axioms r_bool_not_eq
 
 theorem r_natural_nonzero_mask (v_p : Option (Ty.denote .bool)) (v_x : Option (Ty.denote .natural)) :
     Value.Refines (Functions.nonzeroN.apply (Value.mask v_p v_x)) (Value.and v_p (Functions.nonzeroN.apply v_x)) := qsym_cached% by

@@ -905,13 +905,17 @@ private Case[] cases(){
 		// Recursions that draw one of a few values.
 		Case("StatesSign","λ(n:ℕ).massD(weightD(λ(x:ℤ).([x=1]:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(1:ℤ) else bindD(f(n sub 1),λ(x:ℤ).addD(scaleD(1/3,δ(-x)),scaleD(2/3,δ(x)))))(n)))","λ(n:ℕ). (1/2·(1/3)^n+1/2:ℝ)"),
 		Case("StatesParity","λ(k:ℕ).λ(n:ℕ).massD(weightD(λ(x:ℕ).([x=k]:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/3,δ(1 sub x)),scaleD(2/3,δ(x)))))(n)))","λ(k:ℕ). λ(n:ℕ). [k=0]·(1/2·(1/3)^n+1/2)+[k=1]·(-1/2·(1/3)^n+1/2)"),
-		Case("StatesTruth","λ(b:𝔹).λ(n:ℕ).massD(weightD(λ(x:𝔹).([x=b]:ℝ),(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then δ(true) else bindD(f(n sub 1),λ(x:𝔹).addD(scaleD(1/3,δ(¬x)),scaleD(2/3,δ(x)))))(n)))","λ(b:𝔹). λ(n:ℕ). [true=b]·(1/2·(1/3)^n+1/2)+[false=b]·(-1/2·(1/3)^n+1/2)"),
+		Case("StatesTruth","λ(b:𝔹).λ(n:ℕ).massD(weightD(λ(x:𝔹).([x=b]:ℝ),(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then δ(true) else bindD(f(n sub 1),λ(x:𝔹).addD(scaleD(1/3,δ(¬x)),scaleD(2/3,δ(x)))))(n)))","λ(b:𝔹). λ(n:ℕ). [b]·(1/2·(1/3)^n+1/2)+[¬b]·(-1/2·(1/3)^n+1/2)"),
 		Case("StatesMaximum","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(m:ℕ).addD(scaleD(1/3,δ(if m≤1 then 1 else m)),addD(scaleD(1/3,δ(if m≤2 then 2 else m)),scaleD(1/3,δ(if m≤3 then 3 else m))))))(n)))","λ(n:ℕ). -((1/3)^n+(2/3)^n)+[n=0]·-1+3"),
 		Case("StatesReflected","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).if x=0 then addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(1))) else if x=1 then addD(scaleD(1/2,δ(0)),scaleD(1/2,δ(2))) else addD(scaleD(1/2,δ(1)),scaleD(1/2,δ(2)))))(n)))","λ(n:ℕ). (-(1/2)^n+1:ℝ)"),
 		Case("StatesStart","λ(x:ℝ).λ(n:ℕ).massD(weightD(λ(y:ℝ).exp(y),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(x) else bindD(f(n sub 1),λ(y:ℝ).addD(scaleD(1/4,δ(-y)),scaleD(3/4,δ(y)))))(n)))","λ(x:ℝ). λ(n:ℕ). (-1/2·(1/2)^n+1/2)·exp(-x)+(1/2·(1/2)^n+1/2)·exp(x)"),
 		Case("StatesAlternating","λ(n:ℕ).massD(weightD(λ(x:ℤ).(abs(x):ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(2:ℤ) else bindD(f(n sub 1),λ(x:ℤ).if x=2 then δ(-1:ℤ) else addD(scaleD(1/2,δ(2:ℤ)),scaleD(1/2,δ(-1:ℤ)))))(n)))","λ(n:ℕ). (2/3·(-1/2)^n+4/3:ℝ)"),
 		// One with values without end.
 		Case("StatesKept","λ(n:ℕ).massD(weightD(λ(x:ℝ).[x=1],(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(1/2,δ(x/2)),scaleD(1/2,δ((x+1)/2)))))(n)))","λ(n:ℕ). ∫dx [x=1]·((μ(f:ℕ→Distribution(ℝ)). λ(n1:ℕ). Λ(x:ℝ). if n1=0 then δ(1)[x] else (∫(x1:ℝ). (1/2·δ(x1·(1/2))[x]+1/2·δ(x1·(1/2)+1/2)[x])·((f(n1 sub 1))[x1])))(n))[x]"),
+		// Equations of truth values.
+		Case("TruthEqualLeft","λ(b:𝔹).λ(c:𝔹).(true=b)∧(false=c)","λ(b:𝔹). λ(c:𝔹). b∧¬c"),
+		Case("TruthEqualNegations","λ(b:𝔹).λ(c:𝔹).(¬b)=(¬c)","λ(b:𝔹). λ(c:𝔹). b=c"),
+		Case("TruthEqualOpposite","λ(b:𝔹).(b=¬b)∨((¬b)=b)","λ(b:𝔹). false"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
