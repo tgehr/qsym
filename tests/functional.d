@@ -874,6 +874,10 @@ private Case[] cases(){
 		Case("IndexCasesKept","λ(n:ℕ).[n≠0]*(1/2)+[n=0]","λ(n:ℕ). [n≠0]·(1/2)+[n=0]"),
 		Case("RangeFactorPoint","λ(n:ℕ).λ(k:ℕ).∑(x:ℕ).[x<n+1]·((choose(n,x):ℝ)*(λ(y:ℕ).([y=k]:ℝ))(x))","λ(n:ℕ). λ(k:ℕ). ([k≤n]·choose(n,k):ℝ)"),
 		Case("RangeFactorHalf","λ(n:ℕ).∑(x:ℕ).[x<n+1]·((choose(n,x):ℝ)*((λ(y:ℕ).([2*y=n]:ℝ))(x)*(1/2)^n))","λ(n:ℕ). ([2·divN(n,2)=n]·(choose(n,divN(n,2))·(1/2)^n):ℝ)"),
+		// An equation of a multiple of the index and an integer.
+		Case("LinePointSeries","λ(k:ℤ).∑(x:ℕ).[2*x=k]·((1/2)^x:ℝ)","λ(k:ℤ). [2·divN(floorN(k),2)=k]·(1/2)^divN(floorN(k),2)"),
+		Case("LinePointRange","λ(k:ℤ).λ(n:ℕ).∑(x:ℕ).[x<n+1]·([(x:ℤ)=(n-x)+k]·(choose(n,x):ℝ))","λ(k:ℤ). λ(n:ℕ). ([2·divN(floorN(k+n),2)=k+n]·([divN(floorN(k+n),2)≤n]·choose(n,divN(floorN(k+n),2))):ℝ)"),
+		Case("LinePointOpposite","λ(k:ℤ).λ(f:ℕ→ℝ).∑(x:ℕ).[k-3*x=1]·f(x)","λ(k:ℤ). λ(f:ℕ→ℝ). [k=3·divN(floorN(k-1),3)+1]·f(divN(floorN(k-1),3))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

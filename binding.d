@@ -30624,7 +30624,8 @@ final class Bindings{
 			find(body.id); return tests;
 		}
 		// For a series whose terms vanish unless a·i+c=t for the index i, with
-		// naturals c and t, or i=t for an integer t: the term at the solution
+		// naturals c and t, or i=t for an integer t, or a·i=t for a natural index
+		// and an integer t: the term at the solution
 		// where there is one, which of these forms the test has, whether it is the
 		// mask of all the terms, the function of the terms where it holds, c, t,
 		// a, the test, and otherwise the proof that the terms vanish where it does
@@ -30643,9 +30644,11 @@ final class Bindings{
 					kind=a==1?0:1; condition=call(Builtin.leN,c,t); point=call(Builtin.subN,t,c);
 					if(kind) point=call(Builtin.divN,point,scalar(ctx,arena.natural_(a)));
 				}else{
-					sides=IndexSides.init; if(!indexLine(side,false,natural,ctx,sides,null)||sides.plus!=1&&sides.plus!=-1) continue;
-					kind=natural?2:3; t=sides.plus==1?call(Builtin.mulZ,scalar(ctx,arena.integer(-1)),sides.first):sides.first; point=t; a=sides.plus==1?0:1;
-					if(natural){ condition=call(Builtin.leZ,scalar(ctx,arena.integer(0)),t); point=call(Builtin.floorN,call(Builtin.castQR,call(Builtin.castZQ,t))); }
+					sides=IndexSides.init; if(!indexLine(side,false,natural,ctx,sides,null)||!sides.plus||!natural&&sides.plus!=1&&sides.plus!=-1) continue;
+					bool several=sides.plus>1||sides.plus< -1;
+					kind=several?4:natural?2:3; t=sides.plus>0?call(Builtin.mulZ,scalar(ctx,arena.integer(-1)),sides.first):sides.first; point=t; a=sides.plus==1?0:1;
+					if(several){ a=cast(uint)(sides.plus>0?sides.plus:-sides.plus); point=call(Builtin.divN,call(Builtin.floorN,call(Builtin.castQR,call(Builtin.castZQ,t))),scalar(ctx,arena.natural_(a))); }
+					else if(natural){ condition=call(Builtin.leZ,scalar(ctx,arena.integer(0)),t); point=call(Builtin.floorN,call(Builtin.castQR,call(Builtin.castZQ,t))); }
 				}
 				// The terms with the test true, and with a variable for it.
 				auto open=push(row,scalarType(Sort.boolean)); uint[] outer; foreach(i;0..contexts[row.index].length) outer~=cast(uint)(i+1);
@@ -30664,7 +30667,7 @@ final class Bindings{
 					if(v.exhausted||!arena.isNumber(v.output)||!arena.number(v.output).zero||sort==Sort.complex&&nothing!=zero) continue;
 					away=[off.proof,nothing.id,tested(body.id,false).id];
 				}
-				auto read=kind==1?inheritHint(terms,lambda(primitive(mask,[at(test),at(node(terms).a)]))):terms,value=apply(read,point); if(condition!=BoundTerm.init) value=primitive(mask,[condition,value]);
+				auto read=kind==1||kind==4?inheritHint(terms,lambda(primitive(mask,[at(test),at(node(terms).a)]))):terms,value=apply(read,point); if(condition!=BoundTerm.init) value=primitive(mask,[condition,value]);
 				return [value.id,kind,direct,terms.id,c==BoundTerm.init?uint.max:c.id,t.id,a,test]~away;
 			}
 			return none;
@@ -52452,17 +52455,18 @@ final class Bindings{
 						enforce(indexSides(side,false,ctx,sides,&named));
 						fact="("~(sides.plus?".inl ":".inr ")~sides.proof~" : Summation.Linear "~of(side)~" "~to!string(a)~" ("~name(reading[4])~".eval ξ ρ) ("~name(reading[5])~".eval ξ ρ))";
 					}else{
-						enforce(indexLine(side,false,kind==2,ctx,sides,&named));
-						fact="("~(sides.plus==1?"Summation.solved_plain ":"Summation.solved_opposite ")~sides.proof~" : Summation.Solved "~(kind==2?"(fun i : ℕ => Functions.castNZ.apply (some i))":"(fun i : ℤ => some i)")~" "~of(side)~" ("~name(reading[5])~".eval ξ ρ))";
+						enforce(indexLine(side,false,kind!=3,ctx,sides,&named));
+						if(kind==4) fact="("~(sides.plus>0?"Summation.solving_plain ":"Summation.solving_opposite ")~"rfl "~sides.proof~" : Summation.Solving "~of(side)~" "~to!string(a)~" ("~name(reading[5])~".eval ξ ρ))";
+						else fact="("~(sides.plus==1?"Summation.solved_plain ":"Summation.solved_opposite ")~sides.proof~" : Summation.Solved "~(kind==2?"(fun i : ℕ => Functions.castNZ.apply (some i))":"(fun i : ℤ => some i)")~" "~of(side)~" ("~name(reading[5])~".eval ξ ρ))";
 					}
-					auto law=["shifted","multiple","natural","integer"][kind],holds=nodes[reading[3]].a; string facts;
+					auto law=["shifted","multiple","natural","integer","line"][kind],holds=nodes[reading[3]].a; string facts;
 					if(direct) facts=" (Summation.tested_mask _ "~of(holds)~") (Summation.freed_mask _ "~of(holds)~")";
 					else{
 						auto zero=sort==Sort.complex?"AffineRecurrence.zeroC":"((Numeric.calculate_sound ξ n"~to!string(reading[9])~" 0 rfl)"~(sort==Sort.real_?".trans (congrArg some Rat.cast_zero)":"")~")";
 						facts=" (Or.inl (fun i => (congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(reading[8])~" ξ ρ)) i).trans "~zero~"))"~
 							" (fun i h => congrArg (fun b => "~name(reading[10])~".eval ξ (Binding.Env.cons (a := .scalar .bool) b (Binding.Env.cons (a := "~ty~") (some i) ρ))) h)";
 					}
-					proof=".ofEq (fun ξ ρ => Summation."~law~"_point "~w~" "~of(nodes[n.a].a)~" "~of(holds)~" (E := "~of(side)~")"~facts~(kind==1?" "~to!string(a)~" (of_decide_eq_true rfl)":"")~
+					proof=".ofEq (fun ξ ρ => Summation."~law~"_point "~w~" "~of(nodes[n.a].a)~" "~of(holds)~" (E := "~of(side)~")"~facts~(kind==1||kind==4?" "~to!string(a)~" (of_decide_eq_true rfl)":"")~
 						(kind<=1?" ("~name(reading[4])~".eval ξ ρ)":"")~" ("~name(reading[5])~".eval ξ ρ) "~fact~")"; break;
 				}
 				case BindingRule.sumDelta,BindingRule.sumDeltaOffset:

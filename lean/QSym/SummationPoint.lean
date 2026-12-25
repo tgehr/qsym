@@ -3,7 +3,8 @@ import QSym.Functions
 
 /-! Series whose terms vanish unless a test holds that a single index
 satisfies: a·i + c = t for naturals has the solution (t-c)/a where c is at
-most t and the difference is a multiple of a, i = t for integers is t. The
+most t and the difference is a multiple of a, i = t for integers is t, a·i = t
+for a natural i and an integer t is t/a where t is a multiple of a. The
 series is its term there, whatever the terms at other indices would be without
 the test. The two sides of the test are read off the integer term that it
 compares with zero, a sum of multiples of the index and of terms without it. -/
@@ -438,5 +439,70 @@ theorem natural_point (weight : α → ℝ) (hw : weight 0 = 0) (S F : ℕ → O
       exact hF m ((hE.test (castN m)).trans (congrArg some (decide_eq_true rfl)))
     · have hl : Functions.leZ.apply (some 0) (some t) = some false := by simp [Function2.apply, Functions.leZ, ht]
       rw [hl]; exact no_term weight hw S (fun i => off i (by omega))
+
+/-- Where a·i is t, for a natural index and an integer that is the opposite term
+or the term. -/
+def Solving (E : ℕ → Option ℤ) (a : ℕ) (t : Option ℤ) : Prop :=
+  (∃ r, Line (fun i : ℕ => Functions.castNZ.apply (some i)) E (a : ℤ) r ∧ t = Functions.mulZ.apply (some (-1)) r) ∨
+    Line (fun i : ℕ => Functions.castNZ.apply (some i)) E (-(a : ℤ)) t
+
+theorem solving_plain {E : ℕ → Option ℤ} {a : ℕ} {z : ℤ} {r : Option ℤ} (hz : z = (a : ℤ))
+    (h : Line (fun i : ℕ => Functions.castNZ.apply (some i)) E z r) : Solving E a (Functions.mulZ.apply (some (-1)) r) := .inl ⟨r, hz ▸ h, rfl⟩
+theorem solving_opposite {E : ℕ → Option ℤ} {a : ℕ} {z : ℤ} {t : Option ℤ} (hz : z = -(a : ℤ))
+    (h : Line (fun i : ℕ => Functions.castNZ.apply (some i)) E z t) : Solving E a t := .inr (hz ▸ h)
+
+private theorem Solving.test {E : ℕ → Option ℤ} {a : ℕ} {t : Option ℤ} (h : Solving E a t) (i : ℕ) :
+    vanishes (E i) = t.bind fun t => some (decide ((a : ℤ) * i = t)) := by
+  have hx : (fun i : ℕ => Functions.castNZ.apply (some i)) i = some (i : ℤ) := castN i
+  rcases h with ⟨r, h, rfl⟩ | h
+  · rw [h i, hx, mulZ_]
+    cases r with
+    | none => rw [addZr, mulZr, vanishes_none]; rfl
+    | some r =>
+      rw [addZ_, mulZ_, vanishes_some]
+      exact congrArg some (decide_eq_decide.mpr (by constructor <;> intro h <;> linarith))
+  · rw [h i, hx, mulZ_]
+    cases t with
+    | none => rw [addZr, vanishes_none]; rfl
+    | some t =>
+      rw [addZ_, vanishes_some]
+      exact congrArg some (decide_eq_decide.mpr (by constructor <;> intro h <;> linarith))
+
+/-- The terms of a series over the naturals vanish where a·i is not the integer t. -/
+theorem line_point (weight : α → ℝ) (hw : weight 0 = 0) (S F : ℕ → Option α) {E : ℕ → Option ℤ} (hS : Tested (fun i => vanishes (E i)) S)
+    (hF : Freed (fun i => vanishes (E i)) S F) (a : ℕ) (ha : a ≠ 0) (t : Option ℤ) (hE : Solving E a t) :
+    value weight (some S) = (Functions.divN.apply (Functions.floorN.apply (Functions.castQR.apply (Functions.castZQ.apply t))) (some a)).bind
+      fun i => Value.mask (vanishes (E i)) (F i) := by
+  cases t with
+  | none =>
+    rw [hS.missing weight 0 (fun i => hE.test i)]; simp [Function1.apply, Function2.apply]
+  | some t =>
+    have hd : ∀ m : ℕ, Functions.divN.apply (some m) (some a) = some (m / a) := fun m => by
+      rw [show Functions.divN.apply (some m) (some a) = some (Nat.div m a) by simp [Function2.apply, Functions.divN, ha]]; rfl
+    have off : ∀ i : ℕ, (a : ℤ) * i ≠ t → S i = some 0 := fun i hi =>
+      hS.off ((hE.test i).trans (congrArg some (decide_eq_false hi)))
+    -- The term at any index is the tested one there.
+    have here : ∀ q : ℕ, S q = Value.mask (vanishes (E q)) (F q) := fun q => by
+      by_cases e : (a : ℤ) * q = t
+      · have h1 : vanishes (E q) = some true := (hE.test q).trans (congrArg some (decide_eq_true e))
+        rw [hF q h1, h1]; rfl
+      · have h1 : vanishes (E q) = some false := (hE.test q).trans (congrArg some (decide_eq_false e))
+        rw [off q e, h1]; rfl
+    by_cases ht : 0 ≤ t
+    · obtain ⟨m, rfl⟩ := Int.eq_ofNat_of_zero_le ht
+      rw [floor_there, hd]
+      show _ = Value.mask (vanishes (E (m / a))) (F (m / a))
+      rw [← here]
+      refine single_term weight hw S (m / a) (fun i hi => off i (fun e => hi ?_))
+      have e' : a * i = m := by exact_mod_cast e
+      rw [← e', Nat.mul_div_cancel_left i (Nat.pos_of_ne_zero ha)]
+    · have hf : Functions.floorN.apply (Functions.castQR.apply (Functions.castZQ.apply (some t))) = some 0 := by
+        have : ((t : ℤ) : ℝ) ≤ 0 := by exact_mod_cast (not_le.mp ht).le
+        simp [Function1.apply, Functions.castZQ, Functions.castQR, Functions.floorN, Nat.floor_of_nonpos this]
+      have none_ : ∀ i : ℕ, (a : ℤ) * i ≠ t := fun i e => ht (e ▸ by positivity)
+      rw [hf, hd]
+      show _ = Value.mask (vanishes (E (0 / a))) (F (0 / a))
+      rw [Nat.zero_div, ← here, off 0 (none_ 0)]
+      exact no_term weight hw S (fun i => off i (none_ i))
 
 end QSym.Summation
