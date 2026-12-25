@@ -837,7 +837,7 @@ private Case[] cases(){
 	Case("PowerTurnMissing","λ(b:ℝ).∫dx [0≤x≤b⁻¹]·λ[2^(x^2)]","ℝ→ℝ","λ(b:{b:ℝ | b≠0}). [0≤b]·(2^((b^2)⁻¹)-1)"),
 	Case("RestrictedImagePositive","(Λx. λ[tanh([0≤x]) | u. 0<u])","Distribution(ℝ)","Λ(x:ℝ). [0<tanh(1)]·tanh(1)·δ(0)[x]+0·λ[x]"),
 	Case("RestrictedImagePositiveMass","massD((Λx. λ[tanh([0≤x]) | u. 0<u]))","ℝ","[0<tanh(1)]·tanh(1)"),
-	Case("RestrictedImageHalf","massD((Λx. λ[tanh([0≤x]) | u. u<1/2]))","ℝ","[0<tanh(1)]·([tanh(1)<1/2]·tanh(1)+[1/2≤tanh(1)]·(1/2))+[tanh(1)<0]·-tanh(1)"),
+	Case("RestrictedImageHalf","massD((Λx. λ[tanh([0≤x]) | u. u<1/2]))","ℝ","[0<tanh(1)]·min(tanh(1),1/2)+[tanh(1)<0]·-tanh(1)"),
 	Case("RestrictedImageOutside","massD((Λx. λ[atan([0≤x]) | u. u<0]))","ℝ","0"),
 	Case("RestrictedImageDown","massD((Λx. λ[erfc([0≤x]) | u. u<1]))","ℝ","[erfc(1)<1]·(-erfc(1)+1)"),
 	Case("RestrictedImageRoot","(Λx. λ[sqrt(4+[0≤x]·3) | u. (2:ℝ)<u])","Distribution(ℝ)","Λ(x:ℝ). (sqrt(7)-2)·δ(0)[x]+0·λ[x]"),
@@ -3188,7 +3188,7 @@ private Case[] cases(){
 	Case("InverseBoundNegative","∫dx [-1≤x]*[x<0]*[1/x≤-2]*λ[x]","ℝ","1/2"),
 	Case("InverseBoundScaled","∫dx [0<x]*[x≤1]*[3≤2/x]*λ[x]","ℝ","2/3"),
 	Case("InverseBoundScaledNegative","∫dx [-1≤x]*[x<0]*[3<-2/x]*λ[x]","ℝ","2/3"),
-	Case("InverseBoundCompeting","∫dx [0<x]*[x≤a]*[2≤1/x]*λ[x]","ℝ","[0<a]·([a≤1/2]·a+[1/2<a]·(1/2))"),
+	Case("InverseBoundCompeting","∫dx [0<x]*[x≤a]*[2≤1/x]*λ[x]","ℝ","[0<a]·min(1/2,a)"),
 	Case("InverseBoundQuotient","∫dx [0<x]*[x≤1]*[y/x≤2]*λ[x]","ℝ","[0<y∧y≤2]·(-y·(1/2)+1)+[y≤0]"),
 	Case("InverseBoundPoint","∫dx [2≤1/x]*x*λ[x]","ℝ","undefined(ℝ)"),
 	Case("InverseBoundTerm","∫dx [0<x]*[x≤1]*[c≤1/x]*λ[x]","ℝ","[0<c]·([1<c]·c⁻¹+[c≤1])+[c≤0]"),
@@ -3215,7 +3215,7 @@ private Case[] cases(){
 	Case("InverseBoundApartBelow","∫dx [-2≤x]*[x<0]*[-1≤1/x]*λ[x]","ℝ","1"),
 	Case("InverseBoundAcross","∫dx [-1≤x]*[x≤1]*[1/x≤2]*λ[x]","ℝ","undefined(ℝ)"),
 	Case("InverseBoundApartTerm","∫dx [-1≤x]*[x≤1]*[x≠0]*[1/x≤a]*λ[x]","ℝ","[a<0]·([a<-1]·-a⁻¹+[-1≤a])+[1≤a]·(1-a⁻¹)+[0≤a]"),
-	Case("ExpBound","∫dx [0≤x]*[x≤1]*[e^x≤2]*λ[x]","ℝ","[log(2)<1]·log(2)+[1≤log(2)]"),
+	Case("ExpBound","∫dx [0≤x]*[x≤1]*[e^x≤2]*λ[x]","ℝ","min(log(2),1)"),
 	Case("ExpBoundTerm","∫dx [0≤x]*[x≤1]*[e^x≤a]*λ[x]","ℝ","[0<a]·([log(a)<1∧1≤a]·log(a)+[1≤log(a)])"),
 	Case("ExpBoundStrict","∫dx [0≤x]*[x≤1]*[e^x<a]*λ[x]","ℝ","[0<a]·([log(a)≤1∧1<a]·log(a)+[1<log(a)])"),
 	Case("ExpBoundBelow","∫dx [0≤x]*[x≤1]*[a≤e^x]*λ[x]","ℝ","[0<a]·([1<a∧log(a)≤1]·(-log(a)+1)+[a≤1])+[a≤0]"),
@@ -3311,13 +3311,13 @@ private Case[] cases(){
 	Case("BracketSolved","∫dx [0≤x]*[2*x≤a]*3*λ[x]","ℝ","[0≤a]·(a·(3/2))"),
 	Case("BracketFunction","λ(t:ℝ).∫dx [0≤x]*[x≤t]*2*λ[x]","ℝ→ℝ","λ(t:ℝ). [0≤t]·(2·t)"),
 	Case("BracketUnbounded","∫dx [a≤x]*2*λ[x]","ℝ"),
-	Case("PieceCases","∫dx [0≤x]*[x≤1]*([x≤a]*x+[a<x]*a)*λ[x]","ℝ","[a<1∧0≤a]·(1/2·a^2)+[0≤a∧a<1]·(a·(-a+1))+[a<0]·a+[1≤a]·(1/2)"),
-	Case("PieceCasesSpread","∫dx [0≤x]*[x≤1]*[x≤a]*(x+[x≤1/2])*λ[x]","ℝ","[a<1∧0≤a]·(1/2·a^2)+[0≤a]·([a≤1/2]·a+[1/2<a]·(1/2))+[1≤a]·(1/2)"),
+	Case("PieceCases","∫dx [0≤x]*[x≤1]*([x≤a]*x+[a<x]*a)*λ[x]","ℝ","[0≤a∧a≤1]·(a·(-a+1))+[0<a]·([a≤1]·(1/2·a^2)+[1<a]·(1/2))+[a<0]·a"),
+	Case("PieceCasesSpread","∫dx [0≤x]*[x≤1]*[x≤a]*(x+[x≤1/2])*λ[x]","ℝ","[a<1∧0≤a]·(1/2·a^2)+[0≤a]·min(1/2,a)+[1≤a]·(1/2)"),
 	Case("PieceCasesHalfLine","∫dx [0≤x]*([x≤a]*exp(-x)+[a<x]*exp(-2*x))*λ[x]","ℝ","[0≤a]·(1/2·exp(-2·a)-exp(-a)+1)+[a<0]·(1/2)"),
 	Case("PieceCasesSameSide","∫dx ([a≤x]*[b≤x]*exp(-x)+[0≤x]*[x≤1]*x)*λ[x]","ℝ","[a<b]·exp(-b)+[b≤a]·exp(-a)+1/2"),
 	Case("PieceCasesUpperFirst","∫dx ([x<a]*[b<x]*[c≤x]*x+[0≤x]*[x≤1]*x^2)*λ[x]","ℝ","[b<a]·([b<c∧c<a]·(1/2·a^2-1/2·c^2)+[c≤b]·(1/2·a^2-1/2·b^2))+1/3"),
 	Case("PieceCasesUpperFirstUpper","∫dx ([x<a]*[b<x]*[x≤c]*x+[0≤x]*[x≤1]*x^2)*λ[x]","ℝ","[b<a]·([c<a∧b<c]·(-1/2·b^2+1/2·c^2)+[a≤c]·(1/2·a^2-1/2·b^2))+1/3"),
-	Case("PieceCasesNested","∫dy [0≤y]*[y≤a]*λ[y]*∫dx [0≤x]*[x≤1]*[x≤y]*λ[x]","ℝ","[0≤a]·([a<1]·(1/2·a^2)+[1≤a]·(1/2))+[1≤a]·(a-1)"),
+	Case("PieceCasesNested","∫dy [0≤y]*[y≤a]*λ[y]*∫dx [0≤x]*[x≤1]*[x≤y]*λ[x]","ℝ","[a<1∧0≤a]·(1/2·a^2)+[1≤a]·(a-1/2)"),
 	Case("PieceCasesHat","∫dx [0≤x]*[x≤a]*([x≤1]*x+[1<x]*(2-x)*[x≤2])*λ[x]","ℝ","[1<a]·([a≤2]·(a·(-a·(1/2)+2)-3/2)+[2<a]·(1/2))+[0≤a]·([a≤1]·(1/2·a^2)+[1<a]·(1/2))"),
 	Case("PieceCasesAbsolute","∫dx [0≤x]*[x≤1]*[x≤a]*abs(x-1/2)*λ[x]","ℝ","[a<1∧1/2≤a]·(a·(a·(1/2)-1/2)+1/8)+[a<1/2∧0≤a]·(a·(-a·(1/2)+1/2))+[1≤a]·(1/8)+[1/2≤a]·(1/8)"),
 	Case("PieceCasesSolved","∫dx [0≤x]*[x≤1]*([2*x≤a]*x+[a<2*x]*x^2)*λ[x]","ℝ","[a<2∧0≤a]·(1/8·a^2)+[0≤a∧a<2]·(-1/24·a^3+1/3)+[a<0]·(1/3)+[2≤a]·(1/2)"),
@@ -3444,7 +3444,7 @@ private Case[] cases(){
 	Case("LevelsSquare","∫dx [0≤x]*[x≤7]*[sin(x^2)=0]*λ[x]","ℝ"),
 	Case("LevelsDomain","∫dx [0≤x]*[x≤1]*[sin(x)≠a]*(1/c)*λ[x]","ℝ"),
 	Case("Exclusion","∫dx [x≤1]*[x≠c]*[x+sqrt(p)≤1]*[0<x]*λ[x]","ℝ","guard(0≤p,[p≠0∧p<1]·(-sqrt(p)+1)+[p=0])"),
-	Case("ExclusionDistance","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[128*x+sqrt(p)≤128]*[-r-x<-1]*[r≠x-1]*[0<x]*λ[x]","ℝ","guard(0≤p,[0<r]·([p≠0∧-r<-1/128·sqrt(p)]·([1<r∧p<16384]·(-1/128·sqrt(p)+1)+[r≤1]·(r-1/128·sqrt(p)))+[p≤0]·([r≤1]·r+[1<r])))"),
+	Case("ExclusionDistance","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[128*x+sqrt(p)≤128]*[-r-x<-1]*[r≠x-1]*[0<x]*λ[x]","ℝ","guard(0≤p,[0<r]·([p≠0∧-r<-1/128·sqrt(p)]·([1<r∧p<16384]·(-1/128·sqrt(p)+1)+[r≤1]·(r-1/128·sqrt(p)))+[p≤0]·min(1,r)))"),
 	Case("ExclusionDistanceBeyond","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[-128*x+sqrt(p)<-128]*[-r-x<-1]*[r≠x-1]*[x≠0]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
 	Case("ExclusionDistanceEdge","∫dx [-r+x≤1]*[r+x≠1]*[x≤1]*[-128*x+sqrt(p)≤-128]*[-r-x<-1]*[r≠x-1]*[x≠0]*λ[x]","ℝ","guard(0≤p,(0:ℝ))"),
 	Case("ExclusionAlone","∫dx [x≠c]*[x≤sqrt(p)]*[0≤x]*λ[x]","ℝ","guard(0≤p,sqrt(p))"),
@@ -5267,7 +5267,7 @@ private Case[] cases(){
 	Case("DiracComponentHalves","μ(f:ℕ→Distribution(ℝ×ℝ)).λ(n:ℕ).if n=0 then δ(((1,0):ℝ×ℝ)) else bindD(f(n sub 1),λ(p:ℝ×ℝ).δ(((get(p,0)/2,get(p,0)*n+get(p,1)):ℝ×ℝ)))","ℕ→Distribution(ℝ^2)","λ(n:ℕ). δ((1/2)^n:ℝ,(-2·n-4)·(1/2)^n+4:ℝ)"),
 	Case("DiracTensorMatrix","μ(f:ℕ→Distribution(ℕ×ℕ)).λ(n:ℕ).if n=0 then δ((0,1)) else bindD(f(n sub 1),λ(p:ℕ×ℕ).δ(((0,1),(1,1))@p))","ℕ→Distribution(ℕ^2)","λ(n:ℕ). δ(floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5)),floorN((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n))"),
 	Case("DiracTensorShift","μ(f:ℕ→Distribution(ℕ×ℕ)).λ(n:ℕ).if n=0 then δ((0,1)) else bindD(f(n sub 1),λ(p:ℕ×ℕ).δ(p+(n,1)))","ℕ→Distribution(ℕ^2)","λ(n:ℕ). δ(floorN(n·(1/2·n+1/2)),n+1)"),
-	Case("DiracDiagonalMinimum","μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(k:ℕ).if n=0∨k=0 then δ(0) else bindD(f(n sub 1)(k sub 1),λ(x:ℕ).δ(x+1))","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(k:ℕ). δ([n≤k]·n+[k<n]·k)"),
+	Case("DiracDiagonalMinimum","μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(k:ℕ).if n=0∨k=0 then δ(0) else bindD(f(n sub 1)(k sub 1),λ(x:ℕ).δ(x+1))","ℕ→ℕ→Distribution(ℕ)","λ(n:ℕ). λ(k:ℕ). δ(floorN(min(k,n)))"),
 	Case("DiracGivenStart","λ(b:ℕ→ℝ).λ(k:ℕ).μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(b(k)) else bindD(f(n sub 1),λ(x:ℝ).δ(2*x))","(ℕ→ℝ)→ℕ→ℕ→Distribution(ℝ)","λ(b:ℕ→ℝ). λ(k:ℕ). λ(n:ℕ). δ(b(k)·2^n)"),
 	Case("RandomWalkDefined","λ(n:ℕ).defined((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(x)),scaleD(1/2,δ(x+1)))))(n))","ℕ→𝔹","λ(n:ℕ). true"),
 	Case("RandomWalkGuard","λ(n:ℕ).guard(defined((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(x)),scaleD(1/2,δ(x+1)))))(n)),n)","ℕ→ℕ","λ(n:ℕ). n"),
@@ -12064,16 +12064,16 @@ private void run(string directory){
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce((certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0)!=retained,c.name~" sum of observations");
 			enforce(has("Piece.add ")!=retained,c.name~" observations that add");
-			enforce(has("same_side_piece true ")==among("PieceCasesHalfLine","PieceCasesSameSide"),c.name~" two lower bounds of a summand");
-			enforce(has("third_second_piece true ")==among("PieceCases","PieceCasesSpread","PieceCasesNested","PieceCasesHat","PieceCasesAbsolute","PieceCasesSolved","PieceCasesDomain"),
+			enforce(has("same_side_piece true ")==among("PieceCases","PieceCasesHalfLine","PieceCasesSameSide"),c.name~" two lower bounds of a summand");
+			enforce(has("third_second_piece true ")==among("PieceCasesSpread","PieceCasesHat","PieceCasesAbsolute","PieceCasesSolved","PieceCasesDomain"),
 				c.name~" third bound of a summand from above");
-			enforce(has("third_first_piece true ")==among("PieceCases","PieceCasesSolved","PieceCasesDomain"),c.name~" third bound of a summand from below");
+			enforce(has("third_first_piece true ")==among("PieceCasesSolved","PieceCasesDomain"),c.name~" third bound of a summand from below");
 			enforce(has("third_second_piece false ")==among("PieceCasesUpperFirst"),c.name~" third bound of a summand from below after an upper one");
-			enforce(has("third_first_piece false ")==among("PieceCasesUpperFirstUpper","PieceCasesHat","PieceCasesAbsolute"),
+			enforce(has("third_first_piece false ")==among("PieceCases","PieceCasesNested","PieceCasesUpperFirstUpper","PieceCasesHat","PieceCasesAbsolute"),
 				c.name~" third bound of a summand from above after an upper one");
 			if(among("PieceCasesSpread")) enforce(has("Masks.bracket ")&&certificate.indexOf("Value.mask_add")>=0,c.name~" mask of a sum with a bracket");
 			enforce(has("solve_left ")==among("PieceCasesSolved"),c.name~" comparison of a summand solved for the axis");
-			enforce((certificate.indexOf("Value.split")>=0)==among("PieceCasesAbsolute"),c.name~" split at a change of sign");
+			enforce((certificate.indexOf("Value.split")>=0)==among("PieceCases","PieceCasesNested","PieceCasesAbsolute"),c.name~" split at a change of sign");
 		}
 		// A comparison that is not solved for the axis: one side is of
 		// degree one in the axis, a rational multiple of the axis plus terms

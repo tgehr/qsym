@@ -288,7 +288,7 @@ print("Shared notation REPL checks passed.")
 # Complementary order brackets cover the line; a bracket is idempotent.
 result=subprocess.run([str(root/"build/qsym")],input="\n".join([
 	"[x≤0]+[x>0]","[x≤y]*z+[y<x]*z","2*[x<0]+2*[x≥0]","[x≤0]^2","[x<1]^3*x",
-	"[x≤y]*x+[y<x]*y",":quit",""]),text=True,capture_output=True,timeout=30)
+	"[x≤y]*x+[y<x]*y","[x≤y]*x+[y<x]*z",":quit",""]),text=True,capture_output=True,timeout=30)
 assert result.returncode==0 and not result.stderr,result.stderr
-assert result.stdout.splitlines()==["1","z","2","[x≤0]","[x<1]·x","[y<x]·y+[x≤y]·x"],result.stdout
+assert result.stdout.splitlines()==["1","z","2","[x≤0]","[x<1]·x","min(y,x)","[y<x]·z+[x≤y]·x"],result.stdout
 print("Bracket complement REPL checks passed.")

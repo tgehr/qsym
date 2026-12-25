@@ -924,6 +924,14 @@ private Case[] cases(){
 		Case("ExtremeExponential","∫dx [0≤x]*exp(-x)*min(x,1)*λ[x]","-exp(-1)+1"),
 		Case("ExtremeGaussian","∫dx exp(-1/2*x^2)*max(x,1)*λ[x]","1/2·sqrt(2·π)·erfc(-1/2·sqrt(2))+exp(-1/2)"),
 		Case("ExtremeKept","∫dy [0≤y]*[y≤2]*min(y^2,y)*λ[y]","∫dy ([0≤y∧y≤2]·min(y^2,y))·λ[y]"),
+		// Choices between two numbers by their order.
+		Case("ChoiceLesser","λ(x:ℝ).λ(y:ℝ).if x≤y then x else y","λ(x:ℝ). λ(y:ℝ). min(y,x)"),
+		Case("ChoiceGreater","λ(x:ℝ).λ(y:ℝ).if x<y then y else x","λ(x:ℝ). λ(y:ℝ). max(x,y)"),
+		Case("ChoiceNaturals","λ(m:ℕ).λ(n:ℕ).if m≤n then n else m","λ(m:ℕ). λ(n:ℕ). floorN(max(n,m))"),
+		Case("ChoiceIntegers","λ(m:ℤ).λ(n:ℤ).if m<n then m else n","λ(m:ℤ). λ(n:ℤ). floor(min(m,n))"),
+		Case("ChoiceLiteral","λ(n:ℕ).if n<5 then n else 4","λ(n:ℕ). floorN(min(n,4))"),
+		Case("ChoiceTest","λ(m:ℕ).λ(n:ℕ).λ(k:ℕ).(if m<n then n else m)≤k","λ(m:ℕ). λ(n:ℕ). λ(k:ℕ). m≤k∧n≤k"),
+		Case("ChoiceKept","λ(x:ℝ).λ(y:ℝ).if x≤y then x else y+1","λ(x:ℝ). λ(y:ℝ). [y<x]·(y+1)+[x≤y]·x"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

@@ -8,6 +8,7 @@ import QSym.OrderJoin
 import QSym.OrderArithmetic
 import QSym.FlooredExtremes
 import QSym.FlooredTests
+import QSym.ChoiceExtremes
 import QSym.NaturalLog
 import QSym.PowerPredecessor
 import QSym.PowerLiterals
@@ -13585,6 +13586,306 @@ theorem r_natural_floored_maximum_above (v_n : Option (Ty.denote .natural)) (v_c
   exact Value.refines_natural_floored_maximum_above v_n v_c v_k hp2 hp3
 
 #qsym_check_axioms r_natural_floored_maximum_above
+
+theorem r_real_choice_minimum (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Value.add (Value.mask (Value.lt v_x v_y) v_x) (Value.mask (Value.le v_y v_x) v_y)) (Functions.minR.apply v_x v_y) := qsym_cached% by
+  exact Value.refines_real_choice_minimum v_x v_y
+
+#qsym_check_axioms r_real_choice_minimum
+
+theorem r_real_choice_maximum (v_x : Option (Ty.denote .real)) (v_y : Option (Ty.denote .real)) :
+    Value.Refines (Value.add (Value.mask (Value.lt v_x v_y) v_y) (Value.mask (Value.le v_y v_x) v_x)) (Functions.maxR.apply v_x v_y) := qsym_cached% by
+  exact Value.refines_real_choice_maximum v_x v_y
+
+#qsym_check_axioms r_real_choice_maximum
+
+theorem r_real_choice_minimum_naturals (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Value.add (Value.mask (Functions.ltN.apply v_m v_n) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m)))) (Value.mask (Functions.leN.apply v_n v_m) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n)))) := qsym_cached% by
+  exact Value.refines_real_choice_minimum_naturals v_m v_n
+
+#qsym_check_axioms r_real_choice_minimum_naturals
+
+theorem r_real_choice_maximum_naturals (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Value.add (Value.mask (Functions.ltN.apply v_m v_n) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n)))) (Value.mask (Functions.leN.apply v_n v_m) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))))) (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n)))) := qsym_cached% by
+  exact Value.refines_real_choice_maximum_naturals v_m v_n
+
+#qsym_check_axioms r_real_choice_maximum_naturals
+
+theorem r_real_choice_minimum_natural (v_n : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_b) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_a (some ((1) : ℕ)))))))) (some true))
+    (hp2 : Value.Refines (Value.le (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_a))) v_c) (some true))
+    (hp3 : Value.Refines (Value.le v_c (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_b)))) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Value.add (Value.mask (Functions.leN.apply v_n v_a) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n)))) (Value.mask (Functions.leN.apply v_b v_n) v_c)) (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c) := qsym_cached% by
+  exact Value.refines_real_choice_minimum_natural v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_real_choice_minimum_natural
+
+theorem r_real_choice_maximum_natural (v_n : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .real))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_b) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_a (some ((1) : ℕ)))))))) (some true))
+    (hp2 : Value.Refines (Value.le (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_a))) v_c) (some true))
+    (hp3 : Value.Refines (Value.le v_c (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_b)))) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Value.add (Value.mask (Functions.leN.apply v_n v_a) v_c) (Value.mask (Functions.leN.apply v_b v_n) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_c) := qsym_cached% by
+  exact Value.refines_real_choice_maximum_natural v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_real_choice_maximum_natural
+
+theorem r_real_choice_minimum_integers (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) :
+    Value.Refines (Value.add (Value.mask (Functions.ltZ.apply v_m v_n) (Functions.castQR.apply (Functions.castZQ.apply v_m))) (Value.mask (Functions.leZ.apply v_n v_m) (Functions.castQR.apply (Functions.castZQ.apply v_n)))) (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n))) := qsym_cached% by
+  exact Value.refines_real_choice_minimum_integers v_m v_n
+
+#qsym_check_axioms r_real_choice_minimum_integers
+
+theorem r_real_choice_maximum_integers (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) :
+    Value.Refines (Value.add (Value.mask (Functions.ltZ.apply v_m v_n) (Functions.castQR.apply (Functions.castZQ.apply v_n))) (Value.mask (Functions.leZ.apply v_n v_m) (Functions.castQR.apply (Functions.castZQ.apply v_m)))) (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n))) := qsym_cached% by
+  exact Value.refines_real_choice_maximum_integers v_m v_n
+
+#qsym_check_axioms r_real_choice_maximum_integers
+
+theorem r_real_choice_minimum_integer (v_n : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer)) (v_c : Option (Ty.denote .real))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_b (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.addZ.apply v_a (some ((1) : ℤ))))))) (some true))
+    (hp2 : Value.Refines (Value.le (Functions.castQR.apply (Functions.castZQ.apply v_a)) v_c) (some true))
+    (hp3 : Value.Refines (Value.le v_c (Functions.castQR.apply (Functions.castZQ.apply v_b))) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Value.add (Value.mask (Functions.leZ.apply v_n v_a) (Functions.castQR.apply (Functions.castZQ.apply v_n))) (Value.mask (Functions.leZ.apply v_b v_n) v_c)) (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_n)) v_c) := qsym_cached% by
+  exact Value.refines_real_choice_minimum_integer v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_real_choice_minimum_integer
+
+theorem r_real_choice_maximum_integer (v_n : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer)) (v_c : Option (Ty.denote .real))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_b (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.addZ.apply v_a (some ((1) : ℤ))))))) (some true))
+    (hp2 : Value.Refines (Value.le (Functions.castQR.apply (Functions.castZQ.apply v_a)) v_c) (some true))
+    (hp3 : Value.Refines (Value.le v_c (Functions.castQR.apply (Functions.castZQ.apply v_b))) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Value.add (Value.mask (Functions.leZ.apply v_n v_a) v_c) (Value.mask (Functions.leZ.apply v_b v_n) (Functions.castQR.apply (Functions.castZQ.apply v_n)))) (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_n)) v_c) := qsym_cached% by
+  exact Value.refines_real_choice_maximum_integer v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_real_choice_maximum_integer
+
+theorem r_natural_choice_minimum (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Value.mask (Functions.ltN.apply v_m v_n) v_m) (Value.mask (Functions.leN.apply v_n v_m) v_n)) (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) := qsym_cached% by
+  exact Value.refines_natural_choice_minimum v_m v_n
+
+#qsym_check_axioms r_natural_choice_minimum
+
+theorem r_natural_choice_maximum (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Value.mask (Functions.ltN.apply v_m v_n) v_n) (Value.mask (Functions.leN.apply v_n v_m) v_m)) (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) := qsym_cached% by
+  exact Value.refines_natural_choice_maximum v_m v_n
+
+#qsym_check_axioms r_natural_choice_maximum
+
+theorem r_natural_choice_minimum_literal (v_n : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_b) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_a (some ((1) : ℕ)))))))) (some true))
+    (hp2 : Value.Refines (Functions.leN.apply v_a v_c) (some true))
+    (hp3 : Value.Refines (Functions.leN.apply v_c v_b) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Functions.addN.apply (Value.mask (Functions.leN.apply v_n v_a) v_n) (Value.mask (Functions.leN.apply v_b v_n) v_c)) (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_c))))) := qsym_cached% by
+  exact Value.refines_natural_choice_minimum_literal v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_natural_choice_minimum_literal
+
+theorem r_natural_choice_maximum_literal (v_n : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_b) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_a (some ((1) : ℕ)))))))) (some true))
+    (hp2 : Value.Refines (Functions.leN.apply v_a v_c) (some true))
+    (hp3 : Value.Refines (Functions.leN.apply v_c v_b) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Functions.addN.apply (Value.mask (Functions.leN.apply v_n v_a) v_c) (Value.mask (Functions.leN.apply v_b v_n) v_n)) (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_c))))) := qsym_cached% by
+  exact Value.refines_natural_choice_maximum_literal v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_natural_choice_maximum_literal
+
+theorem r_integer_choice_minimum (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.addZ.apply (Value.mask (Functions.ltZ.apply v_m v_n) v_m) (Value.mask (Functions.leZ.apply v_n v_m) v_n)) (Functions.floorR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n)))) := qsym_cached% by
+  exact Value.refines_integer_choice_minimum v_m v_n
+
+#qsym_check_axioms r_integer_choice_minimum
+
+theorem r_integer_choice_maximum (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.addZ.apply (Value.mask (Functions.ltZ.apply v_m v_n) v_n) (Value.mask (Functions.leZ.apply v_n v_m) v_m)) (Functions.floorR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n)))) := qsym_cached% by
+  exact Value.refines_integer_choice_maximum v_m v_n
+
+#qsym_check_axioms r_integer_choice_maximum
+
+theorem r_integer_choice_minimum_literal (v_n : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer)) (v_c : Option (Ty.denote .integer))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_b (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.addZ.apply v_a (some ((1) : ℤ))))))) (some true))
+    (hp2 : Value.Refines (Functions.leZ.apply v_a v_c) (some true))
+    (hp3 : Value.Refines (Functions.leZ.apply v_c v_b) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Functions.addZ.apply (Value.mask (Functions.leZ.apply v_n v_a) v_n) (Value.mask (Functions.leZ.apply v_b v_n) v_c)) (Functions.floorR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_n)) (Functions.castQR.apply (Functions.castZQ.apply v_c)))) := qsym_cached% by
+  exact Value.refines_integer_choice_minimum_literal v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_integer_choice_minimum_literal
+
+theorem r_integer_choice_maximum_literal (v_n : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer)) (v_c : Option (Ty.denote .integer))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_b (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.addZ.apply v_a (some ((1) : ℤ))))))) (some true))
+    (hp2 : Value.Refines (Functions.leZ.apply v_a v_c) (some true))
+    (hp3 : Value.Refines (Functions.leZ.apply v_c v_b) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Functions.addZ.apply (Value.mask (Functions.leZ.apply v_n v_a) v_c) (Value.mask (Functions.leZ.apply v_b v_n) v_n)) (Functions.floorR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_n)) (Functions.castQR.apply (Functions.castZQ.apply v_c)))) := qsym_cached% by
+  exact Value.refines_integer_choice_maximum_literal v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_integer_choice_maximum_literal
+
+theorem r_natural_floored_minimum_at_most (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) v_k) (Value.or (Functions.leN.apply v_m v_k) (Functions.leN.apply v_n v_k)) := qsym_cached% by
+  exact Value.refines_natural_floored_minimum_at_most v_m v_n v_k
+
+#qsym_check_axioms r_natural_floored_minimum_at_most
+
+theorem r_natural_floored_minimum_at_least (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply v_k (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n)))))) (Value.and (Functions.leN.apply v_k v_m) (Functions.leN.apply v_k v_n)) := qsym_cached% by
+  exact Value.refines_natural_floored_minimum_at_least v_m v_n v_k
+
+#qsym_check_axioms r_natural_floored_minimum_at_least
+
+theorem r_natural_floored_minimum_at_most_strict (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) v_k) (Value.or (Functions.ltN.apply v_m v_k) (Functions.ltN.apply v_n v_k)) := qsym_cached% by
+  exact Value.refines_natural_floored_minimum_at_most_strict v_m v_n v_k
+
+#qsym_check_axioms r_natural_floored_minimum_at_most_strict
+
+theorem r_natural_floored_minimum_at_least_strict (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply v_k (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n)))))) (Value.and (Functions.ltN.apply v_k v_m) (Functions.ltN.apply v_k v_n)) := qsym_cached% by
+  exact Value.refines_natural_floored_minimum_at_least_strict v_m v_n v_k
+
+#qsym_check_axioms r_natural_floored_minimum_at_least_strict
+
+theorem r_natural_floored_maximum_at_most (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) v_k) (Value.and (Functions.leN.apply v_m v_k) (Functions.leN.apply v_n v_k)) := qsym_cached% by
+  exact Value.refines_natural_floored_maximum_at_most v_m v_n v_k
+
+#qsym_check_axioms r_natural_floored_maximum_at_most
+
+theorem r_natural_floored_maximum_at_least (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply v_k (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n)))))) (Value.or (Functions.leN.apply v_k v_m) (Functions.leN.apply v_k v_n)) := qsym_cached% by
+  exact Value.refines_natural_floored_maximum_at_least v_m v_n v_k
+
+#qsym_check_axioms r_natural_floored_maximum_at_least
+
+theorem r_natural_floored_maximum_at_most_strict (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) v_k) (Value.and (Functions.ltN.apply v_m v_k) (Functions.ltN.apply v_n v_k)) := qsym_cached% by
+  exact Value.refines_natural_floored_maximum_at_most_strict v_m v_n v_k
+
+#qsym_check_axioms r_natural_floored_maximum_at_most_strict
+
+theorem r_natural_floored_maximum_at_least_strict (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) (v_k : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply v_k (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n)))))) (Value.or (Functions.ltN.apply v_k v_m) (Functions.ltN.apply v_k v_n)) := qsym_cached% by
+  exact Value.refines_natural_floored_maximum_at_least_strict v_m v_n v_k
+
+#qsym_check_axioms r_natural_floored_maximum_at_least_strict
+
+theorem r_integer_floored_minimum_at_most (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) (v_k : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.leZ.apply (Functions.floorR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n)))) v_k) (Value.or (Functions.leZ.apply v_m v_k) (Functions.leZ.apply v_n v_k)) := qsym_cached% by
+  exact Value.refines_integer_floored_minimum_at_most v_m v_n v_k
+
+#qsym_check_axioms r_integer_floored_minimum_at_most
+
+theorem r_integer_floored_minimum_at_least (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) (v_k : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.leZ.apply v_k (Functions.floorR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n))))) (Value.and (Functions.leZ.apply v_k v_m) (Functions.leZ.apply v_k v_n)) := qsym_cached% by
+  exact Value.refines_integer_floored_minimum_at_least v_m v_n v_k
+
+#qsym_check_axioms r_integer_floored_minimum_at_least
+
+theorem r_integer_floored_minimum_at_most_strict (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) (v_k : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.ltZ.apply (Functions.floorR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n)))) v_k) (Value.or (Functions.ltZ.apply v_m v_k) (Functions.ltZ.apply v_n v_k)) := qsym_cached% by
+  exact Value.refines_integer_floored_minimum_at_most_strict v_m v_n v_k
+
+#qsym_check_axioms r_integer_floored_minimum_at_most_strict
+
+theorem r_integer_floored_minimum_at_least_strict (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) (v_k : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.ltZ.apply v_k (Functions.floorR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n))))) (Value.and (Functions.ltZ.apply v_k v_m) (Functions.ltZ.apply v_k v_n)) := qsym_cached% by
+  exact Value.refines_integer_floored_minimum_at_least_strict v_m v_n v_k
+
+#qsym_check_axioms r_integer_floored_minimum_at_least_strict
+
+theorem r_integer_floored_maximum_at_most (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) (v_k : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.leZ.apply (Functions.floorR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n)))) v_k) (Value.and (Functions.leZ.apply v_m v_k) (Functions.leZ.apply v_n v_k)) := qsym_cached% by
+  exact Value.refines_integer_floored_maximum_at_most v_m v_n v_k
+
+#qsym_check_axioms r_integer_floored_maximum_at_most
+
+theorem r_integer_floored_maximum_at_least (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) (v_k : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.leZ.apply v_k (Functions.floorR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n))))) (Value.or (Functions.leZ.apply v_k v_m) (Functions.leZ.apply v_k v_n)) := qsym_cached% by
+  exact Value.refines_integer_floored_maximum_at_least v_m v_n v_k
+
+#qsym_check_axioms r_integer_floored_maximum_at_least
+
+theorem r_integer_floored_maximum_at_most_strict (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) (v_k : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.ltZ.apply (Functions.floorR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n)))) v_k) (Value.and (Functions.ltZ.apply v_m v_k) (Functions.ltZ.apply v_n v_k)) := qsym_cached% by
+  exact Value.refines_integer_floored_maximum_at_most_strict v_m v_n v_k
+
+#qsym_check_axioms r_integer_floored_maximum_at_most_strict
+
+theorem r_integer_floored_maximum_at_least_strict (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) (v_k : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.ltZ.apply v_k (Functions.floorR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n))))) (Value.or (Functions.ltZ.apply v_k v_m) (Functions.ltZ.apply v_k v_n)) := qsym_cached% by
+  exact Value.refines_integer_floored_maximum_at_least_strict v_m v_n v_k
+
+#qsym_check_axioms r_integer_floored_maximum_at_least_strict
+
+theorem r_natural_choice_minimum_turned (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Value.mask (Functions.leN.apply v_n v_m) v_n) (Value.mask (Functions.ltN.apply v_m v_n) v_m)) (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) := qsym_cached% by
+  exact Value.refines_natural_choice_minimum_turned v_m v_n
+
+#qsym_check_axioms r_natural_choice_minimum_turned
+
+theorem r_natural_choice_maximum_turned (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.addN.apply (Value.mask (Functions.leN.apply v_n v_m) v_m) (Value.mask (Functions.ltN.apply v_m v_n) v_n)) (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) := qsym_cached% by
+  exact Value.refines_natural_choice_maximum_turned v_m v_n
+
+#qsym_check_axioms r_natural_choice_maximum_turned
+
+theorem r_natural_choice_minimum_literal_turned (v_n : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_b) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_a (some ((1) : ℕ)))))))) (some true))
+    (hp2 : Value.Refines (Functions.leN.apply v_a v_c) (some true))
+    (hp3 : Value.Refines (Functions.leN.apply v_c v_b) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Functions.addN.apply (Value.mask (Functions.leN.apply v_b v_n) v_c) (Value.mask (Functions.leN.apply v_n v_a) v_n)) (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_c))))) := qsym_cached% by
+  exact Value.refines_natural_choice_minimum_literal_turned v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_natural_choice_minimum_literal_turned
+
+theorem r_natural_choice_maximum_literal_turned (v_n : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_b) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_a (some ((1) : ℕ)))))))) (some true))
+    (hp2 : Value.Refines (Functions.leN.apply v_a v_c) (some true))
+    (hp3 : Value.Refines (Functions.leN.apply v_c v_b) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Functions.addN.apply (Value.mask (Functions.leN.apply v_b v_n) v_n) (Value.mask (Functions.leN.apply v_n v_a) v_c)) (Functions.floorN.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_c))))) := qsym_cached% by
+  exact Value.refines_natural_choice_maximum_literal_turned v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_natural_choice_maximum_literal_turned
+
+theorem r_integer_choice_minimum_turned (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.addZ.apply (Value.mask (Functions.leZ.apply v_n v_m) v_n) (Value.mask (Functions.ltZ.apply v_m v_n) v_m)) (Functions.floorR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n)))) := qsym_cached% by
+  exact Value.refines_integer_choice_minimum_turned v_m v_n
+
+#qsym_check_axioms r_integer_choice_minimum_turned
+
+theorem r_integer_choice_maximum_turned (v_m : Option (Ty.denote .integer)) (v_n : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.addZ.apply (Value.mask (Functions.leZ.apply v_n v_m) v_m) (Value.mask (Functions.ltZ.apply v_m v_n) v_n)) (Functions.floorR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_m)) (Functions.castQR.apply (Functions.castZQ.apply v_n)))) := qsym_cached% by
+  exact Value.refines_integer_choice_maximum_turned v_m v_n
+
+#qsym_check_axioms r_integer_choice_maximum_turned
+
+theorem r_integer_choice_minimum_literal_turned (v_n : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer)) (v_c : Option (Ty.denote .integer))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_b (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.addZ.apply v_a (some ((1) : ℤ))))))) (some true))
+    (hp2 : Value.Refines (Functions.leZ.apply v_a v_c) (some true))
+    (hp3 : Value.Refines (Functions.leZ.apply v_c v_b) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Functions.addZ.apply (Value.mask (Functions.leZ.apply v_b v_n) v_c) (Value.mask (Functions.leZ.apply v_n v_a) v_n)) (Functions.floorR.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply v_n)) (Functions.castQR.apply (Functions.castZQ.apply v_c)))) := qsym_cached% by
+  exact Value.refines_integer_choice_minimum_literal_turned v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_integer_choice_minimum_literal_turned
+
+theorem r_integer_choice_maximum_literal_turned (v_n : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer)) (v_c : Option (Ty.denote .integer))
+    (hp1 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_b (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.addZ.apply v_a (some ((1) : ℤ))))))) (some true))
+    (hp2 : Value.Refines (Functions.leZ.apply v_a v_c) (some true))
+    (hp3 : Value.Refines (Functions.leZ.apply v_c v_b) (some true))
+    (hp4 : Value.Defined v_c) :
+    Value.Refines (Functions.addZ.apply (Value.mask (Functions.leZ.apply v_b v_n) v_n) (Value.mask (Functions.leZ.apply v_n v_a) v_c)) (Functions.floorR.apply (Functions.maxR.apply (Functions.castQR.apply (Functions.castZQ.apply v_n)) (Functions.castQR.apply (Functions.castZQ.apply v_c)))) := qsym_cached% by
+  exact Value.refines_integer_choice_maximum_literal_turned v_n v_a v_b v_c hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_integer_choice_maximum_literal_turned
 
 theorem r_natural_floor_nonpositive (v_x : Option (Ty.denote .real))
     (hp0 : Value.Refines (Value.le v_x (some (((0) : Int) : ℝ))) (some true)) :

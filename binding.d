@@ -43568,7 +43568,13 @@ final class Bindings{
 				if(mass!=BoundTerm.init){
 					choicesTried.set(t.id,true); auto normal=tryForward(under(around,mass));
 					auto one=boundNodes(under(around,at(q.b)).id),other=boundNodes(under(around,at(q.c)).id);
-					if(normal!=uint.max&&boundNodes(normal)<=one+other){
+					// As the lesser or the greater of the two points it stays a choice, which
+					// the laws of such draws are read from.
+					bool extreme(uint x) @safe{
+						auto u=nodes[x]; if(u.op==BoundOp.scalar||u.op==BoundOp.primitive) foreach(k;arena.viewPostorder(arena.at(u.data))){ auto v=arena.view(arena.at(k)); if(v.op==Op.builtin&&(v.value==Builtin.minR||v.value==Builtin.maxR)) return true; }
+						foreach(c;[u.a,u.b,u.c]) if(c!=uint.max&&extreme(c)) return true; return false;
+					}
+					if(normal!=uint.max&&boundNodes(normal)<=one+other&&(!extreme(normal)||extreme(q.b)||extreme(q.c))){
 						auto from=at(id),to=mass,proof=emit(BindingRule.converse,id,mass.id,emit(BindingRule.conditionalMap,mass.id,id));
 						foreach_reverse(f;around){ auto x=inheritHint(f,lambda(from)),y=inheritHint(f,lambda(to)); proof=emit(BindingRule.congr,x.id,y.id,proof); from=x; to=y; }
 						if(from==t){ step=proof; return to; }
