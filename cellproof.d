@@ -7,14 +7,16 @@ module qsym.cellproof;
 import qsym.cellintegral : Integral;
 import qsym.celltree : Writer;
 import qsym.collected : outcomeType;
-import qsym.cylinder : Leaf, Reading;
+import qsym.cylinder : Leaf, Node, Reading;
 import qsym.drawdata : Definitions;
 import qsym.evidence : Range, Reasons, Stated, nat, one, sample, zero;
 import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
+import qsym.openvalue : OpenValue;
 import qsym.realdata : Bound, Data, facts, nonnegative, nonzero, sure;
 import qsym.report : ObservedTerms;
+import qsym.types : TypeId;
 import std.algorithm : all, any, canFind, max;
 import std.array : join;
 import std.conv : text, to;
@@ -152,14 +154,30 @@ package struct NumberProgram {
     bool markers;
     Leaf[] leaves;
     string term, proof;
-    Data data; // of the term
+    Data data;                    // of the term
+    string make = ns ~ "number";  // what a result is
+    bool everywhere;              // Tests are defined for all values.
 
     static bool of(Arena a, FunctionResult result, bool markers, out NumberProgram p) {
         auto b = result.bindings;
         if (b is null || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_)) return false;
         auto r = Reading(a,b);
         r.withFunctions;
-        auto x = r.program(result.reduction.output.id,markers);
+        return read(r.program(result.reduction.output.id,markers),markers,p);
+    }
+    /// The same for finitely many results: truth values, numbers of exact sorts, constants, and tuples of them.
+    static bool finite(Arena a, FunctionResult result, bool markers, out NumberProgram p, out OpenValue[string] values, out Reading done) {
+        auto b = result.bindings;
+        if (b is null || !b.integrateContinuous() || outcomeType(result,markers) == TypeId.init) return false;
+        auto r = Reading(a,b); // It has a pointer to itself while it reads.
+        r.withFunctions;
+        r.withConstants = true;
+        if (!read(r.finite(result.reduction.output.id,markers,values),markers,p) || !values.length) return false;
+        done = r;
+        p.everywhere = !markers;
+        return true;
+    }
+    private static bool read(Node x, bool markers, out NumberProgram p) {
         if (!x.known || !x.leaves.length) return false;
         foreach (l; x.leaves) if (l.k > 12) return false; // as many integrals are too much
         foreach (l; x.leaves) foreach (f; l.ws) if (!nonnegative(null,f.data)) return false;
@@ -177,10 +195,10 @@ package struct NumberProgram {
     /// The function of the weights, before it is integrated over the draws.
     static Part whole(Leaf l) { return Part(l.k,factors(l.ws,(i) => Data.atom(i))); }
 
-    /// `Reads`: what the certificate says of the answer.
+    /// `Reads` or `Meets`: what the certificate says of the answer.
     void evaluated(ObservedTerms* terms, string program) const {
-        terms.claim = ns ~ "Reads (" ~ ns ~ (markers ? "flagged " ~ ns ~ "number" : "number") ~ ") @answer@ " ~ program ~ " []";
-        terms.evaluation = "(fun t F hF ht =>\n    " ~ proof ~ ")";
+        terms.claim = (everywhere ? "Distribution.Cells.Meets (" : ns ~ "Reads (") ~ (markers ? ns ~ "flagged " : "") ~ make ~ ") @answer@ " ~ program ~ " []";
+        terms.evaluation = "(fun t F " ~ (everywhere ? "hy " : "") ~ "hF ht =>\n    " ~ proof ~ ")";
     }
 }
 
@@ -512,10 +530,6 @@ package struct Certificate {
         shown = definitions.add("mass","Distribution.Cells.Mass",shown);
         return true;
     }
-    /// `mass_value`: the mass of the answer, with the facts that others use.
-    string massive(Total all, string name) {
-        return "(Distribution.Cells.mass_value (M := " ~ a.data(all.value,0).toString ~ ") (ns := " ~ given ~ ") (ks := " ~ closed.shown ~ ") (W := " ~ name ~ ") (evaluated γ ξ ρ) rfl rfl)";
-    }
     /// `Cause`: why the weights of a leaf times the size of its result can be
     /// integrated over its draws, whatever the `k` variables outside are.
     private bool cause(Leaf l, size_t k, bool results, out string shown) {
@@ -694,11 +708,64 @@ package struct Certificate {
         return true;
     }
 }
+
+/// The mass of a program, and which part of it some of the leaves have.
+package struct Shares {
+    Part[] whole; // the weights of every leaf
+    Certificate.Total all;
+    string mass;  // `Mass`
+    Data M, c;    // the number, and the factor of the parts
+    bool normalize, everywhere;
+
+    static bool of(ref Certificate e, NumberProgram p, bool normalize, out Shares s) {
+        foreach (l; p.leaves) s.whole ~= p.whole(l);
+        if (!e.mass(p.data,s.whole,normalize,s.all,s.mass)) return false;
+        s.normalize = normalize;
+        s.everywhere = p.everywhere;
+        s.M = e.a.data(s.all.value,0);
+        s.c = one;
+        Q total;
+        if (normalize && !e.closed.need(Bound.apart,s.M)) return e.fail("the mass can be zero");
+        if (normalize) s.c = s.all.value.number(total) ? Data.number(total.inverse) : Data.of(".inv",s.M);
+        return true;
+    }
+    /// The names for `c*M = 1`.
+    string unit(ref Certificate e) { return e.same(c.times(M),one); }
+    /// `mass_value`: the mass of the answer, with the facts that others use.
+    string massive(ref Certificate e) {
+        return "(Distribution.Cells.mass_" ~ (everywhere ? "met" : "value") ~ " (M := " ~ M.toString ~ ") (ns := " ~ e.given ~ ") (ks := " ~ e.closed.shown ~ ") (W := " ~ mass ~ ") (evaluated γ ξ ρ) rfl rfl)";
+    }
+    string facts(ref Certificate e) { return mass ~ ".facts " ~ M.toString ~ " " ~ e.given ~ " " ~ e.closed.shown; }
+    /// The integrals of some of the leaves. They can be known from the mass.
+    bool part(ref Certificate e, size_t[] ns, out Certificate.Total t) {
+        Data[] raws;
+        foreach (n; ns) {
+            Certificate.Total x;
+            auto before = e.definitions;
+            if (!e.total([whole[n]],x)) return false;
+            if (all.trees.length) { e.definitions = before; x.trees = [all.trees[n]]; }
+            t.trees ~= x.trees;
+            t.value = e.a.add(t.value,x.value);
+            raws ~= x.raw;
+        }
+        foreach (x; raws.retro) t.raw = x.plus(t.raw);
+        return true;
+    }
+    /// Their part of the mass, and the names for `scaled`.
+    Data share(ref Certificate e, ref Certificate.Total t, out string names) {
+        auto w = e.a.data(t.value,0), x = normalize ? quotient(e.a,t.value,all.value) : w;
+        names = normalize && x == Data.of(".div",w,M) ? e.same(t.raw,w) : e.same(c.times(t.raw),x);
+        return x;
+    }
+}
+
 /// A quotient of numbers. If the second one is a sum, it stands below.
 package Data quotient(Sums a, Sum x, Sum y) {
     Q q;
     if (y.parts.length > 1 && !x.zero && Sums.multiple(x,y,q)) return Data.number(q);
     if (y.parts.length < 2 || x.zero) return a.data(a.over(x,y),0);
+    auto z = a.cancelled(a.over(x,y));
+    if (z.parts.length <= x.parts.length && !a.divides(z)) return a.data(z,0);
     auto c = Sums.common(y);
     return Data.of(".div",a.data(a.over(x,c),0),a.data(a.over(y,c),0));
 }

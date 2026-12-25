@@ -1,0 +1,274 @@
+/// Laws of programs whose results are truth values, numbers of exact sorts,
+/// constants or tuples of these. There are finitely many of them, and each has
+/// an integral of the weights that lead to it. `CellChoice.lean` has the theorems.
+module qsym.choicereport;
+
+import qsym.cellproof : Certificate, NumberProgram, Shares, quotient;
+import qsym.collected : PointDisplay, outcomeType;
+import qsym.cylinder : Reading, grouped;
+import qsym.evidence : one, zero;
+import qsym.formalsum : Sum, Sums;
+import qsym.functional : FunctionResult;
+import qsym.ir : Arena, Rational, Sort;
+import qsym.openvalue : OpenValue;
+import qsym.product : ProductPrinter;
+import qsym.productmean : describeMeans;
+import qsym.realdata : Bound, Data;
+import qsym.report : ObservedTerms, Report;
+import qsym.shownterm : Shown;
+import qsym.types : TypeId, TypeKind, TypePool;
+import std.algorithm : SwapStrategy, endsWith, sort;
+import std.array : join;
+import std.conv : text;
+import std.range : retro;
+
+@safe:
+
+private alias Q = Rational;
+private enum ns = "Distribution.Cells.";
+
+/// The sorts of the coordinates of a value.
+private void coordinates(TypePool types, TypeId t, ref TypeKind[] all) {
+    auto v = types.view(t);
+    if (v.kind == TypeKind.vector) foreach (_; 0 .. v.length) coordinates(types,v.fields[0],all);
+    else if (v.kind == TypeKind.tuple) foreach (f; v.fields) coordinates(types,f,all);
+    else all ~= v.kind;
+}
+/// A result as it is shown and as Lean writes it, with the real numbers that
+/// are the scores of its coordinates.
+private struct Point {
+    string shown, value;
+    Data[] scores;
+
+    static Point of(OpenValue x, Shown formula) {
+        with (OpenValue.Kind) switch (x.kind) {
+            case truth: return Point(x.value,x.value,[x.holds ? one : zero]);
+            case real_:
+                auto t = Data.read(x.data);
+                return Point(formula.number(t),t.written(null),[t]);
+            case exact:
+                auto q = x.form.value.toString, natural = x.value.endsWith(" : ℕ)"), whole = x.value.endsWith(" : ℤ)");
+                return Point(q,q,[Data.of(natural ? ".nat" : whole ? ".int" : ".rat",Data(q))]);
+            default: break;
+        }
+        // The last part of a tuple is a vector.
+        string[] shown, pairs, row;
+        Data[] scores;
+        string add(OpenValue y) {
+            auto p = of(y,formula);
+            shown ~= p.shown;
+            scores ~= p.scores;
+            return p.value;
+        }
+        for (; x.kind == OpenValue.Kind.pair; x = x.parts[1]) pairs ~= add(x.parts[0]);
+        foreach (y; x.parts) row ~= add(y);
+        auto value = "![" ~ row.join(", ") ~ "]";
+        foreach_reverse (y; pairs) value = "(" ~ y ~ ", " ~ value ~ ")";
+        return Point("(" ~ shown.join(",") ~ (shown.length == 1 ? ",)" : ")"),value,scores);
+    }
+}
+
+/// The report on a program with finitely many results, or on one whose
+/// successes and failures are marked. Laws of real numbers have others, too,
+/// that come before this one.
+Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize, bool numbers = false) {
+    NumberProgram p;
+    OpenValue[string] values;
+    Reading reading;
+    if (!NumberProgram.finite(a,result,markers,p,values,reading)) return Report.init;
+    auto b = result.bindings, type = outcomeType(result,markers);
+    if (type == b.scalarType(Sort.real_) && !numbers) return Report.init;
+    auto e = Certificate(new Sums);
+    auto s = e.a;
+    Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("choice: ",e.failure,e.closed.failure); }(); } return Report.init; }
+    Shares shares;
+    if (!Shares.of(e,p,normalize,shares)) return none;
+    auto unitNames = normalize ? shares.unit(e) : null;
+
+    // The results in order, and the failures at the end.
+    static struct Choice { string label; size_t[] leaves; Sum mass; Data weight; string term, factor; }
+    Choice[] all;
+    foreach (n, l; p.leaves) {
+        auto label = l.label.join(", ");
+        size_t i;
+        while (i < all.length && all[i].label != label) ++i;
+        if (i == all.length) all ~= Choice(label);
+        all[i].leaves ~= n;
+    }
+    all.sort!((x,y) => y.label.length ? x.label.length && Reading.order(values[x.label],values[y.label],(t) => s.value(s.read(t,0))) < 0 : x.label.length != 0,SwapStrategy.stable);
+    if (markers && all[$-1].label.length) all ~= Choice.init;
+    auto formula = Shown(a,b);
+    foreach (ref x; all) {
+        Certificate.Total t;
+        string names;
+        if (!shares.part(e,x.leaves,t)) return none;
+        x.mass = t.value;
+        x.weight = shares.share(e,t,names);
+        x.term = "⟨" ~ x.weight.toString ~ ", [" ~ x.label ~ "], [" ~ t.trees.join(", ") ~ "], " ~ names ~ "⟩";
+        Q q;
+        x.factor = x.weight == one ? "" : (s.read(x.weight,0).number(q) ? q.toString : grouped(formula.number(x.weight))) ~ "·";
+    }
+    if (e.closed.failure.length) return none;
+    auto failure = markers ? all[$-1] : Choice.init;
+    if (markers) all = all[0 .. $-1];
+
+    Report report;
+    report.relation = normalize ? "Normalized" : "TotalEq";
+    auto law = &report.law;
+    law.leanType = ProductPrinter(a,b).carrier(type);
+    if (!law.leanType.length) return none;
+    auto kind = b.typePool.view(type).kind;
+    auto tuple = kind == TypeKind.tuple || kind == TypeKind.vector;
+    Point[] points;
+    string[] literals, terms_;
+    foreach (x; all) {
+        terms_ ~= x.term;
+        auto y = Point.of(values[x.label],formula);
+        points ~= y;
+        if (x.weight.head == ".zero") continue;
+        auto shown = tuple ? y.shown : "(" ~ y.shown ~ ")";
+        law.values ~= shown;
+        law.factors ~= x.factor;
+        law.atoms ~= x.factor ~ "δ" ~ shown;
+        if (tuple) law.coordinates ~= PointDisplay(x.factor,reading.literal(type,values[x.label],(t) => formula.simple(t,b.empty(),0)).id);
+        literals ~= (x.weight == one ? "" : "(" ~ x.weight.written(null) ~ ") •ᵐ ") ~ "δᵐ (" ~ y.value ~ ")";
+    }
+    law.display = law.atoms.length ? law.atoms.join("+") : "0";
+    law.literal = literals.length ? "some (" ~ literals.join(" +ᵐ ") ~ ")" : "some .zero";
+    law.mass = law.successMass = shares.M.written(null);
+    law.error = markers ? formula.number(failure.weight) : "0";
+    if (markers) law.leanError = failure.weight.written(null);
+
+    // The means of the coordinates.
+    TypeKind[] kinds;
+    coordinates(b.typePool,type,kinds);
+    Data kept;
+    string keptNames;
+    auto divisor = shares.all.value;
+    if (markers && normalize) {
+        // The part of the successes.
+        auto raw = zero;
+        divisor = Sum.init;
+        foreach_reverse (x; all) { raw = x.weight.plus(raw); divisor = s.add(divisor,x.mass); }
+        kept = quotient(s,divisor,shares.all.value);
+        keptNames = e.same(raw,kept);
+    }
+    static struct Mean { Data value; string scores, evidence; }
+    Mean[] means;
+    auto positive = !normalize || e.closed.tries(Bound.above,shares.M) && (!markers || e.closed.tries(Bound.above,kept));
+    if (positive && kinds.length) foreach (i; 0 .. kinds.length) {
+        Mean m;
+        auto raw = zero;
+        auto sum = Sum.init;
+        string[] scores;
+        foreach_reverse (n, x; all) {
+            auto y = points[n].scores[i];
+            raw = x.weight.times(y).plus(raw);
+            sum = s.add(sum,s.mul(x.mass,s.read(y,0)));
+            scores = y.toString ~ scores;
+        }
+        m.scores = "[" ~ scores.join(", ") ~ "]";
+        m.value = normalize ? quotient(s,sum,divisor) : s.data(sum,0);
+        if (kept.known) {
+            auto w = quotient(s,sum,shares.all.value);
+            m.evidence = "(K := " ~ kept.toString ~ ") (w := " ~ w.toString ~ ") (N₁ := " ~ keptNames ~ ") (N₂ := " ~ e.same(raw,w) ~ ") (v := " ~ m.value.toString ~ ") (N' := " ~
+                (m.value == Data.of(".div",w,kept) ? "none" : e.same(kept.times(m.value),w)) ~ ")";
+        } else m.evidence = "(v := " ~ m.value.toString ~ ") (N' := " ~ e.same(raw,m.value) ~ ")";
+        means ~= m;
+    }
+    if (e.closed.failure.length) return none;
+
+    // The certificate.
+    uint digit;
+    auto made = e.definitions.add("make","Distribution.Cylinder.Label → " ~ law.leanType,"(fun v => " ~ reading.made(values.byValue.front,digit) ~ ")",!reading.constants.length);
+    p.make = "(fun v _ => " ~ made ~ " v)";
+    auto program = e.definitions.add("program","Distribution.Cylinder.Program",p.term);
+    auto shown = e.definitions.add("shares","List " ~ ns ~ "Share","[" ~ terms_.join(",\n    ") ~ "]");
+    auto facts = shares.massive(e);
+    auto claimed = e.definitions.claim("found",ns ~ "shared (" ~ shares.facts(e) ~ ") " ~ shares.c.toString ~ " " ~ program ~ ".leaves " ~ (markers ? "(" ~ shown ~ " ++ [" ~ failure.term ~ "])" : shown) ~ " = true");
+    auto rule = "(" ~ ns ~ (markers ? "marked_" : "") ~ "choice";
+    auto given = " (make := " ~ made ~ ")" ~ (normalize ? " (c := " ~ shares.c.toString ~ ")" : "") ~ " (M := " ~ shares.M.toString ~ ") (ss := " ~ shown ~ ")" ~
+        (markers ? " (f := " ~ failure.term ~ ")" : "") ~ (normalize ? " (N := " ~ unitNames ~ ")" : "");
+    auto proof = "\n    " ~ facts ~ "\n    (evaluated γ ξ ρ) rfl " ~ (markers ? "rfl " : "") ~ claimed ~ (normalize ? " rfl rfl" : "");
+    auto terms = report.terms = new ObservedTerms;
+    p.evaluated(terms,program);
+    terms.definitions = e.definitions.code;
+    terms.law = rule ~ (normalize ? "" : "_raw") ~ given ~ proof ~ ")";
+    string mean(string score, Mean m) {
+        return rule ~ (normalize ? "_mean" : "_moment") ~ given ~ " (score := (fun (x : " ~ law.leanType ~ ") => " ~ score ~ ")) (xs := " ~ m.scores ~ ") " ~ m.evidence ~ proof ~ " rfl rfl" ~
+            (kept.known ? " rfl" : "") ~ ")";
+    }
+    if (!means.length) return report;
+    if (kind == TypeKind.tuple || kind == TypeKind.vector) {
+        describeMeans(*law,b.typePool,type,(size_t i, out string shown) { shown = formula.number(means[i].value); return means[i].value.written(null); });
+        terms.mean = "Known.forall_nil";
+        foreach_reverse (i, m; means) {
+            string index = "0";
+            foreach (_; 0 .. i) index = "(Fin.succ " ~ index ~ ")";
+            terms.mean = "(Known.forall_cons " ~ mean("scores x " ~ index,m) ~ " " ~ terms.mean ~ ")";
+        }
+    } else {
+        auto body = kind == TypeKind.boolean ? "if x then 1 else 0" : "(x : ℝ)";
+        law.score = "fun x => " ~ body;
+        law.mean = formula.number(means[0].value);
+        report.leanMean = means[0].value.written(null);
+        terms.mean = mean(body,means[0]);
+    }
+    return report;
+}
+
+@system unittest {
+    import core.exception : AssertError;
+    import qsym.functional : FunctionSyntax;
+    import qsym.ir : Session;
+    auto session = Session.open(), a = session.arena;
+    enum unit = "[0≤t∧t≤1]", normal = "exp(-t^2/2)/sqrt(2*π)", rate = "[0≤t]*exp(-t)";
+    string draw(string x, string body, string weight = unit) { return "bindD(weightD(λ(t:ℝ)." ~ weight ~ ",lebesgueD()),λ(" ~ x ~ ":ℝ)." ~ body ~ ")"; }
+    Report law(string term, bool markers = false, bool normalize = true) {
+        FunctionSyntax syntax;
+        syntax.unfinished = true;
+        return choiceReport(a,syntax.run(a,term),markers,normalize,true);
+    }
+    void check(string term, string shown, string mean, bool markers = false, bool normalize = true, string error = "0", size_t line = __LINE__) {
+        auto r = law(term,markers,normalize);
+        if (r.law.display != shown || r.law.mean != mean || r.law.error != error)
+            throw new AssertError(r.law.display ~ " with mean " ~ r.law.mean ~ " and error " ~ r.law.error,__FILE__,line);
+    }
+    // Truth values of comparisons.
+    check(draw("x",draw("y","δ(x<y)",normal),normal),"1/2·δ(true)+1/2·δ(false)","1/2");
+    check(draw("x",draw("y","δ(x<y)",normal),rate),"(1/2·exp(1/2)·erf(sqrt(2)⁻¹)-1/2·exp(1/2)+1/2)·δ(true)+(-1/2·exp(1/2)·erf(sqrt(2)⁻¹)+1/2·exp(1/2)+1/2)·δ(false)","1/2·exp(1/2)·erf(sqrt(2)⁻¹)-1/2·exp(1/2)+1/2");
+    check(draw("x",draw("y","δ(x*y<1/2)")),"(1/2·log(2)+1/2)·δ(true)+(-1/2·log(2)+1/2)·δ(false)","1/2·log(2)+1/2");
+    check(draw("x",draw("y",draw("w","δ(x^2+y^2+w^2≤1)"))),"(1/6·π)·δ(true)+(-1/6·π+1)·δ(false)","1/6·π");
+    // Ranges that end where the condition is not on both sides, and regions around zero.
+    check(draw("x",draw("y","δ((x-1/2)^2+(y-1/2)^2≤1/4)")),"(1/4·π)·δ(true)+(-1/4·π+1)·δ(false)","1/4·π");
+    enum both = "[-1≤t∧t≤1]*(1/2)";
+    check(draw("x",draw("y","δ(x^2+y^2≤1)",both),both),"(1/4·π)·δ(true)+(-1/4·π+1)·δ(false)","1/4·π");
+    check(draw("x",draw("y","δ(x*y<1/4)",both),both),"(1/4·log(2)+5/8)·δ(true)+(-1/4·log(2)+3/8)·δ(false)","1/4·log(2)+5/8");
+    check(draw("x",draw("y",draw("w","δ(y^2-4*x*w≥0)",both),both),both),"(1/12·log(2)+41/72)·δ(true)+(-1/12·log(2)+31/72)·δ(false)","1/12·log(2)+41/72");
+    // Angles with tangents that are roots.
+    check(draw("x",draw("y","δ(x*x+x*y+y*y<1)")),"(3·sqrt(3))⁻¹·π·δ(true)+(1-sqrt(3)⁻¹·(1/3)·π)·δ(false)","(3·sqrt(3))⁻¹·π");
+    check(draw("x","δ(x<-sqrt(3))","((1+t^2)*π)⁻¹"),"1/6·δ(true)+5/6·δ(false)","1/6");
+    // Numbers of exact sorts, from below, and tuples.
+    check(draw("x","if x<1 then δ(3:ℚ) else δ(1/2:ℚ)",normal),"(-1/2·erf(sqrt(2)⁻¹)+1/2)·δ(1/2)+(1/2·erf(sqrt(2)⁻¹)+1/2)·δ(3)","5/4·erf(sqrt(2)⁻¹)+7/4");
+    check(draw("x","δ(([x<0]:ℤ)-3)",normal),"1/2·δ(-3)+1/2·δ(-2)","-5/2");
+    check(draw("x",draw("y","δ((x<y,0<x))",normal),normal),"1/8·δ(true,true)+3/8·δ(true,false)+3/8·δ(false,true)+1/8·δ(false,false)","(1/2,1/2)");
+    check(draw("x","δ((x<1,(2:ℕ)))",rate),"(-exp(-1)+1)·δ(true,2)+exp(-1)·δ(false,2)","(-exp(-1)+1,2)");
+    // Constants, which have an order as numbers.
+    check(draw("x",draw("y","δ([x*y<1/2])")),"(-1/2·log(2)+1/2)·δ(0)+(1/2·log(2)+1/2)·δ(1)","1/2·log(2)+1/2");
+    check(draw("x","if x<1 then δ(π) else if x<2 then δ(-π) else δ(sqrt(2))",rate),"(-exp(-2)+exp(-1))·δ(-π)+exp(-2)·δ(sqrt(2))+(-exp(-1)+1)·δ(π)","sqrt(2)·exp(-2)+exp(-2)·π-2·exp(-1)·π+π");
+    check(draw("x","δ((x<1,if x<2 then sqrt(2) else 3))",rate),"(-exp(-1)+1)·δ(true,sqrt(2))+(-exp(-2)+exp(-1))·δ(false,sqrt(2))+exp(-2)·δ(false,3)","(-exp(-1)+1,-sqrt(2)·exp(-2)+sqrt(2)+3·exp(-2))");
+    check(draw("x","if x<1 then δ(zeroD(ℝ)) else δ(δ([x<2]))",rate),"exp(-2)·δ(0)+(-exp(-2)+exp(-1))·δ(1)","-exp(-1)+1",true,true,"-exp(-1)+1");
+    // Paths that are lost or fail. The parts are divided by the mass, exactly if possible.
+    check(draw("x",draw("y","if x<1 then δ(x<y) else zeroD(𝔹)",rate),rate),"(1/2·exp(-1)+1/2)·δ(true)+(-1/2·exp(-1)+1/2)·δ(false)","1/2·exp(-1)+1/2");
+    check(draw("x",draw("y","if x<1 then δ(x<y) else zeroD(𝔹)",rate),rate),"(-1/2·exp(-2)+1/2)·δ(true)+(1/2·exp(-2)-exp(-1)+1/2)·δ(false)","-1/2·exp(-2)+1/2",false,false);
+    check(draw("x","if x<1 then δ(zeroD(ℕ)) else δ(δ([x<2]:ℕ))",rate),"exp(-2)·δ(0)+(-exp(-2)+exp(-1))·δ(1)","-exp(-1)+1",true,true,"-exp(-1)+1");
+    check(draw("x","if x<1 then δ(zeroD(ℕ)) else δ(δ([x<2]:ℕ))",rate),"exp(-2)·δ(0)+(-exp(-2)+exp(-1))·δ(1)","-exp(-2)+exp(-1)",true,false,"-exp(-1)+1");
+    check(draw("x","δ(δ(x<1))",rate),"(-exp(-1)+1)·δ(true)+exp(-1)·δ(false)","-exp(-1)+1",true);
+    // Results that have no weight are not shown.
+    check(draw("x",draw("y","δ(x+y<0)")),"δ(false)","0");
+    check(draw("x",draw("y","if x+y<0 then δ(1:ℕ) else zeroD(ℕ)")),"0","0",false,false);
+    // The integral is not elementary, the mass is zero, or the condition is not defined everywhere.
+    assert(!law(draw("x",draw("y","δ(x*y<1)",normal),normal)).available);
+    assert(!law(draw("x",draw("y","if x+y<0 then δ(1:ℕ) else zeroD(ℕ)"))).available);
+    assert(!law(draw("x",draw("y","δ(sqrt(x)<y)"))).available);
+}

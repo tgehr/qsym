@@ -3,7 +3,7 @@
 /// is elementary.
 module qsym.meanreport;
 
-import qsym.cellproof : Certificate, NumberProgram, Part, mul, quotient;
+import qsym.cellproof : Certificate, NumberProgram, Part, Shares, mul, quotient;
 import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena;
@@ -19,20 +19,20 @@ package struct Mean {
     Data value;
     string proof;
 
-    /// The mass of a program without markers is given, with its name.
-    static bool of(ref Certificate e, NumberProgram p, bool normalize, Certificate.Total mass, string name, out Mean m) {
+    /// The mass of a program without markers is given.
+    static bool of(ref Certificate e, NumberProgram p, bool normalize, Shares shares, out Mean m) {
         auto markers = p.markers;
         if (markers || !normalize) {
             // The mass is that of the successes, or it is not used.
             auto x = Certificate(new Sums);
             x.definitions = e.definitions;
-            if (!found(x,p,normalize,Certificate.Total.init,name,m)) return false;
+            if (!found(x,p,normalize,shares,m)) return false;
             e.definitions = x.definitions;
             return true;
         }
-        return found(e,p,normalize,mass,name,m);
+        return found(e,p,normalize,shares,m);
     }
-    private static bool found(ref Certificate e, NumberProgram p, bool normalize, Certificate.Total mass, string name, out Mean m) {
+    private static bool found(ref Certificate e, NumberProgram p, bool normalize, Shares shares, out Mean m) {
         auto a = e.a;
         auto markers = p.markers;
         string evidence;
@@ -42,8 +42,9 @@ package struct Mean {
             whole ~= p.whole(l);
             first ~= Part(l.k,mul(Data.of(".term",l.results[0]),whole[$-1].w));
         }
-        Certificate.Total t;
+        Certificate.Total t, mass;
         string weight;
+        if (normalize && !markers) mass = shares.all;
         if (normalize && markers && !e.weigh(whole,true,mass,weight)) return false;
         if (!e.total(first,t)) return false;
         auto w = m.value = a.data(t.value,0);
@@ -55,7 +56,7 @@ package struct Mean {
             text ~= " (v := " ~ m.value.toString ~ ") (N' := " ~ (m.value == Data.of(".div",w,M) ? "none" : e.same(M.times(m.value),w)) ~ ")";
         }
         if (e.closed.failure.length || e.failure.length) return false;
-        auto facts = !normalize ? "(Distribution.Cells.known_holds " ~ e.closed.shown ~ ")" : !markers ? e.massive(mass,name) :
+        auto facts = !normalize ? "(Distribution.Cells.known_holds " ~ e.closed.shown ~ ")" : !markers ? shares.massive(e) :
             "(Distribution.Cells.kept_value (M := " ~ M.toString ~ ") (ns := " ~ e.given ~ ") (ks := " ~ e.closed.shown ~ ") (W := " ~ weight ~ ") rfl)";
         m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "mean" : "moment") ~ " " ~ text ~
             "\n    " ~ facts ~ "\n    (evaluated γ ξ ρ) rfl rfl rfl" ~ (normalize ? " rfl" : "") ~ ")";
@@ -80,15 +81,10 @@ Report meanReport(Arena a, FunctionResult result, bool markers, bool normalize) 
     NumberProgram p;
     if (!NumberProgram.of(a,result,markers,p)) return Report.init;
     auto e = Certificate(new Sums);
-    Certificate.Total all;
-    string mass;
-    if (normalize && !markers) {
-        Part[] whole;
-        foreach (l; p.leaves) whole ~= p.whole(l);
-        if (!e.mass(p.data,whole,true,all,mass)) return none(e);
-    }
+    Shares shares;
+    if (normalize && !markers && !Shares.of(e,p,true,shares)) return none(e);
     Mean mean;
-    if (!Mean.of(e,p,normalize,all,mass,mean)) return none(e);
+    if (!Mean.of(e,p,normalize,shares,mean)) return none(e);
     Report report;
     report.relation = "Mean";
     report.terms = new ObservedTerms;

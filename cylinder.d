@@ -533,6 +533,9 @@ package struct Reading {
     }
     /// Read functions in weights, conditions and results, and draws without bounds.
     void withFunctions() { functions = e.functions = true; }
+    /// The real numbers that are results, if these are read, too. A label has the place of one.
+    Data[] constants;
+    bool withConstants;
     private BoundNode node(uint id) { return b.node(b.at(id)); }
     private TypeKind kind(uint id) { return b.typePool.view(b.type(b.at(id))).kind; }
 
@@ -590,6 +593,8 @@ package struct Reading {
     // Both cases of a condition.
     private Node split(Data c, scope Node delegate(string) @safe yes, scope Node delegate(string) @safe no, string rule) {
         auto data = overDraws(c);
+        // It reads something else than the draws, or it is still open where it is known.
+        if (!data.known || depth == 100) return Node.init;
         Leaf.Factor[2] cases_;
         foreach (i, ref x; cases_) if (!factor(when(i ? Data.of(".not",data) : data),x)) return Node.init;
         auto h = text("h",depth);
@@ -874,14 +879,14 @@ package struct Reading {
         rs ~= t.toString;
         return true;
     }
-    /// The same with results that consist of truth values and numbers of exact
-    /// sorts. They are kept for their labels.
+    /// The same with results that consist of truth values, numbers of exact
+    /// sorts and constants. They are kept for their labels.
     Node finite(uint id, bool marked, ref OpenValue[string] values) {
         return whole(id,marked,(OpenValue x, ref Leaf l, ref string[] rs) {
             if (!digits(x,l.label)) return false;
             values[l.label.join(", ")] = x;
             return l.label.length != 0;
-        },null,() => string.init);
+        },null,() => withConstants && !marked ? "hy" : null);
     }
     private Node whole(uint id, bool marked, bool delegate(OpenValue, ref Leaf, ref string[]) @safe result, string[] success, string delegate() @safe total) {
         return run(id,Next((OpenValue x) {
@@ -896,8 +901,17 @@ package struct Reading {
             return Node("(.point [" ~ l.label.join(", ") ~ "] [" ~ rs.join(", ") ~ "])","(" ~ ns ~ "Obs.last ht rfl)",[l]);
         },total));
     }
-    private static bool digits(OpenValue x, ref string[] label) {
+    private bool digits(ref OpenValue x, ref string[] label) {
         with (OpenValue.Kind) switch (x.kind) {
+            case real_:
+                auto t = withConstants ? overDraws(x.form.term) : Data.init;
+                if (!t.known || !t.closed) return false;
+                x.data = t.toString;
+                size_t i;
+                while (i < constants.length && constants[i] != t) ++i;
+                if (i == constants.length) constants ~= t;
+                label ~= text("(false, ",i,")");
+                return true;
             case truth:
                 label ~= "(" ~ x.value ~ ", 0)";
                 return true;
@@ -907,24 +921,30 @@ package struct Reading {
                 if (rational(x)) label ~= "(false, " ~ q.denominator.to!string ~ ")";
                 return true;
             case pair, row:
-                foreach (y; x.parts) if (!digits(y,label)) return false;
+                x.parts = x.parts.dup;
+                foreach (ref y; x.parts) if (!digits(y,label)) return false;
                 return true;
             default: return false;
         }
     }
     private static bool rational(OpenValue x) { return x.value.endsWith(" : ℚ)"); }
     /// In which order such values are listed: truth first, and then from below.
-    static int order(OpenValue x, OpenValue y) {
+    static int order(OpenValue x, OpenValue y, scope real delegate(Data) @safe value = null) {
         if (x.kind == OpenValue.Kind.truth) return y.holds-x.holds;
         if (x.kind == OpenValue.Kind.exact) return x.form.value < y.form.value ? -1 : y.form.value < x.form.value;
-        foreach (i, z; x.parts) if (auto r = order(z,y.parts[i])) return r;
+        if (x.kind == OpenValue.Kind.real_) { auto p = value(Data.read(x.data)), q = value(Data.read(y.data)); return p < q ? -1 : p > q; }
+        foreach (i, z; x.parts) if (auto r = order(z,y.parts[i],value)) return r;
         return 0;
     }
     /// The value with a label `v`, which has the form of this one.
-    static string made(OpenValue x, ref uint i) {
+    string made(OpenValue x, ref uint i) {
         string digit(string part) { return text("(v.getD ",i++," (false, 0))",part); }
         with (OpenValue.Kind) switch (x.kind) {
             case truth: return digit(".1");
+            case real_:
+                string[] ts;
+                foreach (t; constants) ts ~= t.toString;
+                return "(RealTerm.Term.denote [] ([" ~ ts.join(", ") ~ "].getD " ~ digit(".2.toNat") ~ " .zero))";
             case exact:
                 if (rational(x)) { auto n = digit(".2"); return "((" ~ n ~ " : ℚ) / (" ~ digit(".2") ~ " : ℚ))"; }
                 return x.value.endsWith(" : ℕ)") ? digit(".2.toNat") : digit(".2");
@@ -938,18 +958,19 @@ package struct Reading {
         }
     }
     /// Such a value as a term of the type `t`.
-    BoundTerm literal(TypeId t, OpenValue x) {
+    BoundTerm literal(TypeId t, OpenValue x, scope BoundTerm delegate(Data) @safe real_ = null) {
         import qsym.ir : Number;
         auto ctx = b.empty();
         auto v = b.typePool.view(t);
         Sort s;
         if (x.kind == OpenValue.Kind.truth) return b.scalar(ctx,a.boolean(x.holds));
+        if (x.kind == OpenValue.Kind.real_) return real_(Data.read(x.data));
         if (b.typePool.scalarSort(t,s)) return b.scalar(ctx,a.number(Number(x.form.value),s));
         BoundTerm[] fields;
         OpenValue[] parts;
         for (; x.kind == OpenValue.Kind.pair; x = x.parts[1]) parts ~= x.parts[0];
         parts ~= x.parts;
-        foreach (i, y; parts) fields ~= literal(v.kind == TypeKind.vector ? v.fields[0] : v.fields[i],y);
+        foreach (i, y; parts) fields ~= literal(v.kind == TypeKind.vector ? v.fields[0] : v.fields[i],y,real_);
         return b.tuple(ctx,fields,t);
     }
 }
@@ -1341,7 +1362,7 @@ package FiniteDraw cylinderFinite(Arena a, Bindings b, uint id, bool marks) {
         cells ~= "⟨[" ~ k.label ~ "], 0, [], .cell [" ~ k.trees.join(", ") ~ "]⟩";
     }
     uint digit;
-    auto make = "(fun v => " ~ Reading.made(values.byValue.front,digit) ~ ")";
+    auto make = "(fun v => " ~ r.made(values.byValue.front,digit) ~ ")";
     return FiniteDraw(image.program(b.type(b.at(id))),"(" ~ ns ~ (marks ? "pruneMarks" : "prune") ~ " (d := (answer γ).evalDirect ξ ρ) " ~ make ~ "\n    (e := " ~ p.term ~
         ")\n    ⟨1, [" ~ news.join(", ") ~ "], [" ~ olds.join(", ") ~ "],\n    [" ~ cells.join(", ") ~ "]⟩\n    [" ~ entries.join(", ") ~ "]\n    (fun t F hF ht => " ~ p.proof ~
         ") rfl\n    " ~ image.proof ~ ")");

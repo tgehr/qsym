@@ -389,9 +389,6 @@ Report observeFinite(ref FunctionResult input, scope Report delegate(ref Functio
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
     if (!markers && !errorOnly) {
-        import qsym.ellipsoid : uniformQuadratic;
-        auto quadratic = uniformQuadratic(a,result,normalize);
-        if (quadratic.available) return quadratic;
         import qsym.continuousorder : countedOrder;
         auto candidate = result;
         auto foldOrder = countedOrder(a,candidate,normalize);
@@ -1956,6 +1953,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.relative : relativeWeights;
     auto relative = relativeWeights(a,result,markers);
     if (relative.available) return relative;
+    import qsym.choicereport : choiceReport;
+    auto choices = choiceReport(a,result,markers,true);
+    if (choices.available) return choices;
     import qsym.splinereport : splineReport;
     import qsym.partitionreport : partitionReport;
     if (markers) {
@@ -2409,6 +2409,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         if (layered.available) return layered;
         auto remainder = zeroDensityReport(a,result,markers,false);
         if (remainder.law.literal.length) return remainder;
+        import qsym.choicereport : choiceReport;
+        auto choices = choiceReport(a,result,markers,false);
+        if (choices.available) return choices;
         // A transport preserves mass, including off-support failure
         // markers. The same witness is valid before normalization.
         if (markers && result.bindings !is null && result.bindings.integrateContinuous()) {
@@ -2647,9 +2650,10 @@ unittest {
     import std.algorithm : canFind;
     auto session = Session.open(), a = session.arena;
     FunctionSyntax syntax;
-    auto result = syntax.run(a,"scaleD(exp(-1),δ((3:ℕ)))");
+    // Nothing says that the weight is not negative.
+    auto result = syntax.run(a,"scaleD(exp(-1)-1/3,δ((3:ℕ)))");
     auto raw = queryReport(a,result,false,"x",true,false,false,&syntax);
-    assert(raw.readings && raw.readings.integralOnly && raw.law.mean == "3·exp(-1)");
+    assert(raw.readings && raw.readings.integralOnly && raw.law.mean == "3·exp(-1)-1");
     auto proof = observationCertificate(a,syntax,result,raw,true,SourceEmbedding.init,false,true);
     assert(proof.canFind("Distribution.RawIntegral") && !proof.canFind("theorem reportedError"));
     auto ratio = queryReport(a,result,false,"x",true,false,true,&syntax);

@@ -39,6 +39,16 @@ package struct ProductMoments {
 /// or from integrating projections of an otherwise unresolved kernel.
 package void describeMoments(ref Collected law, TypePool types, TypeId ty, Rational divisor, Rational[] sums) {
     if (divisor.zero) return;
+    describeMeans(law,types,ty,(size_t i, out string shown) {
+        // No surviving atoms means each raw integral is zero.
+        auto value = sums.length ? sums[i] / divisor : Rational(0);
+        if (value.words <= 512) shown = value.toString;
+        return shown;
+    });
+}
+
+/// The mean of every coordinate is given as Lean writes it, and as it is shown.
+package void describeMeans(ref Collected law, TypePool types, TypeId ty, scope string delegate(size_t, out string) @safe mean) {
     string[] scores, means;
     // The Lean type of a heterogeneous tuple is a right-associated
     // product whose homogeneous suffix is a finite function.
@@ -65,12 +75,12 @@ package void describeMoments(ref Collected law, TypePool types, TypeId ty, Ratio
             return "(" ~ parts.join(",") ~ (parts.length == 1 ? ",)" : ")");
         }
         if (view.kind == TypeKind.unit) return null;
-        // No surviving atoms means each raw integral is zero.
-        auto value = sums.length ? sums[means.length] / divisor : Rational(0);
-        if (value.words > 512) return null;
+        string shown;
+        auto value = mean(means.length,shown);
+        if (!value.length) return null;
         scores ~= view.kind == TypeKind.boolean ? "if " ~ x ~ " then 1 else 0" : "(" ~ x ~ " : ℝ)";
-        means ~= value.toString;
-        return means[$-1];
+        means ~= value;
+        return shown;
     }
     auto display = visit(ty,"x");
     if (!display.length || !means.length) return;

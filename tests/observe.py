@@ -98,12 +98,12 @@ with tempfile.TemporaryDirectory() as directory:
     nested = (f"bindD({lifetime},λ(x:ℝ).bindD({lifetime},λ(y:ℝ)."
               "if 1<x then if 2<y then δ(7/2:ℝ) else zeroD(ℝ) else zeroD(ℝ)))")
     assert observe("--lean", proof, nested) == "δ(7/2)[x]"
-    assert observe("--nonormalize", "--lean", proof, nested) == "(exp(-3))·δ(7/2)[x]"
+    assert observe("--nonormalize", "--lean", proof, nested) == "exp(-3)·δ(7/2)[x]"
     # A folded evidence product must validate the inverse root's domain.
     scaled = ("bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t)/sqrt(2*π),lebesgueD()),"
               "λ(t:ℝ).if 1<t then δ(3:ℝ) else zeroD(ℝ))")
     assert observe("--lean", proof, scaled) == "δ(3)[x]"
-    assert observe("--nonormalize", "--lean", proof, scaled) == "(sqrt(2·π)⁻¹·exp(-1))·δ(3)[x]"
+    assert observe("--nonormalize", "--lean", proof, scaled) == "sqrt(2·π)⁻¹·exp(-1)·δ(3)[x]"
     assert observe("--lean", proof, "δ(log(2:ℝ))") == "δ(log(2))[x]"
     # An exceptional value on a null row can be ignored for total
     # observations. A whole interval or an undefined row cannot.
@@ -507,6 +507,35 @@ with tempfile.TemporaryDirectory() as directory:
         code = proof.read_text(encoding="utf-8")
         assert f"Distribution.Cells.{by} " in code and not FORBIDDEN.search(code)
 
+    # Finitely many results of draws, each with an integral for its part of the mass.
+    for law, finite, mean in (
+        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(x<y)))", "1/2·δ(true)[x]+1/2·δ(false)[x]", "1/2"),
+        (f"bindD({rate},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(x<y)))", "exp(-1)·δ(true)[x]+(-exp(-1)+1)·δ(false)[x]", "exp(-1)"),
+        (f"bindD({rate},λ(x:ℝ).δ(1<x))", "exp(-1)·δ(true)[x]+(-exp(-1)+1)·δ(false)[x]", "exp(-1)"),
+        (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(x*y<1/2)))",
+         "(1/2·log(2)+1/2)·δ(true)[x]+(-1/2·log(2)+1/2)·δ(false)[x]", "1/2·log(2)+1/2"),
+        (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(x^2+y^2<1)))",
+         "(1/4·π)·δ(true)[x]+(-1/4·π+1)·δ(false)[x]", "1/4·π"),
+        (f"bindD({normal},λ(x:ℝ).if x<0 then δ(1:ℕ) else if x<1 then δ(2:ℕ) else δ(3:ℕ))",
+         "1/2·δ(1)[x]+(1/2·erf(sqrt(2)⁻¹))·δ(2)[x]+(-1/2·erf(sqrt(2)⁻¹)+1/2)·δ(3)[x]", "-1/2·erf(sqrt(2)⁻¹)+2"),
+        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ((x<y,0<x))))",
+         "1/8·δ(true,true)[x]+3/8·δ(true,false)[x]+3/8·δ(false,true)[x]+1/8·δ(false,false)[x]", "(1/2,1/2)"),
+        (f"bindD({rate},λ(x:ℝ).if x<1 then δ(π) else δ(3:ℝ))",
+         "exp(-1)·δ(3)[x]+(-exp(-1)+1)·δ(π)[x]", "-exp(-1)·π+3·exp(-1)+π"),
+    ):
+        for flags, name in (((), "choice"), (("--nonormalize",), "choice_raw")):
+            assert observe("--lean", proof, *flags, law) == finite, observe(law)
+            code = proof.read_text(encoding="utf-8")
+            assert f"Distribution.Cells.{name} " in code and not FORBIDDEN.search(code)
+            assert observe("--lean", proof, "--expectation", *flags, law) == mean, observe("--expectation", law)
+            assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+    failing = f"bindD({rate},λ(x:ℝ).if x<1 then δ(zeroD(ℕ)) else δ(δ([x<2]:ℕ)))"
+    assert observe("--lean", proof, "--markers", failing) == "exp(-2)·δ(0)[x]+(-exp(-2)+exp(-1))·δ(1)[x]"
+    assert "Distribution.Cells.marked_choice " in proof.read_text(encoding="utf-8")
+    assert observe("--markers", "--error", failing) == "-exp(-1)+1"
+    assert observe("--lean", proof, "--markers", "--expectation", failing) == "-exp(-1)+1"
+    assert "Distribution.Cells.marked_choice_mean " in proof.read_text(encoding="utf-8")
+
     # Normal draws are compared in other coordinates.
     later = "weightD(λ(t:ℝ).exp(-(t-1)^2/2)/sqrt(2*π),lebesgueD())"
     for law, density, mean in (
@@ -700,10 +729,6 @@ with tempfile.TemporaryDirectory() as directory:
     assert "Recursion.function_checked_at" in proof.read_text(encoding="utf-8")
     assert observe("--markers", "--error", checked_recurrence(3, 3)) == "1"
     assert observe("--markers", checked_recurrence(0, 3)) == "δ(0)[x]"
-
-    exp_tail = "bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(x:ℝ).δ(1<x))"
-    assert observe("--lean", proof, exp_tail) == "(-exp(-1)+1)·δ(false)[x]+(exp(-1))·δ(true)[x]"
-    assert "Reported.complemented" in proof.read_text(encoding="utf-8")
 
     # The choice of each draw stands in the source of a map, and the sum adds
     # draws whose number is random.

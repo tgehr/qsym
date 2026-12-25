@@ -7,7 +7,7 @@ module qsym.densityreport;
 import qsym.binding : BoundOp, Scope;
 import qsym.cellintegral : Cells, Integral;
 import qsym.celltree : Writer, up;
-import qsym.cellproof : Certificate, Line, Moved, NumberProgram, Part, factors, list, mask, mul, quotient;
+import qsym.cellproof : Certificate, Line, Moved, NumberProgram, Part, Shares, factors, list, mask, mul, quotient;
 import qsym.cylinder : Leaf;
 import qsym.drawdata : Definitions;
 import qsym.evidence : Reasons, Stated, one, zero;
@@ -210,16 +210,15 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     // Where the leaves go.
     string[] fates;
     Move[][] moves; // of the leaves without a fate yet
-    Part[] whole, moving, failing;
+    Part[] moving, failing;
     static struct Point { Data at; Part[] ds; string[] trees; Certificate.Total mass; }
     Point[] points;
     size_t[] fails;
     size_t[][] stays;
     foreach (n, l; p.leaves) {
-        whole ~= p.whole(l);
         if (p.fails(l)) {
             fates ~= ".fails";
-            failing ~= whole[$-1];
+            failing ~= p.whole(l);
             fails ~= n;
             continue;
         }
@@ -228,7 +227,7 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
             size_t i;
             while (i < points.length && points[i].at != x) ++i;
             if (i == points.length) { points ~= Point(x); stays ~= null; }
-            points[i].ds ~= whole[$-1];
+            points[i].ds ~= p.whole(l);
             stays[i] ~= n;
             fates ~= text(".stays ",i);
             continue;
@@ -237,39 +236,17 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         fates ~= null;
         if (!moves[$-1].length) return none;
     }
-    if (!moves.length) return Report.init;
+    if (!moves.length) {
+        // No result moves with a draw, so that there are finitely many of them.
+        import qsym.choicereport : choiceReport;
+        return choiceReport(a,result,markers,normalize,true);
+    }
 
     auto s = e.a;
-    Certificate.Total all_;
-    string mass;
-    if (!e.mass(p.data,whole,normalize,all_,mass)) return none;
-    auto M = s.data(all_.value,0);
-    Q total;
-    auto rational = all_.value.number(total);
-    if (normalize && !e.closed.need(Bound.apart,M)) { e.fail("the mass can be zero"); return none; }
-    auto c = !normalize ? one : rational ? Data.number(total.inverse) : Data.of(".inv",M);
-    auto unitNames = normalize ? e.same(c.times(M),one) : null;
-    // The integrals of some of the leaves were found with the others.
-    bool part(size_t[] ns, out Certificate.Total t) {
-        Data[] raws;
-        foreach (n; ns) {
-            Certificate.Total x;
-            auto before = e.definitions;
-            if (!e.total([whole[n]],x)) return false;
-            if (all_.trees.length) { e.definitions = before; x.trees = [all_.trees[n]]; }
-            t.trees ~= x.trees;
-            t.value = s.add(t.value,x.value);
-            raws ~= x.raw;
-        }
-        foreach (x; raws.retro) t.raw = x.plus(t.raw);
-        return true;
-    }
-    // Their part of the mass, and the names for `scaled`.
-    Data share(ref Certificate.Total t, out string names) {
-        auto x = normalize ? quotient(s,t.value,all_.value) : s.data(t.value,0);
-        names = normalize && x == Data.of(".div",s.data(t.value,0),M) ? e.same(t.raw,x.args[0]) : e.same(c.times(t.raw),x);
-        return x;
-    }
+    Shares shares;
+    if (!Shares.of(e,p,normalize,shares)) return none;
+    auto M = shares.M, c = shares.c;
+    auto unitNames = normalize ? shares.unit(e) : null;
     // The first ways for which all integrals are found.
     Density density;
     for (size_t attempt;; ++attempt) {
@@ -295,15 +272,15 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     string[] atoms, masses, pointTrees;
     Data[] weights;
     foreach (i, ref x; points) {
-        if (!part(stays[i],x.mass)) return none;
+        if (!shares.part(e,stays[i],x.mass)) return none;
         string names;
-        weights ~= share(x.mass,names);
+        weights ~= shares.share(e,x.mass,names);
         pointTrees ~= "([" ~ x.mass.trees.join(", ") ~ "], " ~ names ~ ")";
     }
     Certificate.Total failure;
-    if (markers && !part(fails,failure)) return none;
+    if (markers && !shares.part(e,fails,failure)) return none;
     string lostNames;
-    auto lost = share(failure,lostNames);
+    auto lost = shares.share(e,failure,lostNames);
 
     if (e.closed.failure.length) { e.fail(e.closed.failure); return none; }
 
@@ -364,8 +341,8 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
             string names;
             size_t[] ns;
             foreach (n, l; p.leaves) if (!p.fails(l)) ns ~= n;
-            if (!part(ns,kept)) return false;
-            auto K = share(kept,names);
+            if (!shares.part(e,ns,kept)) return false;
+            auto K = shares.share(e,kept,names);
             if (!e.closed.need(Bound.above,c) || !e.closed.need(Bound.above,K)) return false;
             m.value = quotient(s,t.value,s.read(K,0));
             text ~= " (w := " ~ w.toString ~ ") (K := " ~ K.toString ~ ") (t := ([" ~ kept.trees.join(", ") ~ "], " ~ names ~ ")) (N' := " ~ e.same(K.times(m.value),w) ~ ")";
@@ -375,24 +352,23 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         }
         if (e.closed.failure.length || e.failure.length) return false;
         // The law has the same facts.
-        auto facts = mass ~ ".facts " ~ M.toString ~ " " ~ e.given ~ " " ~ e.closed.shown;
         sorted = e.definitions.claim("sorted","Distribution.Cylinder.sorted [" ~ (markers ? "(false, 0)" : "") ~ "] [" ~ points.map!(x => x.at.toString).join(", ") ~ "] " ~
             name ~ ".leaves [" ~ fates.join(", ") ~ "] = some " ~ parts);
-        dense = e.definitions.claim("dense","Distribution.Cells.dense (" ~ facts ~ ") " ~ c.toString ~ " " ~ parts ~ ".moving (some " ~ shape ~ ") " ~ grid ~ " = true");
-        m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ "spread_" ~ (normalize ? "mean" : "moment") ~ shared_ ~ text ~ " (v := " ~ m.value.toString ~ ")\n    " ~ e.massive(all_,mass) ~
+        dense = e.definitions.claim("dense","Distribution.Cells.dense (" ~ shares.facts(e) ~ ") " ~ c.toString ~ " " ~ parts ~ ".moving (some " ~ shape ~ ") " ~ grid ~ " = true");
+        m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ "spread_" ~ (normalize ? "mean" : "moment") ~ shared_ ~ text ~ " (v := " ~ m.value.toString ~ ")\n    " ~ shares.massive(e) ~
             "\n    (evaluated γ ξ ρ) rfl rfl " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl rfl" ~ (!normalize ? "" : markers ? " rfl rfl rfl" : " rfl rfl") ~ ")";
         return true;
     }
     Mean mean;
     auto before = e.definitions;
-    auto facts = e.massive(all_,mass);
-    auto known = Mean.of(e,p,normalize,all_,mass,mean);
+    auto facts = shares.massive(e);
+    auto known = Mean.of(e,p,normalize,shares,mean);
     if (!known) {
         debug(cells) none;
         e.definitions = before;
         e.failure = e.closed.failure = null;
         known = spread(mean);
-        if (known) facts = e.massive(all_,mass);
+        if (known) facts = shares.massive(e);
         else { debug(cells) none; e.definitions = before; }
     }
     terms.definitions = e.definitions.code;

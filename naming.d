@@ -268,7 +268,12 @@ package final class Naming {
             default: return pow(t,2);
         }
     }
-    private enum angle = Data.of(".div",fn(".pi",zero),nat(4));
+    // `tangent`: that of a part of pi.
+    private static Data tangent(Data t) {
+        if (t.head != ".div" || t.args[0] != fn(".pi",zero)) return Data.init;
+        auto root = fn(".sqrt",nat(3)), n = t.args[1];
+        return n == nat(3) ? root : n == nat(4) ? one : n == nat(6) ? Data.of(".div",one,root) : Data.init;
+    }
     // What the argument of a function has to be for a rule.
     private bool opposite(Data f, Data x, out Data e) {
         auto g = f.args[0].head;
@@ -285,8 +290,10 @@ package final class Naming {
                 return true;
             default:
                 if (x == zero) { e = zero; return true; }
-                if (g == ".atan" && x == angle) { e = one; return true; }
-                if (g == ".atan" && x == angle.negated) { e = one.negated; return true; }
+                if (g == ".atan") {
+                    e = tangent(x.head == ".neg" ? x.args[0] : x);
+                    if (e.known) { if (x.head == ".neg") e = e.negated; return true; }
+                }
                 if (x.head == ".fn" && x.args[0].head == g) { e = x.args[1]; return true; }
                 if (x.head == ".neg" && x.args[0].head == ".fn" && x.args[0].args[0].head == g) { e = Data.of(".neg",x.args[0].args[1]); return true; }
                 return false;

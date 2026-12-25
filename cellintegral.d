@@ -89,7 +89,7 @@ package abstract class Cutting {
             Q q;
             if (d.number(q)) { if (q.zero) return false; continue; }
             if (d.parts.length == 1) {
-                foreach (f; d.parts[0].powers) if (f.n&1) {
+                foreach (f; d.parts[0].powers) {
                     auto t = a.atoms[f.atom];
                     auto y = Sum([Part([Power(f.atom,1)],Q(1))]);
                     if (t.kind == Atom.Kind.function_) switch (t.name) {
@@ -130,6 +130,7 @@ package abstract class Cutting {
         if (c.length != 3) return false;
         auto d = a.minus(a.mul(c[1],c[1]),a.scale(a.mul(c[2],c[0]),Q(4)));
         auto k = a.sign(d);
+        if (d.zero) { root(a.negated(a.over(c[1],a.scale(c[2],Q(2))))); return split(c[2],signs); }
         if (!split(d,signs) || !split(c[2],signs)) return false;
         if (k < 0) return true;
         a.signs = null;
@@ -350,18 +351,26 @@ package final class Integral : Cutting {
 
     // The sign of an expression that grows beyond all bounds at an end, or zero. This one is for a number in the range.
     private int bursts(Sum s, size_t v, End e, real x) {
-        auto t = a.data(s,v+1), k = 1;
-        if (t.head == ".neg") { t = t.args[0]; k = -1; }
-        if (t.head != ".div") return 0;
-        auto above = a.put(a.read(t.args[0],v+1),v,e.at), below = a.read(t.args[1],v+1);
+        // All parts have the same denominator.
+        Data denominator;
+        auto above = Sum.init;
+        foreach (p; s.parts) {
+            auto t = a.data(Sum([Part(p.powers,Q(1),p.exponent)]),v+1);
+            if (t.head != ".div" || denominator.known && t.args[1] != denominator) return 0;
+            denominator = t.args[1];
+            above = a.add(above,a.scale(a.read(t.args[0],v+1),p.factor));
+        }
+        if (!denominator.known) return 0;
+        above = a.put(above,v,e.at);
+        auto below = a.read(denominator,v+1);
         if (!a.put(below,v,e.at).zero || !above.known) return 0;
         auto side = a.sign(above), old = a.at;
         Q q;
         if (side && !above.number(q)) a.signs ~= side > 0 ? above : a.negated(above);
         a.at = old[0 .. v] ~ x;
-        k *= side*a.sign(below);
+        side *= a.sign(below);
         a.at = old;
-        return k;
+        return side;
     }
     // The limit of an antiderivative at an end.
     private Sum limit(Sum f, size_t v, End e, real inside) {

@@ -258,9 +258,9 @@ theorem mass_spec : ∀ {e : Program} {Ds : List Drawn} {x : Term × List Drawn}
 /-- The integrals of the whole weights. -/
 def wholes (e : Program) : List (ℕ × Piece) := e.leaves.map fun l => (l.k, factors .atom l.ws)
 
-private theorem summed_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {E : Evidence} (he : E.shows false e = true) :
+private theorem summed_value {α : Type} {d : Option (D α)} {e : Program} (hd : massValue d = e.test one []) (pos : e.nonneg = true) {E : Evidence} (he : E.shows false e = true) :
     massValue d = some (summed (wholes e) []) := by
-  have t := (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).trans (Program.test_total e [] (exist (Program.positive pos) mild_one.slow he).1)
+  have t := hd.trans (Program.test_total e [] (exist (Program.positive pos) mild_one.slow he).1)
   refine (show massValue d = _ from t).trans (congrArg some ?_)
   unfold total summed wholes
   rw [List.map_map]
@@ -288,17 +288,20 @@ def Mass.facts (M : Term) (ns ks : List Note) : Mass → List Fact
   | .drawn _ _ => signed false M ns ks
   | .summed _ W => signed W.positive M ns ks
 
-theorem mass_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {ns ks : List Note} {M : Term} :
+theorem mass_shown {α : Type} {d : Option (D α)} {e : Program} (hd : massValue d = e.test one []) (pos : e.nonneg = true) {ns ks : List Note} {M : Term} :
     ∀ {W : Mass}, W.shows (known ns) e M = true → Massive d M (W.facts M ns ks)
   | .drawn Ds N, h => by
     replace h : (match e.mass Ds with | some x => x.1.agrees (known ns) N M | none => false) = true := h
     split at h
     · rename_i x hx
-      exact ⟨((hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).trans (mass_spec (Program.positive pos) hx [])).trans (congrArg some (Term.agrees_value (known_holds ns) h)), signed_holds fun h => by cases h⟩
+      exact ⟨(hd.trans (mass_spec (Program.positive pos) hx [])).trans (congrArg some (Term.agrees_value (known_holds ns) h)), signed_holds fun h => by cases h⟩
     · cases h
   | .summed _ _, h => by
     obtain ⟨e, h⟩ := Bool.and_eq_true_iff.1 h
     exact (Weight.spec h ks).imp_left fun w => (summed_value hd pos e).trans (congrArg some w)
+
+theorem mass_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {ns ks : List Note} {M : Term} {W : Mass} (h : W.shows (known ns) e M = true) :
+    Massive d M (W.facts M ns ks) := mass_shown (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl) pos h
 
 section
 variable {e : Program} {bs : List (Term × Term)} {fs : List Fate} {x : Sorted} {y : Option Piece} {c p M : Term} {N' : Option Names}
