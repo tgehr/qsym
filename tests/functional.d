@@ -917,6 +917,13 @@ private Case[] cases(){
 		Case("TruthEqualNegations","λ(b:𝔹).λ(c:𝔹).(¬b)=(¬c)","λ(b:𝔹). λ(c:𝔹). b=c"),
 		Case("TruthEqualOpposite","λ(b:𝔹).(b=¬b)∨((¬b)=b)","λ(b:𝔹). false"),
 		Case("ConstantMass","λ(m:ℕ).λ(n:ℕ).massD((μ(f:ℕ→ℕ→Distribution(𝔹)).λ(m:ℕ).λ(n:ℕ).if m=0 then δ(true) else if n=0 then δ(false) else addD(scaleD(1/2,f(m sub 1)(n)),scaleD(1/2,f(m)(n sub 1))))(m)(n))","λ(m:ℕ). λ(n:ℕ). (1:ℝ)"),
+		// Integrals of the lesser and the greater of two values.
+		Case("ExtremeLesser","∫dy [0≤y]*[y≤2]*min(y,1)*λ[y]","3/2"),
+		Case("ExtremeGreater","∫dy ∫dx [0≤y]*[y≤1]*[0≤x]*[x≤1]*max(x,y)*λ[y]*λ[x]","2/3"),
+		Case("ExtremeParameter","λ(a:ℝ).∫dy [0≤y]*[y≤1]*max(y,a)*λ[y]","λ(a:ℝ). [0≤a∧a≤1]·(-1/2·a^2+1/2)+[0<a]·([1<a]·a+[a≤1]·a^2)+[a<0]·(1/2)"),
+		Case("ExtremeExponential","∫dx [0≤x]*exp(-x)*min(x,1)*λ[x]","-exp(-1)+1"),
+		Case("ExtremeGaussian","∫dx exp(-1/2*x^2)*max(x,1)*λ[x]","1/2·sqrt(2·π)·erfc(-1/2·sqrt(2))+exp(-1/2)"),
+		Case("ExtremeKept","∫dy [0≤y]*[y≤2]*min(y^2,y)*λ[y]","∫dy ([0≤y∧y≤2]·min(y^2,y))·λ[y]"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

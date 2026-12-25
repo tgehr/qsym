@@ -10676,15 +10676,24 @@ final class Bindings{
 		if(v.op==Op.mul) return maskedSummand(q.a)||maskedSummand(q.b);
 		return v.op==Op.add&&maskedSummand(q.a)&&maskedSummand(q.b);
 	}
+	// The number at whose sign a term turns: the argument of an absolute value,
+	// or the first of two reals less the second for the lesser or the greater of
+	// them; or uint.max.
+	private uint turningAt(uint id){
+		auto q=nodes[id]; if(q.op!=BoundOp.primitive||type(at(id))!=scalarType(Sort.real_)) return uint.max; auto v=arena.view(arena.at(q.data)); if(v.op==Op.abs) return q.a;
+		if(v.op!=Op.builtin||q.b==uint.max||v.value!=Builtin.minR&&v.value!=Builtin.maxR) return uint.max;
+		auto z=arena.real_(0),minus=scalar(context(at(id)),arena.real_(-1)); return primitive(arena.add(z,z,true),[at(q.a),primitive(arena.mul(z,z,true),[minus,at(q.b)])]).id;
+	}
 	// The points where the argument of an absolute value in a weight changes
-	// its sign: an argument of degree one in the axis with rational
-	// coefficients. In order; none if there are more than three.
+	// its sign, or the lesser of two values the other one: an argument of degree
+	// one in the axis with rational coefficients. In order; none if there are
+	// more than three.
 	private Rational[] absoluteKinks(uint body){
 		Rational[] kinks; bool many;
 		void visit(uint id,uint depth){
 			auto q=nodes[id]; if(depth>64||q.op!=BoundOp.primitive&&q.op!=BoundOp.guard) return;
-			Rational[] p;
-			if(q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.abs&&type(at(id))==scalarType(Sort.real_)&&axisPolynomial(q.a,p)){
+			Rational[] p; auto turning=turningAt(id);
+			if(turning!=uint.max&&axisPolynomial(turning,p)){
 				while(p.length&&p[$-1].zero) p.length=p.length-1;
 				if(p.length==2){
 					auto kink=Rational(0)-p[0]/p[1]; bool known;
@@ -10739,12 +10748,12 @@ final class Bindings{
 	// for every value of the parameters, with the certificates of that; at
 	// most two.
 	private BoundTerm[] absolutePoints(uint body,out ScalarDomain[] checks){
-		BoundTerm[] points; auto inner=context(at(body)),real_=scalarType(Sort.real_);
+		BoundTerm[] points; auto inner=context(at(body));
 		void visit(uint id,uint depth){
 			auto q=nodes[id]; if(depth>64||q.op!=BoundOp.primitive&&q.op!=BoundOp.guard||!depends(at(id),0)) return;
-			Rational p; Rational[] literal;
-			if(q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.abs&&type(at(id))==real_&&!axisPolynomial(q.a,literal)&&axisSlope(q.a,p)&&!p.zero&&(Rational(1)/p).words<=64){
-				string evidence; auto beside=axisOffset(q.a,null,evidence);
+			Rational p; Rational[] literal; auto turning=turningAt(id);
+			if(turning!=uint.max&&!axisPolynomial(turning,literal)&&axisSlope(turning,p)&&!p.zero&&(Rational(1)/p).words<=64){
+				string evidence; auto beside=axisOffset(turning,null,evidence);
 				auto argument=arena.variable(Sort.real_,freshScalarIndex(body)),terms=scalarBody(beside,argument);
 				if(terms!=Term.init){
 					ScalarResult value;
@@ -10801,7 +10810,7 @@ final class Bindings{
 	// then another weight than the sum split as a whole.
 	private bool mentionsAbsolute(uint id,uint depth=0){
 		auto q=nodes[id]; if(depth>64||q.op!=BoundOp.primitive&&q.op!=BoundOp.guard) return false;
-		if(q.op==BoundOp.primitive&&arena.view(arena.at(q.data)).op==Op.abs) return true;
+		if(turningAt(id)!=uint.max) return true;
 		return q.a!=uint.max&&mentionsAbsolute(q.a,depth+1)||q.b!=uint.max&&mentionsAbsolute(q.b,depth+1);
 	}
 	// Whether there is a sum below the masks of bounds in front of a weight.
