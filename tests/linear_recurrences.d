@@ -79,7 +79,7 @@ private void run(string directory=""){
 		if(directory.length) write(buildPath(directory,c.name~".lean"),proof);
 	}
 	foreach(source;[
-		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)*f(n sub 2)",
+		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else f(n sub 1)*f(n sub 2)+1",
 		"μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else n*f(n sub 1)+f(n sub 2)",
 		"μ(f:ℕ→ℝ).λ(n:ℕ).if n<2∧1/x>0 then n else f(n sub 1)+f(n sub 2)"]){
 		auto owner=Session.open(); FunctionSyntax s; auto r=s.run(owner.arena,source);

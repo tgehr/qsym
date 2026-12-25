@@ -381,7 +381,7 @@ private Case[] cases(){
 		// The scalars in the rows of recursions that stay.
 		Case("UnsolvedRowsTest","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)^2+n+n","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(f(n sub 1)^2+2·n)+[n=0]"),
 		Case("UnsolvedRowsTwo","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)*f(n sub 2)+1","μ(f:ℕ→ℕ). λ(n:ℕ). [n≤1]+[2≤n]·(f(n sub 1)·f(n sub 2)+1)"),
-		Case("UnsolvedRowsParameter","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)^2*(p+p-p)","λ(p:ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(p·f(n sub 1)^2)+[n=0]"),
+		Case("UnsolvedRowsParameter","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)^2*(p+p-p)+1","λ(p:ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(p·f(n sub 1)^2+1)+[n=0]"),
 		Case("UnsolvedRowsRepeated","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0∨n=0 then 1 else f(n sub 1)^2+1","μ(f:ℕ→ℕ). λ(n:ℕ). [n=0]+[n≠0]·(f(n sub 1)^2+1)"),
 		Case("UnsolvedRowsProduct","λ(n:ℕ).∏(x<n).(x+x+1:ℝ)","λ(n:ℕ). ∏(x<n). (2·x+1:ℝ)"),
 		// A component that the state does not have.
@@ -672,6 +672,14 @@ private Case[] cases(){
 		Case("ForcingSquare","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 2*p*f(n sub 1)+2*p*(4*p^2)^(n sub 1)","λ(p:ℝ). λ(n:ℕ). [n≠0]·(2·p·([p≠0∧p≠1/2]·((-(2·p)^n+(4·p^2)^n)·(4·p^2-2·p)⁻¹)+[p=0∨p=1/2]·(n·(4·p^2)^(n sub 1))))+(2·p)^n"),
 		Case("ReachedRecursion","λ(a:ℝ).λ(b:ℝ).λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then c else if n=1 then b else a*f(n sub 1)+f(n sub 2)","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). λ(n:ℕ). get((((((0:ℝ),(1:ℝ)),((1:ℝ),a))^n)@(c,b)),0)"),
 		Case("StagesRecursion","λ(a:ℝ).λ(b:ℝ).μ(f:ℕ→ℝ^2).λ(n:ℕ).if n=0 then ((1:ℝ),(1:ℝ)) else (a*get(f(n sub 1),0)+get(f(n sub 1),1),b*get(f(n sub 1),1))","λ(a:ℝ). λ(b:ℝ). λ(n:ℕ). ([n≠0]·([b≠a]·((-a^n+b^n)·(-a+b)⁻¹)+[b=a]·(n·b^(n sub 1)))+a^n,b^n)"),
+		// Rows that are products of powers of the values before.
+		Case("MonomialCube","λ(x:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then x else 2*f(n sub 1)^3","λ(x:ℝ). λ(n:ℕ). 2^floorN(1/2·3^n-1/2)·x^(3^n)"),
+		Case("MonomialFibonacci","λ(x:ℝ).λ(y:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then x else if n=1 then y else f(n sub 1)*f(n sub 2)","λ(x:ℝ). λ(y:ℝ). λ(n:ℕ). x^floorN((-1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n)·y^floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5))"),
+		Case("MonomialNumbers","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1/3 else if n=1 then 1/2 else f(n sub 1)*f(n sub 2)","λ(n:ℕ). (1/3)^floorN((-1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n)·(1/2)^floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5))"),
+		Case("MonomialNaturals","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 2 else 3*f(n sub 1)*f(n sub 2)^2","λ(n:ℕ). 3^floorN(1/3·2^n+1/6·(-1)^n-1/2)·2^floorN(1/3·2^n+2/3·(-1)^n)·2^floorN(1/3·2^n-1/3·(-1)^n)"),
+		Case("MonomialSquareBefore","λ(x:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then x else f(n sub 1)^2*f(n sub 2)^3","λ(x:ℝ). λ(n:ℕ). x^floorN(1/4·3^n-1/4·(-1)^n)·x^floorN(1/4·3^n+3/4·(-1)^n)"),
+		Case("MonomialParameter","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)^2*(p+p-p)","λ(p:ℝ). λ(n:ℕ). p^(2^n-1)"),
+		Case("MonomialKept","λ(x:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then x else n*f(n sub 1)^3","λ(x:ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n=0]·x+[n≠0]·(f(n sub 1)^3·n)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
