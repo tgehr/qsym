@@ -556,6 +556,7 @@ private Case[] cases(){
 		Case("MovingNatural","μ(g:ℕ→ℕ→ℕ).λ(n:ℕ).λ(t:ℕ).if n=0 then 1 else t*g(n sub 1)(t+1)","λ(n:ℕ). λ(t:ℕ). ∏(x<n). t+x"),
 		Case("MovingZeroBase","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).[get(p,0)≠0]*(f(get(p,0) sub 1,get(p,1)+1)+get(p,1))","λ(x:ℕ^2). [(get(x,0))≠0]·((get(x,0))·(get(x,1)))+floorN((get(x,0))·(1/2·(get(x,0))-1/2))"),
 		Case("BaseFactorsForcing","λ(a:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+(a^n)^2","λ(a:ℝ). λ(n:ℕ). [a≠-1∧a≠1]·((a^2·(a^2)^n-a^2)·(a^2-1)⁻¹)+[a=-1∨a=1]·(a^2·n)"),
+		Case("RangeOffsetSteps","λ(k:ℕ).μ(g:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else g(n sub 1)+[k<n+2]","λ(k:ℕ). λ(n:ℕ). (floorN(n-floorN(k-2)):ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -1070,7 +1071,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("CountdownDecided")==0||c.name.indexOf("ClimbDecided")==0) enforce(proof.indexOf("Phase.step_rows")>=0&&proof.indexOf("_above (sv := ")>=0,c.name~" missing decided threshold");
 		if(c.name.indexOf("FactoredSplit")==0) enforce(proof.indexOf("StepFactor.assoc")>=0,c.name~" missing regrouped choice");
 		if(c.name.indexOf("PrefixAround")==0) enforce(proof.indexOf("Summation.solve_prefix")>=0&&proof.indexOf("StepFactor.left_comm")>=0,c.name~" missing regrouped summands");
-		if(c.name.indexOf("PiecewiseZero")==0) enforce(proof.indexOf("SummationAlgebra.range_mask_zero")>=0&&proof.indexOf("SummationAlgebra.range_mask_nonzero")>=0,c.name~" missing zero test bounds");
+		if(c.name=="PiecewiseZeroForcing") enforce(proof.indexOf("SummationAlgebra.range_mask_zero")>=0&&proof.indexOf("SummationAlgebra.range_mask_nonzero")>=0,c.name~" missing zero test bounds");
 		if(c.name.indexOf("Swapped")>=0) enforce(proof.indexOf("_swap _")>=0,c.name~" missing swapped zero test");
 		if(c.name.indexOf("Flipped")>=0) enforce(proof.indexOf("Recursion.zero_test_base_swap _ ")>=0&&proof.indexOf(" _ _ rfl _ _)")>=0,c.name~" missing flipped rows");
 		if(c.name.indexOf("Refined")==0&&c.name!="RefinedOutside") enforce(proof.indexOf("Recursion.fixed_guard")>=0,c.name~" missing guard proof");

@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -30602,6 +30602,36 @@ final class Bindings{
 			bool index(uint id){ return nodes[id].op==BoundOp.variable&&nodes[id].data==0; }
 			return index(p.a)&&!depends(at(p.b),0)||index(p.b)&&!depends(at(p.a),0);
 		}
+		// The index of a finite sum in a test with an offset, as i+c<k or k≤c+i:
+		// whether it is below (1), and whether the offset is written first (2).
+		bool offsetTest(uint test,out uint form){
+			auto p=nodes[test]; if(p.op!=BoundOp.primitive) return false;
+			auto op=arena.view(arena.at(p.data)); if(op.op!=Op.builtin||op.value!=Builtin.ltN&&op.value!=Builtin.leN) return false;
+			foreach(below;[true,false]){
+				auto sum=nodes[below?p.a:p.b]; if(sum.op!=BoundOp.primitive||sum.b==uint.max||depends(at(below?p.b:p.a),0)) continue;
+				auto add=arena.view(arena.at(sum.data)); if(add.op!=Op.builtin||add.value!=Builtin.addN) continue;
+				foreach(first;[false,true]){
+					auto index=nodes[first?sum.b:sum.a]; if(index.op!=BoundOp.variable||index.data||depends(at(first?sum.a:sum.b),0)) continue;
+					form=(below?1:0)|(first?2:0); return true;
+				}
+			}
+			return false;
+		}
+		// The sum with such a test as one of the index and the distance.
+		Result offsetRange(BoundTerm sum){
+			auto miss=Result(uint.max,uint.max),s=node(sum),body=nodes[nodes[s.a].a]; uint form;
+			if(body.op!=BoundOp.primitive||arena.view(arena.at(body.data)).op!=Op.mask||!offsetTest(body.a,form)) return miss;
+			auto test=nodes[body.a]; bool below=(form&1)!=0,strict=arena.view(arena.at(test.data)).value==Builtin.ltN;
+			auto added=nodes[below?test.a:test.b]; auto k=at(below?test.b:test.a),c=at(form&2?added.a:added.b),x=at(form&2?added.b:added.a);
+			BoundTerm unary(Builtin f,BoundTerm y){ return primitive(arena.call(f,[arena.number(Number(0),builtinInfo(f).args[0])]),[y]); }
+			auto zero=arena.natural_(0),z=arena.integer(0),limit=below!=strict?primitive(arena.add(zero,zero,true),[k,scalar(context(k),arena.natural_(1))]):k;
+			auto less=primitive(arena.mul(z,z,true),[scalar(context(k),arena.integer(-1)),unary(Builtin.castNZ,c)]);
+			auto distance=unary(Builtin.floorN,unary(Builtin.castQR,unary(Builtin.castZQ,primitive(arena.add(z,z,true),[unary(Builtin.castNZ,limit),less]))));
+			auto bound=primitive(arena.call(below?Builtin.ltN:Builtin.leN,[zero,zero]),below?[x,distance]:[distance,x]);
+			auto row=primitive(arena.at(body.data),[bound,at(body.b)]),fn=inheritHint(at(s.a),lambda(row)),to=finiteSum(fn,at(s.b));
+			auto rows=emit(BindingRule.congr,nodes[s.a].a,row.id,emit(BindingRule.rangeOffset,body.a,bound.id,form),emit(BindingRule.refl,body.b,body.b));
+			return Result(to.id,emit(BindingRule.congr,sum.id,to.id,emit(BindingRule.congr,s.a,fn.id,rows),emit(BindingRule.refl,s.b,s.b)));
+		}
 		BoundTerm boundedRange(BoundTerm fn,out BindingRule rule,out uint extra){
 			auto body=nodes[node(fn).a],pred=nodes[body.a],bound=dropIndex(at(pred.b));
 			bool inclusive=arena.view(arena.at(pred.data)).value==Builtin.leN;
@@ -40542,6 +40572,16 @@ final class Bindings{
 							result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
 							active.set(t.id,false);memo.set(t.id,result);return result;
 						}
+					}
+				}
+				// A test of the index with an offset, where a sum up to the distance is
+				// solved.
+				uint offsetForm;
+				if(steps<budget&&summand.op==BoundOp.primitive&&arena.view(arena.at(summand.data)).op==Op.mask&&offsetTest(summand.a,offsetForm)){
+					auto cut=offsetRange(at(result.output)); auto solved=cut.output==uint.max?uint.max:tryForward(at(cut.output));
+					if(solved!=uint.max&&!holdsSum(solved)){
+						++steps; result=Result(cut.output,emit(BindingRule.trans,t.id,cut.output,result.proof,cut.proof));
+						current=nodes[result.output]; summand=nodes[nodes[current.a].a];
 					}
 				}
 				auto bound=nodes[current.b],sort=elementSort(types[current.type]);
@@ -51609,6 +51649,11 @@ final class Bindings{
 					if(zero||nonzero) lemma=(zero?"zero":"nonzero")~(zeroIndexN(body.a)||nonzeroIndexN(body.a)?"N":"");
 					auto f="(fun (i : "~(ge?"Option ℕ":"ℕ")~") => "~name(body.b)~".eval ξ (Binding.Env.cons (a := .scalar .natural) "~(ge?"i":"(some i)")~" ρ))";
 					proof=".ofEq (fun ξ ρ => SummationAlgebra.range_mask_"~lemma~" "~f~" ("~name(n.b)~".eval ξ ρ) ("~name(p.extra)~".eval ξ ρ)"~(zero||nonzero?" rfl":"")~")";break;
+				case BindingRule.rangeOffset:{
+					auto test=nodes[p.from]; bool below=(p.left&1)!=0,first=(p.left&2)!=0,strict=arena.view(arena.at(test.data)).value==Builtin.ltN;
+					auto added=nodes[below?test.a:test.b]; string of(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					proof=".ofEq (fun ξ ρ => SummationAlgebra.offset_"~(below?strict?"lt":"le":strict?"gt":"ge")~(first?"_first":"")~" "~of(first?added.b:added.a)~" "~of(first?added.a:added.b)~" "~of(below?test.b:test.a)~")"; break;
+				}
 				case BindingRule.sumMaskEqOffset,BindingRule.sumMaskNeOffset:
 					auto equal=p.rule==BindingRule.sumMaskEqOffset,sort=elementSort(types[n.type]);
 					auto iv=variable(context(at(n.a)),0),add=tensorOperation(types[n.type],TensorOp.add),ha=sort==Sort.natural?"Summation.addN":sort==Sort.integer?"Summation.addZ":sort==Sort.rational?"Summation.addQ":"Summation.add";

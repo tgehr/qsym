@@ -456,6 +456,7 @@ import QSym.CellEvents
 import QSym.MultiCell
 import QSym.ShiftedMoment
 import QSym.SummationExtend
+import QSym.RangeOffset
 import QSym.SummationOffset
 import QSym.StateProjection
 import QSym.PathSummary

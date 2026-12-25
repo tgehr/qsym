@@ -773,6 +773,12 @@ private Case[] cases(){
 		Case("TestedMaximumWithin","λ(n:ℕ).floorN(max(n,4))≤3","λ(n:ℕ). false"),
 		Case("TestedMinimumPartial","λ(n:ℕ→ℕ).5≤floorN(min(n(0),4))","λ(n:{n:ℕ→ℕ | (0∈domain(n))}). false"),
 		Case("TestedMinimumKept","λ(n:ℕ).λ(k:ℕ).k≤floorN(min(n,4))","λ(n:ℕ). λ(k:ℕ). k≤floorN(min(n,4))"),
+		// Counts of a range from a bound with an offset on.
+		Case("RangeOffsetBelow","λ(k:ℕ).λ(m:ℕ).∑(x:ℕ).[x<m]*[k<x+2]","λ(k:ℕ). λ(m:ℕ). (floorN(m-floorN(k-1)):ℝ)"),
+		Case("RangeOffsetUpTo","λ(k:ℕ).λ(m:ℕ).∑(x:ℕ).[x<m]*[x+2≤k]","λ(k:ℕ). λ(m:ℕ). (floorN(min(m,floorN(k-1))):ℝ)"),
+		Case("RangeOffsetWeighted","λ(k:ℕ).λ(m:ℕ).∑(x:ℕ).[x<m]*([k≤x+3]*x)","λ(k:ℕ). λ(m:ℕ). floorN(floorN(m-floorN(k-3))·(1/2·floorN(m-floorN(k-3))-1/2))+floorN(m-floorN(k-3))·floorN(k-3)"),
+		Case("RangeOffsetSymbolic","λ(j:ℕ).λ(k:ℕ).λ(m:ℕ).∑(x:ℕ).[x<m]*[x+j<k]","λ(j:ℕ). λ(k:ℕ). λ(m:ℕ). (floorN(min(m,floorN(k-j))):ℝ)"),
+		Case("RangeOffsetKept","λ(g:ℕ→ℝ).λ(k:ℕ).λ(m:ℕ).∑(x:ℕ).[x<m]*([k<x+2]*g(x))","λ(g:ℕ→ℝ). λ(k:ℕ). λ(m:ℕ). ∑(x:ℕ). [x<m]·([k<x+2]·g(x))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
