@@ -34,7 +34,7 @@ import qsym.tools.unicode;
 	auto checked=simplify(a,t,Options(DensityMode.preserve,true));
 	assert(exportLean(a,checked).canFind("theorem simplification"));
 	auto equivalence=exportEquivalence(a,checked,checked);
-	assert(equivalence.count("import QSym\n")==1&&equivalence.count("set_option linter.dupNamespace false")==1);
+	assert(equivalence.count("import QSym\n")==1&&equivalence.count("set_option linter.all false")==1);
 	assertThrown(simplify(a,x,Options(DensityMode.distributionOnly)));
 	// Traversal is iterative, even for input deeper than the process stack.
 	foreach(i;0..50_000) t=a.add(t,z);
