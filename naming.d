@@ -115,6 +115,7 @@ package final class Naming {
     private Data[] base;
     private Rule[] rules;
     private int[] state;
+    private bool together;
 
     this(Reasons r) {
         this.r = r;
@@ -122,16 +123,31 @@ package final class Naming {
         depth = r.depth;
     }
 
-    /// The functions for the comparison of two expressions.
+    /// The functions for the comparison of two expressions. Every exponential
+    /// function is a variable of its own, if this is enough.
     string names(Data s, Data t) {
-        auto d = Data.of(".sub",s,t);
+        auto before = r.failure;
+        string found;
+        foreach (x; [false,true]) if (!found.length) {
+            r.failure = before;
+            together = x;
+            all_ = null;
+            base = null;
+            rules = null;
+            state = null;
+            found = attempt(Data.of(".sub",s,t));
+        }
+        return found;
+    }
+    private string attempt(Data d) {
         Data[] fs;
         functions(d,fs);
         if (!close(fs)) return null;
         foreach (f; fs) if (!visit(f)) return null;
         Data[2][] roots;
         if (!settle(d,roots)) return null;
-        return "(some ⟨" ~ list(base) ~ ", [" ~ rules.map!(x => x.toString).join(", ") ~ "], " ~ pairs(roots) ~ "⟩)";
+        auto linear = group(balanced(d,roots));
+        return "(some ⟨" ~ list(base) ~ text(", ",linear,", [") ~ rules.map!(x => x.toString).join(", ") ~ "], " ~ pairs(roots) ~ "⟩)";
     }
 
     private bool fail(string s) { r.stop(s); return false; }
@@ -148,7 +164,7 @@ package final class Naming {
                 if (!s.known) return fail("the function " ~ f.toString);
                 exponents(s);
             }
-            powers = generators(es);
+            powers = together ? generators(es) : different(es);
             right = null;
             others = null;
             auto n = all_.length;
@@ -175,6 +191,10 @@ package final class Naming {
     private Data shown(Data t) {
         if (t.head != ".fn") return Data(t.head,t.args.map!(x => shown(x)).copied);
         if (t.args[0].head != ".exp") return t;
+        if (!together) {
+            foreach (e; powers) if (Sums.same(e,a.read(t.args[1],depth))) return fn(".exp",data(e));
+            assert(0);
+        }
         Q[] c;
         Row[] rows;
         foreach (e; powers) rows ~= row(e);
@@ -211,6 +231,7 @@ package final class Naming {
             case ".add": return Data.of(".mul",argument(t.args[0]),argument(t.args[1]));
             case ".sub": return Data.of(".div",argument(t.args[0]),argument(t.args[1]));
             case ".mul": if (t.args[0].head == ".nat") return Data.of(".pow",argument(t.args[1]),t.args[0].args[0]); goto default;
+            case ".div": if (t.args[1] == nat(2)) return fn(".sqrt",argument(t.args[0])); goto default;
             default: return fn(".exp",t);
         }
     }
@@ -261,6 +282,7 @@ package final class Naming {
                 case ".neg": return terms(t.args[0]);
                 case ".add", ".sub": return terms(t.args[0]) && terms(t.args[1]);
                 case ".mul": return t.args[0].head != ".nat" || terms(t.args[1]);
+                case ".div": return t.args[1] != nat(2) || terms(t.args[0]);
                 default: return true;
             }
         }
@@ -320,10 +342,32 @@ package final class Naming {
 
     // Whether the difference is zero, where roots are squared.
     private bool settle(Data d, out Data[2][] roots) {
-        if (!settled(d,roots)) return false;
-        auto e = d;
-        foreach (x; roots) e = e.plus(x[1].times(Data.of(".sub",pow(fn(".sqrt",x[0]),2),x[0])));
-        return digits(named(e)) < most || fail("too large numbers");
+        return settled(d,roots) && (size(named(balanced(d,roots))).fits || fail("too large numbers"));
+    }
+    private static Data balanced(Data d, Data[2][] roots) {
+        foreach (x; roots) d = d.plus(x[1].times(Data.of(".sub",pow(fn(".sqrt",x[0]),2),x[0])));
+        return d;
+    }
+    // Put functions in front of which every product has one at most, and count
+    // them, so that the numbers in the comparison are small.
+    private size_t group(Data d) {
+        auto t = named(d), least = size(t).bits;
+        bool[] best;
+        foreach (backwards; [false,true]) {
+            auto some = new bool[base.length];
+            foreach (j; 0 .. base.length) {
+                auto i = backwards ? base.length-1-j : j;
+                some[i] = true;
+                some[i] = size(t,some).linear;
+            }
+            auto bits = size(t,some).bits;
+            if (bits < least) { least = bits; best = some; }
+        }
+        if (!best.length) return 0;
+        Data[] first, rest;
+        foreach (i, f; base) if (best[i]) first ~= f; else rest ~= f;
+        base = first ~ rest;
+        return first.length;
     }
     private bool settled(Data d, out Data[2][] roots) {
         auto b = new Sums;
@@ -361,38 +405,93 @@ package final class Naming {
         return fail("a difference that is not zero: " ~ d.toString);
     }
 }
-/// How large the numbers are when an expression is compared with zero as in `PointTerm.lean`, in bits.
-package enum real most = 2.0L^^23;
-package real digits(Data t) {
-    import std.math : log2;
-    static struct Size { real top = 0, bottom = 0; int[size_t] up, down; }
-    static int[size_t] sum(int[size_t] a, int[size_t] b) { auto c = a.dup; foreach (i, n; b) c[i] = (i in c ? c[i] : 0)+n; return c; }
-    static int[size_t] both(int[size_t] a, int[size_t] b) { auto c = a.dup; foreach (i, n; b) if (i !in c || c[i] < n) c[i] = n; return c; }
-    static int[size_t] times(int[size_t] a, int n) { auto c = a.dup; foreach (_, ref m; c) m *= n; return c; }
-    Size size(Data t) {
+private Sum[] different(Sum[] es) {
+    Sum[] some;
+    foreach (e; es) if (!some.canFind!(x => Sums.same(x,e))) some ~= e;
+    return some;
+}
+
+/* The numbers in a comparison. */
+
+/// The bounds that `Shape.size` in `PointTerm.lean` has for an expression in
+/// variables: the logarithms of the sums of the coefficients above and below,
+/// a number that is also below, and the degrees in the variables and in their
+/// reciprocals. Some variables can have a common degree.
+package struct Size {
+    import std.bigint : BigInt;
+    private real top = 0, bottom = 0;
+    private BigInt den = 1;
+    private uint[size_t] up, down; // by twice the place, and one more for a reciprocal
+    private size_t many; // of the variables with the first place
+
+    /// No product has two of these variables, or a reciprocal.
+    bool linear() const { return up.get(0,0) <= 1 && up.get(1,0) == 0; }
+    /// The length of the numbers.
+    real bits() const {
+        real n = (top < 1 ? 2 : top+1)*(many+1);
+        size_t[] places;
+        foreach (k, _; up) if (k > 1 && !places.canFind(k/2)) places ~= k/2;
+        foreach (p; places) n *= up.get(2*p,0)+up.get(2*p+1,0)+1;
+        return n;
+    }
+    /// Lean can compute with them.
+    bool fits() const { return bits < 2.0L^^23 && up.byValue.all!(n => n < 128); }
+
+    private static real log(BigInt n) {
+        import std.math : log2;
+        if (n == 0) return -real.infinity;
+        size_t k;
+        while (n >= BigInt(1)<<62) { n >>= 32; k += 32; }
+        return log2(cast(real)n.toLong)+k;
+    }
+    private static Size number(Q q, bool under) {
+        auto n = BigInt(magnitude(q).numerator.to!string), d = BigInt(q.denominator.to!string);
+        return under && q.integral ? Size(0,0,n) : under ? Size(log(d),log(n)) : Size(log(n),0,d);
+    }
+    private static uint[size_t] sum(uint[size_t] a, uint[size_t] b) { auto c = a.dup; foreach (i, n; b) c[i] = c.get(i,0)+n; return c; }
+    private static uint[size_t] either(uint[size_t] a, uint[size_t] b) { auto c = a.dup; foreach (i, n; b) c[i] = c.get(i,0)|n; return c; }
+    private static uint[size_t] times(uint[size_t] a, uint n) { auto c = a.dup; foreach (_, ref m; c) m *= n; return c; }
+    private Size plus(Size y) {
+        import std.math : log2;
+        import std.numeric : gcd;
+        BigInt e = 1, f = 1;
+        if (den != y.den) { auto g = gcd(den,y.den); e = y.den/g; f = den/g; }
+        auto p = top+y.bottom+log(e), q = y.top+bottom+log(f), m = p > q ? p : q;
+        return Size(m == -real.infinity ? m : m+log2(2.0L^^(p-m)+2.0L^^(q-m)),bottom+y.bottom,den*e,either(sum(up,y.down),sum(y.up,down)),sum(down,y.down));
+    }
+    private Size by(Size y) { return Size(top+y.top,bottom+y.bottom,den*y.den,sum(up,y.up),sum(down,y.down)); }
+    private Size inverse() { return Size(log(den)+bottom,top,BigInt(1),down,up); }
+}
+package Size size(Data t, const bool[] first = null) {
+    Size of(Data t, bool under) @safe {
+        Size x(size_t i, bool other = false) { return of(t.args[i],under != other); }
         switch (t.head) {
-            case ".zero": return Size(-real.infinity);
+            case ".zero": return Size.number(Q(0),false);
             case ".one": return Size.init;
-            case ".nat", ".int", ".rat":
-                auto q = magnitude(t.numeral);
-                return Size(log2(q.numerator.to!string.to!real),log2(q.denominator.to!string.to!real));
-            case ".atom": return Size(0,0,[t.index: 1]);
-            case ".neg": return size(t.args[0]);
-            case ".inv": auto x = size(t.args[0]); return Size(x.bottom,x.top,x.down,x.up);
-            case ".add", ".sub":
-                auto x = size(t.args[0]), y = size(t.args[1]), p = x.top+y.bottom, q = y.top+x.bottom;
-                auto m = p > q ? p : q;
-                return Size(m == -real.infinity ? m : m+log2(2.0L^^(p-m)+2.0L^^(q-m)),x.bottom+y.bottom,both(sum(x.up,y.down),sum(y.up,x.down)),sum(x.down,y.down));
-            case ".mul": auto x = size(t.args[0]), y = size(t.args[1]); return Size(x.top+y.top,x.bottom+y.bottom,sum(x.up,y.up),sum(x.down,y.down));
-            case ".div": auto x = size(t.args[0]), y = size(t.args[1]); return Size(x.top+y.bottom,x.bottom+y.top,sum(x.up,y.down),sum(x.down,y.up));
-            case ".pow": auto x = size(t.args[0]); auto n = t.args[1].head.to!int; return Size(n*x.top,n*x.bottom,times(x.up,n),times(x.down,n));
+            case ".nat", ".int", ".rat": return Size.number(t.numeral,under);
+            case ".atom": auto i = t.index; return Size(0,0,Size.BigInt(1),[(i < first.length && first[i] ? 0 : 2*(i+1))+under: 1]);
+            case ".neg": return x(0);
+            case ".inv": return x(0,true);
+            case ".add", ".sub": auto s = of(t.args[0],false).plus(of(t.args[1],false)); return under ? s.inverse : s;
+            case ".mul": return x(0).by(x(1));
+            case ".div": return x(0).by(x(1,true));
+            case ".pow":
+                auto y = x(0);
+                auto n = t.args[1].head.to!uint;
+                return Size(n*y.top,n*y.bottom,y.den^^n,Size.times(y.up,n),Size.times(y.down,n));
             default: assert(0);
         }
     }
-    auto x = size(t);
-    auto b = x.top < 0 ? 1 : x.top+1;
-    foreach (_, n; x.up) b *= n+1;
-    return b;
+    auto s = of(t,false);
+    foreach (x; first) s.many += x;
+    return s;
+}
+unittest {
+    // Two reciprocals of a variable over a number are not more than one.
+    auto s = size(Data.read("(.add (.div (.atom 1) (.mul (.nat 2) (.atom 0))) (.div .one (.mul (.nat 6) (.atom 0))))"));
+    assert(s.top == 2 && s.den == 6 && s.up.length == 2 && s.up[3] == 1 && s.up[4] == 1 && !s.down.length && !s.bottom);
+    assert(size(Data.read("(.add (.atom 0) (.atom 1))"),[true,true]).linear && !size(Data.read("(.mul (.atom 0) (.atom 1))"),[true,true]).linear);
+    assert(!size(Data.read("(.inv (.atom 0))"),[true]).linear);
 }
 private Data[] copied(R)(R xs) {
     Data[] all;

@@ -297,7 +297,9 @@ package final class Sums {
         auto s = add(log(p.factor < Q(0) ? -p.factor : p.factor),Sum(p.exponent));
         foreach (x; p.powers) {
             auto y = power(x.atom,1);
-            if (atoms[x.atom].kind == Atom.Kind.inverse) s = add(s,scale(log(used(y) < 0 ? negated(atoms[x.atom].argument) : atoms[x.atom].argument),Q(-x.n)));
+            auto t = atoms[x.atom];
+            if (t.kind == Atom.Kind.inverse) s = add(s,scale(log(used(y) < 0 ? negated(t.argument) : t.argument),Q(-x.n)));
+            else if (t.kind == Atom.Kind.function_ && t.name == ".sqrt") s = add(s,scale(log(t.argument),Q(x.n)/Q(2)));
             else s = add(s,scale(atom(".log",used(y) < 0 ? negated(y) : y),Q(x.n)));
         }
         return s;

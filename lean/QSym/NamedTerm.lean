@@ -22,6 +22,8 @@ structure Rule where
 structure Names where
   /-- The ones that are variables. -/
   base : List Term
+  /-- How many of the first ones are a group of which every product has one at most. -/
+  linear : ℕ
   /-- The others, in terms of these. -/
   rules : List Rule
   /-- For the roots that are squared. -/
@@ -36,52 +38,110 @@ def replaced (g : Term) : List Rule → Option Term
   | [] => none
   | r :: rs => bif r.g.is g then some r.r else replaced g rs
 
+/-- An expression and its reciprocal. -/
+structure Both where
+  here : Shape
+  under : Shape
+
+def signed : ℤ → Shape
+  | .ofNat n => .whole n
+  | .negSucc n => .neg (.whole (Nat.succ n))
+
 /-- An expression in variables that stand before the others. -/
-def Term.named (look : Term → Term) (k : ℕ) (t : Term) : Term := Term.rec (motive := fun _ => Term)
-  (zero := .zero) (one := .one) (nat := .nat) (int := .int) (rat := .rat) (atom := fun i => .atom (Nat.add i k))
-  (neg := fun _ x => .neg x) (inv := fun _ x => .inv x) (add := fun _ _ x y => .add x y) (sub := fun _ _ x y => .sub x y) (mul := fun _ _ x y => .mul x y) (div := fun _ _ x y => .div x y)
-  (pow := fun _ n x => .pow x n) (fn := fun f a _ => look (.fn f a)) t
+def Term.named (look : Term → Both) (k : ℕ) (t : Term) : Both := Term.rec (motive := fun _ => Both)
+  (zero := ⟨.whole 0, .whole 0⟩) (one := ⟨.whole 1, .whole 1⟩) (nat := fun n => ⟨.whole n, .part n⟩) (int := fun z => ⟨signed z, .inv (signed z)⟩)
+  (rat := fun q => ⟨.mul (signed q.num) (.part q.den), .inv (.mul (signed q.num) (.part q.den))⟩) (atom := fun i => ⟨.atom (Nat.add i k), .atom (Nat.add 64 (Nat.add i k))⟩)
+  (neg := fun _ x => ⟨.neg x.here, .neg x.under⟩) (inv := fun _ x => ⟨x.under, x.here⟩)
+  (add := fun _ _ x y => ⟨.add x.here y.here, .inv (.add x.here y.here)⟩) (sub := fun _ _ x y => ⟨.sub x.here y.here, .inv (.sub x.here y.here)⟩)
+  (mul := fun _ _ x y => ⟨.mul x.here y.here, .mul x.under y.under⟩) (div := fun _ _ x y => ⟨.mul x.here y.under, .mul x.under y.here⟩)
+  (pow := fun _ n x => ⟨.pow x.here n, bif Nat.beq n 0 then .whole 1 else .pow x.under n⟩) (fn := fun f a _ => look (.fn f a)) t
 
 /-- No denominator is zero, and all functions are known. -/
 def Term.regular (hs : List Fact) (known : Term → Bool) (k : ℕ) (t : Term) : Bool := Term.rec (motive := fun _ => Bool)
-  (zero := true) (one := true) (nat := fun _ => true) (int := fun _ => true) (rat := fun _ => true) (atom := fun i => Nat.blt (Nat.add i k) 32)
+  (zero := true) (one := true) (nat := fun _ => true) (int := fun _ => true) (rat := fun _ => true) (atom := fun i => Nat.blt (Nat.add i k) 64)
   (neg := fun _ x => x) (inv := fun a x => x && a.evident hs .apart) (add := fun _ _ x y => x && y) (sub := fun _ _ x y => x && y) (mul := fun _ _ x y => x && y)
   (div := fun _ b x y => x && y && b.evident hs .apart) (pow := fun _ _ x => x) (fn := fun f a _ => known (.fn f a)) t
 
-theorem Term.named_value {hs : List Fact} {known : Term → Bool} {look : Term → Term} {k : ℕ} {xs ys : List ℝ} (h : ∀ f ∈ hs, Fact.holds xs f) (shift : ∀ i, atomAt ys (i + k) = atomAt xs i)
-    (l : ∀ g, known g = true → (look g).Proper ys ∧ (look g).denote ys = g.denote xs) (t : Term) : t.regular hs known k = true → (t.named look k).Proper ys ∧ (t.named look k).denote ys = t.denote xs := by
+/-- These are the number and its reciprocal, unless this is not needed. -/
+structure Both.Stands (v : ℕ → ℝ) (x : Both) (r : ℝ) : Prop where
+  here : x.here.Proper v ∧ x.here.value v = r
+  under : r ≠ 0 → x.under.Proper v ∧ x.under.value v = r⁻¹
+
+theorem signed_value (v : ℕ → ℝ) : ∀ z : ℤ, (signed z).Proper v ∧ (signed z).value v = z
+  | .ofNat n => ⟨trivial, (Int.cast_natCast n).symm⟩
+  | .negSucc n => ⟨trivial, by show -((n + 1 : ℕ) : ℝ) = _; rw [Int.cast_negSucc]⟩
+
+/-- Both by the first one. -/
+theorem Both.Stands.of {v : ℕ → ℝ} {a : Shape} {r : ℝ} (h : a.Proper v ∧ a.value v = r) : Both.Stands v ⟨a, .inv a⟩ r :=
+  ⟨h, fun n => ⟨⟨h.1, h.2.symm ▸ n⟩, congrArg (·⁻¹) h.2⟩⟩
+
+theorem Term.named_value {hs : List Fact} {known : Term → Bool} {look : Term → Both} {k : ℕ} {xs : List ℝ} {v : ℕ → ℝ} (h : ∀ f ∈ hs, Fact.holds xs f) (hv : ∀ i < 64, v (64 + i) = (v i)⁻¹)
+    (place : ∀ i, i + k < 64 → v (i + k) = atomAt xs i) (l : ∀ g, known g = true → (look g).Stands v (g.denote xs)) (t : Term) : t.regular hs known k = true → (t.named look k).Stands v (t.denote xs) := by
   induction t with
-  | zero | one | nat | int | rat => exact fun _ => ⟨trivial, rfl⟩
-  | atom i => exact fun e => ⟨Nat.le_of_ble_eq_true e, shift i⟩
-  | neg a ih => exact fun e => ⟨(ih e).1, congrArg (- ·) (ih e).2⟩
-  | pow a n ih => exact fun e => ⟨(ih e).1, congrArg (· ^ n) (ih e).2⟩
+  | zero => exact fun _ => ⟨⟨trivial, Nat.cast_zero⟩, fun n => absurd rfl n⟩
+  | one => exact fun _ => ⟨⟨trivial, Nat.cast_one⟩, fun _ => ⟨trivial, Nat.cast_one.trans inv_one.symm⟩⟩
+  | nat n => exact fun _ => ⟨⟨trivial, rfl⟩, fun e => ⟨fun z => e (by show (n : ℝ) = 0; rw [z, Nat.cast_zero]), rfl⟩⟩
+  | int z => exact fun _ => .of (signed_value v z)
+  | rat q => exact fun _ => .of ⟨⟨(signed_value v _).1, q.den_nz⟩, by
+      show (signed q.num).value v * ((q.den : ℝ))⁻¹ = (q : ℝ)
+      rw [(signed_value v _).2, ← div_eq_mul_inv]; exact (Rat.cast_def q).symm⟩
+  | atom i =>
+    intro e
+    have e : i + k < 64 := Nat.le_of_ble_eq_true e
+    refine ⟨⟨⟨show i + k < 128 by omega, fun n => absurd (show 64 ≤ i + k from n) (by omega)⟩, place i e⟩, fun n => ⟨⟨show 64 + (i + k) < 128 by omega, fun _ => ?_⟩, ?_⟩⟩
+    · show v (64 + (i + k) - 64) ≠ 0
+      rw [Nat.add_sub_cancel_left, place i e]; exact n
+    · show v (64 + (i + k)) = _
+      rw [hv _ e, place i e]; rfl
+  | neg a ih =>
+    intro e
+    have k := ih e
+    refine ⟨⟨k.here.1, congrArg (- ·) k.here.2⟩, fun n => ?_⟩
+    have := k.under fun z => n (by show -a.denote xs = 0; rw [z, neg_zero])
+    exact ⟨this.1, (congrArg (- ·) this.2).trans (inv_neg).symm⟩
+  | pow a n ih =>
+    intro e
+    have k := ih e
+    refine ⟨⟨k.here.1, congrArg (· ^ n) k.here.2⟩, fun d => ?_⟩
+    cases n with
+    | zero => exact ⟨trivial, by show ((1 : ℕ) : ℝ) = (a.denote xs ^ 0)⁻¹; rw [Nat.cast_one, pow_zero, inv_one]⟩
+    | succ n =>
+      have := k.under fun z => d (by show a.denote xs ^ (n + 1) = 0; rw [z, zero_pow n.succ_ne_zero])
+      exact ⟨this.1, (congrArg (· ^ (n + 1)) this.2).trans (inv_pow _ _)⟩
   | inv a ih =>
     intro e
     obtain ⟨e, d⟩ := Bool.and_eq_true_iff.1 e
-    exact ⟨⟨(ih e).1, fun z => Term.evident_spec h d ((ih e).2.symm.trans z)⟩, congrArg (·⁻¹) (ih e).2⟩
-  | add a b iha ihb => exact fun e => ⟨⟨(iha (Bool.and_eq_true_iff.1 e).1).1, (ihb (Bool.and_eq_true_iff.1 e).2).1⟩, congrArg₂ (· + ·) (iha (Bool.and_eq_true_iff.1 e).1).2 (ihb (Bool.and_eq_true_iff.1 e).2).2⟩
-  | sub a b iha ihb => exact fun e => ⟨⟨(iha (Bool.and_eq_true_iff.1 e).1).1, (ihb (Bool.and_eq_true_iff.1 e).2).1⟩, congrArg₂ (· - ·) (iha (Bool.and_eq_true_iff.1 e).1).2 (ihb (Bool.and_eq_true_iff.1 e).2).2⟩
-  | mul a b iha ihb => exact fun e => ⟨⟨(iha (Bool.and_eq_true_iff.1 e).1).1, (ihb (Bool.and_eq_true_iff.1 e).2).1⟩, congrArg₂ (· * ·) (iha (Bool.and_eq_true_iff.1 e).1).2 (ihb (Bool.and_eq_true_iff.1 e).2).2⟩
+    have k := ih e
+    exact ⟨k.under (Term.evident_spec h d), fun _ => ⟨k.here.1, k.here.2.trans (inv_inv _).symm⟩⟩
+  | add a b iha ihb =>
+    intro e
+    have k := iha (Bool.and_eq_true_iff.1 e).1
+    have k' := ihb (Bool.and_eq_true_iff.1 e).2
+    exact .of ⟨⟨k.here.1, k'.here.1⟩, congrArg₂ (· + ·) k.here.2 k'.here.2⟩
+  | sub a b iha ihb =>
+    intro e
+    have k := iha (Bool.and_eq_true_iff.1 e).1
+    have k' := ihb (Bool.and_eq_true_iff.1 e).2
+    exact .of ⟨⟨k.here.1, k'.here.1⟩, congrArg₂ (· - ·) k.here.2 k'.here.2⟩
+  | mul a b iha ihb =>
+    intro e
+    have k := iha (Bool.and_eq_true_iff.1 e).1
+    have k' := ihb (Bool.and_eq_true_iff.1 e).2
+    refine ⟨⟨⟨k.here.1, k'.here.1⟩, congrArg₂ (· * ·) k.here.2 k'.here.2⟩, fun n => ?_⟩
+    have u := k.under (left_ne_zero_of_mul n)
+    have u' := k'.under (right_ne_zero_of_mul n)
+    exact ⟨⟨u.1, u'.1⟩, (congrArg₂ (· * ·) u.2 u'.2).trans (mul_inv _ _).symm⟩
   | div a b iha ihb =>
     intro e
     obtain ⟨e, d⟩ := Bool.and_eq_true_iff.1 e
-    obtain ⟨ea, eb⟩ := Bool.and_eq_true_iff.1 e
-    exact ⟨⟨(iha ea).1, (ihb eb).1, fun z => Term.evident_spec h d ((ihb eb).2.symm.trans z)⟩, congrArg₂ (· / ·) (iha ea).2 (ihb eb).2⟩
+    have d : b.denote xs ≠ 0 := Term.evident_spec h d
+    have k := iha (Bool.and_eq_true_iff.1 e).1
+    have k' := ihb (Bool.and_eq_true_iff.1 e).2
+    have u' := k'.under d
+    refine ⟨⟨⟨k.here.1, u'.1⟩, (congrArg₂ (· * ·) k.here.2 u'.2).trans (div_eq_mul_inv _ _).symm⟩, fun n => ?_⟩
+    have u := k.under fun z => n (by show a.denote xs / b.denote xs = 0; rw [z, zero_div])
+    exact ⟨⟨u.1, k'.here.1⟩, (congrArg₂ (· * ·) u.2 k'.here.2).trans (by show _ = (a.denote xs / b.denote xs)⁻¹; rw [inv_div, div_eq_mul_inv, mul_comm])⟩
   | fn f a _ => exact fun e => l _ e
-
-/-- Without names, an expression has no functions. -/
-theorem Term.regular_proper {hs : List Fact} {xs : List ℝ} (h : ∀ f ∈ hs, Fact.holds xs f) (t : Term) : t.regular hs (fun _ => false) 0 = true → t.Proper xs := by
-  induction t with
-  | zero | one | nat | int | rat => exact fun _ => trivial
-  | atom i => exact fun e => Nat.le_of_ble_eq_true e
-  | neg a ih | pow a n ih => exact ih
-  | inv a ih => exact fun e => ⟨ih (Bool.and_eq_true_iff.1 e).1, Term.evident_spec h (Bool.and_eq_true_iff.1 e).2⟩
-  | add a b iha ihb | sub a b iha ihb | mul a b iha ihb => exact fun e => ⟨iha (Bool.and_eq_true_iff.1 e).1, ihb (Bool.and_eq_true_iff.1 e).2⟩
-  | div a b iha ihb =>
-    intro e
-    obtain ⟨e, d⟩ := Bool.and_eq_true_iff.1 e
-    exact ⟨iha (Bool.and_eq_true_iff.1 e).1, ihb (Bool.and_eq_true_iff.1 e).2, Term.evident_spec h d⟩
-  | fn => exact fun e => absurd e Bool.false_ne_true
 
 /-! Rules. -/
 
@@ -103,6 +163,7 @@ def argument (hs : List Fact) : Term → Option Term
   | .add a b => (argument hs a).bind fun s => (argument hs b).map (.mul s)
   | .sub a b => (argument hs a).bind fun s => (argument hs b).map (.div s)
   | .mul (.nat n) a => (argument hs a).map (.pow · n)
+  | .div a (.nat n) => bif Nat.beq n 2 then (argument hs a).map (.fn .sqrt) else some (.fn .exp (.div a (.nat n)))
   | t => some (.fn .exp t)
 
 /-- The square of a product. -/
@@ -181,6 +242,18 @@ theorem argument_value : ∀ {r e : Term}, argument hs r = some e → 0 < e.deno
       obtain ⟨s, h1, rfl⟩ := Option.map_eq_some_iff.1 k
       exact ⟨pow_pos (ihb h1).1 n, by show (n : ℝ) * b.denote xs = Real.log (s.denote xs ^ n); rw [(ihb h1).2, Real.log_pow]⟩
     | _ => exact other k
+  | div a b iha _ =>
+    intro e k
+    cases b with
+    | nat n =>
+      unfold argument at k
+      cases c : Nat.beq n 2 with
+      | false => rw [c] at k; exact other k
+      | true =>
+        rw [c] at k
+        obtain ⟨s, h1, rfl⟩ := Option.map_eq_some_iff.1 k
+        exact ⟨Real.sqrt_pos.2 (iha h1).1, by show a.denote xs / (n : ℝ) = Real.log (Real.sqrt (s.denote xs)); rw [(iha h1).2, Real.log_sqrt (iha h1).1.le, Nat.eq_of_beq_eq_true c, Nat.cast_two]⟩
+    | _ => exact other k
   | fn f a _ =>
     intro e k
     by_cases hf : f = .log
@@ -249,22 +322,25 @@ theorem Fun.odd_value {f : Fun} (h : f.odd = true) (x : ℝ) : f.at (-x) = -f.at
 
 /-! The comparison. -/
 
-/-- The variables of a comparison. A function that is not known is left, so that the comparison fails. -/
-def primary (bs : List Term) (g : Term) : Term := match seek g bs 0 with
-  | some i => .atom i
-  | none => g
+/-- For a function without a name. This is never used where the names are checked. -/
+def nameless : Both := ⟨.whole 0, .whole 0⟩
+
+/-- The variables of a comparison. -/
+def primary (bs : List Term) (g : Term) : Both := match seek g bs 0 with
+  | some i => ⟨.atom i, .atom (Nat.add 64 i)⟩
+  | none => nameless
 def isPrimary (bs : List Term) (g : Term) : Bool := match seek g bs 0 with
-  | some i => Nat.blt i 32
+  | some i => Nat.blt i 64
   | none => false
 
 /-- Every function in terms of the variables. -/
-def derived (bs : List Term) (rs : List Rule) (g : Term) : Term := match seek g bs 0 with
-  | some i => .atom i
+def derived (bs : List Term) (rs : List Rule) (g : Term) : Both := match seek g bs 0 with
+  | some i => ⟨.atom i, .atom (Nat.add 64 i)⟩
   | none => match replaced g rs with
     | some r => r.named (primary bs) bs.length
-    | none => g
+    | none => nameless
 def isDerived (bs : List Term) (rs : List Rule) (g : Term) : Bool := match seek g bs 0 with
-  | some i => Nat.blt i 32
+  | some i => Nat.blt i 64
   | none => (replaced g rs).isSome
 
 /-- A difference to which products are added that are zero, as a root is squared in them. -/
@@ -272,9 +348,9 @@ def balanced (t : Term) : List (Term × Term) → Term
   | [] => t
   | r :: rs => balanced (.add t (.mul r.2 (.sub (.pow (.fn .sqrt r.1) 2) r.1))) rs
 
-/-- Comparison with these functions. -/
-def Term.equals (hs : List Fact) (bs : List Term) (rs : List Rule) (q : List (Term × Term)) (s t : Term) : Bool :=
-  (q.all fun r => r.1.evident hs .least) && (balanced (.sub s t) q).regular hs (isDerived bs rs) bs.length && ((balanced (.sub s t) q).named (derived bs rs) bs.length).nil
+/-- Comparison with these functions, of which the first `l` are a group. -/
+def Term.equals (hs : List Fact) (bs : List Term) (rs : List Rule) (q : List (Term × Term)) (s t : Term) (l : ℕ := 0) : Bool :=
+  (q.all fun r => r.1.evident hs .least) && (balanced (.sub s t) q).regular hs (isDerived bs rs) bs.length && ((balanced (.sub s t) q).named (derived bs rs) bs.length).here.nil l
 
 /-- Whether a function is given by an expression. -/
 def rule (hs : List Fact) (bs : List Term) (rs : List Rule) (q : List (Term × Term)) : Term → Term → Bool
@@ -302,8 +378,8 @@ def valid (hs : List Fact) (bs : List Term) : List Rule → Bool
 
 /-- Whether two expressions agree where the facts hold. -/
 def Term.agrees (hs : List Fact) (N : Option Names) (s t : Term) : Bool := match N with
-  | none => (Term.sub s t).regular hs (fun _ => false) 0 && (Term.sub s t).nil
-  | some N => valid hs N.base N.rules && s.equals hs N.base N.rules N.roots t
+  | none => (Term.sub s t).regular hs (fun _ => false) 0 && ((Term.sub s t).named (fun _ => nameless) 0).here.nil 0
+  | some N => valid hs N.base N.rules && s.equals hs N.base N.rules N.roots t N.linear
 
 theorem seek_value {g : Term} : ∀ {bs : List Term} {i j : ℕ}, seek g bs i = some j → ∃ k, j = i + k ∧ bs[k]? = some g
   | [], _, _, h => by cases h
@@ -333,18 +409,30 @@ theorem atom_mapped {f : Term → ℝ} {xs : List ℝ} {g : Term} : ∀ {bs : Li
   | b :: bs, 0, h => by cases h; rfl
   | b :: bs, k + 1, h => atom_mapped (bs := bs) (k := k) (by simpa using h)
 
-theorem shifted_atom (bs : List Term) (xs : List ℝ) (i : ℕ) : atomAt (bs.map (Term.denote xs) ++ xs) (i + bs.length) = atomAt xs i := by
-  rw [← List.length_map (as := bs) (Term.denote xs)]; exact atom_append _ xs i
+/-- The values of the functions and the variables, with their reciprocals. -/
+def values (bs : List Term) (xs : List ℝ) (i : ℕ) : ℝ := if i < 64 then atomAt (bs.map (Term.denote xs) ++ xs) i else (atomAt (bs.map (Term.denote xs) ++ xs) (i - 64))⁻¹
 
-theorem primary_value {xs : List ℝ} {bs : List Term} {g : Term} (e : isPrimary bs g = true) :
-    (primary bs g).Proper (bs.map (Term.denote xs) ++ xs) ∧ (primary bs g).denote (bs.map (Term.denote xs) ++ xs) = g.denote xs := by
+theorem values_inverse (bs : List Term) (xs : List ℝ) : ∀ i < 64, values bs xs (64 + i) = (values bs xs i)⁻¹ := fun i hi => by
+  unfold values; rw [if_neg (by omega), if_pos hi, Nat.add_sub_cancel_left]
+
+theorem values_atom (bs : List Term) (xs : List ℝ) (i : ℕ) (hi : i + bs.length < 64) : values bs xs (i + bs.length) = atomAt xs i := by
+  unfold values; rw [if_pos hi, ← List.length_map (as := bs) (Term.denote xs)]; exact atom_append _ xs i
+
+theorem values_function {bs : List Term} {g : Term} {i : ℕ} (hi : i < 64) (m : bs[i]? = some g) (xs : List ℝ) : Both.Stands (values bs xs) ⟨.atom i, .atom (64 + i)⟩ (g.denote xs) := by
+  have e : values bs xs i = g.denote xs := by unfold values; rw [if_pos hi]; exact atom_mapped m
+  refine ⟨⟨⟨show i < 128 by omega, fun n => absurd (show 64 ≤ i from n) (by omega)⟩, e⟩, fun n => ⟨⟨show 64 + i < 128 by omega, fun _ => ?_⟩, ?_⟩⟩
+  · rw [Nat.add_sub_cancel_left, e]; exact n
+  · show values bs xs (64 + i) = _
+    rw [values_inverse bs xs i hi, e]
+
+theorem primary_value {xs : List ℝ} {bs : List Term} {g : Term} (e : isPrimary bs g = true) : (primary bs g).Stands (values bs xs) (g.denote xs) := by
   unfold isPrimary at e
   unfold primary
   split at e
   · rename_i i hi
     obtain ⟨k, rfl, m⟩ := seek_value hi
     rw [Nat.zero_add] at e ⊢
-    exact ⟨Nat.le_of_ble_eq_true e, atom_mapped m⟩
+    exact values_function (Nat.le_of_ble_eq_true e) m xs
   · cases e
 
 /-- What the rules say. -/
@@ -354,27 +442,25 @@ section
 variable {hs : List Fact} {xs : List ℝ} (h : ∀ f ∈ hs, Fact.holds xs f)
 include h
 
-theorem derived_value {bs : List Term} {rs : List Rule} (k : Right hs bs rs xs) {g : Term} (e : isDerived bs rs g = true) :
-    (derived bs rs g).Proper (bs.map (Term.denote xs) ++ xs) ∧ (derived bs rs g).denote (bs.map (Term.denote xs) ++ xs) = g.denote xs := by
+theorem derived_value {bs : List Term} {rs : List Rule} (k : Right hs bs rs xs) {g : Term} (e : isDerived bs rs g = true) : (derived bs rs g).Stands (values bs xs) (g.denote xs) := by
   unfold isDerived at e
   unfold derived
   split at e
   · rename_i i hi
     obtain ⟨k, rfl, m⟩ := seek_value hi
     rw [Nat.zero_add] at e ⊢
-    exact ⟨Nat.le_of_ble_eq_true e, atom_mapped m⟩
+    exact values_function (Nat.le_of_ble_eq_true e) m xs
   · obtain ⟨r, hr⟩ := Option.isSome_iff_exists.1 e
     simp only [hr]
     obtain ⟨x, hx, rfl, rfl⟩ := replaced_value hr
     obtain ⟨a, b⟩ := k x hx
-    obtain ⟨c, d⟩ := Term.named_value h (shifted_atom bs xs) (fun g => primary_value (xs := xs)) x.r a
-    exact ⟨c, d.trans b.symm⟩
+    rw [b]; exact Term.named_value h (values_inverse bs xs) (values_atom bs xs) (fun g => primary_value (xs := xs)) x.r a
 
 /-- An expression that is zero in terms of the variables. -/
-theorem zero_named {bs : List Term} {rs : List Rule} (k : Right hs bs rs xs) {t : Term} (r : t.regular hs (isDerived bs rs) bs.length = true)
-    (z : (t.named (derived bs rs) bs.length).nil = true) : t.denote xs = 0 := by
-  obtain ⟨p, e⟩ := Term.named_value h (shifted_atom bs xs) (fun g => derived_value h k) t r
-  rw [← e]; exact Term.nil_value p z
+theorem zero_named {bs : List Term} {rs : List Rule} (k : Right hs bs rs xs) {t : Term} (r : t.regular hs (isDerived bs rs) bs.length = true) {l : ℕ}
+    (z : (t.named (derived bs rs) bs.length).here.nil l = true) : t.denote xs = 0 := by
+  obtain ⟨p, e⟩ := (Term.named_value h (values_inverse bs xs) (values_atom bs xs) (fun g => derived_value h k) t r).here
+  rw [← e]; exact Shape.nil_value (values_inverse bs xs) p z
 
 theorem balanced_value : ∀ {rs : List (Term × Term)} (t : Term), (rs.all fun r => r.1.evident hs .least) = true → (balanced t rs).denote xs = t.denote xs
   | [], _, _ => rfl
@@ -384,7 +470,7 @@ theorem balanced_value : ∀ {rs : List (Term × Term)} (t : Term), (rs.all fun 
     show t.denote xs + r.2.denote xs * (Real.sqrt (r.1.denote xs) ^ 2 - r.1.denote xs) = _
     rw [Real.sq_sqrt (Term.evident_spec (g := .least) h e.1), sub_self, mul_zero, add_zero]
 
-theorem Term.equals_value {bs : List Term} {rs : List Rule} (k : Right hs bs rs xs) {q : List (Term × Term)} {s t : Term} (e : s.equals hs bs rs q t = true) : s.denote xs = t.denote xs := by
+theorem Term.equals_value {bs : List Term} {rs : List Rule} (k : Right hs bs rs xs) {q : List (Term × Term)} {s t : Term} {l : ℕ} (e : s.equals hs bs rs q t l = true) : s.denote xs = t.denote xs := by
   obtain ⟨e, z⟩ := Bool.and_eq_true_iff.1 e
   obtain ⟨e, r⟩ := Bool.and_eq_true_iff.1 e
   refine sub_eq_zero.1 (show (Term.sub s t).denote xs = 0 from ?_)
@@ -454,7 +540,8 @@ theorem Term.agrees_value {N : Option Names} {s t : Term} (e : s.agrees hs N t =
   | none =>
     obtain ⟨r, z⟩ := Bool.and_eq_true_iff.1 e
     refine sub_eq_zero.1 (show (Term.sub s t).denote xs = 0 from ?_)
-    exact Term.nil_value (Term.regular_proper h _ r) z
+    obtain ⟨p, e⟩ := (Term.named_value h (values_inverse [] xs) (values_atom [] xs) (fun _ e => absurd e Bool.false_ne_true) (.sub s t) r).here
+    rw [← e]; exact Shape.nil_value (values_inverse [] xs) p z
   | some N =>
     obtain ⟨v, e⟩ := Bool.and_eq_true_iff.1 e
     exact Term.equals_value h (valid_right h v) e
