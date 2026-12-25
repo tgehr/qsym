@@ -505,7 +505,7 @@ private Case[] cases(){
 		// whose normal form depends on what is known there.
 		Case("CallsBelowGeometricWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*(1/2)^(n sub k))","λ(n:ℕ). [n≠0]·(1/2)+[n=0]"),
 		Case("CallsBelowPowerWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*2^(n sub 1 sub k))","λ(n:ℕ). [n=0]+[n≠0]·3^(n sub 1)"),
-		Case("CallsBelowExponentialWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*exp(-k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(f(k)·exp(-k)))+[n=0]"),
+		Case("CallsBelowExponentialWeights","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*exp(-k))","λ(n:ℕ). [n≠0]·(∏(x<n sub 1). exp(-(x+1))+1)+[n=0]"),
 		Case("CallsBelowBinomialConvolution","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(choose(n sub 1,k)*f(k)*f(n sub 1 sub k))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(f((n sub 1) sub k)·f(k)·choose(n sub 1,k)))+[n=0]"),
 		Case("CallsBelowNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(∑(j:ℕ).[j≤k]*(f(j)*f(k sub j)))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(k:ℕ). [k<n]·(∑(j:ℕ). [j≤k]·(f(j)·f(k sub j))))+[n=0]"),
 		Case("CallsBelowTestedCall","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(if k=0 then 1 else f(k)/k)","λ(n:ℕ). (n+[n=0]:ℝ)"),
@@ -578,6 +578,11 @@ private Case[] cases(){
 		Case("InnerCasesDirac","λ(m:ℕ).μ(E:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(E(n sub 1),λ(x:ℝ).δ([m≠0]*x))","λ(m:ℕ). λ(n:ℕ). δ([m≠0∨n=0])"),
 		Case("InnerCasesReal","λ(x:ℝ).λ(n:ℕ).(μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else [x<1]*E(n sub 1)+1)(n)","λ(x:ℝ). (if x<1 then λ(n:ℕ). (n+1:ℝ) else λ(n:ℕ). (1:ℝ))"),
 		Case("ChoiceMassRecursion","λ(m:ℕ).μ(E:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(E(n sub 1),λ(x:ℝ).δ([m≠0]*(m*x)))","λ(m:ℕ). λ(n:ℕ). δ(m^n:ℝ)"),
+		// Tests of greater arguments below the test of zero.
+		Case("NestedThresholdOpaque","λ(a:ℕ→ℝ).μ(s:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else if n=1 then 1 else a(n)*s(n sub 1)","λ(a:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∏(x<n sub 1). a(x+2))"),
+		Case("NestedThresholdMasks","λ(a:ℕ→ℝ).μ(s:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else [n≠1]*(a(n)*s(n sub 1))+[n=1]*5","λ(a:ℕ→ℝ). λ(n:ℕ). [n≠0]·(5·(∏(x<n sub 1). a(x+2)))+[n=0]"),
+		Case("NestedThresholdPowers","λ(x:ℝ).μ(s:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else if n=1 then 1 else (1+x^(n sub 1))*s(n sub 1)","λ(x:ℝ). λ(n:ℕ). [n≠0]·(∏(x1<n sub 1). x^(x1+1)+1)"),
+		Case("NestedThresholdTotals","λ(x:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<n]*(f(k)*x^k)","λ(x:ℝ). λ(n:ℕ). [n≠0]·(∏(x1<n sub 1). x^(x1+1)+1)+[n=0]"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),

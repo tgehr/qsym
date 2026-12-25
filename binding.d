@@ -1543,6 +1543,9 @@ final class Bindings{
 	// Above zero while it is asked whether a recursion that is a product has a
 	// closed form otherwise.
 	private uint withoutProducts;
+	// Above zero while a recursion that is read through its values up to a
+	// threshold is tried also as a product.
+	private uint productsInTrials;
 	// Whether a recursion is a finite product as those are written.
 	private bool writtenProduct(BoundTerm f){
 		import qsym.functional:FunctionSyntax; BoundTerm count,kernel; auto v=pool.view(type(f));
@@ -21723,7 +21726,7 @@ final class Bindings{
 	private uint searchesCut;
 	private uint searchState(bool domains){
 		uint[] s=[domains,distributeChoices,expandRows,pickClosedDraws,checkingMassDomain,thresholdNesting>0,reflecting>0,thresholdsOff>0,standardMasses>0,openGuards>0,
-			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit,fullForm,observing>0,withoutProducts>0,compactForms];
+			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit,fullForm,observing>0,withoutProducts>0,productsInTrials>0,compactForms];
 		auto key=s.idup,known=key in searchStates; if(known) return *known;
 		auto id=cast(uint)searchStates.length; searchStates[key]=id; return id;
 	}
@@ -35789,7 +35792,8 @@ final class Bindings{
 			uint[] none;
 			auto lam=at(node(fn).a),bodyId=node(lam).a,ty=pool.view(type(fn)); Sort sort;
 			if(!pool.scalarSort(ty.fields[1],sort)||sort!=Sort.natural&&sort!=Sort.integer&&sort!=Sort.rational&&sort!=Sort.real_) return none;
-			PeelShape shape; if(peelShape(bodyId,shape)) return none;
+			// One that is peeled past its values has no test of a greater argument.
+			PeelShape shape; if(peelShape(bodyId,shape)&&testThreshold(bodyId)<shape.limit) return none;
 			if(!countdownReach(bodyId)||!shiftableBody(bodyId)) return none;
 			if(thresholdNesting||reflecting||thresholdsOff) return none;
 			// So past the zeros of a factor of a call, and past zero itself where
@@ -35887,8 +35891,9 @@ final class Bindings{
 					try read=inheritHint(fn,functionFixed(inheritHint(lam,lambda(body2)),false));
 					catch(Exception) return none;
 					if(node(read).op!=BoundOp.fixed||!programBody(at(node(read).a))) return none;
-					auto trial=tryForward(read);
-					if(trial==uint.max||containsFixed(trial)||containsPower(trial)) continue;
+					// Also as a product, where nothing else closes it.
+					++productsInTrials; auto trial=tryForward(read); --productsInTrials;
+					if(trial==uint.max||containsOpen(trial)||containsPower(trial)) continue;
 					plan.read=read.id; break;
 				}
 				if(plan.read==uint.max) return none;
@@ -42527,7 +42532,7 @@ final class Bindings{
 			// One that nothing else reads, whose value at n+1 is a factor times the
 			// one at n, is the product of the factors; not yet where a function around
 			// it, whose variable it reads, is to be opened.
-			if(current.op==BoundOp.fixed&&domains&&steps<budget&&!reflecting&&!thresholdNesting&&!normalizedRows&&!withoutProducts&&!peelSuppressed(result.output)&&!thresholdSuppressed(result.output)&&
+			if(current.op==BoundOp.fixed&&domains&&steps<budget&&!reflecting&&(!thresholdNesting||productsInTrials)&&!normalizedRows&&!withoutProducts&&!peelSuppressed(result.output)&&!thresholdSuppressed(result.output)&&
 				!readAsItIs(result.output)&&!openedLater(at(result.output))){
 				auto known=productReadings.get(result.output,uint.max-1);
 				if(known==uint.max-1){
