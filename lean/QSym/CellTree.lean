@@ -330,11 +330,15 @@ open RealTerm
 open Range (Between start stop Integral)
 open Cylinder (over Good peel over_zero piece_measurable front_measurable)
 
-/-! Integrals of functions that are not negative, one variable after the other. -/
+/-! Integrals over one variable after the other. -/
+
+/-- What is known of a function: it is not negative, or its integral over the next variables exists. -/
+def Fits (h : List ℝ → ℝ) (n : ℕ) (xs : List ℝ) : Prop := (∀ ys, 0 ≤ h ys) ∨ Good n h xs
 
 /-- The variables in front of others, of which the last one is in a part of the line. -/
-theorem gather {k : ℕ} {h : List ℝ → ℝ} {xs : List ℝ} {v : ℝ} (m : Measurable fun u : Fin (k + 1) → ℝ => h (List.ofFn u ++ xs)) (pos : ∀ ys, 0 ≤ h ys)
+theorem gather {k : ℕ} {h : List ℝ → ℝ} {xs : List ℝ} {v : ℝ} (m : Measurable fun u : Fin (k + 1) → ℝ => h (List.ofFn u ++ xs)) (f : Fits h (k + 1) xs)
     (i : ∀ᵐ y, Good k h (y :: xs)) (j : Integral (fun y => over k h (y :: xs)) univ v) : Good (k + 1) h xs ∧ over (k + 1) h xs = v := by
+  refine f.elim (fun pos => ?_) fun g => ⟨g, (peel g).2.2.trans (setIntegral_univ.symm.trans j.2)⟩
   let e := MeasurableEquiv.piFinSuccAbove (fun _ : Fin (k + 1) => ℝ) (Fin.last k)
   let g : ℝ × (Fin k → ℝ) → ℝ := fun p => h (List.ofFn p.2 ++ p.1 :: xs)
   have mp : MeasurePreserving e := volume_preserving_piFinSuccAbove (fun _ : Fin (k + 1) => ℝ) (Fin.last k)
@@ -463,17 +467,17 @@ theorem endAt_value {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.hol
 
 private theorem unbounded (us : List ℝ) : Between ((none : Option Term).map (Term.denote us)) ((none : Option Term).map (Term.denote us)) = univ := Range.between_none
 
-theorem Tree.value_spec {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) : ∀ {T : Tree} {n : ℕ} {hs : List Fact} {lo hi : Option Term} {v : Term},
-    T.value w n hs lo hi = some v → ∀ {us : List ℝ}, (∀ f ∈ hs, Fact.holds us f) → Worth w us v lo hi n := by
+theorem Tree.value_spec {w : Piece} : ∀ {T : Tree} {n : ℕ} {hs : List Fact} {lo hi : Option Term} {v : Term},
+    T.value w n hs lo hi = some v → ∀ {us : List ℝ}, Fits w.denote n us → (∀ f ∈ hs, Fact.holds us f) → Worth w us v lo hi n := by
   intro T
   induction T with
   | leaf y =>
-    intro n hs lo hi v e us h
+    intro n hs lo hi v e us f h
     cases n with
     | zero => exact Piece.along_value h e
     | succ => cases e
   | void ns y =>
-    intro n hs lo hi v e us h
+    intro n hs lo hi v e us f h
     cases n with
     | zero => cases e
     | succ k =>
@@ -493,11 +497,11 @@ theorem Tree.value_spec {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) : ∀ {T :
         unfold over; simp only [dead x hx, integral_zero]
       · rw [setIntegral_congr_fun (g := fun _ => 0) (Range.between_measurable _ _) (fun x hx => by dsimp only; unfold over; simp only [dead x hx, integral_zero]), integral_zero]; rfl
   | note ns T ih =>
-    intro n hs lo hi v e us h
+    intro n hs lo hi v e us f h
     obtain ⟨ks, hk, e⟩ := Option.bind_eq_some_iff.1 e
-    exact ih e (noted_spec hk h)
+    exact ih e f (noted_spec hk h)
   | cut c a b iha ihb =>
-    intro n hs lo hi v e us h
+    intro n hs lo hi v e us f h
     cases n with
     | zero => cases e
     | succ k =>
@@ -507,8 +511,8 @@ theorem Tree.value_spec {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) : ∀ {T :
       obtain ⟨o1, o2⟩ := Bool.and_eq_true_iff.1 o
       obtain ⟨u, hu, e⟩ := Option.bind_eq_some_iff.1 e
       obtain ⟨u', hu', rfl⟩ := Option.map_eq_some_iff.1 e
-      obtain ⟨g1, i1⟩ := iha hu h
-      obtain ⟨g2, i2⟩ := ihb hu' h
+      obtain ⟨g1, i1⟩ := iha hu f h
+      obtain ⟨g2, i2⟩ := ihb hu' f h
       refine ⟨?_, ?_⟩
       · have n : ∀ᵐ x : ℝ, x ≠ c.denote us := by simp [ae_iff, measure_singleton]
         filter_upwards [g1, g2, n] with x h1 h2 hx hm
@@ -524,7 +528,7 @@ theorem Tree.value_spec {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) : ∀ {T :
           have := Term.evident_spec (g := .least) h o2
           exact sub_nonneg.1 (Term.minus_value us l c ▸ this)
   | whole ns F N T ih =>
-    intro n hs lo hi v e us h
+    intro n hs lo hi v e us f h
     cases n with
     | zero => cases e
     | succ k =>
@@ -539,9 +543,8 @@ theorem Tree.value_spec {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) : ∀ {T :
       obtain ⟨A, hA, e⟩ := Option.bind_eq_some_iff.1 e
       obtain ⟨B, hB, rfl⟩ := Option.map_eq_some_iff.1 e
       -- The integral over the other variables, at every number in the range.
-      have inner : ∀ x ∈ Between (lo.map (Term.denote us)) (hi.map (Term.denote us)), Good k w.denote (x :: us) ∧ over k w.denote (x :: us) = g.denote (x :: us) := fun x hx => by
-        have fs := noted_spec hk (inside_holds h hx)
-        have i := ih hg fs
+      have inner : ∀ x ∈ Between (lo.map (Term.denote us)) (hi.map (Term.denote us)), Fits w.denote k (x :: us) → Good k w.denote (x :: us) ∧ over k w.denote (x :: us) = g.denote (x :: us) := fun x hx f => by
+        have i := ih hg f (noted_spec hk (inside_holds h hx))
         cases k with
         | zero =>
           refine ⟨?_, (over_zero _ _).trans i⟩
@@ -549,24 +552,29 @@ theorem Tree.value_spec {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) : ∀ {T :
         | succ j =>
           obtain ⟨i1, i2⟩ := i
           rw [unbounded] at i1 i2
-          exact gather (piece_front_measurable w (j + 1) _) pos (i1.mono fun y hy => hy trivial) i2
-      refine ⟨.of_forall fun x hx => (inner x hx).1, ?_⟩
+          exact gather (piece_front_measurable w (j + 1) _) f (i1.mono fun y hy => hy trivial) i2
+      have almost : ∀ᵐ x, Fits w.denote k (x :: us) := f.elim (fun p => .of_forall fun _ => .inl p) fun i => (peel i).1.mono fun _ => .inr
+      have same : (fun x => over k w.denote (x :: us)) =ᵐ[volume.restrict (Between (lo.map (Term.denote us)) (hi.map (Term.denote us)))] fun x => g.denote (x :: us) :=
+        (ae_restrict_iff' (Range.between_measurable _ _)).2 (almost.mono fun x a hx => (inner x hx a).2)
+      have fit : Range.Fit (fun x => g.denote (x :: us)) (Between (lo.map (Term.denote us)) (hi.map (Term.denote us))) :=
+        f.imp (fun p x hx => (integral_nonneg fun u => p _).trans_eq (inner x hx (.inl p)).2) fun i => (peel i).2.1.integrableOn.congr_fun_ae same
+      refine ⟨almost.mono fun x a hx => (inner x hx a).1, ?_⟩
       rw [Term.minus_value]
-      refine Range.antiderivative (F := fun x => F.denote (x :: us)) (fun a b ha hb => ?_) (fun x hx => ?_) (fun x hx => integral_nonneg fun u => pos _)
-        ((endAt_value h).1 hA) ((endAt_value h).2 hB)
+      have i := Range.antiderivative (F := fun x => F.denote (x :: us)) (fun a b ha hb => ?_) (fun x hx => ?_) fit ((endAt_value h).1 hA) ((endAt_value h).2 hB)
+      · exact ⟨i.1.congr_fun_ae same.symm, (integral_congr_ae same).trans i.2⟩
       · obtain ⟨l, rfl, rfl⟩ := Option.map_eq_some_iff.1 ha
         obtain ⟨l', rfl, rfl⟩ := Option.map_eq_some_iff.1 hb
         have := Term.evident_spec (g := .above) h p
         exact sub_pos.1 (Term.minus_value us l' l ▸ this)
       · have fs := noted_spec hk (inside_holds h hx)
-        rw [(inner x hx).2, ← Term.agrees_value fs a2]
+        rw [← Term.agrees_value fs a2]
         exact Term.diff_value us fun p hp => Term.evident_spec fs (List.all_eq_true.1 a1 p hp)
 #qsym_check_axioms Tree.value_spec
 
 /-- The integral over some variables, where nothing is assumed of the others. -/
-theorem Tree.total {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) {T : Tree} {n : ℕ} {hs : List Fact} {v : Term} (e : T.value w n hs none none = some v) {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) :
+theorem Tree.total {w : Piece} {T : Tree} {n : ℕ} {hs : List Fact} {v : Term} (e : T.value w n hs none none = some v) {us : List ℝ} (f : Fits w.denote n us) (h : ∀ f ∈ hs, Fact.holds us f) :
     Good n w.denote us ∧ over n w.denote us = v.denote us := by
-  have i := Tree.value_spec pos e h
+  have i := Tree.value_spec e f h
   cases n with
   | zero =>
     refine ⟨?_, (over_zero _ _).trans i⟩
@@ -574,7 +582,7 @@ theorem Tree.total {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) {T : Tree} {n :
   | succ j =>
     obtain ⟨i1, i2⟩ := i
     rw [unbounded] at i1 i2
-    exact gather (piece_front_measurable w (j + 1) _) pos (i1.mono fun y hy => hy trivial) i2
+    exact gather (piece_front_measurable w (j + 1) _) f (i1.mono fun y hy => hy trivial) i2
 #qsym_check_axioms Tree.total
 
 end QSym.Distribution.Cells
