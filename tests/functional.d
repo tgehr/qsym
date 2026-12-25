@@ -936,6 +936,9 @@ private Case[] cases(){
 		Case("ConjugateBounded","λ(z:ℂ).λ(n:ℕ).[cimag(z)<0]*(creal(z^n)-creal(conj(z)^n))","λ(z:ℂ). λ(n:ℕ). (0:ℝ)"),
 		Case("RotatingCycle","λ(n:ℕ).get(((((2/3:ℝ),(0:ℝ),(1/3:ℝ)),((1/3:ℝ),(2/3:ℝ),(0:ℝ)),((0:ℝ),(1/3:ℝ),(2/3:ℝ)))^n)@((1:ℝ),(0:ℝ),(0:ℝ)),0)","λ(n:ℕ). 2/3·creal((1/6·ⅈ·sqrt(3)+1/2)^n)+1/3"),
 		Case("RotatingWalk","λ(n:ℕ).massD(weightD(λ(x:ℕ).[x=0],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(2/3,δ(x)),scaleD(1/3,if x<2 then δ(x+1) else δ(0)))))(n)))","λ(n:ℕ). 2/3·creal((1/6·ⅈ·sqrt(3)+1/2)^n)+1/3"),
+		// Sums of the powers of two values with other factors.
+		Case("PowersFactor","λ(a:ℝ).λ(b:ℝ).λ(c:ℝ).λ(k:ℕ).∑(x:ℕ).[x<k]·(c·a^x·b^((k sub x) sub 1))","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). λ(k:ℕ). [k≠0]·(c·([b≠a]·((-a^k+b^k)·(-a+b)⁻¹)+[b=a]·(k·b^(k sub 1))))"),
+		Case("PowersNumber","λ(a:ℚ).λ(b:ℚ).λ(k:ℕ).∑(x:ℕ).[x<k]·(7·a^x·b^((k sub x) sub 1))","λ(a:ℚ). λ(b:ℚ). λ(k:ℕ). [k≠0]·(7·([b≠a]·((b^k-a^k)·(b-a)⁻¹)+[b=a]·(k·b^(k sub 1))))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

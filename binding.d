@@ -42828,6 +42828,16 @@ final class Bindings{
 										over=emit(BindingRule.trans,moved.id,result.output,emit(BindingRule.congr,moved.id,middle.id,reading.proof,kept),emit(BindingRule.rangeGuardHolds,middle.id,result.output,held.proof,uint.max,0));
 								}
 							}
+							// Or both of them read as one function, up to the order of factors.
+							if(over==uint.max&&form!=uint.max){
+								auto as_=tryForward(at(current.a)); if(as_!=uint.max&&(as_==form||termReordering(form,as_,"ρ").length)){
+									auto last=finiteSum(at(as_),bound),reading=visit(apartLam,depth+1),own=visit(at(current.a),depth+1);
+									if(reading.output==form&&own.output==as_){
+										auto turned_=as_==form?reading.proof:emit(BindingRule.trans,apartLam.id,as_,reading.proof,emit(BindingRule.reordered,form,as_));
+										over=emit(BindingRule.trans,moved.id,result.output,emit(BindingRule.congr,moved.id,last.id,turned_,kept),emit(BindingRule.converse,last.id,result.output,emit(BindingRule.congr,result.output,last.id,own.proof,kept)));
+									}
+								}
+							}
 							if(over!=uint.max){
 								{
 									over=emit(BindingRule.converse,result.output,moved.id,over); auto sum=emit(BindingRule.rangePowers,inner.id,closed.id,uint.max,uint.max,taken_);
