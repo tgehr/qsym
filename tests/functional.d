@@ -878,6 +878,9 @@ private Case[] cases(){
 		Case("LinePointSeries","λ(k:ℤ).∑(x:ℕ).[2*x=k]·((1/2)^x:ℝ)","λ(k:ℤ). [2·divN(floorN(k),2)=k]·(1/2)^divN(floorN(k),2)"),
 		Case("LinePointRange","λ(k:ℤ).λ(n:ℕ).∑(x:ℕ).[x<n+1]·([(x:ℤ)=(n-x)+k]·(choose(n,x):ℝ))","λ(k:ℤ). λ(n:ℕ). ([2·divN(floorN(k+n),2)=k+n]·([divN(floorN(k+n),2)≤n]·choose(n,divN(floorN(k+n),2))):ℝ)"),
 		Case("LinePointOpposite","λ(k:ℤ).λ(f:ℕ→ℝ).∑(x:ℕ).[k-3*x=1]·f(x)","λ(k:ℤ). λ(f:ℕ→ℝ). [k=3·divN(floorN(k-1),3)+1]·f(divN(floorN(k-1),3))"),
+		// Seeds that some steps take to 0 along the root 0.
+		Case("MatrixStepsPower","λ(n:ℕ).get(((((0:ℝ),(0:ℝ),(0:ℝ)),((1:ℝ),(1/2:ℝ),(1/2:ℝ)),((0:ℝ),(1/2:ℝ),(1/2:ℝ)))^n)@((1:ℝ),(0:ℝ),(0:ℝ)),1)","λ(n:ℕ). [n≠0]·([n=1]·(1/2)+1/2)"),
+		Case("MatrixStepsFour","λ(n:ℕ).get(((((0:ℚ),(1:ℚ),(0:ℚ),(0:ℚ)),((0:ℚ),(0:ℚ),(1:ℚ),(0:ℚ)),((0:ℚ),(0:ℚ),(0:ℚ),(1:ℚ)),((0:ℚ),(0:ℚ),(0:ℚ),(2:ℚ)))^n)@((1:ℚ),(2:ℚ),(3:ℚ),(5:ℚ)),0)","λ(n:ℕ). ([n=0]+[n≠0]·([n≤1]·2+[2≤n]·([n=2]·(1/2)+5/2·2^(n sub 2))):ℚ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

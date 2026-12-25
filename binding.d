@@ -47,7 +47,7 @@ private enum BindingRule:ushort{
 	subsetRefl,subsetEmpty,subsetUniv,subsetUnivEmpty,subsetEmptyCarrier,equalEmptyCarrier,definedMember,definedSubset,definedGuard,definedApp,domainGuardFalse,definedNot,
 	guardAnd,guardLeft,guardRight,guardMap,pointwise,pointwiseReordered,pointwiseRootSheet,holdsGuard,setHolds,typeEqSelf,typeEqValues,shortCircuit,fixedApp,fixedConstant,fixedIdentity,fixedUnitFirst,fixedPointwiseFirst,domainBottom,definedFixed,appBottom,appNowhere,seqMissing,guardMissing,productMissingRight,boolRight,boolMissingRight,maskChoiceMissing,maskMissingAbsorb,maskMissingGuard,maskGuardZero,notNot,notOrder,appScalarUndefined,memberDomain,
 	affineTest,
-	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumShiftedSquare,sumWeightedShiftedSquare,sumInvariantGuard,sumPolynomialGeometric,sumRisingMoment,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumPositiveNatural,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
+	equalSelf,equalBottomLeft,equalBottomRight,definedEqual,equalUnivEmpty,equalEmptyUniv,fixedRecurrence,tensorEval,tensorPower,tensorDefined,getBottom,getScalarUndefined,domainFixedTotal,tensorSpectral,tensorFirstStep,getCons,tensorSpectrumCast,tensorDomain,getDomain,sumZero,sumRange,rangeZero,rangeStep,rangeLift,rangeSolution,sumGeometric,sumCastGeometric,sumScaledGeometric,sumNormalizedGeometric,sumFirstGeometric,sumWeightedGeometric,sumNormalizedMoment,sumShiftedSquare,sumWeightedShiftedSquare,sumInvariantGuard,sumPolynomialGeometric,sumRisingMoment,sumConstantMomentRows,sumPlainPolynomialZero,sumPlainPolynomialNonzero,sumPolynomialFactor,sumDelta,sumRangeLe,sumConstant,sumInterval,sumDeltaOffset,rangeGeometric,sumBounds,sumRound,sumMaskAnd,rangeAdd,rangeMaskLt,rangeMaskGe,sumTail,sumMaskEqOffset,sumMaskNeOffset,sumTailNatural,sumTailStrict,sumShiftGeometric,sumRationalBound,sumDeltaZero,sumBoundedAdd,sumCastMask,sumCastAdd,sumExcludeOffset,addBottom,mulBottom,sumMissingConstant,sumMissingGuard,sumMissingRow,sumPowerNatural,sumPowerNegative,sumAffineNatural,sumNaturalBound,sumExcludeZero,sumTailInclusive,sumMaskMerge,sumPositiveNatural,sumAffineInteger,sumShiftInteger,sumRealEquality,sumRealIndex,sumAddLeft,sumAddRight,sumDistribute,sumScaleInteger,sumRealExclude,sumIntegerBound,sumRationalSelector,rangeUndefinedBound,distributionMassDirac,distributionDiracMissing,distributionDensityLebesgue,distributionDensityWeight,distributionMassWeightedDirac,distributionMassTwoWeights,rangeConstant,sumElementaryPower,sumElementaryAdd,sumGeneralPower,sumCastMul,sumNaturalPowerMul,sumPowerProduct,sumMulSwap,sumMulAssoc,rangeScale,sumTrigReal,sumHyperbolic,rangeProjection,sumExp2,distributionInterval,distributionIntegralAE,distributionMassZero,distributionMassAdd,distributionMassScale,rangeRootsUnity,rangeGuard,distributionMassIntegral,distributionMassBind,distributionMassBindTest,distributionMassWeightBind,distributionMassWeightGraph,distributionMassConstantWeight,distributionMassLebesgue,distributionMassCountdown,distributionFixedBranch,distributionFixedRetry,distributionFixedAffine,distributionFixedTail,distributionFixedBody,distributionRetryPoint,distributionRetryEmpty,distributionRetryZeroPoint,distributionRetryInfinitePoint,distributionDensityInfiniteSeries,distributionDensitySum,distributionCountingDensity,distributionRetryZero,distributionRetryMissing,distributionRetryMass,distributionRetryDensity,distributionRetryObservation,distributionRetryUnbounded,distributionShiftObservation,distributionShiftParameter,distributionShiftMoment,distributionInvolutionObservation,distributionInvolutionUnbounded,distributionDefinedRetry,distributionDefinedDirac,distributionDefinedConstructor,distributionDefinedCover,distributionDefinedRetryParameter,distributionRetryNegative,distributionRetryParameterMassDirac,distributionRetryParameterDensity,distributionRetryParameterObservation,distributionNormalizedRetry,
 	distributionAtomicBindId,distributionAtomicShapeDensity,distributionDensityObservedRetry,distributionDensityDirac,distributionDensityAtomAdd,distributionDensityFibre,distributionSquareGraph,distributionSquareMass,distributionGraphMass,distributionRestrictedSquare,distributionPushforwardMass,distributionSquareChart,distributionIdentityChart,distributionAffineChart,distributionWeightedAffine,distributionWeightedTranslate,distributionMassGuard,distributionAffineFibre,distributionAffineMass,distributionMaskedAffine,distributionMaskedSquare,distributionTotalGraphMass,distributionGraphSourceMass,distributionAtomRows,distributionMaskAbsorb,distributionChartMass,
 	distributionOddFibre,distributionOddMass,distributionMaskedOdd,distributionOddDensity,distributionOddChart,distributionMissingCoefficient,distributionAffineOdd,distributionAffineSquare,distributionWeightedSquare,distributionWeightedSquareDensity,distributionClosedSquare,distributionRadiusChart,distributionQuadraticChart,distributionQuadraticDensity,distributionQuadraticFibre,distributionMaskedQuadraticChart,distributionQuadraticBand,distributionRootIntervalMass,distributionMaskedMarginal,coordinateRepeatedSheet,coordinateSheetDomain,distributionRadiusDensity,distributionRadiusSublevel,distributionCutoffDensity,
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
@@ -20694,6 +20694,30 @@ final class Bindings{
 		}
 		return false;
 	}
+	// Such a power of a matrix of numbers, with a seed whose part along the root 0
+	// at most four steps take to 0, by the first step and the power below: the seed
+	// where the exponent is 0, and the lesser power applied to its image elsewhere.
+	private BoundTerm matrixFirstStep(BoundTerm t){
+		auto n=node(t); if(n.op!=BoundOp.tensor||n.data!=TensorOp.matvec) return BoundTerm.init;
+		auto p=nodes[n.a]; if(p.op!=BoundOp.tensor||p.data!=TensorOp.power||!definitionallyTotal(at(p.b))&&!totalCell(at(p.b))||nodes[p.b].op==BoundOp.scalar) return BoundTerm.init;
+		auto mt=pool.view(type(at(p.a))),row=pool.view(mt.fields[0]); if(!mt.dimension.constant||!row.dimension.constant||mt.length<2||mt.length>8||mt.length!=row.length) return BoundTerm.init;
+		auto size=cast(uint)mt.length,sort=elementSort(row.fields[0]),ctx=context(t); if(sort!=Sort.rational&&sort!=Sort.real_&&sort!=Sort.complex) return BoundTerm.init;
+		bool numbers(uint id,out Number[] values){
+			foreach(i;0..size){ auto q=nodes[id]; Number v; if(q.op!=BoundOp.vectorCons||nodes[q.a].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[q.a].data),v)) return false; values~=v; id=q.b; }
+			return nodes[id].op==BoundOp.vectorNil;
+		}
+		Number[] a,v; auto r=p.a; foreach(i;0..size){ Number[] cells; if(nodes[r].op!=BoundOp.vectorCons||!numbers(nodes[r].a,cells)) return BoundTerm.init; a~=cells; r=nodes[r].b; }
+		if(!numbers(n.b,v)) return BoundTerm.init;
+		auto image=v; foreach(k;0..4){
+			image=chainTimes(a,size,image); if(chainZero(image)) return BoundTerm.init; BoundTerm[] cells; foreach(x;image) cells~=scalar(ctx,arena.number(x,sort));
+			SpectralSolution probe; if(spectral(tensor(TensorOp.matvec,at(n.a),tuple(ctx,cells,type(at(n.b)))),probe)==BoundTerm.init) continue;
+			auto z=arena.integer(0); BoundTerm unary(Builtin f,BoundTerm x){ return primitive(arena.call(f,[arena.number(Number(0),builtinInfo(f).args[0])]),[x]); }
+			auto before=unary(Builtin.floorN,unary(Builtin.castQR,unary(Builtin.castZQ,primitive(arena.add(z,z,true),[unary(Builtin.castNZ,at(p.b)),scalar(ctx,arena.integer(-1))]))));
+			auto start=primitive(arena.not_(arena.boolean(false)),[primitive(arena.nonzero(arena.natural_(0)),[at(p.b)])]);
+			return conditional(start,at(n.b),tensor(TensorOp.matvec,tensor(TensorOp.power,at(p.a),before),tensor(TensorOp.matvec,at(p.a),at(n.b))));
+		}
+		return BoundTerm.init;
+	}
 	private BoundTerm spectral(BoundTerm t,out SpectralSolution solution){
 		auto n=node(t); if(n.op!=BoundOp.tensor||n.data!=TensorOp.matvec) return BoundTerm.init;
 		auto p=nodes[n.a]; if(p.op!=BoundOp.tensor||p.data!=TensorOp.power) return BoundTerm.init;
@@ -20719,7 +20743,7 @@ final class Bindings{
 			// Diagonal powers preserve an undefined exponent componentwise, as
 			// certified by Spectral.diagonal_value for an arbitrary Option Nat.
 			// Keep the totality restriction for the other spectral constructions.
-			if(!definitionallyTotal(at(p.b))) return BoundTerm.init;
+			if(!definitionallyTotal(at(p.b))&&!totalCell(at(p.b))) return BoundTerm.init;
 			if(size==3){
 				Number[9] entries; bool numeric=true;
 				foreach(i,v;solution.matrix) if(!literalNumber(v,entries[i])) numeric=false;
@@ -20784,9 +20808,11 @@ final class Bindings{
 								// an eigenvector and a chain of length two, as for a triangular
 								// matrix.
 								auto sigma=twice?rho:rest/Number(2),other=twice?rest-rho:rho;
-								if(sigma.zero) return BoundTerm.init;
+								// One of 0 is split along the roots, where one step takes the
+								// part of the seed along it to 0.
+								if(sigma.zero) solution.chains=true;
 								// A triple root starts a chain of length three at the seed.
-								if(sigma==other) solution.triple=true;
+								else if(sigma==other) solution.triple=true;
 								else{ solution.jordan=solution.chain=true; solution.pivot=other; }
 								solution.twin=sigma;
 							}
@@ -20794,7 +20820,7 @@ final class Bindings{
 						// Literal inputs bound coefficient normalization; every candidate is
 						// certified below. A seed that reads parameters is split by chains.
 						if(symbolicSeed){ solution.jordan=solution.chain=solution.triple=false; solution.chains=true; }
-						else solution.zeroRoot=!solution.jordan&&!solution.triple;
+						else solution.zeroRoot=!solution.jordan&&!solution.triple&&!solution.chains;
 					}
 				}
 			}
@@ -41642,6 +41668,11 @@ final class Bindings{
 				}else if(next==BoundTerm.init&&(current.op==BoundOp.tensor||current.op==BoundOp.get||current.op==BoundOp.first||current.op==BoundOp.rest)){
 					SpectralSolution spectrum; next=spectral(at(result.output),spectrum);
 					if(next!=BoundTerm.init){ extra=cast(uint)spectra.length; spectra~=spectrum; rule=BindingRule.tensorSpectral; }
+					// Not where a recursion asks whether it is solved without the
+					// first rows apart.
+					else if(!unpeeled.length&&!unthresholded.length&&(next=matrixFirstStep(at(result.output)))!=BoundTerm.init){
+						auto there=visit(defined(at(nodes[current.a].a)),depth+1); if(isTrue(there.output,true)){ rule=BindingRule.tensorFirstStep; predicateDomain=there.proof; }else next=BoundTerm.init;
+					}
 					else{
 						next=liftSpectrum(at(result.output),extra);
 						if(next!=BoundTerm.init) rule=BindingRule.tensorSpectrumCast;
@@ -56212,6 +56243,12 @@ final class Bindings{
 						" (fun j => congrFun (Option.some.inj (("~proofName(p.left)~".sound ξ ρ).trans ("~proofName(p.right)~".sound ξ ρ).symm)) j))"; break;
 				}
 				case BindingRule.reordered:proof=".ofEq (fun ξ ρ => "~termReordering(p.from,p.to,"ρ")~")"; break;
+				case BindingRule.tensorFirstStep:{
+					auto power=nodes[n.a],mt=pool.view(types[nodes[power.a].type]),field=pool.view(mt.fields[0]).fields[0]; auto sort=elementSort(field); bool rational=sort==Sort.rational; auto suffix=rational?"Q":sort==Sort.real_?"R":"C";
+					proof=".ofEq (fun ξ ρ => MatrixSteps.first_step "~tensorOperation(field,TensorOp.add)~" "~tensorOperation(field,TensorOp.mul)~(rational?" AffineRecurrence.addQ AffineRecurrence.mulQ ":" rfl rfl ")~tensorLiteral(field,0)~" "~tensorLiteral(field,1)~
+						(rational?" (div_one (0 : ℚ)) (div_one (1 : ℚ)) ":" (Option.some.inj AffineRecurrence.zero"~suffix~") (Option.some.inj AffineRecurrence.one"~suffix~") ")~to!string(mt.length)~
+						" ("~name(power.a)~".eval ξ ρ) (Binding.ne_none_of_defined (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ) rfl) ("~name(n.b)~".eval ξ ρ) ("~name(power.b)~".eval ξ ρ))"; break;
+				}
 				case BindingRule.strictSame:proof=".ofEq (fun ξ ρ => "~strictPolynomialProof(p.from,p.to)~")"; break;
 				case BindingRule.sumTotal:{
 					// At each argument, by what the terms are in the range there.
