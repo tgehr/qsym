@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,sumExtended,sumExtendedFirst,indexInFront,rangeCast,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -22033,6 +22033,8 @@ final class Bindings{
 			proofs~=BindingStep(rule,from,to,left,right,extra); return cast(uint)proofs.length-1;
 		}
 		Result delegate(BoundTerm,uint) @safe visit,visitFully;
+		// Whether what the last stage reads is the result, not rows for a solver.
+		bool ownResult;
 		// A failed domain test has no role in the exported proof. Search in
 		// an isolated normalization and replay only a successful reduction.
 		uint forwardSearch=budget;
@@ -42053,6 +42055,28 @@ final class Bindings{
 				}
 			}
 			if(current.op==BoundOp.guard&&isTrue(current.a,true)){ step=emit(BindingRule.guardTrue,t.id,current.b); return at(current.b); }
+			// A test that a natural is not 0, before a term that is at 0 what stands
+			// beside it, or 0, as before a sum over what is below the natural: not
+			// in the rows that the solvers read, whose terms it takes apart.
+			if(ownResult&&current.op==BoundOp.lambda&&type(variable(context(at(current.a)),0))==scalarType(Sort.natural)){
+				auto q=nodes[current.a]; bool sum=added(current.a),flipped; uint kept=uint.max,beside=uint.max;
+				// Scalars of variables only are read so before.
+				bool variables(uint x) @safe{ if(nodes[x].op!=BoundOp.primitive) return nodes[x].op==BoundOp.scalar||nodes[x].op==BoundOp.variable; foreach(y;scalarLeaves(x)) if(nodes[y].op!=BoundOp.variable) return false; return true; }
+				bool tested(uint x) @safe{ return primitiveOp(x,Op.mask)&&positiveTest(nodes[x].a)!is null&&!variables(nodes[x].b); }
+				bool missing(uint x) @safe{ return primitiveOp(x,Op.mask)&&(zeroBaseTest(nodes[x].a)||zeroLikeTest(nodes[x].a)!is null); }
+				if(tested(current.a)) kept=q.b;
+				else if(sum&&tested(q.b)&&missing(q.a)){ kept=nodes[q.b].b; beside=nodes[q.a].b; }
+				else if(sum&&tested(q.a)&&missing(q.b)){ kept=nodes[q.a].b; beside=nodes[q.b].b; flipped=true; }
+				Number z;
+				if(kept!=uint.max){
+					auto zero=scalar(ctx,arena.natural_(0)); BoundTerm first(uint x){ return apply(lambda(at(x)),zero); }
+					auto here=tryForward(first(kept)); bool holds_=here!=uint.max&&(beside!=uint.max?sameNumber(tryForward(first(beside)),here):nodes[here].op==BoundOp.scalar&&literalNumber(arena.at(nodes[here].data),z)&&z.zero);
+					if(holds_){
+						auto l=visit(first(kept),1); uint r=uint.max; if(beside!=uint.max){ auto s=visit(first(beside),1); if(!sameNumber(s.output,here)) holds_=false; r=s.proof; }
+						if(holds_&&l.output==here){ auto next=inheritHint(t,lambda(at(kept))); step=emit(BindingRule.testEmpty,t.id,next.id,l.proof,r,flipped); return next; }
+					}
+				}
+			}
 			BoundTerm move(BindingRule rule,uint guard_,scope BoundTerm delegate(BoundTerm) @safe around){
 				auto g=nodes[guard_],next=guard(at(g.a),around(at(g.b))); step=emit(rule,t.id,next.id); return next;
 			}
@@ -42311,7 +42335,8 @@ final class Bindings{
 			known.set(key,result); return result;
 		}
 		// The rules of the last stage, and the normal form of what they expose.
-		Result finished(Result result,uint from,uint depth){
+		Result finished(Result result,uint from,uint depth,bool own=false){
+			auto outside=ownResult; ownResult=own; scope(exit) ownResult=outside;
 			// The solvers can have used up the searches of the visits, as where they
 			// left a recursion.
 			auto search=forwardSearch; forwardSearch=budget; scope(exit) forwardSearch=search;
@@ -42372,7 +42397,7 @@ final class Bindings{
 			if(again.output==cleaned.id) break;
 			result.proof=emit(BindingRule.trans,term.id,again.output,result.proof,again.proof); result.output=again.output;
 		}
-		if(full) result=finished(result,term.id,0);
+		if(full) result=finished(result,term.id,0,normalizeNesting==1);
 		if(prefix.output!=BoundTerm.init){
 			enforce(prefix.output==term,"normalization prefix must end at the current input");
 			result.proof=emit(BindingRule.trans,prefix.input.id,result.output,prefix.proof,result.proof);
@@ -51078,6 +51103,28 @@ final class Bindings{
 				case BindingRule.literalSame:{
 					Number z; enforce(literalNumber(arena.at(n.data),z),"a literal"); auto v=SourceCertificates.q(z.re);
 					proof=".ofEq (fun ξ ρ => (Numeric.calculate_sound ξ n"~to!string(n.data)~" "~v~" rfl).trans (Numeric.calculate_sound ξ n"~to!string(nodes[p.to].data)~" "~v~" rfl).symm)"; break;
+				}
+				case BindingRule.testEmpty:{
+					auto q=nodes[n.a],sort=elementSort(types[q.type]); enum Nt="Binding.Env.cons (a := .scalar .natural)"; bool beside=p.right!=uint.max,flipped=p.extra==1;
+					auto test=nodes[beside?(flipped?q.a:q.b):n.a].a,inner=nodes[p.to].a;
+					string over(uint id){ return "(fun n => "~name(id)~".eval ξ ("~Nt~" (some n) ρ))"; }
+					// The value at 0, by the application there.
+					string first(uint q_){ return "(Binding.Reduction.sound "~proofName(q_)~" ξ ρ)"; }
+					auto literal=nodes[result.proofs[p.left].to]; Number z;
+					if(!beside){
+						enforce(literal.op==BoundOp.scalar&&literalNumber(arena.at(literal.data),z)&&z.zero,"a term that is zero");
+						auto zero=sort==Sort.real_||sort==Sort.complex?"((Numeric.calculate_sound ξ n"~to!string(literal.data)~" 0 rfl).trans (congrArg some "~(sort==Sort.real_?"Rat.cast_zero":"((Numeric.complex_zero (0, 0)).mpr rfl)")~"))":sort==Sort.rational?"(congrArg some (div_one (0 : ℚ)))":"rfl";
+						proof=".ofEq (fun ξ ρ => congrArg some (funext (Recursion.tested_empty (p := "~over(test)~") (t := "~over(inner)~") (fun n => "~positiveTest(test)~" (some n)) ("~first(p.left)~".trans "~zero~"))))"; break;
+					}
+					auto none=nodes[flipped?q.b:q.a],ha=sort==Sort.natural?"AffineRecurrence.addN":sort==Sort.integer?"AffineRecurrence.addZ":sort==Sort.rational?"AffineRecurrence.addQ":"rfl",lemma=zeroLikeTest(none.a);
+					// Two literals can be written otherwise.
+					auto x=result.proofs[p.right].to,y=result.proofs[p.left].to; string across;
+					if(x!=y){
+						enforce(sameNumber(x,y)&&literalNumber(arena.at(nodes[x].data),z),"a term beside another"); auto v=SourceCertificates.q(z.re);
+						across="((Numeric.calculate_sound ξ n"~to!string(nodes[x].data)~" "~v~" rfl).trans (Numeric.calculate_sound ξ n"~to!string(nodes[y].data)~" "~v~" rfl).symm)";
+					}
+					proof=".ofEq (fun ξ ρ => congrArg some (funext (Recursion.joined_empty"~(flipped?"_flipped":"")~" "~ha~" (p := "~over(test)~") (q := "~over(none.a)~") (s := "~over(none.b)~") (t := "~over(inner)~") "~
+						(lemma is null?"(fun _ => rfl)":"(fun n => "~lemma~" (some n))")~" (fun n => "~positiveTest(test)~" (some n)) ("~(across.length?"("~first(p.right)~".trans "~across~")":first(p.right))~".trans "~first(p.left)~".symm))))"; break;
 				}
 				case BindingRule.sumOffsetBound:{
 					auto body=nodes[n.a],test=nodes[body.a]; auto env="(Binding.Env.cons (a := .scalar .natural) (some x) ρ)"; string shape; string value(uint id) @safe{ return "("~name(id)~".eval ξ "~env~")"; }

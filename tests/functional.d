@@ -664,7 +664,7 @@ private Case[] cases(){
 		Case("SumExtendedBeside","λ(x:ℕ→ℝ).λ(n:ℕ).x(n)+(∑(i:ℕ).[i<n]*x(i))+1","λ(x:ℕ→ℝ). λ(n:ℕ). (∑(i:ℕ). [i<n+1]·(x(i)))+1"),
 		Case("SumExtendedComplex","λ(x:ℕ→ℂ).λ(n:ℕ).2*x(0)+(∑(i:ℕ).[i<n]*(2*x(i+1)))","λ(x:ℕ→ℂ). λ(n:ℕ). ∑(i:ℕ). [i<n+1]·(2·x(i))"),
 		Case("SumExtendedTwoReads","λ(x:ℕ→ℝ).λ(n:ℕ).(∑(i:ℕ).[i<n]*(x(i)*x(i+1)))+x(n)*x(n+1)","λ(x:ℕ→ℝ). λ(n:ℕ). ∑(i:ℕ). [i<n+1]·(x(i)·x(i+1))"),
-		Case("SumExtendedUnder","λ(x:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else x(1)+(∑(i:ℕ).[i<n sub 1]*x(i+2))","λ(x:ℕ→ℝ). λ(n:ℕ). [n≠0]·(∑(i:ℕ). [i<n]·(x(i+1)))"),
+		Case("SumExtendedUnder","λ(x:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else x(1)+(∑(i:ℕ).[i<n sub 1]*x(i+2))","λ(x:ℕ→ℝ). λ(n:ℕ). ∑(i:ℕ). [i<n]·(x(i+1))"),
 		Case("SumNotExtended","λ(x:ℕ→ℝ).λ(n:ℕ).(∑(i:ℕ).[i<n]*(x(i)*(n-i)))+x(n)","λ(x:ℕ→ℝ). λ(n:ℕ). x(n)+(∑(i:ℕ). [i<n]·(x(i)·(n-i)))"),
 		Case("SumNotExtendedOther","λ(x:ℕ→ℝ).λ(n:ℕ).x(1)+(∑(i:ℕ).[i<n]*x(i+1))","λ(x:ℕ→ℝ). λ(n:ℕ). x(1)+(∑(i:ℕ). [i<n]·(x(i+1)))"),
 		// A power at a number less a smaller one, times its base or a power of it.
@@ -734,6 +734,15 @@ private Case[] cases(){
 		Case("PowersBeyondDistanceNatural","λ(x:ℕ).λ(k:ℕ).λ(n:ℕ).[k<n]*(x*x^(n sub (k+1)))","λ(x:ℕ). λ(k:ℕ). λ(n:ℕ). [k<n]·x^(n sub k)"),
 		Case("PowersBeyondDistanceComplex","λ(x:ℂ).λ(k:ℕ).λ(n:ℕ).[k<n]*(x*x^(n sub (k+1)))","λ(x:ℂ). λ(k:ℕ). λ(n:ℕ). [k<n]·x^(n sub k)"),
 		Case("PowersBeyondPredecessor","λ(x:ℝ).λ(n:ℕ).[1≤n]*(x*x^(n sub 1))","λ(x:ℝ). λ(n:ℕ). [n≠0]·x^n"),
+		// Tests that a number is not 0 before terms that are 0 there.
+		Case("EmptySumFunction","λ(x:ℕ→ℝ).λ(n:ℕ).[n≠0]*(∑(i:ℕ).[i<n]*x(i+1))","λ(x:ℕ→ℝ). λ(n:ℕ). ∑(i:ℕ). [i<n]·(x(i+1))"),
+		Case("EmptySumHarmonic","λ(n:ℕ).[n≠0]*(∑(i:ℕ).[i<n]*(i+1)⁻¹)","λ(n:ℕ). ∑(i:ℕ). [i<n]·((i+1)⁻¹)"),
+		Case("EmptySumProduct","λ(x:ℕ→ℝ).λ(n:ℕ).[n≠0]*((∑(i:ℕ).[i<n]*x(i))*n)","λ(x:ℕ→ℝ). λ(n:ℕ). (∑(i:ℕ). [i<n]·(x(i)))·n"),
+		Case("EmptySumNatural","λ(x:ℕ→ℕ).λ(n:ℕ).[n≠0]*(∑(i:ℕ).[i<n]*x(i))","λ(x:ℕ→ℕ). λ(n:ℕ). ∑(i:ℕ). [i<n]·(x(i))"),
+		Case("EmptySumRational","λ(x:ℕ→ℚ).λ(n:ℕ).[n≠0]*(∑(i:ℕ).[i<n]*x(i))","λ(x:ℕ→ℚ). λ(n:ℕ). ∑(i:ℕ). [i<n]·(x(i))"),
+		Case("EmptySumComplex","λ(x:ℕ→ℂ).λ(n:ℕ).[n≠0]*(∑(i:ℕ).[i<n]*x(i))","λ(x:ℕ→ℂ). λ(n:ℕ). ∑(i:ℕ). [i<n]·(x(i))"),
+		Case("EmptySumPositive","λ(x:ℕ→ℤ).λ(n:ℕ).[0<n]*(∑(i:ℕ).[i<n]*x(i))","λ(x:ℕ→ℤ). λ(n:ℕ). ∑(i:ℕ). [i<n]·(x(i))"),
+		Case("EmptySumOpaque","λ(f:ℕ→ℝ).λ(n:ℕ).[n≠0]*f(n)","λ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·f(n)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
