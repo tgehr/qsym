@@ -17,6 +17,19 @@ private alias Q = Rational;
 private Q numerator(Q q) { return Q(q.numerator.to!string); }
 private Q denominator(Q q) { return Q(q.denominator.to!string); }
 
+// By its series, whose terms have the same sign.
+private real erfi(real x) {
+    import std.math : PI, sqrt;
+    if (!(abs(x) < 40)) return x*real.infinity;
+    auto t = x, all = x;
+    foreach (k; 1 .. 8000) {
+        t *= x*x/k;
+        all += t/(2*k+1);
+        if (abs(t) <= 1e-22L*abs(all)) break;
+    }
+    return all*2/sqrt(PI);
+}
+
 package struct Power {
     size_t atom;
     int n;
@@ -312,6 +325,7 @@ package final class Sums {
                     case ".log": return x > 0 ? log(x) : x < 0 ? log(-x) : -real.infinity;
                     case ".sqrt": return sqrt(x);
                     case ".erf": return erf(cast(double)x);
+                    case ".erfi": return erfi(x);
                     case ".sin": return sin(x);
                     case ".cos": return cos(x);
                     case ".sinh": return sinh(x);
@@ -479,7 +493,7 @@ package final class Sums {
                 auto k = used(a);
                 return k > 0 ? a : k < 0 ? negated(a) : a.zero ? a : Sum.none;
             case ".erfc": return minus(number(1),function_(".erf",a));
-            case ".erf", ".sin", ".sinh", ".tanh", ".atan":
+            case ".erf", ".erfi", ".sin", ".sinh", ".tanh", ".atan":
                 if (!a.parts.length) return a;
                 if (name == ".atan" && a.parts.length == 1) {
                     // The angles of these tangents.

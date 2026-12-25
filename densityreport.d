@@ -21,7 +21,7 @@ import qsym.shownterm : Shown;
 import qsym.spec : Parameter;
 import qsym.text : Syntax;
 import qsym.turning : Turned, Turning;
-import std.algorithm : SwapStrategy, all, canFind, count, map, min, sort;
+import std.algorithm : SwapStrategy, all, canFind, count, map, min, sort, startsWith;
 import std.array : join;
 import std.conv : text, to;
 import std.math : isFinite;
@@ -39,19 +39,32 @@ private struct Move {
     Part[] parts;
     uint rank;
 
-    /// All ways, the simplest first. Of those with lines the innermost draw is taken first.
+    /// The simplest ways first. Of the lines the innermost draw is taken first.
     static Move[] of(ref Certificate e, Leaf l) {
-        Move[] all, others;
-        auto r = l.results[0], n = l.k-1;
+        auto all = lines(l,false);
+        if (!all.length) all = turns(e,l);
+        if (!all.length) all = lines(l,true);
+        if (all.length) e.failure = null;
+        return all;
+    }
+    /// The result is a line in the draw.
+    private static Move[] lines(Leaf l, bool partial) {
+        Move[] all;
         foreach (i; 0 .. l.k) {
             Line y;
-            if (!Line.of(n,i,r,y)) continue;
+            if (!Line.of(l.k-1,i,l.results[0],y) || y.partial != partial) continue;
             auto d = y.dense(l.ws);
-            if (d.w.known) (y.partial ? others : all) ~= Move(text("(.moves ",i,")"),[d],y.rank);
+            if (d.w.known) all ~= Move(text("(.moves ",i,")"),[d],y.rank);
         }
-        if (!all.length) foreach (i; 0 .. l.k) {
+        return sorted(all);
+    }
+    /// The result is any expression in the draw.
+    static Move[] turns(ref Certificate e, Leaf l) {
+        Move[] all;
+        auto n = l.k-1;
+        foreach (i; 0 .. l.k) {
             auto first = (size_t j) => Data.atom(j < i ? j+1 : j == i ? 0 : j);
-            auto t = Turning(e.a,factors(l.ws,first),r.put(first),n,e.definitions);
+            auto t = Turning(e.a,factors(l.ws,first),l.results[0].put(first),n,e.definitions);
             Turned x;
             if (!t.of(x)) { e.fail(t.failure); continue; }
             e.definitions = t.definitions;
@@ -59,9 +72,10 @@ private struct Move {
             foreach (d; x.parts) ds ~= Part(n,d.put((j) => Data.atom(!j ? n : j <= n ? j-1 : j)));
             all ~= Move(text("(.turns ",i," ",e.definitions.brief("turn","Distribution.Cells.Turn",x.term),")"),ds,cast(uint)ds.length);
         }
+        return sorted(all);
+    }
+    private static Move[] sorted(Move[] all) {
         all.sort!((x,y) => x.rank < y.rank,SwapStrategy.stable);
-        if (!all.length) all = others;
-        if (all.length) e.failure = null;
         return all;
     }
 }
@@ -210,6 +224,7 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     // Where the leaves go.
     string[] fates;
     Move[][] moves; // of the leaves without a fate yet
+    Leaf[] moved;
     Part[] moving, failing;
     static struct Point { Data at; Part[] ds; string[] trees; Certificate.Total mass; }
     Point[] points;
@@ -233,6 +248,7 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
             continue;
         }
         moves ~= Move.of(e,l);
+        moved ~= l;
         fates ~= null;
         if (!moves[$-1].length) return none;
     }
@@ -249,10 +265,16 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     auto unitNames = normalize ? shares.unit(e) : null;
     // The first ways for which all integrals are found.
     Density density;
+    bool turned;
     for (size_t attempt;; ++attempt) {
-        auto more = false;
-        foreach (m; moves) if (attempt < m.length) more = true;
-        if (!more || attempt == 4 || attempt && s.work > 400_000) return none;
+        bool more() { foreach (m; moves) if (attempt < m.length) return true; return false; }
+        if (!more && !turned) {
+            // A result that is a line in a draw can be solved for another one.
+            turned = true;
+            foreach (i, ref m; moves) if (m[0].fate.startsWith("(.moves")) m ~= Move.turns(e,moved[i]);
+            e.failure = null;
+        }
+        if (!more || attempt == 6 || attempt && s.work > 400_000) return none;
         auto before = e.definitions;
         auto hs = e.closed.hs;
         auto notes = e.closed.notes;

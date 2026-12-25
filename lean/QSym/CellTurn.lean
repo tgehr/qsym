@@ -57,6 +57,79 @@ theorem Pushes.part {S Z : Set ℝ} (mZ : MeasurableSet Z) {g g' d : ℝ → ℝ
     exact ⟨(integrable_indicator_iff mZ).2 k, (integral_indicator mZ).trans (integral_image_eq_integral_abs_deriv_smul mZ der inj fun y => φ y * ψ (r y)).symm⟩
 end
 
+section
+open Filter Topology
+variable {φ r D : ℝ → ℝ}
+
+/-- What goes from one number to another with a positive slope takes all values between them. -/
+private theorem level_image {d : ℝ → ℝ} {lo hi : Option ℝ} {a b : ℝ} (o : ∀ a b, lo = some a → hi = some b → a < b) (hd : ∀ x ∈ Between lo hi, 0 < d x) (der : ∀ x ∈ Between lo hi, HasDerivAt r (d x) x)
+    (la : Tendsto r (Range.start lo) (𝓝 a)) (lb : Tendsto r (Range.stop hi) (𝓝 b)) : StrictMonoOn r (Between lo hi) ∧ r '' Between lo hi = Ioo a b := by
+  have connected : OrdConnected (Between lo hi) := ⟨fun x hx y hy z hz => ⟨fun c hc => (hx.1 c hc).trans_le hz.1, fun c hc => hz.2.trans_lt (hy.2 c hc)⟩⟩
+  have cont : ContinuousOn r (Between lo hi) := fun x hx => (der x hx).continuousAt.continuousWithinAt
+  have mono : StrictMonoOn r (Between lo hi) := strictMonoOn_of_deriv_pos connected.convex cont fun x hx => by
+    rw [(Range.between_open lo hi).interior_eq] at hx
+    rw [(der x hx).deriv]; exact hd x hx
+  have opens := Range.between_open lo hi
+  have near : ∀ x ∈ Between lo hi, (∀ᶠ y in Range.start lo, y ∈ Between lo hi ∧ y < x) ∧ ∀ᶠ y in Range.stop hi, y ∈ Between lo hi ∧ x < y := fun x hx => by
+    constructor
+    · cases lo with
+      | none => exact (eventually_lt_atBot x).mono fun y hy => ⟨⟨fun c hc => (by cases hc), fun c hc => hy.trans (hx.2 c hc)⟩, hy⟩
+      | some c => exact Filter.mem_of_superset (Ioo_mem_nhdsGT (hx.1 c rfl)) fun y hy => ⟨⟨fun e he => by cases he; exact hy.1, fun e he => hy.2.trans (hx.2 e he)⟩, hy.2⟩
+    · cases hi with
+      | none => exact (eventually_gt_atTop x).mono fun y hy => ⟨⟨fun c hc => (hx.1 c hc).trans hy, fun c hc => by cases hc⟩, hy⟩
+      | some c => exact Filter.mem_of_superset (Ioo_mem_nhdsLT (hx.2 c rfl)) fun y hy => ⟨⟨fun e he => (hx.1 e he).trans hy.1, fun e he => by cases he; exact hy.2⟩, hy.1⟩
+  have some_ : (Range.start lo).NeBot ∧ (Range.stop hi).NeBot := by
+    constructor
+    · cases lo with
+      | none => exact atBot_neBot
+      | some c => exact nhdsGT_neBot c
+    · cases hi with
+      | none => exact atTop_neBot
+      | some c => exact nhdsLT_neBot c
+  haveI := some_.1
+  haveI := some_.2
+  refine ⟨mono, Subset.antisymm ?_ fun z hz => ?_⟩
+  · rintro _ ⟨x, hx, rfl⟩
+    constructor
+    · obtain ⟨y, hy, l⟩ := (near x hx).1.exists
+      exact (le_of_tendsto la ((near y hy).1.mono fun t ht => le_of_lt (mono ht.1 hy ht.2))).trans_lt (mono hy hx l)
+    · obtain ⟨y, hy, l⟩ := (near x hx).2.exists
+      exact (mono hx hy l).trans_le (ge_of_tendsto lb ((near y hy).2.mono fun t ht => le_of_lt (mono hy ht.1 ht.2)))
+  · obtain ⟨x, hx⟩ := Range.between_nonempty o
+    obtain ⟨u, hu, lu⟩ := ((near x hx).1.and (la.eventually_lt_const hz.1)).exists
+    obtain ⟨v, hv, lv⟩ := ((near x hx).2.and (lb.eventually_const_lt hz.2)).exists
+    exact connected.isPreconnected.intermediate_value hu.1 hv.1 cont ⟨le_of_lt lu, le_of_lt lv⟩
+
+/-- A part where the weight is a multiple of the slope of a function that goes from one number to another. -/
+theorem Pushes.level {lo hi : Option ℝ} {d : ℝ → ℝ} {q a b : ℝ} (o : ∀ a b, lo = some a → hi = some b → a < b) (hq : 0 ≤ q) (hφ : ∀ x ∈ Between lo hi, φ x = q * d x)
+    (hd : ∀ x ∈ Between lo hi, 0 < d x) (der : ∀ x ∈ Between lo hi, HasDerivAt r (d x) x) (la : Tendsto r (Range.start lo) (𝓝 a)) (lb : Tendsto r (Range.stop hi) (𝓝 b)) :
+    Pushes φ r (Between lo hi) ((Ioo a b).indicator fun _ => q) := by
+  obtain ⟨mono, image⟩ := level_image o hd der la lb
+  have mS := Range.between_measurable lo hi
+  have within' : ∀ x ∈ Between lo hi, HasDerivWithinAt r (d x) (Between lo hi) x := fun x hx => (der x hx).hasDerivWithinAt
+  have same : ∀ ψ : ℝ → ℝ, ∀ x ∈ Between lo hi, φ x * ψ (r x) = |d x| • (q * ψ (r x)) := fun ψ x hx => by rw [hφ x hx, abs_of_pos (hd x hx), smul_eq_mul]; ring
+  have ind : ∀ ψ : ℝ → ℝ, (fun z => (Ioo a b).indicator (fun _ => q) z * ψ z) = (Ioo a b).indicator fun z => q * ψ z := fun ψ => funext fun z => by
+    by_cases hz : z ∈ Ioo a b
+    · rw [indicator_of_mem hz, indicator_of_mem hz]
+    · rw [indicator_of_not_mem hz, indicator_of_not_mem hz, zero_mul]
+  refine ⟨fun z => indicator_nonneg (fun _ _ => hq) z, fun ψ i => ?_⟩
+  have i' := (integrableOn_image_iff_integrableOn_abs_deriv_smul mS within' mono.injOn fun z => q * ψ z).2 (i.congr_fun (same ψ) mS)
+  have e := integral_image_eq_integral_abs_deriv_smul mS within' mono.injOn fun z => q * ψ z
+  rw [image] at i' e
+  rw [ind ψ]
+  exact ⟨(integrable_indicator_iff measurableSet_Ioo).2 i', (integral_indicator measurableSet_Ioo).trans (e.trans (setIntegral_congr_fun mS fun x hx => (same ψ x hx).symm))⟩
+
+/-- The law of the negation. -/
+theorem Pushes.negated {S : Set ℝ} (h : Pushes φ (fun x => -r x) S D) : Pushes φ r S fun z => D (-z) := by
+  refine ⟨fun z => h.nonneg (-z), fun ψ i => ?_⟩
+  have e : ∀ x, φ x * ψ (r x) = φ x * (fun z => ψ (-z)) (-r x) := fun x => by dsimp only; rw [neg_neg]
+  obtain ⟨j, v⟩ := h.test (fun z => ψ (-z)) (i.congr (.of_forall e))
+  have flip : (fun z => D (-z) * ψ z) = fun z => (fun z => D z * ψ (-z)) (-z) := funext fun z => by dsimp only; rw [neg_neg]
+  rw [flip]
+  exact ⟨j.comp_neg, (integral_neg_eq_self (fun z => D z * ψ (-z)) volume).trans (v.trans (integral_congr_ae (.of_forall fun x => (e x).symm)))⟩
+
+end
+
 /-- The same for almost all values of other variables. -/
 theorem pushed {U : Type} [MeasureSpace U] [SFinite (volume : Measure U)] {φ r D : ℝ × U → ℝ} (mD : Measurable D) (pos : ∀ q, 0 ≤ φ q)
     (h : ∀ᵐ u, Pushes (fun y => φ (y, u)) (fun y => r (y, u)) univ fun z => D (z, u)) {ψ : ℝ → ℝ} (mψ : Measurable ψ) (hi : Integrable (fun q => φ q * ψ (r q)) (volume.prod volume)) :
@@ -95,10 +168,12 @@ inductive Turn where
   | sign (e : Term) (a b : Turn)
   /-- The draw is `g` where the result is between two ends. The derivative has the absolute value `d`. There are notes for the draw in its range, and for the result between the ends. -/
   | part (ns ms : List Note) (lo hi : Option Term) (g d : Term) (up : Bool) (y : Option Way) (N N' N'' : Option Names)
+  /-- The weight is `q` times the slope `d` of the result or of its negation, and the result goes from `a` to `b` or back. So the density is `q` between them. -/
+  | level (ns : List Note) (a b q d : Term) (up : Bool) (y : Way) (N N' A B : Option Names) (l r : List Pole)
 
 /-- The expressions whose signs are used. -/
 def Turn.signs : Turn → List Term
-  | .void _ _ | .part .. => []
+  | .void _ _ | .part .. | .level .. => []
   | .note _ T => T.signs
   | .cut _ a b => a.signs ++ b.signs
   | .sign e a b => e :: (a.signs ++ b.signs)
@@ -171,6 +246,11 @@ def Turn.image (w : Piece) (r : Term) : Turn → List Fact → Option Term → O
         | some y => (w.along ks y).map Piece.term
         | none => some w)
       else none
+  | .level ns a b q d up y N N' A B zs zs', hs, lo, hi =>
+    (noted ns (within lo hi ++ hs.map Fact.up)).bind fun ks => (w.along ks y).bind fun t => (sharpAt false ks hs r zs lo).bind fun s => (sharpAt true ks hs r zs' hi).bind fun e =>
+      bif (proper hs lo hi && q.evident hs .least) && (t.agrees ks N (q.up.times d) && d.evident ks .above) && ((r.poles.all fun p => p.evident ks .apart) && r.diff.agrees ks N' (bif up then d else d.negate)) &&
+          ((bif up then s else e).agrees hs A a && (bif up then e else s).agrees hs B b)
+      then some [ranged (some a) (some b) (.term q.up)] else none
 
 theorem Turn.image_spec {w : Piece} {r : Term} {us : List ℝ} (pos : ∀ y, 0 ≤ w.denote (y :: us)) : ∀ {T : Turn} {hs : List Fact} {lo hi : Option Term} {ps : List Piece},
     T.image w r hs lo hi = some ps → (∀ f ∈ hs, Fact.holds us f) → (∀ e ∈ T.signs, e.denote us ≠ 0) →
@@ -281,6 +361,53 @@ theorem Turn.image_spec {w : Piece} {r : Term} {us : List ℝ} (pos : ∀ y, 0 �
       simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]; exact value z
     · rw [List.mem_singleton.1 hp, value]
       exact indicator_nonneg (fun z hz => mul_nonneg (positive z hz) (pos _)) z
+  | level ns a b q d up y N N' A B zs zs' =>
+    intro hs lo hi ps h k _
+    obtain ⟨ks, hk, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨t, ht, h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨s, hs', h⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨e, he, h⟩ := Option.bind_eq_some_iff.1 h
+    rw [Bool.cond_eq_ite] at h
+    split_ifs at h with c
+    cases h
+    simp only [Bool.and_eq_true] at c
+    obtain ⟨⟨⟨⟨c1, c2⟩, c3, c4⟩, c5, c6⟩, c7, c8⟩ := c
+    have fy : ∀ x ∈ Between (lo.map (Term.denote us)) (hi.map (Term.denote us)), ∀ f ∈ ks, Fact.holds (x :: us) f := fun x hx => noted_spec hk (inside_holds k hx)
+    have o := proper_value k c1
+    have hq : 0 ≤ q.denote us := Term.evident_spec (g := .least) k c2
+    have weight : ∀ x ∈ Between (lo.map (Term.denote us)) (hi.map (Term.denote us)), w.denote (x :: us) = q.denote us * d.denote (x :: us) := fun x hx => by
+      rw [Piece.along_value (fy x hx) ht, Term.agrees_value (fy x hx) c3, Term.times_value, Term.up_value]
+    have positive : ∀ x ∈ Between (lo.map (Term.denote us)) (hi.map (Term.denote us)), 0 < d.denote (x :: us) := fun x hx => Term.evident_spec (g := .above) (fy x hx) c4
+    have der : ∀ x ∈ Between (lo.map (Term.denote us)) (hi.map (Term.denote us)), HasDerivAt (fun x => r.denote (x :: us)) (r.diff.denote (x :: us)) x := fun x hx =>
+      Term.diff_value us fun p hp => Term.evident_spec (fy x hx) (List.all_eq_true.1 c5 p hp)
+    obtain ⟨la, -⟩ := sharpAt_value k fy o (F := r) (V := s) (zs := zs)
+    obtain ⟨-, lb⟩ := sharpAt_value k fy o (F := r) (V := e) (zs := zs')
+    have value : ∀ z, (ranged (some a) (some b) (.term q.up)).denote (z :: us) = (Ioo (a.denote us) (b.denote us)).indicator (fun _ => q.denote us) z := fun z => by
+      rw [ranged_value, show (some a).map (Term.denote us) = some (a.denote us) from rfl, show (some b).map (Term.denote us) = some (b.denote us) from rfl, Range.between_some]
+      exact congrArg (fun f => indicator _ f z) (funext fun z => Term.up_value q z us)
+    refine ⟨?_, fun p hp z => ?_⟩
+    · have all : (fun z => (([ranged (some a) (some b) (.term q.up)] : List Piece).map fun p => p.denote (z :: us)).sum) = (Ioo (a.denote us) (b.denote us)).indicator fun _ => q.denote us := funext fun z => by
+        simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]; exact value z
+      rw [all]
+      cases up with
+      | true =>
+        refine Pushes.level o hq weight positive (fun x hx => ?_) ?_ ?_
+        · have := der x hx
+          rwa [Term.agrees_value (fy x hx) c6] at this
+        · rw [← Term.agrees_value k c7]; exact la hs'
+        · rw [← Term.agrees_value k c8]; exact lb he
+      | false =>
+        have flip : (fun z => (Ioo (-b.denote us) (-a.denote us)).indicator (fun _ => q.denote us) (-z)) = (Ioo (a.denote us) (b.denote us)).indicator fun _ => q.denote us := funext fun z => by
+          simp only [indicator_apply, mem_Ioo, neg_lt_neg_iff, and_comm]
+        rw [← flip]
+        refine Pushes.negated (φ := fun y => w.denote (y :: us)) (r := fun y => r.denote (y :: us)) (Pushes.level (r := fun y => -r.denote (y :: us)) (a := -b.denote us) (b := -a.denote us) o hq weight positive (fun x hx => ?_) ?_ ?_)
+        · have := (der x hx).neg
+          rw [Term.agrees_value (fy x hx) c6, show (bif false then d else d.negate) = d.negate from rfl, Term.negate_value, neg_neg] at this
+          exact this
+        · rw [← Term.agrees_value k c8]; exact (la hs').neg
+        · rw [← Term.agrees_value k c7]; exact (lb he).neg
+    · rw [List.mem_singleton.1 hp, value]
+      exact indicator_nonneg (fun _ _ => hq) z
 #qsym_check_axioms Turn.image_spec
 
 /-! A leaf whose result takes the place of a draw. -/

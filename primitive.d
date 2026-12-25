@@ -39,6 +39,7 @@ package final class Primitive {
             case ".log": return a.over(d,u);
             case ".sqrt": return a.scale(a.mul(d,a.inverse(y)),Q(1)/Q(2));
             case ".erf": return a.mul(d,a.mul(a.over(a.number(2),a.sqrt(a.pi)),a.exp(a.negated(a.mul(u,u)))));
+            case ".erfi": return a.mul(d,a.mul(a.over(a.number(2),a.sqrt(a.pi)),a.exp(a.mul(u,u))));
             case ".sin": return a.mul(d,a.function_(".cos",u));
             case ".cos": return a.negated(a.mul(d,a.function_(".sin",u)));
             case ".sinh": return a.mul(d,a.function_(".cosh",u));
@@ -158,7 +159,10 @@ package final class Primitive {
             if (!e.length) return done(k == -1 ? a.log(a.sign(x) < 0 ? a.negated(x) : x) : a.scale(a.pow(x,k+1),Q(1)/Q(k+1)));
             return k < 0 ? Sum.none : done(exponential(k,e));
         }
-        if (auto u = ofKind(".erf",f)) {
+        auto u = ofKind(".erf",f);
+        auto growing = !u.length;
+        if (growing) u = ofKind(".erfi",f);
+        if (u.length) {
             Sum c, b;
             auto y = Sum([Part([Power(f.atom,1)],Q(1))]);
             if (f.n < 0 || k < 0 || fs.length > 1 || !line(u[0],c,b)) return Sum.none;
@@ -172,8 +176,8 @@ package final class Primitive {
             }
             auto z = a.exp(Sum(rest.exponent));
             if (!k) {
-                // The derivative of a power of erf.
-                auto d = a.add(Sum(rest.exponent),a.mul(u[0],u[0]));
+                // The derivative of a power of erf or erfi.
+                auto h = a.mul(u[0],u[0]), d = a.add(Sum(rest.exponent),growing ? a.negated(h) : h);
                 if (a.has(d,v)) return Sum.none;
                 return done(a.mul(a.over(a.sqrt(a.pi),a.scale(c,Q(2*(f.n+1)))),a.mul(a.exp(d),a.pow(y,f.n+1))));
             }
@@ -345,13 +349,15 @@ package final class Primitive {
             }
             return all;
         }
-        auto r = a.negated(c[2]);
-        if (a.sign(r) <= 0) return Sum.none;
-        auto root = a.sqrt(r), s = a.over(c[1],a.scale(r,Q(2)));
-        auto first = a.mul(a.over(a.sqrt(a.pi),a.scale(root,Q(2))),a.mul(a.exp(a.add(c[0],a.mul(r,a.mul(s,s)))),a.function_(".erf",a.mul(root,a.minus(x,s)))));
+        // c₂·(x-s)² is the exponent without a number.
+        auto up = a.sign(c[2]);
+        if (!up) return Sum.none;
+        auto root = a.sqrt(up > 0 ? c[2] : a.negated(c[2])), s = a.negated(a.over(c[1],a.scale(c[2],Q(2))));
+        auto first = a.mul(a.over(a.sqrt(a.pi),a.scale(root,Q(2))),a.mul(a.exp(a.minus(c[0],a.mul(c[2],a.mul(s,s)))),a.function_(up > 0 ? ".erfi" : ".erf",a.mul(root,a.minus(x,s)))));
+        // The derivative of xⁱ⁻¹·y is (i-1)·xⁱ⁻²·y + (c₁+2·c₂·x)·xⁱ⁻¹·y.
         auto before = Sum.init, now = first;
         foreach (i; 1 .. k+1) {
-            auto next = a.over(a.add(a.scale(before,Q(i-1)),a.minus(a.mul(c[1],now),a.mul(a.pow(x,i-1),y))),a.scale(r,Q(2)));
+            auto next = a.over(a.minus(a.minus(a.mul(a.pow(x,i-1),y),a.mul(c[1],now)),a.scale(before,Q(i-1))),a.scale(c[2],Q(2)));
             before = now;
             now = next;
         }
@@ -408,6 +414,9 @@ unittest {
     check("(.mul (.pow " ~ x ~ " 3) (.fn .exp (.neg (.pow (.sub (.mul " ~ x ~ " " ~ y ~ ") .one) 2))))");
     check("(.fn .erf (.sub (.mul (.nat 3) " ~ x ~ ") " ~ y ~ "))");
     check("(.mul " ~ x ~ " (.fn .erfc (.sub " ~ y ~ " " ~ x ~ ")))");
+    check("(.mul (.pow " ~ x ~ " 3) (.fn .exp (.add (.pow " ~ x ~ " 2) (.sub " ~ x ~ " " ~ y ~ "))))");
+    check("(.mul " ~ x ~ " (.fn .erfi (.sub (.mul (.nat 2) " ~ x ~ ") " ~ y ~ ")))");
+    check("(.mul (.fn .erfi " ~ x ~ ") (.fn .exp (.pow " ~ x ~ " 2)))");
     check("(.mul (.fn .erf (.div " ~ x ~ " (.nat 2))) (.fn .exp (.neg (.div (.pow " ~ x ~ " 2) (.nat 4)))))");
     enum bell = "(.fn .exp (.neg (.div (.pow " ~ x ~ " 2) (.nat 2))))", step = "(.fn .erf (.div " ~ x ~ " (.fn .sqrt (.nat 2))))";
     check("(.mul (.pow " ~ x ~ " 2) (.mul " ~ bell ~ " (.pow " ~ step ~ " 2)))");

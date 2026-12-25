@@ -64,6 +64,9 @@ private Data slope(string f, Data a) {
         case ".tanh": return Data.of(".sub",one,pow(fn(".tanh",a),2));
         case ".atan": return Data.of(".inv",Data.of(".add",one,pow(a,2)));
         case ".erf": return Data.of(".mul",error,fn(".exp",Data.of(".neg",pow(a,2))));
+        case ".erfc": return Data.of(".neg",Data.of(".mul",error,fn(".exp",Data.of(".neg",pow(a,2)))));
+        case ".erfi": return Data.of(".mul",error,fn(".exp",pow(a,2)));
+        case ".abs": return Data.of(".div",a,fn(".abs",a));
         case ".pi": return zero;
         default: assert(0,"no derivative of " ~ f);
     }
@@ -250,13 +253,13 @@ package final class Writer {
     /* The limits of an antiderivative. */
 
     // `Pole`: a denominator that is zero at an end, and whether it is positive in the range.
-    private static struct Pole {
+    package static struct Pole {
         Data b;
         bool above;
         string names;
         string toString() const { return "⟨" ~ b.toString ~ ", " ~ (above ? "true" : "false") ~ ", " ~ names ~ "⟩"; }
     }
-    private Data atEnd(Reasons n, Reasons m, real inside, Data f, End e, out Pole[] zs) {
+    package Data atEnd(Reasons n, Reasons m, real inside, Data f, End e, out Pole[] zs) {
         return e.infinite ? limit(n,f,e.value > 0) : Near(this,n,m,inside,a.data(e.at,n.depth)).of(f,zs);
     }
     // `Term.near`: at a number, where some denominators can be zero.
