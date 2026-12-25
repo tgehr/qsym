@@ -663,4 +663,232 @@ theorem Term.limit_value {up : Bool} {hs : List Fact} {us : List ℝ} (h : ∀ f
         exact ((Fun.smooth_value m).tendsto _).comp (ih hu)
 #qsym_check_axioms Term.limit_value
 
+/-! Limits at a number where denominators are zero. -/
+
+/-- A continuous expression there. -/
+def Term.fine (hs : List Fact) (t e : Term) : Bool := t.breaks.all fun p => (p.at e).evident hs .apart
+/-- The sign of an expression there. -/
+def Term.signAt (hs : List Fact) (t e : Term) : Option Bool := bif (t.at e).evident hs .above then some true else bif (t.at e).negate.evident hs .above then some false else none
+def sideOf (b : Term) : List (Term × Bool) → Option Bool
+  | [] => none
+  | z :: zs => bif z.1.is b then some z.2 else sideOf b zs
+
+/-- Whether an expression grows beyond all bounds where these denominators are zero, which are positive in front of the number or negative. -/
+def Term.bursts (zs : List (Term × Bool)) (hs : List Fact) (t e : Term) : Option Bool := match t with
+  | .neg a => (a.bursts zs hs e).map (! ·)
+  | .inv b => sideOf b zs
+  | .add a b => bif b.fine hs e then a.bursts zs hs e else bif a.fine hs e then b.bursts zs hs e else none
+  | .sub a b => bif b.fine hs e then a.bursts zs hs e else bif a.fine hs e then (b.bursts zs hs e).map (! ·) else none
+  | .mul a b => bif a.fine hs e then (a.signAt hs e).bind fun s => (b.bursts zs hs e).map (· == s) else
+      bif b.fine hs e then (b.signAt hs e).bind fun s => (a.bursts zs hs e).map (· == s) else none
+  | .div a b => bif b.fine hs e && (b.at e).evident hs .apart then (b.signAt hs e).bind fun s => (a.bursts zs hs e).map (· == s) else
+      bif a.fine hs e then (a.signAt hs e).bind fun s => (sideOf b zs).map (· == s) else none
+  | _ => none
+
+/-- The limit there, as far as it is found. -/
+def Term.near (zs : List (Term × Bool)) (hs : List Fact) (t e : Term) : Option Term :=
+  bif t.fine hs e then some (t.at e) else match t with
+  | .neg a => (a.near zs hs e).map .negate
+  | .add a b => (a.near zs hs e).bind fun u => (b.near zs hs e).map (Term.plus u)
+  | .sub a b => (a.near zs hs e).bind fun u => (b.near zs hs e).map (Term.minus u)
+  | .mul a b => (a.near zs hs e).bind fun u => (b.near zs hs e).map (Term.times u)
+  | .div a b => bif b.fine hs e && (b.at e).evident hs .apart then (a.near zs hs e).map (Term.over · (b.at e)) else none
+  | .pow a n => (a.near zs hs e).map (.pow · n)
+  | .fn f a => match (a.bursts zs hs e).bind f.end with
+    | some v => some v
+    | none => bif f.smooth then (a.near zs hs e).map (.fn f) else none
+  | _ => none
+
+section
+variable {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) {e : Term} {l : Filter ℝ} (hl : l ≤ 𝓝 (e.denote us))
+include h hl
+
+theorem Term.fine_value {t : Term} (k : t.fine hs e = true) : Tendsto (fun x => t.denote (x :: us)) l (𝓝 ((t.at e).denote us)) := by
+  have a := Term.breaks_value us (x := e.denote us) (t := t) fun p hp => by
+    have := Term.evident_spec h (List.all_eq_true.1 k p hp)
+    rw [show Bound.apart.says _ = (_ ≠ (0 : ℝ)) from rfl, Term.at_value] at this; exact this
+  rw [Term.at_value]; exact a.tendsto.mono_left hl
+
+omit h hl in
+private theorem side_value {b : Term} : ∀ {zs : List (Term × Bool)}, (∀ z ∈ zs, Tendsto (fun x => z.1.denote (x :: us)) l (if z.2 then 𝓝[>] 0 else 𝓝[<] 0)) →
+    ∀ {r : Bool}, sideOf b zs = some r → Tendsto (fun x => (b.denote (x :: us))⁻¹) l (if r then atTop else atBot)
+  | [], _, _, k => by cases k
+  | z :: zs, w, r, k => by
+    unfold sideOf at k
+    rw [Bool.cond_eq_ite] at k
+    split_ifs at k with s
+    · cases k
+      have := w z List.mem_cons_self
+      rw [Term.is_spec s] at this
+      cases hr : z.2 <;> rw [hr] at this
+      · exact tendsto_inv_zero_atBot.comp this
+      · exact tendsto_inv_nhdsGT_zero.comp this
+    · exact side_value (fun z hz => w z (List.mem_cons_of_mem _ hz)) k
+
+omit h hl in
+private theorem not_far {f : ℝ → ℝ} {b : Bool} (k : Tendsto f l (if b then atTop else atBot)) : Tendsto (fun x => -f x) l (if !b then atTop else atBot) := by
+  cases b
+  · exact tendsto_neg_atBot_atTop.comp k
+  · exact tendsto_neg_atTop_atBot.comp k
+
+omit hl in
+/-- A factor with a sign. -/
+private theorem far_times {f g : ℝ → ℝ} {t : Term} {s b : Bool} (k : t.signAt hs e = some s) (hf : Tendsto f l (𝓝 ((t.at e).denote us))) (hg : Tendsto g l (if b then atTop else atBot)) :
+    Tendsto (fun x => f x * g x) l (if b == s then atTop else atBot) := by
+  unfold Term.signAt at k
+  simp only [Bool.cond_eq_ite] at k
+  split_ifs at k with p q <;> cases k
+  · have p : 0 < (t.at e).denote us := Term.evident_spec (g := .above) h p
+    cases b
+    · exact hf.pos_mul_atBot p hg
+    · exact hf.pos_mul_atTop p hg
+  · have q : 0 < (t.at e).negate.denote us := Term.evident_spec (g := .above) h q
+    rw [Term.negate_value] at q
+    cases b
+    · exact hf.neg_mul_atBot (neg_pos.1 q) hg
+    · exact hf.neg_mul_atTop (neg_pos.1 q) hg
+
+theorem Term.bursts_value {zs : List (Term × Bool)} (w : ∀ z ∈ zs, Tendsto (fun x => z.1.denote (x :: us)) l (if z.2 then 𝓝[>] 0 else 𝓝[<] 0)) : ∀ {t : Term} {b : Bool},
+    t.bursts zs hs e = some b → Tendsto (fun x => t.denote (x :: us)) l (if b then atTop else atBot) := by
+  have fine : ∀ {t : Term}, t.fine hs e = true → Tendsto (fun x => t.denote (x :: us)) l (𝓝 ((t.at e).denote us)) := fun k => Term.fine_value h hl k
+  have plus : ∀ {f g : ℝ → ℝ} {c : ℝ} {b : Bool}, Tendsto f l (if b then atTop else atBot) → Tendsto g l (𝓝 c) → Tendsto (fun x => f x + g x) l (if b then atTop else atBot) := fun {f g c b} k k' => by
+    cases b
+    · exact k.atBot_add k'
+    · exact k.atTop_add k'
+  intro t
+  induction t with
+  | zero | one | nat | int | rat | atom | pow | fn => intro b k; cases k
+  | neg a ih =>
+    intro b k
+    obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 k
+    exact not_far (ih hc)
+  | inv a _ => intro b k; exact side_value w k
+  | add a b iha ihb =>
+    intro r k; unfold bursts at k
+    simp only [Bool.cond_eq_ite] at k
+    split_ifs at k with s1 s2
+    · exact plus (iha k) (fine s1)
+    · exact (plus (ihb k) (fine s2)).congr fun x => add_comm _ _
+  | sub a b iha ihb =>
+    intro r k; unfold bursts at k
+    simp only [Bool.cond_eq_ite] at k
+    split_ifs at k with s1 s2
+    · exact (plus (iha k) (fine s1).neg).congr fun x => (sub_eq_add_neg _ _).symm
+    · obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 k
+      exact (plus (not_far (ihb hc)) (fine s2)).congr fun x => by show -b.denote (x :: us) + a.denote (x :: us) = a.denote (x :: us) - b.denote (x :: us); ring
+  | mul a b iha ihb =>
+    intro r k; unfold bursts at k
+    simp only [Bool.cond_eq_ite] at k
+    split_ifs at k with s1 s2
+    · obtain ⟨s, hs', k⟩ := Option.bind_eq_some_iff.1 k
+      obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 k
+      exact far_times h hs' (fine s1) (ihb hc)
+    · obtain ⟨s, hs', k⟩ := Option.bind_eq_some_iff.1 k
+      obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 k
+      exact (far_times h hs' (fine s2) (iha hc)).congr fun x => mul_comm _ _
+  | div a b iha _ =>
+    intro r k; unfold bursts at k
+    simp only [Bool.cond_eq_ite] at k
+    split_ifs at k with s1 s2
+    · obtain ⟨s1, p⟩ := Bool.and_eq_true_iff.1 s1
+      obtain ⟨s, hs', k⟩ := Option.bind_eq_some_iff.1 k
+      obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 k
+      have n : (b.at e).denote us ≠ 0 := Term.evident_spec (g := .apart) h p
+      -- The same as for the factor, whose reciprocal has the same sign.
+      have t := (fine s1).inv₀ n
+      have g := iha hc
+      unfold Term.signAt at hs'
+      simp only [Bool.cond_eq_ite] at hs'
+      split_ifs at hs' with p' q' <;> cases hs'
+      · have p' : 0 < ((b.at e).denote us)⁻¹ := inv_pos.2 (Term.evident_spec (g := .above) h p')
+        cases c
+        · exact (t.pos_mul_atBot p' g).congr fun x => (div_eq_inv_mul _ _).symm
+        · exact (t.pos_mul_atTop p' g).congr fun x => (div_eq_inv_mul _ _).symm
+      · have q' : 0 < (b.at e).negate.denote us := Term.evident_spec (g := .above) h q'
+        rw [Term.negate_value] at q'
+        have q' := inv_lt_zero.2 (neg_pos.1 q')
+        cases c
+        · exact (t.neg_mul_atBot q' g).congr fun x => (div_eq_inv_mul _ _).symm
+        · exact (t.neg_mul_atTop q' g).congr fun x => (div_eq_inv_mul _ _).symm
+    · obtain ⟨s, hs', k⟩ := Option.bind_eq_some_iff.1 k
+      obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 k
+      exact (far_times h hs' (fine s2) (side_value w hc)).congr fun x => (div_eq_mul_inv _ _).symm
+
+theorem Term.near_value {zs : List (Term × Bool)} (w : ∀ z ∈ zs, Tendsto (fun x => z.1.denote (x :: us)) l (if z.2 then 𝓝[>] 0 else 𝓝[<] 0)) : ∀ {t v : Term},
+    t.near zs hs e = some v → Tendsto (fun x => t.denote (x :: us)) l (𝓝 (v.denote us)) := by
+  have fine : ∀ {t : Term}, t.fine hs e = true → Tendsto (fun x => t.denote (x :: us)) l (𝓝 ((t.at e).denote us)) := fun k => Term.fine_value h hl k
+  intro t
+  induction t with
+  | zero | one | nat | int | rat | atom | inv =>
+    intro v k; unfold near at k
+    rw [Bool.cond_eq_ite] at k
+    split_ifs at k with s
+    cases k; exact fine s
+  | neg a ih =>
+    intro v k; unfold near at k
+    rw [Bool.cond_eq_ite] at k
+    split_ifs at k with s
+    · cases k; exact fine s
+    · obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.1 k
+      rw [negate_value]; exact (ih hu).neg
+  | add a b iha ihb =>
+    intro v k; unfold near at k
+    rw [Bool.cond_eq_ite] at k
+    split_ifs at k with s
+    · cases k; exact fine s
+    · obtain ⟨u, hu, k⟩ := Option.bind_eq_some_iff.1 k
+      obtain ⟨u', hu', rfl⟩ := Option.map_eq_some_iff.1 k
+      rw [plus_value]; exact (iha hu).add (ihb hu')
+  | sub a b iha ihb =>
+    intro v k; unfold near at k
+    rw [Bool.cond_eq_ite] at k
+    split_ifs at k with s
+    · cases k; exact fine s
+    · obtain ⟨u, hu, k⟩ := Option.bind_eq_some_iff.1 k
+      obtain ⟨u', hu', rfl⟩ := Option.map_eq_some_iff.1 k
+      rw [minus_value]; exact (iha hu).sub (ihb hu')
+  | mul a b iha ihb =>
+    intro v k; unfold near at k
+    rw [Bool.cond_eq_ite] at k
+    split_ifs at k with s
+    · cases k; exact fine s
+    · obtain ⟨u, hu, k⟩ := Option.bind_eq_some_iff.1 k
+      obtain ⟨u', hu', rfl⟩ := Option.map_eq_some_iff.1 k
+      rw [times_value]; exact (iha hu).mul (ihb hu')
+  | div a b iha _ =>
+    intro v k; unfold near at k
+    rw [Bool.cond_eq_ite] at k
+    split_ifs at k with s
+    · cases k; exact fine s
+    · dsimp only at k
+      rw [Bool.cond_eq_ite] at k
+      split_ifs at k with p
+      obtain ⟨p, q⟩ := Bool.and_eq_true_iff.1 p
+      obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.1 k
+      rw [over_value]; exact (iha hu).div (fine p) (Term.evident_spec (g := .apart) h q)
+  | pow a n ih =>
+    intro v k; unfold near at k
+    rw [Bool.cond_eq_ite] at k
+    split_ifs at k with s
+    · cases k; exact fine s
+    · obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.1 k
+      exact (ih hu).pow n
+  | fn f a ih =>
+    intro v k; unfold near at k
+    rw [Bool.cond_eq_ite] at k
+    split_ifs at k with s
+    · cases k; exact fine s
+    · dsimp only at k
+      split at k
+      · rename_i u hu
+        cases k
+        obtain ⟨b, hb, he⟩ := Option.bind_eq_some_iff.1 hu
+        exact (Fun.end_value he us).comp (Term.bursts_value h hl w hb)
+      · rw [Bool.cond_eq_ite] at k
+        split_ifs at k with m
+        obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.1 k
+        exact ((Fun.smooth_value m).tendsto _).comp (ih hu)
+end
+#qsym_check_axioms Term.near_value
+
 end QSym.RealTerm

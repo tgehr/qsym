@@ -120,6 +120,8 @@ package final class Reasons {
     string[] notes;
     /// Why something was not found.
     string failure;
+    /// The length of the numbers in the last comparison.
+    real bits = 0;
     private uint fuel = 400;
 
     /// The facts say what the ranges are.
@@ -199,13 +201,8 @@ package final class Reasons {
         --fuel;
         if (s.number(q)) return (g == Bound.least ? q >= Q(0) : q > Q(0)) ? Data.number(q) : none;
         if (a.sign(s) <= 0) return none;
-        auto t = data(s);
-        if (evident(hs,t,g)) return t;
-        foreach (h; hs) if (h.bound == Bound.above || h.bound == g) {
-            // A multiple of something that is known.
-            Q c;
-            if (Sums.multiple(s,read(h.t),c) && c > Q(0)) return c.one ? h.t : Data.of(".mul",Data.number(c),h.t);
-        }
+        auto t = direct(s,g);
+        if (t.known) return t;
         Sum[] below;
         auto n = a.numerator(s,below);
         if (!n.known) return none;
@@ -222,7 +219,7 @@ package final class Reasons {
         }
         if (n.parts.length == 1) return product(n.parts[0],g);
         Data d;
-        if (difference(n,g,d)) return d;
+        if (difference(n,g,d) || carried(n,g,d)) return d;
         // A multiple of the distance from an end of a range, and what is left there.
         foreach_reverse (v; 0 .. depth) {
             Sum[] c;
@@ -246,28 +243,28 @@ package final class Reasons {
             }
         }
         // A square and what is left.
-        foreach_reverse (v; 0 .. depth) {
+        foreach (i; atoms(n)) {
             Sum[] c;
-            if (!a.has(n,v) || !a.polynomial(n,v,c) || c.length != 3 || a.sign(c[2]) <= 0) continue;
+            if (!powers(n,i,c) || c.length != 3 || a.sign(c[2]) <= 0) continue;
             auto h = a.over(c[1],a.scale(c[2],Q(2)));
             auto rest = a.minus(c[0],a.mul(c[2],a.mul(h,h)));
             auto e = prove(c[2],Bound.above), r = rest.zero && g == Bound.least ? zero : prove(rest,g);
             if (!e.known || !r.known) continue;
-            return e.times(pow(data(a.add(a.variable(v),h)),2)).plus(r);
+            return e.times(pow(data(a.add(Sum([Part([Power(i,1)],Q(1))]),h)),2)).plus(r);
         }
         // A part of the sum that is known.
         foreach (h; hs) if (h.bound != Bound.apart) {
             auto f = read(h.t);
             if (!f.known || f.parts.length < 2) continue;
             foreach (ref p; f.parts) if (p.powers.length || p.exponent.length) {
-                foreach (ref m; n.parts) if (Sums.alike(m,p)) {
+                foreach (ref m; n.parts) if (Sums.alike(m,p) && ((m.factor > Q(0)) == (p.factor > Q(0)))) {
                     auto c = m.factor/p.factor, rest = a.minus(n,a.scale(f,c));
-                    if (!(c > Q(0)) || rest.parts.length >= n.parts.length || a.sign(rest) < 0) continue;
-                    auto r = rest.zero ? zero : prove(rest,g == Bound.above && h.bound == Bound.above ? Bound.least : g);
+                    if (!(c > Q(0)) || a.sign(rest) < 0) continue;
+                    auto left = g == Bound.above && h.bound == Bound.above ? Bound.least : g;
+                    auto r = rest.zero ? zero : simpler(rest,n) ? prove(rest,left) : direct(rest,left);
                     if (rest.zero && g == Bound.above && h.bound == Bound.least || !r.known) continue;
                     return (c.one ? h.t : Data.of(".mul",Data.number(c),h.t)).plus(r);
                 }
-                break;
             }
         }
         // For w·√r + u, where w and u have different signs, the difference of the squares over that of the numbers.
@@ -288,6 +285,43 @@ package final class Reasons {
             sum = sum.known ? Data.of(".add",sum,e) : e;
         }
         return sum;
+    }
+    // The atoms in the parts of a sum, the innermost variables first.
+    private size_t[] atoms(Sum s) {
+        size_t[] all, others;
+        foreach_reverse (v; 0 .. depth) foreach (ref p; s.parts) foreach (f; p.powers)
+            if (a.atoms[f.atom].kind == Atom.Kind.variable && a.atoms[f.atom].variable == v && !all.canFind(f.atom)) all ~= f.atom;
+        foreach (ref p; s.parts) foreach (f; p.powers) if (a.atoms[f.atom].kind != Atom.Kind.variable && !others.canFind(f.atom)) others ~= f.atom;
+        return all ~ others;
+    }
+    // A polynomial in an atom, which does not occur elsewhere.
+    private bool powers(Sum s, size_t i, out Sum[] all) {
+        if (a.atoms[i].kind == Atom.Kind.variable) return a.polynomial(s,a.atoms[i].variable,all);
+        foreach (ref p; s.parts) {
+            int n;
+            Power[] rest;
+            foreach (f; p.powers) if (f.atom == i) n = f.n; else rest ~= f;
+            if (n < 0) return false;
+            if (all.length <= n) all.length = n+1;
+            all[n] = a.add(all[n],Sum([Part(rest,p.factor,p.exponent)]));
+        }
+        return true;
+    }
+    // Fewer variables, or as many and fewer parts.
+    private bool simpler(Sum s, Sum t) {
+        bool less;
+        foreach (v; 0 .. depth) { if (a.has(s,v) && !a.has(t,v)) return false; if (!a.has(s,v) && a.has(t,v)) less = true; }
+        return less || s.parts.length < t.parts.length;
+    }
+    // Evident, or a multiple of something that is known.
+    private Data direct(Sum s, Bound g) {
+        auto t = data(s);
+        if (evident(hs,t,g)) return t;
+        foreach (h; hs) if (h.bound == Bound.above || h.bound == g) {
+            Q c;
+            if (Sums.multiple(s,read(h.t),c) && c > Q(0)) return c.one ? h.t : Data.of(".mul",Data.number(c),h.t);
+        }
+        return Data.init;
     }
     private Data product(Part p, Bound g) {
         Data whole;
@@ -316,7 +350,8 @@ package final class Reasons {
     private Data atom(size_t i, bool negative) {
         auto x = a.atoms[i];
         auto t = data(Sum([Part([Power(i,1)],Q(1))]));
-        if (evident(hs,t,Bound.above) && !negative) return t;
+        auto itself = negative ? Data.of(".neg",t) : t;
+        if (evident(hs,itself,Bound.above)) return itself;
         if (x.kind == Atom.Kind.function_) {
             auto y = t.args[1];
             if (x.name == ".log") {
@@ -354,11 +389,61 @@ package final class Reasons {
         }
         auto f = t[0].args[0].head, x = t[0].args[1], y = t[1].args[1];
         if (t[1].args[0].head != f || !(increasing(f) || f == ".log" || f == ".sqrt")) return false;
-        if (!need(g,Data.of(".sub",x,y))) return false;
-        if (!increasing(f) && !need(f == ".log" ? Bound.above : Bound.least,y)) return false;
+        if (!state(g,Data.of(".sub",x,y))) return false;
+        if (!increasing(f) && !state(f == ".log" ? Bound.above : Bound.least,y)) return false;
         e = Data.of(".sub",t[0],t[1]);
         auto c = s.parts[first].factor;
         if (!c.one) e = Data.of(".mul",Data.number(c),e);
+        return true;
+    }
+
+    // A logarithm or an exponential function and the rest of the sum, as two values of the function.
+    private Sum[] carrying;
+    private bool carried(Sum s, Bound g, out Data e) {
+        // The other way leads back to the first one.
+        Q q;
+        if (carrying.length > 2) return false;
+        foreach (x; carrying) if (Sums.multiple(s,x,q)) return false;
+        carrying ~= s;
+        scope(exit) carrying = carrying[0 .. $-1];
+        foreach (i, p; s.parts) {
+            auto t = p.powers.length == 1 && p.powers[0].n == 1 && !p.exponent.length ? a.atoms[p.powers[0].atom] : Atom.init;
+            auto logarithm = t.kind == Atom.Kind.function_ && t.name == ".log";
+            if (!logarithm && !p.exponent.length) continue;
+            auto rest = Sum(s.parts[0 .. i] ~ s.parts[i+1 .. $]);
+            auto less = logarithm ? p.factor < Q(0) : a.sign(Sum([p])) < 0;
+            Sum x, y;
+            auto k = Q(1);
+            if (logarithm) {
+                k = less ? -p.factor : p.factor;
+                x = t.argument;
+                y = a.exp(a.scale(rest,-p.factor.inverse));
+            } else {
+                // The logarithms of both sides.
+                if (less) p.factor = -p.factor; else rest = a.negated(rest);
+                if (a.sign(rest) <= 0) continue;
+                x = a.log(Sum([p]));
+                y = a.log(rest);
+            }
+            if (!x.known || !y.known) continue;
+            auto f = logarithm ? ".log" : ".exp";
+            auto u = data(less ? y : x), v = data(less ? x : y);
+            auto old = failure;
+            if (!state(g,Data.of(".sub",u,v)) || logarithm && !state(Bound.above,v)) { failure = old; continue; }
+            e = Data.of(".sub",fn(f,u),fn(f,v));
+            if (!k.one) e = Data.of(".mul",Data.number(k),e);
+            return true;
+        }
+        return false;
+    }
+    // Make this one of the facts.
+    private bool state(Bound g, Data t) {
+        if (!need(g,t)) return false;
+        if (stated(hs,t).says(g)) return true;
+        auto names = same(t,t);
+        if (!names.length) return false;
+        notes ~= text("(.as .",g," ",t.toString," ",t.toString," ",names,")");
+        hs = Stated(g,t) ~ hs;
         return true;
     }
 
@@ -372,8 +457,15 @@ package final class Reasons {
         if (!divides(s) || !divides(t)) return null;
         Data[] fs;
         functions(Data.of(".sub",s,t),fs);
-        if (fs.length) return (new Naming(this)).names(s,t);
-        return size(Data.of(".sub",s,t)).fits ? "none" : stop("too large numbers");
+        if (fs.length) {
+            auto n = new Naming(this);
+            auto names = n.names(s,t);
+            bits = n.bits;
+            return names;
+        }
+        auto n = size(Data.of(".sub",s,t));
+        bits = n.bits;
+        return n.fits ? "none" : stop("too large numbers");
     }
     /// All denominators are known not to be zero.
     package bool divides(Data t) {
@@ -410,6 +502,10 @@ unittest {
     known(Bound.above,"(.sub .one (.fn .sqrt (.atom 1)))");
     known(Bound.above,"(.add (.pow (.atom 0) 2) (.add (.atom 0) .one))");
     known(Bound.above,"(.sub (.atom 0) .one)",false);
+    // Numbers as values of a logarithm or an exponential function, and squares of a function.
+    known(Bound.above,"(.sub (.fn .exp (.atom 0)) (.add .one (.mul (.nat 0) (.atom 1))))");
+    known(Bound.above,"(.sub (.fn .log (.nat 2)) (.fn .log (.add .one (.atom 1))))");
+    known(Bound.above,"(.add (.add (.pow (.fn .exp (.atom 0)) 2) (.nat 2)) (.mul (.nat 2) (.fn .exp (.atom 0))))");
     void agree(string s, string t, bool found = true, size_t line = __LINE__) {
         auto r = reasons;
         enforce((r.same(Data.read(s),Data.read(t)).length != 0) == found,text(s," and ",t," in line ",line,": ",r.failure));

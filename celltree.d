@@ -9,7 +9,7 @@ import qsym.evidence : End, Range, Reasons, Stated, fn, nat, one, pow, zero;
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
 import qsym.realdata : Bound, Data;
-import std.algorithm : canFind;
+import std.algorithm : canFind, map;
 import std.array : join;
 import std.conv : text, to;
 
@@ -68,7 +68,7 @@ private Data slope(string f, Data a) {
         default: assert(0,"no derivative of " ~ f);
     }
 }
-private Data diff(Data t) {
+package Data diff(Data t) {
     Data x(size_t i) { return t.args[i]; }
     switch (t.head) {
         case ".atom": return t.index ? zero : one;
@@ -86,7 +86,7 @@ private Data diff(Data t) {
     }
 }
 private bool pointed(string f) { return f == ".log" || f == ".sqrt" || f == ".abs"; }
-private Data[] poles(Data t) {
+package Data[] poles(Data t) {
     switch (t.head) {
         case ".neg", ".pow": return poles(t.args[0]);
         case ".inv": return t.args[0] ~ poles(t.args[0]);
@@ -249,11 +249,95 @@ package final class Writer {
 
     /* The limits of an antiderivative. */
 
-    private Data atEnd(Reasons n, Data f, End e) {
-        if (e.infinite) return limit(n,f,e.value > 0);
-        auto x = a.data(e.at,n.depth);
-        foreach (b; breaks(f)) n.need(Bound.apart,at(b,x));
-        return at(f,x);
+    // `Pole`: a denominator that is zero at an end, and whether it is positive in the range.
+    private static struct Pole {
+        Data b;
+        bool above;
+        string names;
+        string toString() const { return "⟨" ~ b.toString ~ ", " ~ (above ? "true" : "false") ~ ", " ~ names ~ "⟩"; }
+    }
+    private Data atEnd(Reasons n, Reasons m, real inside, Data f, End e, out Pole[] zs) {
+        return e.infinite ? limit(n,f,e.value > 0) : Near(this,n,m,inside,a.data(e.at,n.depth)).of(f,zs);
+    }
+    // `Term.near`: at a number, where some denominators can be zero.
+    private static struct Near {
+        Writer w;
+        Reasons n, m;
+        real inside;
+        Data e;
+
+        private int sign(Data t) { return w.a.sign(w.a.read(t,n.depth)); }
+        private bool fine(Data t) {
+            foreach (b; breaks(t)) if (!sign(at(b,e))) return false;
+            foreach (b; breaks(t)) n.need(Bound.apart,at(b,e));
+            return true;
+        }
+        private int signed(Data t) {
+            auto x = at(t,e), k = sign(x);
+            if (k) n.need(Bound.above,k > 0 ? x : x.negated);
+            return k;
+        }
+        private int side(Data b, ref Pole[] zs) {
+            foreach (z; zs) if (z.b == b) return z.above ? 1 : -1;
+            if (!fine(b) || !w.a.read(at(b,e),n.depth).zero) return 0;
+            auto names = n.same(at(b,e),zero);
+            auto before = w.a.at;
+            w.a.at = before ~ inside;
+            auto k = w.a.sign(w.a.read(b,n.depth+1));
+            m.need(Bound.above,k > 0 ? b : b.negated);
+            w.a.at = before;
+            zs ~= Pole(b,k > 0,names);
+            return k;
+        }
+        private int bursts(Data t, ref Pole[] zs) {
+            Data x(size_t i) { return t.args[i]; }
+            switch (t.head) {
+                case ".neg": return -bursts(x(0),zs);
+                case ".inv": return side(x(0),zs);
+                case ".add", ".sub":
+                    if (fine(x(1))) return bursts(x(0),zs);
+                    return fine(x(0)) ? (t.head == ".add" ? 1 : -1)*bursts(x(1),zs) : 0;
+                case ".mul": return fine(x(0)) ? signed(x(0))*bursts(x(1),zs) : fine(x(1)) ? signed(x(1))*bursts(x(0),zs) : 0;
+                case ".div":
+                    if (fine(x(1)) && sign(at(x(1),e))) { n.need(Bound.apart,at(x(1),e)); return signed(x(1))*bursts(x(0),zs); }
+                    return fine(x(0)) ? signed(x(0))*side(x(1),zs) : 0;
+                default: return 0;
+            }
+        }
+        Data of(Data t, ref Pole[] zs) {
+            if (fine(t)) return at(t,e);
+            Data x(size_t i) { return of(t.args[i],zs); }
+            switch (t.head) {
+                case ".neg": return x(0).negated;
+                case ".add": return x(0).plus(x(1));
+                case ".sub": return x(0).minus(x(1));
+                case ".mul": return x(0).times(x(1));
+                case ".div":
+                    if (!fine(t.args[1]) || !sign(at(t.args[1],e))) break;
+                    n.need(Bound.apart,at(t.args[1],e));
+                    return x(0).over(at(t.args[1],e));
+                case ".pow": return Data.of(".pow",x(0),t.args[1]);
+                case ".fn":
+                    auto y = far(t.args[0].head,bursts(t.args[1],zs));
+                    if (y.known) return y;
+                    if (t.args[0].head != ".log") return Data.of(".fn",t.args[0],x(1));
+                    break;
+                default: break;
+            }
+            return w.fail("no limit of " ~ t.toString ~ " at " ~ e.toString);
+        }
+    }
+    // `Fun.end`: the limit of a function at infinity, or on the other side.
+    private static Data far(string f, int side) {
+        if (!side) return Data.init;
+        auto half = Data.of(".div",fn(".pi",zero),nat(2));
+        switch (f) {
+            case ".exp": return side < 0 ? zero : Data.init;
+            case ".erfc": return side < 0 ? nat(2) : zero;
+            case ".erf", ".tanh": return side > 0 ? one : Data.of(".neg",one);
+            case ".atan": return side > 0 ? half : Data.of(".neg",half);
+            default: return Data.init;
+        }
     }
     // 1 or -1 for an expression that rises or falls like a line, or 0.
     private int steep(Reasons n, bool upwards, Data t) {
@@ -306,14 +390,8 @@ package final class Writer {
             case ".inv": if (steep(n,upwards,t.args[0])) return zero; break;
             case ".pow": return Data.of(".pow",x(0),t.args[1]);
             case ".fn":
-                auto s = steep(n,upwards,t.args[1]);
-                auto half = Data.of(".div",fn(".pi",zero),nat(2));
-                switch (t.args[0].head) {
-                    case ".exp": if (s < 0) return zero; break;
-                    case ".erf", ".tanh": if (s) return s > 0 ? one : Data.of(".neg",one); break;
-                    case ".atan": if (s) return s > 0 ? half : Data.of(".neg",half); break;
-                    default: break;
-                }
+                auto y = far(t.args[0].head,steep(n,upwards,t.args[1]));
+                if (y.known) return y;
                 break;
             default: break;
         }
@@ -373,6 +451,7 @@ package final class Writer {
         string[] parts;
         Data[] values;
         foreach (i, ref c; t.cells) {
+            if (failure.length) return Written(null,zero);
             a.at = a.at[0 .. n.depth] ~ c.at;
             auto m = inside(n,c);
             scope(exit) needed(m);
@@ -385,18 +464,64 @@ package final class Writer {
             auto x = written(c.inner,m);
             auto f = primitive(c,n.depth);
             foreach (p; poles(f)) m.need(Bound.apart,p);
-            auto names = m.same(diff(f),x.value);
+            auto names = compared(m,diff(f),x);
             a.at = a.at[0 .. n.depth];
-            auto lo = atEnd(n,f,c.range.lo), hi = atEnd(n,f,c.range.hi);
+            Pole[] left, right;
+            auto lo = atEnd(n,m,c.at,f,c.range.lo,left), hi = atEnd(n,m,c.at,f,c.range.hi,right);
             values ~= hi.minus(lo);
-            parts ~= tree("(.whole " ~ definitions.brief("notes","List RealTerm.Note",m.shown) ~ " " ~ definitions.brief("primitive","RealTerm.Term",f.toString) ~ " " ~
-                definitions.brief("names","Option RealTerm.Names",names) ~ " " ~ x.tree ~ ")");
+            auto plain = !left.length && !right.length;
+            string list(Pole[] zs) { return "[" ~ zs.map!(z => z.toString).join(", ") ~ "]"; }
+            parts ~= tree((plain ? "(.whole " : "(.sharp ") ~ definitions.brief("notes","List RealTerm.Note",m.shown) ~ " " ~ definitions.brief("primitive","RealTerm.Term",f.toString) ~ " " ~
+                definitions.brief("names","Option RealTerm.Names",names) ~ " " ~ x.tree ~ (plain ? ")" : " " ~ list(left) ~ " " ~ list(right) ~ ")"));
         }
         a.at = a.at[0 .. n.depth];
         auto r = Written(parts[$-1],values[$-1]);
         foreach_reverse (i; 0 .. parts.length-1) r = Written(tree("(.cut " ~ ends[i].toString ~ " " ~ parts[i] ~ " " ~ r.tree ~ ")"),values[i].plus(r.value));
         needed(n);
         return r;
+    }
+
+    // The names for a comparison with the value of a tree. It is simplified
+    // before if the numbers are shorter then.
+    private string compared(Reasons m, Data s, ref Written x) {
+        static struct Way {
+            string names, first; // the first ones for a simpler value
+            Data value;
+            real bits = real.infinity;
+            Stated[] hs;
+            string[] notes;
+            string failure;
+        }
+        auto before = Way(null,null,x.value,0,m.hs,m.notes,m.failure);
+        void back(Way w) { m.hs = w.hs; m.notes = w.notes; m.failure = w.failure; }
+        Way direct() {
+            back(before);
+            Way w;
+            w.names = m.same(s,x.value);
+            if (w.names.length) w.bits = m.bits;
+            w.hs = m.hs; w.notes = m.notes; w.failure = m.failure;
+            return w;
+        }
+        Way simplified() {
+            back(before);
+            Way w;
+            w.value = a.data(a.read(x.value,m.depth),m.depth,true);
+            w.first = m.same(x.value,w.value);
+            auto n = m.bits;
+            if (w.first.length) w.names = m.same(s,w.value);
+            if (w.names.length) w.bits = n+m.bits;
+            w.hs = m.hs; w.notes = m.notes; w.failure = m.failure;
+            return w;
+        }
+        auto large = x.value.size > 120;
+        auto w = large ? simplified : direct;
+        if (w.bits > (large ? 65536 : 4096)) {
+            auto y = large ? direct : simplified;
+            if (large ? !(w.bits < y.bits) : y.bits < w.bits/2) w = y;
+        }
+        back(w);
+        if (w.first.length && w.names.length) x = Written(tree("(.same " ~ definitions.brief("names","Option RealTerm.Names",w.first) ~ " " ~ w.value.toString ~ " " ~ x.tree ~ ")"),w.value);
+        return w.names;
     }
 
     private static Tree leaf() { auto t = new Tree; t.leaf = true; return t; }

@@ -1,6 +1,7 @@
 import QSym.DensityCheck
 import QSym.FactTerm
 import QSym.CylinderLaw
+import QSym.CellTurn
 
 /-!
 Laws of numbers whose densities are integrals. A leaf of the program moves
@@ -15,9 +16,12 @@ open MeasureTheory Set RealTerm
 /-- Their sum as real numbers. -/
 def summed (ps : List (ℕ × Piece)) (xs : List ℝ) : ℝ := (ps.map fun p => over p.1 p.2.denote xs).sum
 
-/-- What becomes of a leaf: its result moves with the draw `p`, it is the point `i` of the law, or it fails. -/
+open Cells (Turn turned turn_law)
+
+/-- What becomes of a leaf: its result moves with the draw `p` as a line or in another way, it is the point `i` of the law, or it fails. -/
 inductive Fate where
   | moves (p : ℕ)
+  | turns (p : ℕ) (T : Turn)
   | stays (i : ℕ)
   | fails
 
@@ -36,6 +40,7 @@ def insertAt {α : Type} : ℕ → α → List (List α) → List (List α)
 def sorted (s : Label) (ys : List Term) : List Leaf → List Fate → Option Sorted
   | [], [] => some ⟨[], ys.map fun _ => [], []⟩
   | ⟨n + 1, ws, v, [r]⟩ :: ls, .moves p :: fs => if v = s then (thick n p r ws).bind fun w => (sorted s ys ls fs).map fun x => { x with moving := (n, w) :: x.moving } else none
+  | ⟨n + 1, ws, v, [r]⟩ :: ls, .turns p T :: fs => if v = s then (turned n p T r ws).bind fun ps => (sorted s ys ls fs).map fun x => { x with moving := ps.map (n, ·) ++ x.moving } else none
   | ⟨k, ws, v, [r]⟩ :: ls, .stays i :: fs => if v = s ∧ ys[i]? = some r ∧ r.reads (fun _ => false) = true
       then (sorted s ys ls fs).map fun x => { x with staying := insertAt i (k, factors .atom ws) x.staying } else none
   | ⟨k, ws, [], []⟩ :: ls, .fails :: fs => (sorted s ys ls fs).map fun x => { x with failing := (k, factors .atom ws) :: x.failing }
@@ -89,6 +94,7 @@ structure Sums (f : Label → (ℕ → ℝ) → ℝ) (s : Label) (ys : List Term
   integrable : Integrable fun z => summed x.moving [z] * single f s z
   value : total f ls [] = (∫ z, summed x.moving [z] * single f s z) + pointed f s x.staying ys + summed x.failing [] * f [] (numbers [] [])
   length : x.staying.length = ys.length
+  good : ∀ᵐ z, ∀ d ∈ x.moving, Good d.1 d.2.denote [z]
 
 private theorem sorted_all {ys : List Term} (hf : Mild f) (n : ℕ) : ∀ {ls : List Leaf} {fs : List Fate} {x : Sorted}, ls.length = n → sorted s ys ls fs = some x →
     (∀ l ∈ ls, (∀ vs, 0 ≤ weigh l.ws vs) ∧ Good l.k (l.value one) []) → Sums f s ys ls x := by
@@ -100,7 +106,7 @@ private theorem sorted_all {ys : List Term} (hf : Mild f) (n : ℕ) : ∀ {ls : 
     · cases h
       exact ⟨by simp [summed], by
           show (0 : ℝ) = (∫ z, summed [] [z] * single f s z) + pointed f s (ys.map fun _ => []) ys + summed [] [] * _
-          rw [pointed_empty]; simp [summed], by simp⟩
+          rw [pointed_empty]; simp [summed], by simp, .of_forall fun _ _ h => absurd h List.not_mem_nil⟩
     · rename_i n ws v r ls p fs
       split at h
       · rename_i hv
@@ -111,13 +117,36 @@ private theorem sorted_all {ys : List Term} (hf : Mild f) (n : ℕ) : ∀ {ls : 
         obtain ⟨pos, good⟩ := all _ List.mem_cons_self
         obtain ⟨a, b, m, rfl⟩ := thick_spec hw []
         obtain ⟨i, e⟩ := leaf_law m pos good hf
+        have g := leaf_good m pos good
         have split_ : (fun z => summed ((n, dense n p a b ws) :: x.moving) [z] * single f v z) =
             fun z => over n (dense n p a b ws).denote [z] * single f v z + summed x.moving [z] * single f v z := funext fun z => add_mul _ _ _
-        refine ⟨?_, ?_, t.length⟩
+        refine ⟨?_, ?_, t.length, by filter_upwards [g, t.good] with z h k d hd using (List.mem_cons.1 hd).elim (fun e => e ▸ h) (k d)⟩
         · show Integrable fun z => summed ((n, dense n p a b ws) :: x.moving) [z] * single f v z
           rw [split_]; exact i.add t.integrable
         · show over (n + 1) _ [] + total f ls [] = (∫ z, summed ((n, dense n p a b ws) :: x.moving) [z] * single f v z) + _ + _
           rw [split_, integral_add i t.integrable, e, t.value]; ring
+      · cases h
+    · rename_i n ws v r ls p T fs
+      split at h
+      · rename_i hv
+        subst hv
+        obtain ⟨ps, hw, h⟩ := Option.bind_eq_some_iff.1 h
+        obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 h
+        have t := ih _ (by rw [← hn]; exact Nat.lt_succ_self _) rfl hx fun l hl => all l (List.mem_cons_of_mem _ hl)
+        obtain ⟨pos, good⟩ := all _ List.mem_cons_self
+        obtain ⟨i, e, g⟩ := turn_law hw pos good hf
+        have split_ : (fun z => summed (ps.map (n, ·) ++ x.moving) [z] * single f v z) =
+            fun z => (ps.map fun w => over n w.denote [z]).sum * single f v z + summed x.moving [z] * single f v z := funext fun z => by
+          unfold summed; rw [List.map_append, List.sum_append, List.map_map, add_mul]; rfl
+        refine ⟨?_, ?_, t.length, ?_⟩
+        · show Integrable fun z => summed (ps.map (n, ·) ++ x.moving) [z] * single f v z
+          rw [split_]; exact i.add t.integrable
+        · show over (n + 1) _ [] + total f ls [] = (∫ z, summed (ps.map (n, ·) ++ x.moving) [z] * single f v z) + _ + _
+          rw [split_, integral_add i t.integrable, e, t.value]; ring
+        · filter_upwards [g, t.good] with z h k d hd
+          rcases List.mem_append.1 hd with hd | hd
+          · obtain ⟨w, hw, rfl⟩ := List.mem_map.1 hd; exact h w hw
+          · exact k d hd
       · cases h
     · rename_i k ws v r ls i fs
       split at h
@@ -130,7 +159,7 @@ private theorem sorted_all {ys : List Term} (hf : Mild f) (n : ℕ) : ∀ {ls : 
           cases j with
           | zero => exact Term.reads_value (ok := fun _ => false) (fun _ h => by cases h) r hr
           | succ j => rfl
-        refine ⟨t.integrable, ?_, (insertAt_length _ _ _).trans t.length⟩
+        refine ⟨t.integrable, ?_, (insertAt_length _ _ _).trans t.length, t.good⟩
         show over k _ [] + total f ls [] = _ + pointed f v (insertAt i _ x.staying) ys + _
         rw [pointed_insert _ hy t.length, still fixed, t.value]; ring
       · cases h
@@ -138,7 +167,7 @@ private theorem sorted_all {ys : List Term} (hf : Mild f) (n : ℕ) : ∀ {ls : 
       obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 h
       have t := ih _ (by rw [← hn]; exact Nat.lt_succ_self _) rfl hx fun l hl => all l (List.mem_cons_of_mem _ hl)
       obtain ⟨-, good⟩ := all _ List.mem_cons_self
-      refine ⟨t.integrable, ?_, t.length⟩
+      refine ⟨t.integrable, ?_, t.length, t.good⟩
       show over k _ [] + total f ls [] = _ + _ + (over k _ [] + summed x.failing []) * _
       rw [still (g := numbers [] []) fun vs => rfl, t.value]; ring
     · cases h
@@ -236,6 +265,12 @@ theorem density_tests {α : Type} {make : Label → (ℕ → ℝ) → α} {d : O
         Convolution.partial_of_integrable i]; rfl
 end
 #qsym_check_axioms density_tests
+
+/-- The integrals for the density exist at almost all numbers. -/
+theorem sorted_good {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {M : ℝ} (hM : massValue d = some M)
+    {s : Label} {ys : List Term} {fs : List Fate} {x : Sorted} (hs : sorted s ys e.leaves fs = some x) : ∀ᵐ z, ∀ p ∈ x.moving, Good p.1 p.2.denote [z] := by
+  have mass : e.test one [] = some M := (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).symm.trans hM
+  exact (sorted_sums mild_one hs fun l hl => ⟨weigh_nonneg (Program.positive pos) l hl, (Program.settled (Program.positive pos) mass mild_one).2 l hl⟩).good
 
 /-! Reports on numbers, and on marked ones. -/
 

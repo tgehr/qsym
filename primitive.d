@@ -60,7 +60,7 @@ package final class Primitive {
 
     // Partial fractions: products of several denominators that are lines are
     // sums over each of them, and only numbers are above a power of one.
-    private Sum fractions(Sum s) {
+    Sum fractions(Sum s) {
         for (;;) {
             if (!s.known || !fuel) return Sum.none;
             bool changed;
@@ -204,18 +204,17 @@ package final class Primitive {
         }
         if (auto w = ofKind(".sqrt",f)) {
             Sum m, r;
-            if (e.length || f.n != 1 || !line(w[0],m,r)) return Sum.none;
+            if (e.length || f.n != 1) return Sum.none;
             // Powers of the argument, times its root.
             int j;
             foreach (g; fs) if (g.atom != f.atom) {
                 auto t = a.atoms[g.atom];
                 Q c;
-                if (t.kind != Atom.Kind.inverse) return Sum.none;
-                auto ratio = a.over(t.argument,w[0]);
-                if (!ratio.number(c)) return Sum.none;
-                front.factor = front.factor*c.inverse;
+                if (t.kind != Atom.Kind.inverse || !Sums.multiple(t.argument,w[0],c)) return Sum.none;
+                foreach (_; 0 .. g.n) front.factor = front.factor*c.inverse;
                 j -= g.n;
             }
+            if (!line(w[0],m,r)) return done(rooted(k,j,w[0]));
             if (k < 0) {
                 Q c;
                 if (!r.zero) return Sum.none;
@@ -244,16 +243,81 @@ package final class Primitive {
                 return done(a.negated(a.over(a.pow(a.inverse(w),n-1),a.scale(m,Q(n-1)))));
             }
             Sum[] c;
-            if (!a.polynomial(w,v,c) || c.length != 3 || n != 1 || k < 0 || k > 1) return Sum.none;
-            // c₂·((x + h)² + d)
-            auto h = a.over(c[1],a.scale(c[2],Q(2))), d = a.minus(a.over(c[0],c[2]),a.mul(h,h));
-            if (a.sign(d) <= 0) return Sum.none;
-            auto root = a.sqrt(d), y = a.function_(".atan",a.over(a.add(x,h),root));
-            auto arc = a.over(y,a.mul(root,c[2]));
-            if (!k) return done(arc);
-            return done(a.minus(a.over(a.log(w),a.scale(c[2],Q(2))),a.mul(h,arc)));
+            if (!a.polynomial(w,v,c) || c.length != 3) return Sum.none;
+            return done(quotient(k,n,w,c));
         }
         return Sum.none;
+    }
+
+    // Of xᵏ/wⁿ for w = c₀ + c₁·x + c₂·x²
+    private Sum quotient(int k, int n, Sum w, Sum[] c) {
+        if (!fuel) return Sum.none;
+        --fuel;
+        if (!n) return k < -1 ? Sum.none : k == -1 ? a.log(a.sign(x) < 0 ? a.negated(x) : x) : a.scale(a.pow(x,k+1),Q(1)/Q(k+1));
+        // With other powers of x or w.
+        auto less = (int k, int n) => quotient(k,n,w,c);
+        if (k > 1) return a.over(a.minus(less(k-2,n-1),a.add(a.mul(c[1],less(k-1,n)),a.mul(c[0],less(k-2,n)))),c[2]);
+        if (k < 0) return c[0].zero ? Sum.none : a.over(a.minus(less(k,n-1),a.add(a.mul(c[1],less(k+1,n)),a.mul(c[2],less(k+2,n)))),c[0]);
+        auto twice = a.scale(c[2],Q(2));
+        if (k) {
+            auto s = n > 1 ? a.negated(a.scale(a.pow(a.inverse(w),n-1),Q(1)/Q(n-1))) : a.log(a.sign(w) < 0 ? a.negated(w) : w);
+            return a.over(c[1].zero ? s : a.minus(s,a.mul(c[1],less(0,n))),twice);
+        }
+        auto y = a.add(a.mul(twice,x),c[1]), d = a.minus(a.scale(a.mul(c[0],c[2]),Q(4)),a.mul(c[1],c[1]));
+        if (n > 1) return d.zero ? Sum.none : a.over(a.add(a.mul(y,a.pow(a.inverse(w),n-1)),a.scale(a.mul(c[2],less(0,n-1)),Q(4*n-6))),a.scale(d,Q(n-1)));
+        // c₂·((x + h)² + r²), or the product of two lines
+        auto side = a.sign(d);
+        if (!side) return Sum.none;
+        auto root = a.sqrt(side > 0 ? d : a.negated(d));
+        if (side > 0) return a.over(a.scale(a.function_(".atan",a.over(y,root)),Q(2)),root);
+        auto t = a.over(a.minus(y,root),a.add(y,root));
+        return a.over(a.log(a.sign(t) < 0 ? a.negated(t) : t),root);
+    }
+
+    // Of xᵏ·qʲ·√q for a polynomial q of degree two
+    private Sum rooted(int k, int j, Sum q) {
+        Sum[] c;
+        if (k < 0 || !a.polynomial(q,v,c) || c.length != 3) return Sum.none;
+        auto y = a.sqrt(q);
+        if (j == -2) {
+            // The derivative of (α·x + β)/√q is 1/(q·√q) or x/(q·√q). Other powers have q as a factor.
+            if (k > 1) return a.over(a.minus(rooted(k-2,-1,q),a.add(a.mul(c[1],rooted(k-1,j,q)),a.mul(c[0],rooted(k-2,j,q)))),c[2]);
+            auto d = a.minus(a.scale(a.mul(c[0],c[2]),Q(4)),a.mul(c[1],c[1]));
+            auto top = k ? a.negated(a.add(a.mul(c[1],x),a.scale(c[0],Q(2)))) : a.add(a.scale(a.mul(c[2],x),Q(2)),c[1]);
+            return a.scale(a.over(top,a.mul(d,y)),Q(2));
+        }
+        if (j < -2) return Sum.none;
+        // The integrals of xⁿ/√q, one after the other.
+        Sum[] all;
+        auto next() {
+            auto n = cast(int)all.length;
+            if (!n) return reciprocal(c,y);
+            auto s = a.minus(a.mul(a.pow(x,n-1),y),a.scale(a.mul(c[1],all[n-1]),Q(2*n-1)/Q(2)));
+            if (n > 1) s = a.minus(s,a.scale(a.mul(c[0],all[n-2]),Q(n-1)));
+            return a.over(s,a.scale(c[2],Q(n)));
+        }
+        Sum[] cs;
+        auto sum = Sum.init;
+        if (!a.polynomial(a.mul(a.pow(x,k),a.pow(q,j+1)),v,cs)) return Sum.none;
+        foreach (d; cs) {
+            all ~= next();
+            sum = a.add(sum,a.mul(d,all[$-1]));
+        }
+        return sum;
+    }
+    // Of 1/√q
+    private Sum reciprocal(Sum[] c, Sum y) {
+        auto k = a.sign(c[2]);
+        if (k > 0) {
+            // The derivative of log(s·x + c₁/(2·s) + √q) is s/√q for s = √c₂.
+            auto s = a.sqrt(c[2]);
+            auto t = a.add(a.add(a.mul(s,x),a.over(c[1],a.scale(s,Q(2)))),y);
+            return a.over(a.log(a.sign(t) < 0 ? a.negated(t) : t),s);
+        }
+        if (!k) return Sum.none;
+        // The derivative of atan(s·(x - h)/√q) is s/√q for s = √-c₂ and the maximum of q at h.
+        auto s = a.sqrt(a.negated(c[2]));
+        return a.over(a.function_(".atan",a.over(a.mul(s,a.add(x,a.over(c[1],a.scale(c[2],Q(2))))),y)),s);
     }
 
     // Of xᵏ·exp(c₀ + c₁·x + c₂·x²), or with only one power of x beside c₀
@@ -332,6 +396,12 @@ unittest {
     check("(.fn .sqrt (.sub " ~ y ~ " " ~ x ~ "))");
     check("(.mul (.pow " ~ x ~ " 2) (.fn .sqrt (.add " ~ y ~ " (.mul (.nat 3) " ~ x ~ "))))");
     check("(.div (.add .one " ~ x ~ ") (.fn .sqrt " ~ x ~ "))");
+    foreach (w; ["(.sub " ~ y ~ " (.pow " ~ x ~ " 2))","(.add (.pow " ~ x ~ " 2) (.sub " ~ x ~ " (.div " ~ y ~ " (.nat 4))))","(.sub (.add .one " ~ x ~ ") (.mul (.nat 3) (.pow " ~ x ~ " 2)))"]) {
+        check("(.div .one (.fn .sqrt " ~ w ~ "))");
+        check("(.fn .sqrt " ~ w ~ ")");
+        check("(.div (.add (.pow " ~ x ~ " 3) .one) (.fn .sqrt " ~ w ~ "))");
+        check("(.div (.add (.pow " ~ x ~ " 2) .one) (.mul " ~ w ~ " (.fn .sqrt " ~ w ~ ")))");
+    }
     check("(.fn .exp (.sub " ~ y ~ " (.mul (.nat 2) " ~ x ~ ")))");
     check("(.mul (.pow " ~ x ~ " 2) (.fn .exp (.mul " ~ y ~ " " ~ x ~ ")))");
     check("(.fn .exp (.neg (.div (.pow (.sub " ~ x ~ " " ~ y ~ ") 2) (.nat 2))))");
@@ -347,4 +417,10 @@ unittest {
     check("(.mul (.pow " ~ x ~ " 5) (.fn .exp (.sub " ~ y ~ " (.pow " ~ x ~ " 3))))");
     check("(.div .one (.add (.pow " ~ x ~ " 2) (.add " ~ x ~ " (.nat 5))))");
     check("(.div " ~ x ~ " (.add (.mul (.nat 3) (.pow " ~ x ~ " 2)) .one))");
+    foreach (w; ["(.add .one (.pow " ~ x ~ " 2))","(.sub (.pow " ~ x ~ " 2) (.add " ~ x ~ " " ~ y ~ "))"]) {
+        check("(.div (.pow " ~ x ~ " 4) " ~ w ~ ")");
+        check("(.div .one (.pow " ~ w ~ " 3))");
+        check("(.div (.add " ~ x ~ " " ~ y ~ ") (.pow " ~ w ~ " 2))");
+        check("(.div .one (.mul " ~ x ~ " " ~ w ~ "))");
+    }
 }

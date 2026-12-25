@@ -153,9 +153,9 @@ def Grid.shows (c : Term) (ds : List (ℕ × Piece)) (y : Piece) : Grid → List
     | none => false
   | .cut e a b, hs, lo, hi => ordered hs lo (some e) && ordered hs (some e) hi && a.shows c ds y hs lo (some e) && b.shows c ds y hs (some e) hi
 
-theorem Grid.shows_spec {c : Term} (hc : c.reads (fun _ => false) = true) {ds : List (ℕ × Piece)} (n : nonnegative ds = true) {y : Piece} : ∀ {G : Grid} {hs : List Fact} {lo hi : Option Term},
+theorem Grid.shows_spec {c : Term} (hc : c.reads (fun _ => false) = true) {ds : List (ℕ × Piece)} (n : ∀ᵐ z, ∀ d ∈ ds, Good d.1 d.2.denote [z]) {y : Piece} : ∀ {G : Grid} {hs : List Fact} {lo hi : Option Term},
     G.shows c ds y hs lo hi = true → (∀ f ∈ hs, Fact.holds [] f) → ∀ᵐ z, z ∈ Between (lo.map (Term.denote [])) (hi.map (Term.denote [])) → c.denote [] * summed ds [z] = y.denote [z]
-  | .cell ns Ts p N, hs, lo, hi, h, k => .of_forall fun z hz => by
+  | .cell ns Ts p N, hs, lo, hi, h, k => n.mono fun z n hz => by
     unfold shows at h
     split at h
     · rename_i hs hn
@@ -163,7 +163,7 @@ theorem Grid.shows_spec {c : Term} (hc : c.reads (fun _ => false) = true) {ds : 
       split at h
       · rename_i v u hv hu
         have a := Term.agrees_value fs h
-        rw [Term.times_value, ← Piece.along_value fs hu, ← (values_spec fs (fun d hd => .inl (nonnegative_spec n d hd)) hv).1] at a
+        rw [Term.times_value, ← Piece.along_value fs hu, ← (values_spec fs (fun d hd => .inr (n d hd)) hv).1] at a
         rw [← a, Term.reads_value (ok := fun _ => false) (us := [z]) (vs := []) (fun _ h => by cases h) c hc]
       · cases h
     · cases h
@@ -180,17 +180,17 @@ theorem Grid.shows_spec {c : Term} (hc : c.reads (fun _ => false) = true) {ds : 
 /-- The density that is shown is that of the integrals. -/
 def dense (hs : List Fact) (c : Term) (ds : List (ℕ × Piece)) : Option Piece → Grid → Bool
   | none, _ => ds.isEmpty
-  | some y, G => c.reads (fun _ => false) && nonnegative ds && G.shows c ds y hs none none
+  | some y, G => c.reads (fun _ => false) && G.shows c ds y hs none none
 
-theorem dense_spec {hs : List Fact} (k : ∀ f ∈ hs, Fact.holds [] f) {c : Term} {ds : List (ℕ × Piece)} {G : Grid} : ∀ {y : Option Piece}, dense hs c ds y G = true → Found c ds y
+theorem dense_spec {hs : List Fact} (k : ∀ f ∈ hs, Fact.holds [] f) {c : Term} {ds : List (ℕ × Piece)} (n : ∀ᵐ z, ∀ d ∈ ds, Good d.1 d.2.denote [z]) {G : Grid} : ∀ {y : Option Piece}, dense hs c ds y G = true → Found c ds y
   | none, h => by
     have : ds = [] := List.isEmpty_iff.1 h
     subst this
     exact .of_forall fun z => by simp [summed, seen]
   | some y, h => by
     unfold dense at h
-    rw [Bool.and_eq_true, Bool.and_eq_true] at h
-    refine (Grid.shows_spec h.1.1 h.1.2 h.2 k).mono fun z hz => hz ?_
+    rw [Bool.and_eq_true] at h
+    refine (Grid.shows_spec h.1 n h.2 k).mono fun z hz => hz ?_
     rw [show Between ((none : Option Term).map (Term.denote [])) ((none : Option Term).map (Term.denote [])) = univ from Range.between_none]; trivial
 
 /-- The masses of the points. -/
@@ -311,23 +311,23 @@ private theorem factor_value (k : ∀ f ∈ hs, Fact.holds [] f) (h : (c.times M
 theorem report {d : Option (D ℝ)} (m : Massive d M hs) (hd : Reads number d e []) (pos : e.nonneg = true)
     (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = []) (hy : dense hs c x.moving y G = true) (hb : massive hs c x.staying ts bs = true)
     (hc : (c.times M).agrees hs N' .one = true) : BoundedNormalized d (some (Uniform.Sweep.law y (visible bs))) :=
-  density_report hd pos m.1 h none_ (dense_spec m.2 hy) (massive_spec m.2 hb) (factor_value m.2 hc)
+  density_report hd pos m.1 h none_ (dense_spec m.2 (sorted_good hd pos m.1 h) hy) (massive_spec m.2 hb) (factor_value m.2 hc)
 
 theorem raw {d : Option (D ℝ)} (m : Massive d M hs) (hd : Reads number d e []) (pos : e.nonneg = true)
     (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = []) (hy : dense hs .one x.moving y G = true) (hb : massive hs .one x.staying ts bs = true) :
     BoundedEq d (some (Uniform.Sweep.law y (visible bs))) :=
-  density_raw hd pos m.1 h none_ (dense_spec m.2 hy) (massive_spec m.2 hb) rfl
+  density_raw hd pos m.1 h none_ (dense_spec m.2 (sorted_good hd pos m.1 h) hy) (massive_spec m.2 hb) rfl
 
 theorem marked_report {d : Option (D (D ℝ))} (m : Massive d M hs) (hd : Reads (flagged number) d e []) (pos : e.nonneg = true)
     (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x) (hy : dense hs c x.moving y G = true) (hb : massive hs c x.staying ts bs = true)
     (hp : weighs hs c x.failing t.1 t.2 p = true) (hc : (c.times M).agrees hs N' .one = true) :
     MarkedBoundedNormalized d (withFailure (some (Uniform.Sweep.law y (visible bs))) (p.denote [])) :=
-  marked_density_report hd pos m.1 h (dense_spec m.2 hy) (massive_spec m.2 hb) (weighs_spec m.2 hp).1 (factor_value m.2 hc)
+  marked_density_report hd pos m.1 h (dense_spec m.2 (sorted_good hd pos m.1 h) hy) (massive_spec m.2 hb) (weighs_spec m.2 hp).1 (factor_value m.2 hc)
 
 theorem marked_raw {d : Option (D (D ℝ))} (m : Massive d M hs) (hd : Reads (flagged number) d e []) (pos : e.nonneg = true)
     (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x) (hy : dense hs .one x.moving y G = true) (hb : massive hs .one x.staying ts bs = true)
     (hp : weighs hs .one x.failing t.1 t.2 p = true) : MarkedBoundedEq d (withFailure (some (Uniform.Sweep.law y (visible bs))) (p.denote [])) :=
-  marked_density_raw hd pos m.1 h (dense_spec m.2 hy) (massive_spec m.2 hb) (weighs_spec m.2 hp).1 rfl
+  marked_density_raw hd pos m.1 h (dense_spec m.2 (sorted_good hd pos m.1 h) hy) (massive_spec m.2 hb) (weighs_spec m.2 hp).1 rfl
 end
 #qsym_check_axioms report
 #qsym_check_axioms raw
