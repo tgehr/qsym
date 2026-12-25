@@ -1,9 +1,8 @@
 module qsym.conditionalvariance;
 
 import qsym.binding : BoundOp;
-import qsym.collected : outcomeType;
+import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
-import qsym.gaussiancomparison : present;
 import qsym.gaussianreport : Gaussian, kernel, square, weight;
 import qsym.ir : Arena, Builtin, Op, Rational, Session, Sort, Term;
 import qsym.orbit : Reader;
@@ -11,7 +10,7 @@ import qsym.randomwalkchecked : Walk;
 import qsym.report : Report;
 import qsym.statistics : Statistics;
 import qsym.types : TypeId, TypeKind;
-import std.array : split;
+import std.array : join, split;
 import std.conv : text;
 
 @safe:
@@ -192,6 +191,26 @@ private struct Conditional {
             s.div(s.pow(s.sub(y,m),2),widthY));
         return s.mask(s.lt(s.real_(0),v),s.mul(norm,s.call(Builtin.expR,[s.neg(d)])));
     }
+}
+
+/// A joint density over named coordinates.
+private Report present(Arena s, Term pdf, string[] names, string literal, string proof) {
+    import qsym.simplify : simplify;
+    import qsym.spec : Parameter;
+    import qsym.text : Syntax;
+    Parameter[] params;
+    string[] measures;
+    foreach (name; names) {
+        params ~= Parameter(name,Sort.real_);
+        measures ~= "λ[" ~ name ~ "]";
+    }
+    auto simplified = simplify(s,pdf);
+    if (simplified.exhausted) return Report.init;
+    Collected law;
+    law.leanType = text("(Fin ",names.length," → ℝ)");
+    law.literal = literal;
+    law.display = "(" ~ Syntax(params).format(s,simplified.output) ~ ")·" ~ measures.join("·");
+    return Report(law,"Normalized",proof);
 }
 
 package Report conditionalVariance(Arena a, FunctionResult result, string axis, Statistics* stats) {

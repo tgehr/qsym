@@ -1,11 +1,71 @@
 module qsym.bernstein;
 
 import qsym.binding : Bindings, BoundOp;
-import qsym.ir : Arena, Op, Rational;
+import qsym.ir : Arena, Builtin, Op, Rational;
 import qsym.orbit : Reader;
-import qsym.powerweight : Band, Chart;
 
 @safe:
+
+private enum Band { below, unit, above }
+
+private struct Chart {
+    Reader reader;
+    Band band;
+    uint fuel = 2048;
+
+    // On the positive half-line every positive power preserves both
+    // comparisons with 0 and 1. Do not evaluate it at negative inputs.
+    bool power(uint id, out Rational p) {
+        if (reader.local(id)) { p = Rational(1); return true; }
+        auto n = reader.node(id);
+        if (band == Band.below || n.op != BoundOp.primitive || n.a == uint.max || !reader.local(n.a)) return false;
+        auto op = reader.a.view(reader.a.at(n.data));
+        if (op.op != Op.builtin) return false;
+        if (op.value == Builtin.sqrtR) p = Rational(1)/Rational(2);
+        else if (op.value != Builtin.powerR || !reader.constant(n.b,p)) return false;
+        return p > Rational(0) && p.words <= 32;
+    }
+
+    bool test(uint id, uint depth, out bool result) {
+        if (!fuel || depth > 96) return false;
+        --fuel;
+        auto n = reader.node(id);
+        if (n.op != BoundOp.primitive) return false;
+        auto op = reader.a.view(reader.a.at(n.data)).op;
+        if (op == Op.and_ || op == Op.or_) {
+            bool left, right;
+            if (!test(n.a,depth+1,left) || !test(n.b,depth+1,right)) return false;
+            result = op == Op.and_ ? left && right : left || right;
+            return true;
+        }
+        if (op != Op.le && op != Op.lt) return false;
+        Rational p, c;
+        if (power(n.a,p) && reader.constant(n.b,c)) {
+            if (op == Op.le && c.one) result = band != Band.above;
+            else if (op == Op.lt && c.zero) result = band == Band.below;
+            else return false;
+        } else if (reader.constant(n.a,c) && power(n.b,p)) {
+            if (op == Op.le && c.zero) result = band != Band.below;
+            else if (op == Op.lt && c.one) result = band == Band.above;
+            else return false;
+        } else return false;
+        return true;
+    }
+
+    bool complement(uint id) {
+        auto n = reader.node(id);
+        if (n.op != BoundOp.primitive || reader.a.view(reader.a.at(n.data)).op != Op.add) return false;
+        Rational u, v;
+        foreach (swap; [false,true]) {
+            if (!reader.constant(swap ? n.a : n.b,u) || !u.one) continue;
+            auto m = reader.node(swap ? n.b : n.a);
+            if (m.op != BoundOp.primitive || reader.a.view(reader.a.at(m.data)).op != Op.mul) continue;
+            if ((reader.local(m.a) && reader.constant(m.b,v) ||
+                 reader.local(m.b) && reader.constant(m.a,v)) && v == Rational(-1)) return true;
+        }
+        return false;
+    }
+}
 
 // A row of the integrand is c x^r (1-x)^s, optionally multiplied by
 // one component of an arbitrary score. Keep both bases factored.
@@ -44,7 +104,6 @@ private struct Sum {
             else return false;
             return true;
         }
-        import qsym.ir : Builtin;
         if (op.op == Op.builtin && (op.value == Builtin.castNZ || op.value == Builtin.castZQ ||
             op.value == Builtin.castQR)) return terms(n.a,depth+1,rows);
         if (op.op == Op.mask) {

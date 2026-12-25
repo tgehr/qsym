@@ -490,12 +490,6 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         }
     }
     if (!mean && !errorOnly && !markers && !report.available) {
-        import qsym.mixedsection : mixedSection;
-        auto sections = mixedSection(a,result,normalize);
-        if (sections.available) return sections;
-        import qsym.logconvolution : logConvolution;
-        auto logged = logConvolution(a,result,normalize);
-        if (logged.available) return logged;
         import qsym.quadraticproduct : quadraticProduct;
         auto productLaw = quadraticProduct(a,result,normalize);
         if (productLaw.available) return productLaw;
@@ -504,65 +498,18 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             auto rows = retainedRows(a,result,*syntax,axis,normalize);
             if (rows.available) return rows;
         }
-        // Keep direct and retained-coordinate presentations stable before
-        // eliminating additional Gaussian draws from comparison blocks.
-        if (!normalize) {
-            import qsym.gaussiancomparison : gaussianComparisons;
-            auto compared = gaussianComparisons(a,result,axis);
-            if (compared.available) return compared;
-        }
     }
     if (!mean && !errorOnly && !report.available) {
-        if (markers) {
-            import qsym.reciprocalinterval : reciprocalInterval;
-            auto reciprocal = reciprocalInterval(a,result,normalize);
-            if (reciprocal.available) return reciprocal;
-            import qsym.conditionaluniform : conditionalUniform;
-            auto intervals = conditionalUniform(a,result);
-            if (intervals.available) return intervals;
-            import qsym.gaussianweight : gaussianWeight;
-            auto weightedLaw = gaussianWeight(a,result,normalize);
-            if (weightedLaw.available) return weightedLaw;
-        }
         import qsym.jointfactors : jointFactors;
         auto paired = jointFactors(a,result,axis,markers);
         if (paired.available) return paired;
-        import qsym.gaussianinterval : gaussianInterval;
-        auto restricted = gaussianInterval(a,result,markers,normalize);
-        if (restricted.available) return restricted;
-        import qsym.powerweight : powerWeight;
-        auto weighted = powerWeight(a,result,markers,normalize);
-        if (weighted.available) return weighted;
-        import qsym.projected : projected;
-        auto image = projected(a,result,markers,axis,normalize);
-        if (image.available) return image;
-        if (!markers) {
-            import qsym.productimage : productImage;
-            auto factors = productImage(a,result,axis,normalize);
-            if (factors.available) return factors;
-            import qsym.uniformproductspline : productSpline;
-            auto tri = productSpline(a,result);
-            if (tri.available) return tri;
-        }
     }
-    if (normalize && !markers && !errorOnly) {
-        import qsym.gaussianreport : gaussianOrder;
-        auto order = gaussianOrder(a,result);
-        if (order.available) return order;
-    }
-    if (normalize && !mean && !errorOnly) {
-        import qsym.gaussianreport : gaussianPartition, continuousRank;
-        auto rank = continuousRank(a,result,markers);
-        if (rank.available) return rank;
-        auto pieces = gaussianPartition(a,result,markers);
-        if (pieces.available) return pieces;
-        if (!markers) {
-            import qsym.continuousorder : continuousOrder;
-            auto ranked = continuousOrder(a,result);
-            if (ranked.available) return ranked;
-            auto scaled = normalizedScale(a,result,axis);
-            if (scaled.available) return scaled;
-        }
+    if (normalize && !mean && !errorOnly && !markers) {
+        import qsym.continuousorder : continuousOrder;
+        auto ranked = continuousOrder(a,result);
+        if (ranked.available) return ranked;
+        auto scaled = normalizedScale(a,result,axis);
+        if (scaled.available) return scaled;
     }
     if (markers && syntax !is null) {
         auto choice = checkedAlternatives(a,*syntax,result,mean);
@@ -1745,16 +1692,7 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
     auto density = densityReport(a,result,true,normalize);
     if (density.available) return density;
     import qsym.cylinderrow : cylinderRows;
-    auto drawn = cylinderRows(a,result,true,normalize,axis);
-    if (drawn.available) return drawn;
-    import qsym.imagedensity : imageDensity;
-    auto image = imageDensity(a,result,true);
-    if (image.available) return image;
-    import qsym.slidinglog : slidingLog;
-    auto slid = slidingLog(a,result);
-    if (slid.available) return slid;
-    import qsym.reciprocalquadratic : reciprocalQuadratic;
-    return reciprocalQuadratic(a,result);
+    return cylinderRows(a,result,true,normalize,axis);
 }
 
 /// Return a law as one point, observing its contents on bounded measurable
@@ -1962,12 +1900,6 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         if (result.bindings.integrateContinuous()) {
             auto marked = markedDensity(a,result,true,axis);
             if (marked.available) return marked;
-            import qsym.gaussianradius : gaussianFold;
-            auto folded = gaussianFold(a,result);
-            if (folded.available) return folded;
-            import qsym.ratios : affineRatioReport;
-            auto ratio = affineRatioReport(a,result);
-            if (ratio.available) return ratio;
         }
         return probeReport(a,result,true);
     }
@@ -2015,18 +1947,6 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.densityreport : densityReport;
     auto density = densityReport(a,result,false,true);
     if (density.available) return density;
-    import qsym.gaussianradius : gaussianRadius;
-    auto radius = gaussianRadius(a,result);
-    if (radius.available) return radius;
-    import qsym.mellin : productDensity;
-    auto mulLaw = productDensity(a,result,syntax);
-    if (mulLaw.available) return mulLaw;
-    import qsym.imagedensity : imageDensity;
-    auto image = imageDensity(a,result,false);
-    if (image.available) return image;
-    import qsym.cubicimage : cubicImage;
-    auto cubic = cubicImage(a,result,axis);
-    if (cubic.available) return cubic;
     import qsym.mixedreport : mixedReport;
     auto mixed = mixedReport(a,result);
     if (mixed.tactic.length)
@@ -2368,9 +2288,6 @@ private Report zeroDensityReport(Arena a, FunctionResult result, bool markers, b
 Report successReport(Arena a, FunctionResult result) {
     auto report = unnormalizedReport(a,result);
     if (report.available) return report;
-    import qsym.powerweight : powerWeight;
-    report = powerWeight(a,result,false,false);
-    if (report.available) return report;
 
     // The same two total tests also determine the unnormalized
     // successful part. Keep the reduction that was given to us.
@@ -2456,15 +2373,6 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.densityreport : densityReport;
             auto density = densityReport(a,result,false,false);
             if (density.available) return density;
-            import qsym.mellin : productDensity;
-            auto product = productDensity(a,result,syntax,false);
-            if (product.available) return product;
-            import qsym.imagedensity : imageDensity;
-            auto image = imageDensity(a,result,false);
-            if (image.available) return image;
-            import qsym.cubicimage : cubicImage;
-            auto cubic = cubicImage(a,result,axis);
-            if (cubic.available) return cubic;
             auto smooth = smoothLaw(a,result,axis);
             if (smooth.available) return smooth;
             auto rows = supportedRows(a,result,false);
