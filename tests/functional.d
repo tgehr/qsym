@@ -853,6 +853,14 @@ private Case[] cases(){
 		Case("EmbeddedLogsSum","λ(x:ℕ).λ(y:ℕ).log((2:ℝ)^x)+log((3:ℝ)^y)","λ(x:ℕ). λ(y:ℕ). x·log(2)+y·log(3)"),
 		Case("EmbeddedLogsRoot","λ(x:ℕ).λ(a:ℝ).a*sqrt((4:ℝ)^x)","λ(x:ℕ). λ(a:ℝ). a·2^x"),
 		Case("EmbeddedLogsRational","λ(x:ℕ).λ(a:ℝ).a+log((1/3:ℝ)^x)","λ(x:ℕ). λ(a:ℝ). -x·log(3)+a"),
+		// Arguments that are the same polynomial written in two ways.
+		Case("SameNumbersOrder","λ(f:ℕ→ℝ).λ(n:ℕ).λ(k:ℕ).f(n+k)-f(k+n)","λ(f:ℕ→ℝ). λ(n:ℕ). λ(k:{k:ℕ | (n+k∈domain(f))}). (0:ℝ)"),
+		Case("SameNumbersInteger","λ(f:ℤ→ℝ).λ(n:ℤ).λ(k:ℤ).f(n-k)*f(-k+n)","λ(f:ℤ→ℝ). λ(n:ℤ). λ(k:ℤ). f(n-k)^2"),
+		Case("SameNumbersReal","λ(f:ℝ→ℝ).λ(x:ℝ).λ(y:ℝ).f(x*(y+1))-f(x*y+x)","λ(f:ℝ→ℝ). λ(x:ℝ). λ(y:{y:ℝ | (x·(y+1)∈domain(f))}). (0:ℝ)"),
+		Case("SameNumbersSquare","λ(f:ℕ→ℝ).λ(n:ℕ).f(n^2+2*n+1)+f((n+1)^2)","λ(f:ℕ→ℝ). λ(n:ℕ). 2·f((n+1)^2)"),
+		Case("SameNumbersChoose","λ(n:ℕ).λ(k:ℕ).choose(n+k,n)-choose(k+n,n)","λ(n:ℕ). λ(k:ℕ). (0:ℤ)"),
+		Case("SameNumbersPower","λ(x:ℝ).λ(n:ℕ).λ(k:ℕ).x^(n+k)-x^(k+n)","λ(x:ℝ). λ(n:ℕ). λ(k:ℕ). (0:ℝ)"),
+		Case("SameNumbersApart","λ(f:ℕ→ℝ).λ(n:ℕ).λ(k:ℕ).f(n+k)-f(n*k)","λ(f:ℕ→ℝ). λ(n:ℕ). λ(k:ℕ). f(n+k)-f(n·k)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

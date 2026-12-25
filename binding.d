@@ -43188,8 +43188,41 @@ final class Bindings{
 			if(nodes[id].op!=BoundOp.primitive) return false; auto leaves=scalarLeaves(id); foreach(x;leaves) if(nodes[x].op!=BoundOp.variable) return false;
 			return leaves.length>0;
 		}
+		// The numbers of a result under no other arithmetic, as the arguments of
+		// calls are, that are the same polynomial of the same parts as another in
+		// their scope, as n+k and k+n: each with the least of them, the first of
+		// these.
+		Table!(uint,uint) alike;
+		void readAlike(BoundTerm t){
+			import std.algorithm:sort,map; import std.array:join;
+			alike=Table!(uint,uint).init; Table!(uint,bool) seen; uint[][string] groups; string[] order; uint count;
+			void walk(uint id,bool below) @safe{
+				auto q=nodes[id]; auto step=strictStep(id); bool part=step==StrictStep.sum||step==StrictStep.product||step==StrictStep.power,through=part||step==StrictStep.embedding;
+				// Also through embeddings, not where these embed a part alone.
+				bool whole=part; if(step==StrictStep.embedding){ auto x=q.a; while(strictStep(x)==StrictStep.embedding) x=nodes[x].a; auto y=strictStep(x); whole=y==StrictStep.sum||y==StrictStep.product||y==StrictStep.power; }
+				if(whole&&!below&&++count<=256){
+					StrictPolynomial p;
+					if(strictPolynomial(id,p,false,false,true)&&!p.conditions.length&&p.atoms.length<=16){
+						auto terms=p.terms.keys; sort(terms); auto key=to!string(q.context)~" "~to!string(q.type)~" "~to!string(p.atoms)~" "~terms.map!(k=>k~":"~p.terms[k].toString).join(" ");
+						if(auto g=key in groups){ bool there; foreach(x;*g) there|=x==id; if(!there) *g~=id; }else{ groups[key]=[id]; order~=key; }
+					}
+				}
+				if(seen.get(id,false)) return; if(!through||below) seen.set(id,true);
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) walk(c,through);
+			}
+			walk(t.id,false);
+			foreach(k;order){
+				auto g=groups[k]; if(g.length<2) continue; auto least=g[0]; foreach(x;g) if(scalarSize(x,null)<scalarSize(least,null)) least=x;
+				foreach(x;g) if(x!=least) alike.set(x,least);
+			}
+		}
 		Result finish(BoundTerm t,bool weight,uint depth,ref Table!(ulong,Result) known,bool inner=false){
 			auto key=t.id*4UL+(inner?2:0)+(weight?1:0),before=known.get(key,Result(uint.max,uint.max)); if(before.output!=uint.max) return before; auto within=ofVariables(t.id);
+			auto one=alike.get(t.id,uint.max);
+			if(one!=uint.max&&steps<budget){
+				++steps; auto read_=finish(at(one),weight,depth,known,inner),r=Result(read_.output,emit(BindingRule.trans,t.id,read_.output,emit(BindingRule.strictSame,t.id,one),read_.proof));
+				known.set(key,r); return r;
+			}
 			auto q=node(t); auto result=Result(t.id,emit(BindingRule.refl,t.id,t.id)); BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; bool any;
 			// The rows of a loop stay as those know them who read its paths.
 			if(depth<128&&q.op!=BoundOp.distributionKernel) foreach(i,c;[q.a,q.b,q.c]) if(c!=uint.max){
@@ -43212,7 +43245,7 @@ final class Bindings{
 			auto search=forwardSearch; forwardSearch=budget; scope(exit) forwardSearch=search;
 			auto apart=compactForms; compactForms=true; scope(exit) compactForms=apart;
 			if(!exhausted) foreach(round;0..8){
-				Table!(ulong,Result) known; auto last=finish(at(result.output),false,0,known); if(last.output==result.output) break;
+				Table!(ulong,Result) known; readAlike(at(result.output)); auto last=finish(at(result.output),false,0,known); if(last.output==result.output) break;
 				result=Result(last.output,emit(BindingRule.trans,from,last.output,result.proof,last.proof));
 				auto before=lastVisits; lastVisits=true; auto again=visit(at(result.output),depth); lastVisits=before; if(exhausted){ exhausted=false; break; }
 				if(again.output==result.output) break;
