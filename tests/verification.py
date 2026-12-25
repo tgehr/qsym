@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -182,7 +183,7 @@ def main (args : List String) : IO Unit := do
 	generated=(ROOT/"lean/QSym/Generated.lean").read_text()
 	first=generated[generated.index("theorem "):generated.index("\ntheorem ",generated.index("theorem ")+1)]
 	lean("CurrentStatement",compiled_rules(first))
-	wrong=first.replace("v_x := qsym_cached%", "(some (1 : ℝ)) := qsym_cached%",1)
+	wrong=re.sub(r"= v_\w+ := qsym_cached%","= none := qsym_cached%",first,count=1)
 	assert wrong!=first
 	lean("StaleStatement",compiled_rules(wrong),False)
 	for malformed in ("",first+first,first.replace(" := qsym_cached% by"," := missing")):
