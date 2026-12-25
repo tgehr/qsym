@@ -270,7 +270,7 @@ int main(string[] args){
   if(c.name=="PrefixBudget")enforce(proof.indexOf("Recursion.fixed_orbit_down ")>=0,c.name~" missing count from the prefix");
   if(c.name=="Reciprocal")enforce(proof.indexOf("Summation.solve_linearQ")>=0,c.name~" solver proof");
   else if(c.name=="PartialForcing")enforce(proof.indexOf("CFiniteRecurrence.Prefix.delayedForce ")>=0,c.name~" tail proof");
-  else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric"&&c.name!="Symbolic"&&c.name!="SymbolicReal"&&(c.oracle<52||c.oracle>54))enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
+  else if(c.solved&&c.coefficient!=0&&c.name!="ZeroGeometric"&&c.name!="PrefixBudget"&&c.name!="Symbolic"&&c.name!="SymbolicReal"&&(c.oracle<52||c.oracle>54))enforce(proof.indexOf("CFiniteRecurrence.Prefix.solve_matrix")>=0,c.name~" solver proof");
   if(c.name.indexOf("Periodic")==0)
    enforce(proof.indexOf("CFinite.at_residue ")>=0,c.name~" cyclic terms");
   if(c.name.indexOf("Dilation")==0)

@@ -638,6 +638,9 @@ private Case[] cases(){
 		Case("TurningGreater","λ(n:ℕ).∑(x:ℕ).[x<n]*max(x,3)","λ(n:ℕ). (3·floorN(min(n,4))+floorN(n-4)·(1/2·floorN(n-4)+7/2):ℝ)"),
 		Case("TurningSeries","∑(x:ℕ).(1/2)^x*min(x,4)","15/8"),
 		Case("TurningAbsolute","λ(n:ℕ).∑(x:ℕ).[x<n]*abs((x:ℝ)-3)","λ(n:ℕ). (floorN(n-3)·(1/2·floorN(n-3)-1/2)+floorN(min(n,3))·(-1/2·floorN(min(n,3))+7/2):ℝ)"),
+		// Sums of products with a difference of naturals.
+		Case("SpreadProduct","λ(n:ℕ).∑(x:ℕ).[x<n]*((n sub x)*x:ℝ)","λ(n:ℕ). (n·(1/6·n^2-1/6):ℝ)"),
+		Case("SpreadGreater","λ(n:ℕ).∑(x:ℕ).∑(y:ℕ).[x<n]*[y<n]*max(x,y)","λ(n:ℕ). (n·(-1/2·n-1/6+2/3·n^2):ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),

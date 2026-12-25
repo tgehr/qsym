@@ -703,6 +703,8 @@ final class Bindings{
 	// The sums by the sides of the orders at which their terms turn that were
 	// asked: 1, or 2 for those that are taken.
 	private Table!(uint,ubyte) turnedSums;
+	// And those with the embeddings of their terms spread.
+	private Table!(uint,ubyte) spreadSums;
 	private bool checkingMassDomain;
 	// Inside the reading of rows whose variables are values but free, as the
 	// rows of a sum below the argument at the plain sum: a guard of the
@@ -42756,6 +42758,26 @@ final class Bindings{
 				if(next==BoundTerm.init&&left.symbolic&&left.index&&!reversedTrials){
 					bool shorter; { ++reversedTrials; scope(exit) --reversedTrials; shorter=taken(reversed()); }
 					if(shorter) reverse(reversed());
+				}
+			}
+			// A finite sum whose terms embed a product with a difference, a floor or a
+			// quotient in ℕ that reads the index is that of the terms with the
+			// embeddings spread, where it is taken so: `(n-k)·k` for (n sub k)·k.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.finiteSum&&nodes[current.a].op==BoundOp.lambda&&!expandedEmbeddings){
+				bool differs(uint id,uint depth=0){
+					auto q=nodes[id]; if(depth>64||!depends(at(id),0)) return false; if(primitiveOp(id,Op.builtin)){ auto f=arena.view(arena.at(q.data)).value; if(f==Builtin.subN||f==Builtin.floorN||f==Builtin.divN) return true; }
+					return (q.op==BoundOp.primitive||q.op==BoundOp.guard)&&(q.a!=uint.max&&differs(q.a,depth+1)||q.b!=uint.max&&differs(q.b,depth+1));
+				}
+				if(differs(nodes[current.a].a)){
+					uint certificate; BoundTerm spread; { ++expandedEmbeddings; scope(exit) --expandedEmbeddings; spread=pointwise(at(current.a),certificate); }
+					if(spread!=BoundTerm.init&&spread.id!=current.a){
+						auto sum=finiteSum(spread,at(current.b));
+						if(!spreadSums.get(sum.id,0)){ spreadSums.set(sum.id,1); auto taken=tryForward(sum); if(taken!=uint.max&&!holdsSum(taken)) spreadSums.set(sum.id,2); }
+						if(spreadSums.get(sum.id,0)==2){
+							next=sum; rule=BindingRule.congr; predicateDomain=emit(certificate==uint.max?BindingRule.pointwiseReordered:BindingRule.pointwise,current.a,spread.id,uint.max,uint.max,certificate);
+							excludedZero=emit(BindingRule.refl,current.b,current.b);
+						}
+					}
 				}
 			}
 			// A sum whose terms take the lesser or the greater of two values or an
