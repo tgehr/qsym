@@ -37285,10 +37285,20 @@ final class Bindings{
 			}
 			auto step=apart(body,[bottom(cy,nat),bottom(cy,type(fn))],&callAt,c); BoundTerm[] put=[apply(variable(cn,1),plus(n,d)),apply(variable(cn,1),plus(n,c))]; foreach(i;0..outer) put~=variable(cn,i+2);
 			// A value is large where its term is, or where the values grow, as those of
-			// a square of the one before do.
-			uint[] sizes; bool large(uint x) @safe{
-				uint fuel=64; bool within(uint y) @safe{ if(!fuel--) return false; auto q=nodes[y]; foreach(z;[q.a,q.b,q.c]) if(z!=uint.max&&!within(z)) return false; return true; }
-				if(!within(x)) return true; sizes~=64-fuel; auto k=sizes.length; return k>2&&sizes[k-1]>16&&sizes[k-1]>sizes[k-2]&&sizes[k-2]>sizes[k-3];
+			// a square of the one before do. A power counts as the product that it is, so
+			// that a polynomial in a parameter whose degree doubles grows so too.
+			ulong[] sizes; bool large(uint x) @safe{
+				enum most=1024UL; uint fuel=64; Table!(uint,ulong) terms;
+				ulong size(Term t) @safe{
+					auto known=terms.get(t.id,0); if(known) return known; auto v=arena.view(t); ulong n=1; foreach(i;0..v.arity) if(n<most) n+=size(arena.viewChild(t,i));
+					if(v.op==Op.pow) n=1+(n-1)*(v.value<most?v.value:most); if(n>most) n=most; terms.set(t.id,n); return n;
+				}
+				ulong weigh(uint y) @safe{
+					if(!fuel) return most; --fuel; auto q=nodes[y]; if(q.op==BoundOp.scalar) return size(arena.at(q.data)); ulong n=1; foreach(z;[q.a,q.b,q.c]) if(z!=uint.max&&n<most) n+=weigh(z);
+					if(q.op==BoundOp.primitive){ auto v=arena.view(arena.at(q.data)); if(v.op==Op.pow) n=1+(n-1)*(v.value<most?v.value:most); } return n<most?n:most;
+				}
+				auto n=weigh(x); if(n>=most) return true; sizes~=n; auto k=sizes.length; if(k<3) return false; auto a=sizes[k-3],b=sizes[k-2];
+				return n>b&&b>a&&(n>16||n>8&&n+a>2*b);
 			}
 			// The first values, while they stay small, each by the row there and the
 			// values that it reads: what the recursion gives would ask its solvers.
