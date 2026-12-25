@@ -502,6 +502,7 @@ import QSym.LimitTerm
 import QSym.RangeIntegral
 import QSym.CellTree
 import QSym.CellGrowth
+import QSym.CellEvidence
 import QSym.CellGrid
 import QSym.CellMean
 

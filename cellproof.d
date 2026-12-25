@@ -1,0 +1,411 @@
+/// Certificates for integrals of programs over real numbers. The program is data
+/// in Lean, as for `cylinder.d`, but its weights can have functions in them, and
+/// its draws need no bounds. The integrals are found by antiderivatives on parts
+/// of the ranges, and Lean checks each of these.
+module qsym.cellproof;
+
+import qsym.cellintegral : Integral;
+import qsym.celltree : Writer;
+import qsym.collected : outcomeType;
+import qsym.cylinder : Leaf, Reading;
+import qsym.drawdata : Definitions;
+import qsym.evidence : Range, Reasons, one, zero;
+import qsym.formalsum : Sum, Sums;
+import qsym.functional : FunctionResult;
+import qsym.ir : Arena, Rational, Sort;
+import qsym.realdata : Bound, Data, nonnegative, sure;
+import qsym.report : ObservedTerms;
+import std.algorithm : canFind, max;
+import std.array : join;
+import std.conv : text, to;
+import std.range : retro;
+
+@safe:
+
+private alias Q = Rational;
+
+private enum ns = "Distribution.Cylinder.";
+
+package Data mul(Data x, Data y) { return Data.of(".mul",x,y); }
+package Data mask(Data c, Data x) { return Data.of(".mask",c,x); }
+
+/// A function whose first `n` variables are integrated.
+package struct Part {
+    size_t n;
+    Data w;
+    string toString() const { return text("(",n,", ",w.toString,")"); }
+}
+package string list(T)(T[] xs) {
+    string[] s;
+    foreach (ref x; xs) s ~= x.toString;
+    return "[" ~ s.join(", ") ~ "]";
+}
+
+/// `Cylinder.factors`
+package Data factors(Leaf.Factor[] ws, scope Data delegate(size_t) @safe at) {
+    if (!ws.length) return Data.of(".term",one);
+    auto x = ws[0].data.put((i) => at(i+ws[0].behind));
+    if (ws.length == 1 || !x.known) return x;
+    auto y = factors(ws[1 .. $],at);
+    return y.known ? mul(x,y) : y;
+}
+
+/// A program whose results are numbers, or successes that are marked, with
+/// weights that are not negative.
+package struct NumberProgram {
+    bool markers;
+    Leaf[] leaves;
+    string term, proof;
+    Data data; // of the term
+
+    static bool of(Arena a, FunctionResult result, bool markers, out NumberProgram p) {
+        auto b = result.bindings;
+        if (b is null || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_)) return false;
+        auto r = Reading(a,b);
+        r.withFunctions;
+        auto x = r.program(result.reduction.output.id,markers);
+        if (!x.known || !x.leaves.length) return false;
+        foreach (l; x.leaves) if (l.k > 12) return false; // as many integrals are too much
+        foreach (l; x.leaves) foreach (f; l.ws) if (!nonnegative(null,f.data)) return false;
+        p = NumberProgram(markers,x.leaves,x.term,x.proof,spelled(Data.read(x.term)));
+        return true;
+    }
+    // `Cylinder.when` is a weight that is one or zero.
+    private static Data spelled(Data x) {
+        if (x.head == ns ~ "when") return mask(x.args[0],Data.of(".term",one));
+        foreach (ref y; x.args) y = spelled(y);
+        return x;
+    }
+    /// The leaf is a failure, which has no result.
+    bool fails(Leaf l) const { return markers && !l.label.length; }
+    /// The function of the weights, before it is integrated over the draws.
+    static Part whole(Leaf l) { return Part(l.k,factors(l.ws,(i) => Data.atom(i))); }
+
+    /// `Reads`: what the certificate says of the answer.
+    void evaluated(ObservedTerms* terms, string program) const {
+        terms.claim = ns ~ "Reads (" ~ ns ~ (markers ? "flagged " ~ ns ~ "number" : "number") ~ ") @answer@ " ~ program ~ " []";
+        terms.evaluation = "(fun t F hF ht =>\n    " ~ proof ~ ")";
+    }
+}
+
+/* When all integrals exist. */
+
+// `Program.compact`: every draw is between polynomials in the ones before it.
+private struct Compact {
+    Sums a;
+
+    private bool polynomial(Data t) {
+        switch (t.head) {
+            case ".inv": return number(t.args[0]);
+            case ".div": return polynomial(t.args[0]) && number(t.args[1]);
+            case ".fn": return false;
+            case ".neg", ".pow", ".term": return polynomial(t.args[0]);
+            case ".mask": return polynomial(t.args[1]);
+            case ".add", ".sub", ".mul": return polynomial(t.args[0]) && polynomial(t.args[1]);
+            default: return true;
+        }
+    }
+    private bool number(Data t) {
+        auto p = t.polynomial;
+        return p.known && (!p.parts.length || p.parts.length == 1 && !p.parts[0].monomial.length);
+    }
+    // An end of the innermost variable where `d` is not negative.
+    private bool linear(Data d, bool upper) {
+        enum many = 64;
+        Sum[] c;
+        Q q;
+        return polynomial(d) && a.polynomial(a.read(d,many),many-1,c) && c.length == 2 && c[1].number(q) && (upper ? q < Q(0) : q > Q(0));
+    }
+    private bool ended(Data w, bool upper) {
+        switch (w.head) {
+            case ".le", ".lt": return linear(Data.of(".sub",w.args[1],w.args[0]),upper);
+            case ".not": auto c = w.args[0]; return (c.head == ".le" || c.head == ".lt") && linear(Data.of(".sub",c.args[0],c.args[1]),upper);
+            case ".and", ".mask", ".mul": return ended(w.args[0],upper) || ended(w.args[1],upper);
+            case ".add": return ended(w.args[0],upper) && ended(w.args[1],upper);
+            default: return false;
+        }
+    }
+    bool of(Data e) {
+        switch (e.head) {
+            case ".void": return true;
+            case ".point":
+                foreach (r; e.args[1].args) if (!polynomial(r)) return false;
+                return true;
+            case ".scale": return polynomial(e.args[0]) && of(e.args[1]);
+            case ".choose": return of(e.args[1]) && of(e.args[2]);
+            case ".add": return of(e.args[0]) && of(e.args[1]);
+            case ".draw": return polynomial(e.args[0]) && ended(e.args[0],false) && ended(e.args[0],true) && of(e.args[1]);
+            default: return false;
+        }
+    }
+}
+
+/// `Term.growth` and `Piece.growth`: the power of the variables like which this
+/// can grow, or -1 where none is known.
+private int growth(Data t) {
+    if (capped(t)) return 0;
+    int x(size_t i) { return growth(t.args[i]); }
+    int both(int delegate(int,int) @safe f) {
+        auto m = x(0), n = m < 0 ? m : x(1);
+        return n < 0 ? n : f(m,n);
+    }
+    switch (t.head) {
+        case ".atom": return 1;
+        case ".term", ".neg": return x(0);
+        case ".mask": return x(1);
+        case ".fn": return t.args[0].head == ".abs" || t.args[0].head == ".sqrt" ? x(1) : -1;
+        case ".add", ".sub": return both((m,n) => max(m,n));
+        case ".mul": return both((m,n) => m+n);
+        case ".div": return t.args[1].closed ? x(0) : -1;
+        case ".pow": auto m = x(0); return m < 0 ? m : m*t.args[1].head.to!int;
+        default: return -1;
+    }
+}
+// `Term.capped`: bounded for all values of the variables.
+private bool capped(Data t) {
+    if (t.closed && t.head != ".mask" && t.head != ".term") return true;
+    switch (t.head) {
+        case ".mask": return capped(t.args[1]);
+        case ".term", ".neg", ".pow": return capped(t.args[0]);
+        case ".add", ".sub", ".mul": return capped(t.args[0]) && capped(t.args[1]);
+        case ".div": return capped(t.args[0]) && t.args[1].closed;
+        case ".fn":
+            if (t.args[0].head == ".exp") return sure(null,Data.of(".neg",t.args[1]),Bound.least);
+            return [".sin",".cos",".tanh",".atan",".erf",".erfc",".pi"].canFind(t.args[0].head);
+        default: return false;
+    }
+}
+
+/* The certificate. */
+
+package struct Certificate {
+    Sums a;
+    Definitions definitions;
+    Reasons closed; // facts about numbers
+    string failure;
+
+    this(Sums a) {
+        this.a = a;
+        closed = new Reasons(a,null,null);
+    }
+    bool fail(string s) { if (!failure.length) failure = s; return false; }
+
+    /// A sum of integrals.
+    static struct Total {
+        Sum value;
+        Data raw = zero; // as Lean finds it
+        string[] trees;
+    }
+    bool total(Part[] ds, out Total t) {
+        Data[] raws;
+        foreach (d; ds) {
+            a.at = null;
+            auto i = new Integral(a,d.w,d.n);
+            auto r = i.solve(0);
+            if (!r.ok) return fail("no integral of " ~ d.w.toString ~ ": " ~ i.trouble);
+            a.at = null;
+            auto w = new Writer(a,d.w,d.n,definitions);
+            auto x = w.write(r.tree,closed);
+            if (w.failure.length) return fail(w.failure);
+            definitions = w.definitions;
+            t.trees ~= x.tree;
+            t.value = a.add(t.value,r.value);
+            raws ~= x.value;
+        }
+        foreach (x; raws.retro) t.raw = x.plus(t.raw);
+        a.at = null;
+        return t.value.known;
+    }
+    string same(Data s, Data t) { a.at = null; return definitions.brief("names","Option RealTerm.Names",closed.same(s,t)); }
+
+    /// The integral of a function over the draws behind the first `k` ones, if a
+    /// tree is right for all values of these.
+    static struct Inner {
+        Sum value;
+        string notes, tree;
+        Data shown;   // the value
+        string names; // for the comparison with it
+    }
+    private bool inner(Data w, size_t k, size_t total, bool same, out Inner d) {
+        a.at = null;
+        foreach (i; 0 .. k) a.at ~= [0.3141L,-0.7712L,1.6180L,-1.4142L][i%4]*(1+0.1L*i);
+        auto at = a.at;
+        auto i = new Integral(a,w,total);
+        auto r = i.solve(k);
+        if (!r.ok) return fail("no integral of " ~ w.toString ~ ": " ~ i.trouble);
+        a.at = at;
+        auto n = new Reasons(a,new Range[k],null);
+        auto t = new Writer(a,w,total,definitions);
+        auto x = t.write(r.tree,n);
+        d.value = r.value;
+        if (same) {
+            d.shown = a.data(r.value,k,true);
+            d.names = n.same(x.value,d.shown);
+        }
+        a.at = null;
+        if (t.failure.length || n.failure.length) return fail(t.failure.length ? t.failure : n.failure);
+        definitions = t.definitions;
+        d.notes = n.shown;
+        d.tree = x.tree;
+        return true;
+    }
+    /// `Drawn`: the mass of one draw, or the moment for a power.
+    private bool draw(Data w, size_t k, uint n, out Inner d, ref string[] ds) {
+        if (!inner(n ? powered(n,w) : w,k,k+1,true,d)) return false;
+        ds ~= text("⟨",n,", ",d.notes,", ",d.tree,", ",d.shown,", ",d.names,"⟩");
+        return true;
+    }
+    /// `Program.mass`: by the masses of the draws, where both cases of a condition have the same one.
+    bool drawn(Data e, size_t k, ref string[] ds, out Sum value, out Data raw) {
+        Sum y;
+        Data t;
+        switch (e.head) {
+            case ".point": value = Sums.number(1); raw = one; return true;
+            case ".void": raw = zero; return true;
+            case ".scale":
+                auto c = e.args[0];
+                if (c.head != ".term" || !c.args[0].closed || !drawn(e.args[1],k,ds,y,t)) return false;
+                value = a.mul(a.read(c.args[0],0),y);
+                raw = c.args[0].times(t);
+                return value.known;
+            case ".choose":
+                return drawn(e.args[1],k,ds,y,t) && drawn(e.args[2],k,ds,value,raw) && t == raw;
+            case ".add":
+                Sum z;
+                Data u;
+                if (!drawn(e.args[0],k,ds,y,t) || !drawn(e.args[1],k,ds,z,u)) return false;
+                value = a.add(y,z);
+                raw = t.plus(u);
+                return true;
+            case ".draw":
+                Inner d;
+                if (!draw(e.args[0],k,0,d,ds)) return false;
+                if (!d.shown.closed) return fail("a mass that is not the same everywhere");
+                if (!drawn(e.args[1],k+1,ds,y,t)) return false;
+                value = a.mul(d.value,y);
+                raw = d.shown.times(t);
+                return true;
+            default: return false;
+        }
+    }
+    /// `Program.grows`: the power of the draws before these ones like which the
+    /// integrals grow, of one, or also of the results. A draw has evidence for
+    /// its mass, and for a moment that is needed inside. The even ones are
+    /// integrals that do not depend on the sign of the draw.
+    bool grows(Data e, size_t k, bool results, ref string[] ds, out int n) {
+        int x, y;
+        bool power(Data t, out int n) { n = growth(t); return n >= 0 || fail("no power like which this grows: " ~ t.toString); }
+        switch (e.head) {
+            case ".point": return !results || !e.args[1].args.length || power(e.args[1].args[0],n);
+            case ".void": return true;
+            case ".scale":
+                if (!grows(e.args[1],k,results,ds,x) || !power(e.args[0],y)) return false;
+                n = x+y;
+                return true;
+            case ".choose", ".add":
+                if (!grows(e.args[$-2],k,results,ds,x) || !grows(e.args[$-1],k,results,ds,y)) return false;
+                n = max(x,y);
+                return true;
+            case ".draw":
+                int m;
+                Inner mass;
+                if (!grows(e.args[1],k+1,results,ds,m) || !draw(e.args[0],k,0,mass,ds) || !power(mass.shown,n)) return false;
+                if (!m) return true;
+                foreach (i; m%2 ? [m+1,m] : [m]) {
+                    Inner moment;
+                    failure = null;
+                    if (draw(e.args[0],k,i,moment,ds) && power(moment.shown,y)) {
+                        n = max(i+n,y);
+                        return true;
+                    }
+                }
+                return false;
+            default: return false;
+        }
+    }
+    /// `Mass.shows`: the mass of a program with these leaves, by those of the
+    /// draws, or as a sum of integrals that all exist.
+    bool mass(Data program, Part[] leaves, out Total all, out string shown) {
+        string[] draws;
+        if (drawn(program,0,draws,all.value,all.raw)) shown = "(.drawn [" ~ draws.join(",\n    ") ~ "] ";
+        else {
+            failure = null;
+            all = all.init;
+            string evidence;
+            if (!exist(program,false,evidence) || !total(leaves,all)) return false;
+            shown = "(.summed " ~ evidence ~ " [" ~ all.trees.join(", ") ~ "] ";
+        }
+        auto names = same(all.raw,a.data(all.value,0));
+        shown = definitions.add("mass","Distribution.Cells.Mass",shown ~ names ~ ")");
+        return true;
+    }
+    /// `Program.traced`: a tree for every integral of one, or of one and the
+    /// absolute values of the results, over a draw and those inside it.
+    bool traced(Data e, size_t k, bool results, ref string[] ds, out Leaf[] leaves) {
+        Leaf[] times(Leaf[] ls, Data w) { Leaf[] all; foreach (l; ls) all ~= l.times(Leaf.Factor(0,w)); return all; }
+        Leaf[] p, q;
+        switch (e.head) {
+            case ".point": leaves = [Leaf(0,null,null,e.args[1].args)]; return true;
+            case ".void": return true;
+            case ".scale":
+                if (!traced(e.args[1],k,results,ds,p)) return false;
+                leaves = times(p,e.args[0]);
+                return true;
+            case ".choose", ".add":
+                if (!traced(e.args[$-2],k,results,ds,p) || !traced(e.args[$-1],k,results,ds,q)) return false;
+                Data when(Data c) { return mask(c,Data.of(".term",one)); }
+                leaves = e.head == ".add" ? p ~ q : times(p,when(e.args[0])) ~ times(q,when(Data.of(".not",e.args[0])));
+                return true;
+            case ".draw":
+                if (!traced(e.args[1],k+1,results,ds,p)) return false;
+                foreach (l; p) {
+                    leaves ~= l.drawn(Leaf.Factor(0,e.args[0]));
+                    auto w = leaves[$-1];
+                    auto x = !results || !w.results.length ? one : Data.of(".add",one,big(w.results[0]));
+                    Inner d;
+                    if (!inner(mul(Data.of(".term",x),factors(w.ws,(i) => Data.atom(i))),k,k+w.k,false,d)) return false;
+                    ds ~= "(" ~ d.notes ~ ", " ~ d.tree ~ ")";
+                }
+                return true;
+            default: return false;
+        }
+    }
+    /// `Evidence.shows`: all integrals exist.
+    bool exist(Data e, bool results, out string shown) {
+        if ((Compact(new Sums)).of(e)) { shown = ".bounds"; return true; }
+        auto before = definitions;
+        string[] ds;
+        int n;
+        auto found = grows(e,0,results,ds,n);
+        if (!found) {
+            failure = null;
+            definitions = before;
+            ds = null;
+            Leaf[] ls;
+            if (!traced(e,0,results,ds,ls)) return false;
+        }
+        shown = "(." ~ (found ? "moments" : "trees") ~ " [" ~ ds.join(",\n    ") ~ "])";
+        return true;
+    }
+}
+/// `Term.big`: an expression that is not smaller than the absolute value of another one.
+private Data big(Data t) {
+    Data absolute(Data x) {
+        return [".zero",".one",".nat"].canFind(x.head) || x.head == ".fn" && [".exp",".sqrt",".abs"].canFind(x.args[0].head) ? x : Data.of(".fn",Data(".abs"),x);
+    }
+    Data x(size_t i) { return big(t.args[i]); }
+    switch (t.head) {
+        case ".neg": return x(0);
+        case ".add", ".sub": return Data.of(".add",x(0),x(1));
+        case ".mul": return Data.of(".mul",x(0),x(1));
+        case ".div": return Data.of(".div",x(0),absolute(t.args[1]));
+        case ".inv": return Data.of(".inv",absolute(t.args[0]));
+        case ".pow": return Data.of(".pow",x(0),t.args[1]);
+        default: return absolute(t);
+    }
+}
+/// `powered`: a power of the absolute value of a draw, times its weight.
+private Data powered(uint n, Data w) {
+    auto x = Data.atom(0);
+    return mul(Data.of(".term",Data.of(".pow",n%2 ? Data.of(".fn",Data(".abs"),x) : x,Data(n.to!string))),w);
+}

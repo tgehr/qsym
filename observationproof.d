@@ -152,7 +152,7 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
     }
     // A relation for the tests that the law integrates.
     bool countable = report.relation == "CountableEq" || report.relation == "CountableNormalized";
-    code ~= theorem("reported",(d) => "Distribution." ~ report.relation ~ " " ~ d ~ " " ~ shown,
+    if (report.relation != "Mean") code ~= theorem("reported",(d) => "Distribution." ~ report.relation ~ " " ~ d ~ " " ~ shown,
         countable ? "Distribution." ~ report.relation ~ ".source ((sourceSound γ ξ ρ).total (fun _ => rfl))" :
         "(sourceSound γ ξ ρ)." ~ (unnormalized || empty ? "total" : "normalized"),evaluated ? finite.law : report.terms.law,
         empty ? " ∧\n    " ~ displayed ~ " = Distribution.zeroValue ∧ errorProbability = 1" : "");

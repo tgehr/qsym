@@ -1,4 +1,4 @@
-import QSym.CellGrowth
+import QSym.CellEvidence
 import QSym.DensityLaw
 
 /-!
@@ -188,9 +188,9 @@ theorem mass_spec : ∀ {e : Program} {Ds : List Drawn} {x : Term × List Drawn}
 /-- The integrals of the whole weights. -/
 def wholes (e : Program) : List (ℕ × Piece) := e.leaves.map fun l => (l.k, factors .atom l.ws)
 
-private theorem summed_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {Es : Option (List Drawn)} (he : exist false e Es = true)
+private theorem summed_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {E : Evidence} (he : E.shows false e = true)
     {Ts : List Tree} {N : Option Names} {M : Term} {ns : List Note} (hm : weighs (known ns) .one (wholes e) Ts N M = true) : massValue d = some (M.denote []) := by
-  have t := (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).trans (Program.test_total e [] (exist_spec (Program.positive pos) mild_one.slow he).1)
+  have t := (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).trans (Program.test_total e [] (exist (Program.positive pos) mild_one.slow he).1)
   refine (show massValue d = _ from t).trans (congrArg some ?_)
   have w := (weighs_spec (known_holds ns) hm).1
   rw [show Term.denote [] .one = 1 from rfl, one_mul] at w
@@ -205,13 +205,13 @@ private theorem summed_value {α : Type} {make : Label → (ℕ → ℝ) → α}
 /-- How the mass of a program is found: by those of its draws, or as a sum of integrals over all of them. -/
 inductive Mass where
   | drawn (Ds : List Drawn) (N : Option Names)
-  | summed (Es : Option (List Drawn)) (Ts : List Tree) (N : Option Names)
+  | summed (E : Evidence) (Ts : List Tree) (N : Option Names)
 
 def Mass.shows (hs : List Fact) (e : Program) (M : Term) : Mass → Bool
   | .drawn Ds N => match e.mass Ds with
     | some x => x.1.agrees hs N M
     | none => false
-  | .summed Es Ts N => exist false e Es && weighs hs .one (wholes e) Ts N M
+  | .summed E Ts N => E.shows false e && weighs hs .one (wholes e) Ts N M
 
 theorem mass_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {ns : List Note} {M : Term} :
     ∀ {W : Mass}, W.shows (known ns) e M = true → massValue d = some (M.denote [])
@@ -221,7 +221,7 @@ theorem mass_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Opti
     · rename_i x hx
       exact ((hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).trans (mass_spec (Program.positive pos) hx [])).trans (congrArg some (Term.agrees_value (known_holds ns) h))
     · cases h
-  | .summed Es Ts N, h => summed_value hd pos (Bool.and_eq_true_iff.1 h).1 (Bool.and_eq_true_iff.1 h).2
+  | .summed _ _ _, h => summed_value hd pos (Bool.and_eq_true_iff.1 h).1 (Bool.and_eq_true_iff.1 h).2
 
 section
 variable {e : Program} {bs : List (Term × Term)} {fs : List Fate} {x : Sorted} {y : Option Piece} {c p M : Term} {W : Mass} {N' : Option Names}

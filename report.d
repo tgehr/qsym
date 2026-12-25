@@ -164,7 +164,7 @@ struct Report {
         return meanTactic.length || finite !is null && finite.mean.length || terms !is null && terms.mean.length;
     }
 
-    bool available() const { return relation == "CheckedChoice" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
+    bool available() const { return relation == "CheckedChoice" || relation == "Mean" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
 
     // The finite symbolic observer isolates each Boolean leaf in parentheses.
     // Preserve parameter names containing "true" or "false".
@@ -468,6 +468,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     if (mean && report.relation.among("BoundedEq","ImageEq","MarkedBoundedEq","BoundedNormalized","MarkedBoundedNormalized") && !report.provesMean)
         report = Report.init;
     if (report.law.literal.length) return report;
+    if (mean && !errorOnly && !report.available) {
+        import qsym.meanreport : meanReport;
+        auto direct = meanReport(a,result,markers,normalize);
+        if (direct.available) return direct;
+    }
     if (!mean && !errorOnly && normalize) {
         auto image = rowReport(a,result,true,markers);
         if (image.available) return image;
@@ -2642,7 +2647,7 @@ unittest {
     import std.algorithm : canFind;
     auto session = Session.open(), a = session.arena;
     FunctionSyntax syntax;
-    auto result = syntax.run(a,"scaleD(exp(-1),δ((3:ℝ)))");
+    auto result = syntax.run(a,"scaleD(exp(-1),δ((3:ℕ)))");
     auto raw = queryReport(a,result,false,"x",true,false,false,&syntax);
     assert(raw.readings && raw.readings.integralOnly && raw.law.mean == "3·exp(-1)");
     auto proof = observationCertificate(a,syntax,result,raw,true,SourceEmbedding.init,false,true);

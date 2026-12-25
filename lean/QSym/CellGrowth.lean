@@ -211,8 +211,9 @@ theorem piece_growth : ∀ {w : Piece} {n : ℕ}, w.growth = some n → Grows (f
 
 /-! Draws. -/
 
-/-- A tree for an integral over a draw, which is this expression in the draws before it. -/
+/-- A tree for an integral over a draw, which is this expression in the draws before it. The integral is the mass of the draw, or the moment for a power. -/
 structure Drawn where
+  n : ℕ
   ns : List Note
   T : Tree
   m : Term
@@ -335,12 +336,15 @@ def _root_.QSym.Distribution.Cylinder.Program.grows (b : Bool) : Program → Lis
   | .choose _ p q, Ds | .add p q, Ds => (p.grows b Ds).bind fun x => (q.grows b x.2).map fun y => (max x.1 y.1, y.2)
   | .draw w e, Ds => (e.grows b Ds).bind fun x => match x with
     | (0, M :: Ds) => if M.is w then M.m.growth.map (·, Ds) else none
-    | (d + 1, M :: Q :: Ds) => if M.is w && Q.is (powered (d + 1) w) then M.m.growth.bind fun m => Q.m.growth.map fun q => (max (d + 1 + m) q, Ds) else none
+    | (d + 1, M :: Q :: Ds) => if M.is w && (Nat.ble (d + 1) Q.n && Q.is (powered Q.n w)) then M.m.growth.bind fun m => Q.m.growth.map fun q => (max (Q.n + m) q, Ds) else none
     | _ => none
 
 /-- The integrals of the tests grow like this power. -/
 def Tests (b : Bool) (e : Program) (d : ℕ) : Prop := (∀ {f : Label → (ℕ → ℝ) → ℝ}, Slow b f → e.Fine f) ∧
   ∃ K, 0 ≤ K ∧ ∀ xs, ∀ l ∈ e.leaves, Good l.k (l.value (slow b)) xs ∧ over l.k (l.value (slow b)) xs ≤ K * extent xs ^ d
+
+theorem Tests.mono {b : Bool} {e : Program} {m n : ℕ} (h : Tests b e m) (l : m ≤ n) : Tests b e n :=
+  ⟨h.1, h.2.imp fun _ hK => ⟨hK.1, fun xs l' hl => ⟨(hK.2 xs l' hl).1, (hK.2 xs l' hl).2.trans (mul_le_mul_of_nonneg_left (pow_le_pow_right₀ (one_le_extent xs) l) hK.1)⟩⟩⟩
 
 theorem draw_tests {b : Bool} {w : Piece} {e : Program} {d n : ℕ} (pos : ∀ xs, 0 ≤ w.denote xs) (p : e.Positive) (h : Tests b e d) {L : ℝ} (hL : 0 ≤ L)
     (k : ∀ xs, Integrable (fun y => w.denote (y :: xs) * extent (y :: xs) ^ d) ∧ ∫ y, w.denote (y :: xs) * extent (y :: xs) ^ d ≤ L * extent xs ^ n) : Tests b (.draw w e) n := by
@@ -469,26 +473,16 @@ theorem grows_spec {b : Bool} : ∀ {e : Program} {Ds Es : List Drawn} {d : ℕ}
       obtain ⟨q, hq, h⟩ := Option.map_eq_some_iff.1 h
       cases h
       obtain ⟨c, c'⟩ := Bool.and_eq_true_iff.1 c
-      have second := Drawn.is_spec (w := powered (d + 1) w) (fun xs => mul_nonneg (by
-        show 0 ≤ Term.denote xs (if (d + 1) % 2 = 0 then _ else _)
+      obtain ⟨l, c'⟩ := Bool.and_eq_true_iff.1 c'
+      have second := Drawn.is_spec (w := powered Q.n w) (fun xs => mul_nonneg (by
+        show 0 ≤ Term.denote xs (if Q.n % 2 = 0 then _ else _)
         split_ifs with e
         · exact (Nat.even_iff.2 e).pow_nonneg _
         · exact pow_nonneg (abs_nonneg _) _) (p.1 xs)) c'
       simp only [powered_value] at second
       obtain ⟨L, hL, k⟩ := draw_extent p.1 (Drawn.is_spec p.1 c) second (growth_spec _ hn) (growth_spec _ hq)
-      exact draw_tests p.1 p.2 t hL k
+      exact draw_tests p.1 p.2 (t.mono (Nat.le_of_ble_eq_true l)) hL k
     · cases h
 #qsym_check_axioms grows_spec
-
-/-- All integrals of the tests exist: the draws are bounded by the ones before them, or there is evidence for their moments. -/
-def exist (b : Bool) (e : Program) : Option (List Drawn) → Bool
-  | none => e.compact
-  | some Ds => (e.grows b Ds).isSome
-
-theorem exist_spec {b : Bool} {e : Program} (p : e.Positive) {f : Label → (ℕ → ℝ) → ℝ} (hf : Slow b f) : ∀ {Es : Option (List Drawn)}, exist b e Es = true → e.Fine f ∧ ∀ l ∈ e.leaves, Good l.k (l.value f) []
-  | none, h => ⟨Program.fine hf.tame e h, Program.good hf.tame h []⟩
-  | some _, h => by
-    obtain ⟨t, _, _, g⟩ := grows_spec p (Option.isSome_iff_exists.1 h).choose_spec
-    exact ⟨t hf, fun l hl => slow_good hf (weigh_nonneg p l hl) (g [] l hl).1⟩
 
 end QSym.Distribution.Cells

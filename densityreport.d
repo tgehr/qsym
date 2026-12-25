@@ -1,26 +1,26 @@
 /// Laws of real numbers whose densities are integrals of elementary functions.
-/// The program is data in Lean, as for `cylinder.d`, but its weights can have
-/// functions in them, and its draws need no bounds. A result that is a line in
-/// one of the draws takes the place of this draw. What is left are integrals
-/// over the other draws at every number. They are found by antiderivatives on
-/// parts of the ranges, and Lean checks each of these.
+/// A result that is a line in one of the draws takes the place of this draw.
+/// What is left are integrals over the other draws at every number, which
+/// `cellproof.d` finds.
 module qsym.densityreport;
 
-import qsym.binding : BindingResult, Bindings, BoundOp, BoundTerm, Scope;
+import qsym.binding : BoundOp, Scope;
 import qsym.cellintegral : Cells, Integral;
 import qsym.celltree : Writer, up;
-import qsym.collected : outcomeType;
-import qsym.cylinder : Leaf, Reading;
+import qsym.cellproof : Certificate, NumberProgram, Part, factors, list, mask, mul;
+import qsym.cylinder : Leaf;
 import qsym.drawdata : Definitions;
-import qsym.evidence : Range, Reasons, Stated, one, zero;
+import qsym.evidence : Reasons, Stated, one, zero;
 import qsym.formalsum : Atom, Sum, Sums;
 import qsym.functional : FunctionResult;
-import qsym.ir : Arena, Builtin, Rational, Sort;
-import qsym.realdata : Bound, Data, nonnegative, nonzero, sure;
+import qsym.ir : Arena, Rational, Sort;
+import qsym.meanreport : Mean;
+import qsym.realdata : Bound, Data, nonzero;
 import qsym.report : ObservedTerms, Report;
+import qsym.shownterm : Shown;
 import qsym.spec : Parameter;
 import qsym.text : Syntax;
-import std.algorithm : all, canFind, max;
+import std.algorithm : all, canFind;
 import std.array : join;
 import std.conv : text, to;
 import std.math : isFinite;
@@ -30,31 +30,7 @@ import std.range : retro;
 
 private alias Q = Rational;
 
-private Data mul(Data x, Data y) { return Data.of(".mul",x,y); }
-private Data mask(Data c, Data x) { return Data.of(".mask",c,x); }
-
 /* The leaves of a program whose results move with a draw. */
-
-/// A function whose first `n` variables are integrated.
-private struct Part {
-    size_t n;
-    Data w;
-    string toString() const { return text("(",n,", ",w.toString,")"); }
-}
-private string list(T)(T[] xs) {
-    string[] s;
-    foreach (ref x; xs) s ~= x.toString;
-    return "[" ~ s.join(", ") ~ "]";
-}
-
-/// `Cylinder.factors`
-private Data factors(Leaf.Factor[] ws, scope Data delegate(size_t) @safe at) {
-    if (!ws.length) return Data.of(".term",one);
-    auto x = ws[0].data.put((i) => at(i+ws[0].behind));
-    if (ws.length == 1 || !x.known) return x;
-    auto y = factors(ws[1 .. $],at);
-    return y.known ? mul(x,y) : y;
-}
 
 /// `Cylinder.sloped`: a number is not zero for almost all values of the first variables.
 private bool sloped(size_t n, Data t) {
@@ -102,293 +78,16 @@ private struct Line {
     }
 }
 
-/* All integrals exist. */
-
-// `Program.compact`: every draw is between polynomials in the ones before it.
-private struct Compact {
-    Sums a;
-
-    private bool polynomial(Data t) {
-        switch (t.head) {
-            case ".inv": return number(t.args[0]);
-            case ".div": return polynomial(t.args[0]) && number(t.args[1]);
-            case ".fn": return false;
-            case ".neg", ".pow", ".term": return polynomial(t.args[0]);
-            case ".mask": return polynomial(t.args[1]);
-            case ".add", ".sub", ".mul": return polynomial(t.args[0]) && polynomial(t.args[1]);
-            default: return true;
-        }
-    }
-    private bool number(Data t) {
-        auto p = t.polynomial;
-        return p.known && (!p.parts.length || p.parts.length == 1 && !p.parts[0].monomial.length);
-    }
-    // An end of the innermost variable where `d` is not negative.
-    private bool linear(Data d, bool upper) {
-        enum many = 64;
-        Sum[] c;
-        Q q;
-        return polynomial(d) && a.polynomial(a.read(d,many),many-1,c) && c.length == 2 && c[1].number(q) && (upper ? q < Q(0) : q > Q(0));
-    }
-    private bool ended(Data w, bool upper) {
-        switch (w.head) {
-            case ".le", ".lt": return linear(Data.of(".sub",w.args[1],w.args[0]),upper);
-            case ".not": auto c = w.args[0]; return (c.head == ".le" || c.head == ".lt") && linear(Data.of(".sub",c.args[0],c.args[1]),upper);
-            case ".and", ".mask", ".mul": return ended(w.args[0],upper) || ended(w.args[1],upper);
-            case ".add": return ended(w.args[0],upper) && ended(w.args[1],upper);
-            default: return false;
-        }
-    }
-    bool of(Data e) {
-        switch (e.head) {
-            case ".void": return true;
-            case ".point":
-                foreach (r; e.args[1].args) if (!polynomial(r)) return false;
-                return true;
-            case ".scale": return polynomial(e.args[0]) && of(e.args[1]);
-            case ".choose": return of(e.args[1]) && of(e.args[2]);
-            case ".add": return of(e.args[0]) && of(e.args[1]);
-            case ".draw": return polynomial(e.args[0]) && ended(e.args[0],false) && ended(e.args[0],true) && of(e.args[1]);
-            default: return false;
-        }
-    }
-}
-
-/// `Term.growth` and `Piece.growth`: the power of the variables like which this
-/// can grow, or -1 where none is known.
-private int growth(Data t) {
-    if (capped(t)) return 0;
-    int x(size_t i) { return growth(t.args[i]); }
-    int both(int delegate(int,int) @safe f) {
-        auto m = x(0), n = m < 0 ? m : x(1);
-        return n < 0 ? n : f(m,n);
-    }
-    switch (t.head) {
-        case ".atom": return 1;
-        case ".term", ".neg": return x(0);
-        case ".mask": return x(1);
-        case ".fn": return t.args[0].head == ".abs" || t.args[0].head == ".sqrt" ? x(1) : -1;
-        case ".add", ".sub": return both((m,n) => max(m,n));
-        case ".mul": return both((m,n) => m+n);
-        case ".div": return t.args[1].closed ? x(0) : -1;
-        case ".pow": auto m = x(0); return m < 0 ? m : m*t.args[1].head.to!int;
-        default: return -1;
-    }
-}
-// `Term.capped`: bounded for all values of the variables.
-private bool capped(Data t) {
-    if (t.closed && t.head != ".mask" && t.head != ".term") return true;
-    switch (t.head) {
-        case ".mask": return capped(t.args[1]);
-        case ".term", ".neg", ".pow": return capped(t.args[0]);
-        case ".add", ".sub", ".mul": return capped(t.args[0]) && capped(t.args[1]);
-        case ".div": return capped(t.args[0]) && t.args[1].closed;
-        case ".fn":
-            if (t.args[0].head == ".exp") return sure(null,Data.of(".neg",t.args[1]),Bound.least);
-            return [".sin",".cos",".tanh",".atan",".erf",".erfc",".pi"].canFind(t.args[0].head);
-        default: return false;
-    }
-}
-
-/* The certificate. */
-
-private struct Certificate {
-    Sums a;
-    Definitions definitions;
-    Reasons closed; // facts about numbers
-    string failure;
-
-    this(Sums a) {
-        this.a = a;
-        closed = new Reasons(a,null,null);
-    }
-    private bool fail(string s) { if (!failure.length) failure = s; return false; }
-
-    /// A sum of integrals.
-    static struct Total {
-        Sum value;
-        Data raw = zero; // as Lean finds it
-        string[] trees;
-    }
-    bool total(Part[] ds, out Total t) {
-        Data[] raws;
-        foreach (d; ds) {
-            a.at = null;
-            auto i = new Integral(a,d.w,d.n);
-            auto r = i.solve(0);
-            if (!r.ok) return fail("no integral of " ~ d.w.toString ~ ": " ~ i.trouble);
-            a.at = null;
-            auto w = new Writer(a,d.w,d.n,definitions);
-            auto x = w.write(r.tree,closed);
-            if (w.failure.length) return fail(w.failure);
-            definitions = w.definitions;
-            t.trees ~= x.tree;
-            t.value = a.add(t.value,r.value);
-            raws ~= x.value;
-        }
-        foreach (x; raws.retro) t.raw = x.plus(t.raw);
-        a.at = null;
-        return t.value.known;
-    }
-    string same(Data s, Data t) { a.at = null; return definitions.brief("names","Option RealTerm.Names",closed.same(s,t)); }
-
-    /// The integral of a function over a draw, which is the same expression for
-    /// all values of the `k` draws before it.
-    static struct Drawn {
-        Sum value;
-        Data shown;
-        string term;
-    }
-    private bool draw(Data w, size_t k, out Drawn d) {
-        a.at = null;
-        foreach (i; 0 .. k) a.at ~= [0.3141L,-0.7712L,1.6180L,-1.4142L][i%4]*(1+0.1L*i);
-        auto at = a.at;
-        auto r = (new Integral(a,w,k+1)).solve(k);
-        if (!r.ok) return fail("no integral of " ~ w.toString);
-        a.at = at;
-        auto n = new Reasons(a,new Range[k],null);
-        auto t = new Writer(a,w,k+1,definitions);
-        auto x = t.write(r.tree,n);
-        definitions = t.definitions;
-        d.value = r.value;
-        d.shown = a.data(r.value,k,true);
-        auto names = n.same(x.value,d.shown);
-        if (t.failure.length || n.failure.length) return fail(t.failure.length ? t.failure : n.failure);
-        d.term = "⟨" ~ n.shown ~ ", " ~ x.tree ~ ", " ~ d.shown.toString ~ ", " ~ names ~ "⟩";
-        a.at = null;
-        return true;
-    }
-    /// `Program.mass`: by the masses of the draws, where both cases of a condition have the same one.
-    bool drawn(Data e, size_t k, ref string[] ds, out Sum value, out Data raw) {
-        Sum y;
-        Data t;
-        switch (e.head) {
-            case ".point": value = Sums.number(1); raw = one; return true;
-            case ".void": raw = zero; return true;
-            case ".scale":
-                auto c = e.args[0];
-                if (c.head != ".term" || !c.args[0].closed || !drawn(e.args[1],k,ds,y,t)) return false;
-                value = a.mul(a.read(c.args[0],0),y);
-                raw = c.args[0].times(t);
-                return value.known;
-            case ".choose":
-                return drawn(e.args[1],k,ds,y,t) && drawn(e.args[2],k,ds,value,raw) && t == raw;
-            case ".add":
-                Sum z;
-                Data u;
-                if (!drawn(e.args[0],k,ds,y,t) || !drawn(e.args[1],k,ds,z,u)) return false;
-                value = a.add(y,z);
-                raw = t.plus(u);
-                return true;
-            case ".draw":
-                Drawn d;
-                if (!draw(e.args[0],k,d)) return false;
-                if (!d.shown.closed) return fail("a mass that is not the same everywhere");
-                ds ~= d.term;
-                if (!drawn(e.args[1],k+1,ds,y,t)) return false;
-                value = a.mul(d.value,y);
-                raw = d.shown.times(t);
-                return true;
-            default: return false;
-        }
-    }
-    /// `Program.grows`: the power of the draws before these ones like which the
-    /// integrals grow, of one, or also of the results. A draw has evidence for
-    /// its mass, and for a moment that is needed inside.
-    bool grows(Data e, size_t k, bool results, ref string[] ds, out int n) {
-        int x, y;
-        bool power(Data t, out int n) { n = growth(t); return n >= 0 || fail("no power like which this grows: " ~ t.toString); }
-        switch (e.head) {
-            case ".point": return !results || !e.args[1].args.length || power(e.args[1].args[0],n);
-            case ".void": return true;
-            case ".scale":
-                if (!grows(e.args[1],k,results,ds,x) || !power(e.args[0],y)) return false;
-                n = x+y;
-                return true;
-            case ".choose", ".add":
-                if (!grows(e.args[$-2],k,results,ds,x) || !grows(e.args[$-1],k,results,ds,y)) return false;
-                n = max(x,y);
-                return true;
-            case ".draw":
-                int inner;
-                if (!grows(e.args[1],k+1,results,ds,inner)) return false;
-                auto w = e.args[0];
-                foreach (d; inner ? [w,powered(inner,w)] : [w]) {
-                    Drawn v;
-                    if (!draw(d,k,v) || !power(v.shown,y)) return false;
-                    ds ~= v.term;
-                    if (d is w) n = inner+y; else n = max(n,y);
-                }
-                return true;
-            default: return false;
-        }
-    }
-    /// `exist`: evidence that all integrals exist.
-    bool exist(Data e, bool results, out string shown) {
-        if ((Compact(new Sums)).of(e)) { shown = "none"; return true; }
-        string[] ds;
-        int n;
-        auto ok = grows(e,0,results,ds,n);
-        shown = "(some [" ~ ds.join(",\n    ") ~ "])";
-        return ok;
-    }
-}
-/// `powered`: a power of the absolute value of a draw, times its weight.
-private Data powered(int n, Data w) {
-    auto x = Data.atom(0);
-    return mul(Data.of(".term",Data.of(".pow",n%2 ? Data.of(".fn",Data(".abs"),x) : x,Data(n.to!string))),w);
-}
-
-/// `CellMean.lean`: the integral of the results of some leaves of a program, and its mean.
-private struct Mean {
-    Data value;
-    string proof;
-
-    /// The mass is `M`, for which the proof has the arguments `mass`, or that of these leaves.
-    static bool of(ref Certificate e, Data program, Leaf[] ls, bool markers, bool normalize, Sum mass, string shown, out Mean m) {
-        auto a = e.a;
-        string evidence;
-        if (!e.exist(program,true,evidence)) return false;
-        Part[] first, whole;
-        foreach (l; ls) {
-            auto w = factors(l.ws,(i) => Data.atom(i));
-            whole ~= Part(l.k,w);
-            first ~= Part(l.k,mul(Data.of(".term",l.results[0]),w));
-        }
-        Certificate.Total t, s;
-        if (!e.total(first,t)) return false;
-        auto w = m.value = a.data(t.value,0);
-        auto text = "(Es := " ~ evidence ~ ") (w := " ~ w.toString ~ ") (Us := [" ~ t.trees.join(", ") ~ "]) (N := " ~ e.same(t.raw,w) ~ ")";
-        if (normalize) {
-            if (markers) {
-                if (!e.total(whole,s)) return false;
-                mass = s.value;
-            }
-            auto M = a.data(mass,0);
-            if (!e.closed.need(Bound.above,M)) return false;
-            m.value = a.data(a.over(t.value,mass),0);
-            if (markers) shown = "(Ts := [" ~ s.trees.join(", ") ~ "]) (N₀ := " ~ e.same(s.raw,M) ~ ")";
-            text ~= "\n    (M := " ~ M.toString ~ ") " ~ shown ~ " (v := " ~ m.value.toString ~ ") (N' := " ~ e.same(M.times(m.value),w) ~ ")";
-        }
-        if (e.closed.failure.length || e.failure.length) return false;
-        m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "mean" : "moment") ~ " (ns := " ~ e.closed.shown ~ ") " ~ text ~
-            "\n    (evaluated γ ξ ρ) rfl rfl rfl" ~ (normalize ? " rfl rfl" : "") ~ ")";
-        return true;
-    }
-}
-
 /// The density of a sum of integrals at a number, piece by piece.
 private struct Density {
-    /// The value where the condition holds, or everywhere.
-    static struct Part { Data condition, value; }
-    Part[] parts;
+    Shown.Part[] parts;
     Data data;   // `Piece`
     string grid; // the cells with the integrals on each of them
     bool apart;  // whether the factor of the integrals stands in front
 
     /// The integrals have the factor `c`. If this is a product of roots, it is
     /// a part of the values.
-    static bool of(ref Certificate e, .Part[] ds, Data c, out Density d) {
+    static bool of(ref Certificate e, Part[] ds, Data c, out Density d) {
         auto a = e.a;
         Integral[] is_;
         foreach (x; ds) is_ ~= new Integral(a,x.w,x.n+1);
@@ -416,7 +115,7 @@ private struct Density {
                 Data above, below;
                 if (!hi.infinite) below = Data.of(!next && finite(values[i],hi.at) ? ".le" : ".lt",x,a.data(hi.at,0));
                 if (!lo.infinite) above = Data.of(finite(values[i],lo.at) ? ".le" : ".lt",a.data(lo.at,0),x);
-                d.parts ~= Part(!above.known ? below : below.known ? Data.of(".and",above,below) : above,a.data(values[i],1,true));
+                d.parts ~= Shown.Part(!above.known ? below : below.known ? Data.of(".and",above,below) : above,a.data(values[i],1,true));
             }
             i = j+1;
         }
@@ -475,130 +174,14 @@ private auto copied(R)(R xs) {
     return all;
 }
 
-/// Expressions of the binding language, for what is shown.
-private struct Shown {
-    Arena a;
-    Bindings b;
-
-    /// `Term.ask`, `Cond.ask` and `Piece.ask`
-    BoundTerm of(Data t, Scope s) {
-        auto real_ = a.real_(1), truth = a.boolean(true);
-        BoundTerm x(size_t i) { return of(t.args[i],s); }
-        BoundTerm number(Q q) { return b.scalar(s,a.real_(q)); }
-        BoundTerm sum(BoundTerm p, BoundTerm q) { return b.primitive(a.add(real_,real_,true),[p,q]); }
-        BoundTerm product(BoundTerm p, BoundTerm q) { return b.primitive(a.mul(real_,real_,true),[p,q]); }
-        BoundTerm inverse(BoundTerm p) { return b.primitive(a.inv(real_),[p]); }
-        // A number, however it is written.
-        bool rational(Data x, out Q q) {
-            if (!x.closed || x.head[0] != '.' || x.head == ".term" || x.head == ".truth") return false;
-            auto p = x.polynomial;
-            if (!p.known || p.parts.length > 1 || p.parts.length && p.parts[0].monomial.length) return false;
-            q = p.parts.length ? p.parts[0].factor : Q(0);
-            return true;
-        }
-        Q q;
-        if (rational(t,q)) return number(q);
-        if (t.head == ".mul" || t.head == ".div") {
-            // One number in front, and one root of numbers above and below.
-            auto c = Q(1);
-            BoundTerm[][2] parts;
-            Data[2] roots;
-            void factors(Data y, bool under) {
-                Q r;
-                if (y.head == ".mul" || y.head == ".div") { factors(y.args[0],under); factors(y.args[1],under != (y.head == ".div")); }
-                else if (rational(y,r)) c = under ? c/r : c*r;
-                else if (y.head == ".fn" && y.args[0].head == ".sqrt" && y.closed) roots[under] = roots[under].known ? mul(roots[under],y.args[1]) : y.args[1];
-                else parts[under] ~= of(y,s);
-            }
-            factors(t,false);
-            foreach (i, y; roots) if (y.known) parts[i] = b.primitive(a.call(Builtin.sqrtR,[real_]),[of(y,s)]) ~ parts[i];
-            BoundTerm all(BoundTerm[] xs) { auto y = xs[0]; foreach (z; xs[1 .. $]) y = product(y,z); return y; }
-            auto above = parts[0];
-            if (parts[1].length) above ~= inverse(all(parts[1]));
-            return all((c.one && above.length ? null : [number(c)]) ~ above);
-        }
-        switch (t.head) {
-            case ".atom": return b.variable(s,cast(uint)t.index);
-            case ".neg": return product(number(Q(-1)),x(0));
-            case ".inv": return inverse(x(0));
-            case ".add": return sum(x(0),x(1));
-            case ".sub": return sum(x(0),product(number(Q(-1)),x(1)));
-            case ".pow": return b.primitive(a.pow(real_,t.args[1].head.to!uint),[x(0)]);
-            case ".fn":
-                auto f = t.args[0].head;
-                if (f == ".pi") return b.scalar(s,a.call(Builtin.pi,[]));
-                if (f == ".abs") return b.primitive(a.abs(real_),[x(1)]);
-                if (f == ".power") return b.primitive(a.call(Builtin.powerR,[real_,real_]),[x(1),number(t.args[0].numeral)]);
-                return b.primitive(a.call(builtin(f),[real_]),[x(1)]);
-            case ".truth": return b.scalar(s,a.boolean(t.args[0].head == "true"));
-            case ".le": return b.primitive(a.le(real_,real_),[x(0),x(1)]);
-            case ".lt": return b.primitive(a.lt(real_,real_),[x(0),x(1)]);
-            case ".not": return b.primitive(a.not_(truth),[x(0)]);
-            case ".and": return b.primitive(a.and_(truth,truth),[x(0),x(1)]);
-            case ".or": return b.primitive(a.or_(truth,truth),[x(0),x(1)]);
-            case ".term": return x(0);
-            case ".mask": return b.primitive(a.mask(truth,real_),[x(0),x(1)]);
-            default: assert(0,"no real expression: " ~ t.head);
-        }
-    }
-    /// In the form in which the engine leaves it.
-    BoundTerm simple(Data t, Scope s, size_t variables) {
-        auto x = of(t,s);
-        foreach (_; 0 .. variables) x = b.lambda(x);
-        auto y = b.normalize(x,1024);
-        auto z = y.exhausted ? x : y.output;
-        foreach (_; 0 .. variables) {
-            if (b.node(z).op != BoundOp.lambda) return of(t,s);
-            z = b.at(b.node(z).a);
-        }
-        return b.scalarOnly(z) ? z : of(t,s);
-    }
-    /// The parts of a function of one variable, with a factor in front of their
-    /// sum, or of the only one.
-    BoundTerm sum(Density d, Data c, Scope s) {
-        auto real_ = a.real_(1);
-        auto times = c.head != ".one", many = d.parts.length > 1;
-        BoundTerm all;
-        foreach (x; d.parts.retro) {
-            auto t = simple(times && !many ? mul(c,x.value) : x.value,s,1);
-            if (x.condition.known) t = b.primitive(a.mask(a.boolean(true),real_),[simple(x.condition,s,1),t]);
-            all = all == BoundTerm.init ? t : b.primitive(a.add(real_,real_,true),[t,all]);
-        }
-        if (all == BoundTerm.init) return b.scalar(s,a.real_(0));
-        return times && many ? b.primitive(a.mul(real_,real_,true),[simple(c,s,0),all]) : all;
-    }
-    private static Builtin builtin(string f) {
-        switch (f) {
-            case ".exp": return Builtin.expR;
-            case ".log": return Builtin.logR;
-            case ".sqrt": return Builtin.sqrtR;
-            case ".sin": return Builtin.sinR;
-            case ".cos": return Builtin.cosR;
-            case ".sinh": return Builtin.sinhR;
-            case ".cosh": return Builtin.coshR;
-            case ".tanh": return Builtin.tanhR;
-            case ".atan": return Builtin.atanR;
-            case ".erf": return Builtin.erfR;
-            case ".erfc": return Builtin.erfcR;
-            case ".erfi": return Builtin.erfiR;
-            default: assert(0,"no function: " ~ f);
-        }
-    }
-}
-
 /// The report on a program whose results are numbers, or successes that are
 /// marked.
 Report densityReport(Arena a, FunctionResult result, bool markers, bool normalize) {
-    auto b = result.bindings, ctx = b is null ? Scope.init : b.empty();
-    if (b is null || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_)) return Report.init;
-    auto r = Reading(a,b);
-    r.withFunctions;
-    auto p = r.program(result.reduction.output.id,markers);
-    if (!p.known || !p.leaves.length) return Report.init;
-    foreach (l; p.leaves) if (l.k > 12) return Report.init; // as many integrals are too much
+    NumberProgram p;
+    if (!NumberProgram.of(a,result,markers,p)) return Report.init;
+    auto b = result.bindings, ctx = b.empty();
     // A function that is integrated as it is has a report without integrals.
     if (b.node(result.reduction.output).op == BoundOp.distributionWeight) return Report.init;
-    foreach (l; p.leaves) foreach (f; l.ws) if (!nonnegative(null,f.data)) return Report.init;
 
     // Where the leaves go.
     string[] fates;
@@ -608,8 +191,8 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     size_t[] fails;
     size_t[][] stays;
     foreach (n, l; p.leaves) {
-        whole ~= Part(l.k,factors(l.ws,(i) => Data.atom(i)));
-        if (markers && !l.label.length) {
+        whole ~= p.whole(l);
+        if (p.fails(l)) {
             fates ~= ".fails";
             failing ~= whole[$-1];
             fails ~= n;
@@ -642,25 +225,15 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     auto e = Certificate(new Sums);
     Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("cells: ",e.failure); }(); } return Report.init; }
 
-    // The mass, by those of the draws or as a sum of integrals that all exist.
-    auto s = e.a, program = Data.read(p.term);
-    string[] draws;
+    auto s = e.a;
     Certificate.Total all_;
-    string how;
-    if (e.drawn(program,0,draws,all_.value,all_.raw)) how = "drawn [" ~ draws.join(",\n    ") ~ "] ";
-    else {
-        e.failure = null;
-        all_ = all_.init;
-        if (!e.exist(program,false,how)) return none;
-        if (!e.total(whole,all_)) return none;
-        how = "summed " ~ how ~ " [" ~ all_.trees.join(", ") ~ "] ";
-    }
+    string mass;
+    if (!e.mass(p.data,whole,all_,mass)) return none;
     auto M = s.data(all_.value,0);
     Q total;
     auto rational = all_.value.number(total);
     if (normalize && !e.closed.need(Bound.apart,M)) { e.fail("the mass can be zero"); return none; }
     auto c = !normalize ? one : rational ? Data.number(total.inverse) : Data.of(".inv",M);
-    how ~= e.same(all_.raw,M);
     auto unitNames = normalize ? e.same(c.times(M),one) : null;
     // The integrals of some of the leaves were found with the others.
     bool part(size_t[] ns, out Certificate.Total t) {
@@ -697,9 +270,9 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     // As they are shown.
     auto syntax = Syntax([Parameter("@axis@",Sort.real_)]);
     auto terms_ = Shown(a,b);
-    string formula(Data t) { return syntax.format(a,b.lower(terms_.simple(t,ctx,0))); }
+    string formula(Data t) { return terms_.number(t); }
     auto open = b.push(ctx,b.scalarType(Sort.real_));
-    auto pdf = grouped(syntax.format(a,b.lower(b.substitute(terms_.sum(density,density.apart ? c : one,open),ctx,[b.scalar(ctx,a.variable(Sort.real_,0))]))));
+    auto pdf = grouped(syntax.format(a,b.lower(b.substitute(terms_.sum(density.parts,density.apart ? c : one,open),ctx,[b.scalar(ctx,a.variable(Sort.real_,0))]))));
     Report report;
     auto law = &report.law;
     string[] shown;
@@ -721,7 +294,6 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     law.mass = law.successMass = M.written(null);
     law.error = markers ? formula(lost) : "0";
     if (markers) law.leanError = lost.written(null);
-    law.score = "fun x => (x : ℝ)";
 
     // The certificate.
     enum ns = "Distribution.Cylinder.";
@@ -732,29 +304,22 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     auto shape = e.definitions.add("density","RealTerm.Piece",density.data.toString);
     auto grid = e.definitions.add("grid","Distribution.Cells.Grid",density.grid);
     auto facts = e.definitions.add("facts","List RealTerm.Note",e.closed.shown);
-    auto mass = e.definitions.add("mass","Distribution.Cells.Mass","." ~ how);
     auto terms = new ObservedTerms;
     terms.definitions = e.definitions.code;
-    terms.claim = ns ~ "Reads (" ~ ns ~ (markers ? "flagged " ~ ns ~ "number" : "number") ~ ") @answer@ " ~ name ~ " []";
-    terms.evaluation = "(fun t F hF ht =>\n    " ~ p.proof ~ ")";
+    p.evaluated(terms,name);
     terms.law = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ (normalize ? " (c := " ~ c.toString ~ ")" : "") ~ " (M := " ~ M.toString ~
         ") (y := some " ~ shape ~ ") (bs := [" ~ atoms.join(", ") ~ "]) (x := " ~ parts ~ ") (fs := [" ~ fates.join(", ") ~ "])" ~ (markers ? " (p := " ~ lost.toString ~ ")" : "") ~
         "\n    (ns := " ~ facts ~ ") (W := " ~ mass ~ ") (G := " ~ grid ~ ") (ts := [" ~ pointTrees.join(", ") ~ "])" ~
         (markers ? " (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~ (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~
         "\n    (evaluated γ ξ ρ) rfl rfl rfl" ~ (markers ? "" : " rfl") ~ " rfl rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
-    Leaf[] kept;
-    foreach (l; p.leaves) if (!markers || l.label.length) kept ~= l;
-    Mean mean;
-    if (Mean.of(e,program,kept,markers,normalize,all_.value,"(W := " ~ mass ~ ")",mean)) {
-        Q q;
-        terms.definitions = e.definitions.code;
-        terms.mean = mean.proof;
-        law.mean = s.read(mean.value,0).number(q) ? q.toString : formula(mean.value);
-        report.leanMean = mean.value.written(null);
-    }
     report.relation = (markers ? "Marked" : "") ~ (normalize ? "BoundedNormalized" : "BoundedEq");
     report.indexed = true;
     report.terms = terms;
+    Mean mean;
+    if (Mean.of(e,p,normalize,all_.value,mass,mean)) {
+        terms.definitions = e.definitions.code;
+        mean.write(terms_,report);
+    }
     return report;
 }
 

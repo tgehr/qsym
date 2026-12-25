@@ -37,9 +37,11 @@ build/qsym observe '(μ(k:𝔹→Distribution(𝔹)). λ(x:𝔹). 1/3·δ(x)+2/3
 ```
 
 `--expectation` can succeed when the full density remains unresolved.
-In that case the certificate contains evidence and moment reductions and
-an `expected` theorem. No `displayed` density or `reported` theorem is
-asserted. For example, the second moment of a uniform draw on [0,1] is 1/3.
+In that case the certificate has an `expected` theorem. No `displayed` density
+or `reported` theorem is asserted. For example, the second moment of a uniform
+draw on [0,1] is 1/3. For draws of real numbers Lean integrates the results as
+it does for [densities](#densities-with-integrals). For other laws the
+certificate contains reductions of the evidence and of the moment.
 
 ```sh
 build/qsym observe --expectation 'bindD(weightD(λ(x:ℝ).[0≤x∧x≤1],lebesgueD()),λ(x:ℝ).δ(x*x))'
@@ -268,7 +270,17 @@ point only, whose coordinates are so large that every coefficient has its own
 digits.
 
 There is no such report when an integral is not elementary, as for a product
-of two normal draws.
+of two normal draws. The mean can be known all the same:
+
+```sh
+build/qsym observe --expectation 'bindD(weightD(λ(t:ℝ).exp(-(t-1)^2/2),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).exp(-(t-x)^2/2),lebesgueD()),λ(y:ℝ).δ(x*y)))'
+# 2
+```
+
+A result can have both signs. So the certificate also shows that the integral
+of its absolute value exists: the draws are between polynomials in the ones
+before them, or they have the moments that the result needs, or there is a tree
+for a function that is not smaller.
 
 ## Differentiating an observation
 
