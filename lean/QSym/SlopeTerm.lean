@@ -35,11 +35,14 @@ def Fun.slope : Fun → Term → Term
   | .erfi, a => .mul (.div (.nat 2) (.fn .sqrt (.fn .pi .zero))) (.fn .exp (.pow a 2))
   | .abs, a => .div a (.fn .abs a)
   | .pi, _ | .par _, _ => .zero
+  | .expint, a => .neg (.div (.fn .exp (.neg a)) a)
+  | .bessel 0, a => .neg (.fn (.bessel 1) a)
+  | .bessel (n + 1), a => .neg (.div (.add (.fn (.bessel n) a) (.fn (.bessel (n + 2)) a)) (.nat 2))
   | .power q, a => .mul (.rat q) (.fn (.power (q - 1)) a)
 
 /-- These have a derivative where the argument is not zero, the others everywhere. -/
 def Fun.pointed : Fun → Bool
-  | .log | .sqrt | .abs | .power _ => true
+  | .log | .sqrt | .abs | .power _ | .expint | .bessel _ => true
   | _ => false
 
 theorem erfi_hasDerivAt (x : ℝ) : HasDerivAt Functions.erfiR.value (2 / Real.sqrt Real.pi * Real.exp (x ^ 2)) x :=
@@ -78,6 +81,16 @@ theorem Fun.slope_value (f : Fun) {a : Term} {xs : List ℝ} (h : f.pointed = tr
     · rw [abs_of_neg l, div_neg, div_self n]; exact hasDerivAt_abs_neg l
     · rw [abs_of_pos l, div_self n]; exact hasDerivAt_abs_pos l
   | pi | par => exact hasDerivAt_const _ _
+  | expint => exact Special.expint_hasDerivAt (h rfl)
+  | bessel n =>
+    refine (Special.besselK_hasDerivAt n (h rfl)).congr_deriv ?_
+    cases n with
+    | zero =>
+      show -((Special.besselK (((0 : ℕ) : ℝ) - 1) _ + Special.besselK (((0 : ℕ) : ℝ) + 1) _) / 2) = -Special.besselK ((1 : ℕ) : ℝ) _
+      rw [Nat.cast_zero, zero_sub, Special.besselK_even, zero_add, Nat.cast_one, add_self_div_two]
+    | succ n =>
+      show -((Special.besselK (((n + 1 : ℕ) : ℝ) - 1) _ + Special.besselK (((n + 1 : ℕ) : ℝ) + 1) _) / 2) = -((Special.besselK (n : ℝ) _ + Special.besselK ((n + 2 : ℕ) : ℝ) _) / ((2 : ℕ) : ℝ))
+      rw [Nat.cast_add, Nat.cast_add, Nat.cast_one, Nat.cast_ofNat, add_sub_cancel_right, add_assoc, one_add_one_eq_two]
   | power q =>
     have := Real.hasDerivAt_rpow_const (x := a.denote xs) (p := (q : ℝ)) (Or.inl (h rfl))
     show HasDerivAt (fun x : ℝ => x ^ (q : ℝ)) ((q : ℝ) * a.denote xs ^ ((q - 1 : ℚ) : ℝ)) _

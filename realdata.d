@@ -38,6 +38,7 @@ struct Data {
         if (i < s.length && s[i] == '(') {
             auto xs = until(')');
             if (xs.length == 2 && xs[0].head == ".par") return Data(parameter(xs[1].head.to!size_t));
+            if (xs.length == 2 && xs[0].head == ".bessel") return Data(bessel(xs[1].head.to!uint));
             return xs.length ? Data(xs[0].head,xs[0].args ~ xs[1 .. $]) : Data.init;
         }
         auto from = i;
@@ -282,13 +283,18 @@ struct Data {
 string parameter(size_t i) { return text("(.par ",i,")"); }
 bool isParameter(string f) { return f.length > 6 && f[0 .. 6] == "(.par "; }
 size_t parameterIndex(string f) { return f[6 .. $-1].to!size_t; }
+/// Bessel functions have a number, too.
+string bessel(uint n) { return text("(.bessel ",n,")"); }
+bool isBessel(string f) { return f.length > 9 && f[0 .. 9] == "(.bessel "; }
+uint besselIndex(string f) { return f[9 .. $-1].to!uint; }
 
 /// The functions that `RealTerm.Fun` has, by their names in Lean.
 private static immutable string[2][] functions = [[".exp","Real.exp"],[".log","Real.log"],[".sqrt","Real.sqrt"],[".sin","Real.sin"],[".cos","Real.cos"],
     [".sinh","Real.sinh"],[".cosh","Real.cosh"],[".tanh","Real.tanh"],[".atan","Real.arctan"],[".erf","Functions.erfR.value"],[".erfc","Functions.erfcR.value"],
-    [".erfi","Functions.erfiR.value"],[".abs","abs"]];
+    [".erfi","Functions.erfiR.value"],[".expint","Special.expint"],[".abs","abs"]];
 private string named(string constructor) {
     foreach (f; functions) if (f[0] == constructor) return f[1];
+    if (isBessel(constructor)) return text("Special.besselK (",besselIndex(constructor)," : ℕ)");
     assert(0,"no function: " ~ constructor);
 }
 /// Whether `RealTerm.Fun` has a function with this name in Lean.
@@ -461,7 +467,8 @@ bool sure(Fact[] hs, Data t, Bound g) {
                     case ".sqrt": return g == Bound.least || sure(hs,t.args[1],Bound.above);
                     case ".abs": return g == Bound.least || sure(hs,t.args[1],Bound.apart);
                     case ".power": return g == Bound.least && sure(hs,t.args[1],g) || sure(hs,t.args[1],Bound.above);
-                    default: return false;
+                    case ".expint": return sure(hs,t.args[1],Bound.above);
+                    default: return isBessel(t.args[0].head) && (g == Bound.least || sure(hs,t.args[1],Bound.above));
                 }
             default: return false;
         }

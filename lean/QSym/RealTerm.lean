@@ -1,5 +1,6 @@
 import QSym.AlgebraCertificate
 import QSym.AxiomCheck
+import QSym.SpecialFunctions
 
 /-! Real expressions as data. A numeral, a sum, a product or a power is read
 as it is written, and so is a quotient by a product of numbers and atoms.
@@ -15,7 +16,8 @@ open AlgebraCertificate (Monomial multiplyPowers compareMonomial)
 /-- Functions of a real number, as those of the model. The constant ones are π
 and the parameters of a program. -/
 inductive Fun where
-  | exp | log | sqrt | sin | cos | sinh | cosh | tanh | atan | erf | erfc | erfi | abs | pi
+  | exp | log | sqrt | sin | cos | sinh | cosh | tanh | atan | erf | erfc | erfi | abs | pi | expint
+  | bessel (n : ℕ)
   | power (q : ℚ)
   | par (i : ℕ)
   deriving DecidableEq
@@ -44,6 +46,8 @@ def Fun.at : Fun → ℝ → ℝ
   | erfi => Functions.erfiR.value
   | abs => fun x => |x|
   | pi => fun _ => Real.pi
+  | expint => Special.expint
+  | bessel n => Special.besselK n
   | power q => fun x => x ^ (q : ℝ)
   | par i => fun _ => Values.value i
 

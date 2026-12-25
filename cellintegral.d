@@ -5,12 +5,13 @@
 module qsym.cellintegral;
 
 import qsym.branches : Branches;
-import qsym.evidence : End, Range;
+import qsym.definite : Definite;
+import qsym.evidence : End, Range, denominators;
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
 import qsym.primitive : Primitive;
-import qsym.realdata : Data;
-import std.algorithm : canFind;
+import qsym.realdata : Data, isBessel;
+import std.algorithm : canFind, countUntil;
 import std.conv : text;
 import std.math : abs, isNaN;
 
@@ -26,6 +27,8 @@ package final class Tree {
         Range range;
         real at;
         Sum primitive;
+        /// Known integrals beside this, in a range that is infinite in one direction.
+        Definite[] definite;
         Tree inner;
         private Sum[] needed; // positive in the whole range
     }
@@ -63,6 +66,8 @@ package abstract class Cutting {
 
     /* Signs. */
 
+    // These have no value at zero, and are positive for positive numbers.
+    private static bool special(string name) { return name == ".expint" || isBessel(name); }
     // The sums in it that are positive, or the other way around, where it is a
     // smooth function of the variable.
     private void singular(const Part[] parts, size_t v, ref Sum[] all) {
@@ -71,7 +76,7 @@ package abstract class Cutting {
             if (!a.has(i,v)) return;
             auto y = Sum([Part([Power(i,1)],Q(1))]);
             if (t.kind == Atom.Kind.variable) { if (n < 0) all ~= y; return; }
-            if (t.kind == Atom.Kind.inverse || t.name == ".log" || t.name == ".sqrt") all ~= t.argument;
+            if (t.kind == Atom.Kind.inverse || t.name == ".log" || t.name == ".sqrt" || special(t.name)) all ~= t.argument;
             else if (n < 0) all ~= y;
             singular(t.argument.parts,v,all);
         }
@@ -98,7 +103,11 @@ package abstract class Cutting {
                         case ".pi", ".sqrt", ".cosh": continue;
                         case ".log": y = a.minus(t.argument,a.number(1)); break;
                         case ".erf", ".erfi", ".atan", ".sinh", ".tanh": y = t.argument; break;
-                        default: break;
+                        default:
+                            if (!special(t.name)) break;
+                            if (a.sign(t.argument) <= 0) return false;
+                            y = t.argument;
+                            break;
                     }
                     if (t.kind == Atom.Kind.variable) add(all,y);
                     else if (!split(y,all)) return false;
@@ -277,6 +286,14 @@ package final class Integral : Cutting {
                 auto k = s.known ? a.sign(s) : 0;
                 if (!k) { boundary = true; return -1; }
                 why ~= a.signs ~ (k > 0 ? s : a.negated(s));
+                // Something that cancels is not zero, either.
+                Data[] below;
+                denominators(c,below);
+                foreach (d; below) {
+                    auto y = a.read(d,total);
+                    Q r;
+                    if (!y.number(r)) why ~= a.sign(y) < 0 ? a.negated(y) : y;
+                }
                 return k > 0;
             case ".not":
                 auto k = truth(c.args[0],depth,why);
@@ -342,13 +359,59 @@ package final class Integral : Cutting {
         if (!r.value.zero) {
             singular(r.value.parts,v,all);
             a.signs = null;
-            p.cell.primitive = (new Primitive(a,v)).of(r.value);
-            if (!p.cell.primitive.known) { trouble = "no antiderivative of " ~ a.data(r.value,v+1).toString; return p; }
+            auto way = new Primitive(a,v);
+            way.partial = true;
+            p.cell.primitive = way.of(r.value);
             all ~= a.signs;
-            singular(p.cell.primitive.parts,v,all);
+            Remaining[] rest;
+            if (p.cell.primitive.known) {
+                rest = remaining(p.cell.primitive,way.left);
+                singular(p.cell.primitive.parts,v,all);
+            }
+            if (rest.length) cut(p,v,all);
+            if (!p.cell.primitive.known || rest.length && p.ok && !definite(p,v,rest)) {
+                trouble = "no antiderivative of " ~ a.data(r.value,v+1).toString;
+                p.ok = false;
+            }
+            if (rest.length || !p.cell.primitive.known) return p;
         }
         cut(p,v,all);
         return p;
+    }
+
+    // Functions without an antiderivative, with a factor that does not depend on the variable.
+    private static struct Remaining { Sum factor, derivative; }
+    // These parts of an antiderivative are taken out of it.
+    private Remaining[] remaining(ref Sum f, Sum[] left) {
+        Remaining[] all;
+        auto rest = Sum.init;
+        foreach (p; f.parts) {
+            size_t i;
+            auto n = p.powers.countUntil!(g => Sums.isUnknown(a.atoms[g.atom].name,i));
+            if (n < 0) rest = a.add(rest,Sum([p]));
+            else all ~= Remaining(Sum([Part(p.powers[0 .. n] ~ p.powers[n+1 .. $],p.factor,p.exponent)]),left[i]);
+        }
+        f = rest;
+        return all;
+    }
+    // Whether the integrals of these are known, over a range that is infinite in one direction.
+    private bool definite(ref Piece p, size_t v, Remaining[] rest) {
+        auto r = p.cell.range;
+        if (r.lo.infinite == r.hi.infinite) return false;
+        // As functions of the distance from the end.
+        auto at = a.at, x = a.variable(v), e = r.lo.infinite ? r.hi : r.lo;
+        a.at = at[0 .. v] ~ abs(at[v]-e.value);
+        scope(exit) a.at = at;
+        foreach (s; rest) {
+            auto ds = Definite.of(a,a.put(s.derivative,v,r.lo.infinite ? a.minus(e.at,x) : a.add(e.at,x)),v);
+            if (!ds.length || a.has(s.factor,v)) return false;
+            foreach (ref d; ds) {
+                d.c = a.mul(s.factor,d.c);
+                if (!split(d.a,p.signs) || !split(d.b,p.signs)) return false;
+            }
+            p.cell.definite ~= ds;
+        }
+        return true;
     }
 
     // The sign of an expression that grows beyond all bounds at an end, or zero. This one is for a number in the range.
@@ -399,6 +462,11 @@ package final class Integral : Cutting {
                         a.signs ~= k > 0 ? c[1] : a.negated(c[1]);
                         if ((k > 0) != (e.value > 0) && g.n%2) rest = a.negated(rest);
                         if (t.name == ".atan") rest = a.mul(rest,a.pow(a.scale(a.pi,Q(1)/Q(2)),g.n));
+                    } else if (t.name == ".expint" && a.polynomial(t.argument,v,c) && g.n > 0) {
+                        auto top = c.length%2 ? c[$-1] : a.scale(c[$-1],Q(e.value > 0 ? 1 : -1));
+                        if (a.sign(top) <= 0) return Sum.none;
+                        a.signs ~= top;
+                        rest = Sum.init;
                     } else if (t.kind == Atom.Kind.variable ? g.n < 0 : t.kind == Atom.Kind.inverse && g.n > 0) rest = Sum.init;
                     else return Sum.none;
                 }
@@ -423,10 +491,11 @@ package final class Integral : Cutting {
             left = rest;
         }
         foreach (i, t; a.atoms) {
-            if (t.kind != Atom.Kind.function_ || ![".atan",".erf",".tanh"].canFind(t.name) || !a.has(i,v) || !occurs(left,i)) continue;
+            if (t.kind != Atom.Kind.function_ || ![".atan",".erf",".expint",".tanh"].canFind(t.name) || !a.has(i,v) || !occurs(left,i)) continue;
             auto k = bursts(t.argument,v,e,inside);
             if (!k) continue;
-            auto c = t.name == ".atan" ? a.scale(a.pi,Q(k)/Q(2)) : a.number(k), rest = Sum.init;
+            if (t.name == ".expint" && k < 0) return Sum.none;
+            auto c = t.name == ".atan" ? a.scale(a.pi,Q(k)/Q(2)) : a.number(t.name == ".expint" ? 0 : k), rest = Sum.init;
             foreach (p; left.parts) {
                 Power[] others;
                 int n;
@@ -436,7 +505,14 @@ package final class Integral : Cutting {
             }
             left = rest;
         }
-        return a.put(left,v,e.at);
+        // An exponential function of a number that falls beyond all bounds.
+        auto rest = Sum.init;
+        foreach (p; left.parts) {
+            if (a.has(p.exponent,v) && bursts(Sum(p.exponent),v,e,inside) < 0) {
+                if (!a.put(Sum([Part(p.powers,p.factor)]),v,e.at).known) return Sum.none;
+            } else rest = a.add(rest,Sum([p]));
+        }
+        return a.put(rest,v,e.at);
     }
     private bool occurs(Sum s, size_t atom) {
         foreach (p; s.parts) foreach (g; p.powers) if (g.atom == atom) return true;
@@ -473,6 +549,7 @@ package final class Integral : Cutting {
             r.tree.cells ~= p.cell;
             if (p.value.zero) continue;
             a.signs = null;
+            foreach (d; p.cell.definite) r.value = a.add(r.value,d.total(a));
             auto x = limit(p.cell.primitive,depth,p.cell.range.hi,p.cell.at), y = limit(p.cell.primitive,depth,p.cell.range.lo,p.cell.at);
             r.signs ~= a.signs;
             r.value = a.shortened(a.add(r.value,a.minus(x,y)));

@@ -45,7 +45,7 @@ theorem Fun.of_value (f : Fun) (a : Term) (xs : List ℝ) : (f.of a).denote xs =
     | erfc => exact ((congrArg (1 - ·) (origin _)).trans (sub_zero 1)).symm
     | erfi => exact (origin _).symm
     | abs => exact abs_zero.symm
-    | pi | power | par => rfl
+    | pi | power | par | expint | bessel => rfl
   | one =>
     show _ = f.at 1
     cases f with
@@ -92,14 +92,14 @@ theorem Term.at_still {t : Term} (h : t.still = true) (e : Term) (us : List ℝ)
 
 /-- These are continuous everywhere. -/
 def Fun.smooth : Fun → Bool
-  | .log => false
+  | .log | .expint | .bessel _ => false
   | .power q => decide (0 ≤ q)
   | _ => true
 
 theorem Fun.smooth_value {f : Fun} (h : f.smooth = true) : Continuous f.at := by
   cases f with
   | exp => exact Real.continuous_exp
-  | log => cases h
+  | log | expint | bessel => cases h
   | sqrt => exact Real.continuous_sqrt
   | sin => exact Real.continuous_sin
   | cos => exact Real.continuous_cos
@@ -514,7 +514,7 @@ theorem Term.fades_value {up : Bool} {hs : List Fact} {us : List ℝ} (h : ∀ f
 
 /-- The limit of a function at infinity, or of the inverse. -/
 def Fun.end (f : Fun) (b : Bool) : Option Term := match f, b with
-  | .exp, false | .erfc, true => some .zero
+  | .exp, false | .erfc, true | .expint, true | .bessel _, true => some .zero
   | .erf, true | .tanh, true => some .one
   | .erf, false | .tanh, false => some (.neg .one)
   | .erfc, false => some (.nat 2)
@@ -550,6 +550,8 @@ theorem Fun.end_value {f : Fun} {b : Bool} {v : Term} (h : f.end b = some v) (us
   · have := Distribution.StepSource.erfc_tendsto_atBot
     exact this.trans_eq (by show 𝓝 (2 : ℝ) = 𝓝 ((2 : ℕ) : ℝ); norm_num)
   · exact FunctionOrder.erfc_tendsto_atTop
+  · exact Special.expint_tendsto
+  · exact Special.besselK_tendsto _
 
 /-- The limit of an expression at infinity, as far as it is found. -/
 def Term.limit (up : Bool) (hs : List Fact) (t : Term) : Option Term :=

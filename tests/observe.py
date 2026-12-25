@@ -667,6 +667,13 @@ with tempfile.TemporaryDirectory() as directory:
          "([-1≤x∧x≤1]·(1/6))·λ[x]+(2/3)·δ(3)[x]"),
         ("bindD(weightD(λ(t:ℝ).[-1≤t∧t≤2]*exp(t^2),lebesgueD()),λ(x:ℝ).δ(erfi(x)))",
          "([-erfi(1)≤x∧x≤erfi(2)]·((1/2·erfi(1)+1/2·erfi(2))⁻¹·(1/2)))·λ[x]"),
+        # Products with the exponential integral or Bessel functions.
+        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(x*y)))", "([0<x]·(besselK(0,x)·π⁻¹)+[x<0]·(besselK(0,-x)·π⁻¹))·λ[x]"),
+        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(x*(x+y))))",
+         "([0<x]·(besselK(0,x·sqrt(2))·π⁻¹·exp(x))+[x<0]·(besselK(0,-x·sqrt(2))·π⁻¹·exp(x)))·λ[x]"),
+        (f"bindD({rate},λ(x:ℝ).bindD({rate},λ(y:ℝ).bindD({rate},λ(z:ℝ).δ((x+y)*z))))", "([0<x]·(2·besselK(1,2·sqrt(x))·sqrt(x)))·λ[x]"),
+        (f"bindD({unit},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ((2*x-1)*y+3)))", "(E1(1/2·(x-3)^2)·sqrt(2·π)⁻¹·(1/2))·λ[x]"),
+        (f"bindD({unit},λ(x:ℝ).bindD({rate},λ(y:ℝ).δ(x*y)))", "([0<x]·E1(x))·λ[x]"),
         # Products, and selections of one of the draws.
         (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(x*(1+y)+x*y)))",
          "([0≤x∧x<1]·(1/2·log(3))+[1≤x∧x≤3]·(1/2·log(3)-1/2·log(x)))·λ[x]"),

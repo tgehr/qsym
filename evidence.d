@@ -9,7 +9,7 @@ module qsym.evidence;
 import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.naming : Naming, size;
 import qsym.ir : Rational;
-import qsym.realdata : Bound, Data, Fact, combined, isParameter;
+import qsym.realdata : Bound, Data, Fact, combined, isBessel, isParameter;
 import std.algorithm : all, canFind, map, min;
 import std.array : join;
 import std.conv : text, to;
@@ -81,7 +81,8 @@ package Known evidence(const Stated[] hs, Data t) {
                 case ".sqrt": k = Known(true,a.least && a.apart); break;
                 case ".abs": k = Known(true,a.apart); break;
                 case ".log": auto d = stated(hs,Data.of(".sub",t.args[1],one)); k = Known(d.least,d.least && d.apart); break;
-                default: break;
+                case ".expint": k = Known(a.least && a.apart,a.least && a.apart); break;
+                default: if (isBessel(t.args[0].head)) k = Known(true,a.least && a.apart); break;
             }
             break;
         default: break;
@@ -104,7 +105,7 @@ package void functions(Data t, ref Data[] all) {
     else foreach (x; t.args) functions(x,all);
 }
 /// What is divided by.
-private void denominators(Data t, ref Data[] all) {
+package void denominators(Data t, ref Data[] all) {
     if (t.head == ".fn") return;
     if (t.head == ".inv") all ~= t.args[0];
     if (t.head == ".div") all ~= t.args[1];
@@ -227,7 +228,8 @@ package final class Reasons {
                     case ".abs": return g == Bound.least || need(Bound.apart,x);
                     case ".erf", ".erfi", ".sinh", ".tanh", ".atan": return (g == Bound.apart || sign(x) > 0) && need(g,x);
                     case ".log": return sign(t) > 0 && need(Bound.above,Data.of(".sub",x,one));
-                    default: return false;
+                    case ".expint": return need(Bound.above,x);
+                    default: return isBessel(t.args[0].head) && (g == Bound.least || need(Bound.above,x));
                 }
             default: return false;
         }
@@ -447,7 +449,7 @@ package final class Reasons {
                 if (negative) y = Data.of(".neg",y);
                 return need(Bound.above,y) ? fn(x.name,y) : Data.init;
             }
-            if (x.name == ".sqrt" && !negative) return need(Bound.above,y) ? t : Data.init;
+            if ((x.name == ".sqrt" || x.name == ".expint" || isBessel(x.name)) && !negative) return need(Bound.above,y) ? t : Data.init;
             if (!isParameter(x.name)) return Data.init;
             auto s = Sum([Part([Power(i,1)],Q(negative ? -1 : 1))]);
             auto fact = direct(s,Bound.above);

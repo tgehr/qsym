@@ -161,6 +161,8 @@ def Fun.known (f : Fun) (k l : Known) : Known := match f with
   | .abs => ⟨true, k.apart⟩
   | .power _ => ⟨k.least, k.least && k.apart⟩
   | .log => ⟨l.least, l.least && l.apart⟩
+  | .expint => ⟨k.least && k.apart, k.least && k.apart⟩
+  | .bessel _ => ⟨true, k.least && k.apart⟩
   | .sin | .cos | .par _ => .none
 
 theorem Known.none_holds (x : ℝ) : Known.none.holds x := ⟨fun e => absurd e Bool.false_ne_true, fun e => absurd e Bool.false_ne_true⟩
@@ -221,6 +223,10 @@ theorem Fun.known_holds {k l : Known} {x : ℝ} (h : k.holds x) (hl : l.holds (x
   | abs => exact ⟨fun _ => abs_nonneg x, fun e => abs_ne_zero.2 (h.2 e)⟩
   | power q => exact ⟨fun e => Real.rpow_nonneg (h.1 e) _, fun e => (Real.rpow_pos_of_pos (h.above (Bool.and_eq_true_iff.1 e).1 (Bool.and_eq_true_iff.1 e).2) _).ne'⟩
   | log => exact ⟨fun e => Real.log_nonneg (sub_nonneg.1 (hl.1 e)), fun e => (Real.log_pos (sub_pos.1 (hl.above (Bool.and_eq_true_iff.1 e).1 (Bool.and_eq_true_iff.1 e).2))).ne'⟩
+  | expint =>
+    have := fun e => Special.expint_pos (h.above (Bool.and_eq_true_iff.1 e).1 (Bool.and_eq_true_iff.1 e).2)
+    exact ⟨fun e => (this e).le, fun e => (this e).ne'⟩
+  | bessel n => exact ⟨fun _ => Special.besselK_nonneg n x, fun e => (Special.besselK_pos n (h.above (Bool.and_eq_true_iff.1 e).1 (Bool.and_eq_true_iff.1 e).2)).ne'⟩
   | sin | cos | par => exact Known.none_holds _
 
 theorem risen_holds {hs : List Fact} {xs : List ℝ} (h : ∀ f ∈ hs, Fact.holds xs f) (a b : Term) : (risen hs a b).holds (a.denote xs - b.denote xs) := by

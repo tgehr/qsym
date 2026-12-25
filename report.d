@@ -536,15 +536,10 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             }
         }
     }
-    if (!mean && !errorOnly && !markers && !report.available) {
-        import qsym.quadraticproduct : quadraticProduct;
-        auto productLaw = quadraticProduct(a,result,normalize);
-        if (productLaw.available) return productLaw;
-        if (syntax !is null) {
-            import qsym.retainedrows : retainedRows;
-            auto rows = retainedRows(a,result,*syntax,axis,normalize);
-            if (rows.available) return rows;
-        }
+    if (!mean && !errorOnly && !markers && !report.available && syntax !is null) {
+        import qsym.retainedrows : retainedRows;
+        auto rows = retainedRows(a,result,*syntax,axis,normalize);
+        if (rows.available) return rows;
     }
     if (!mean && !errorOnly && !report.available) {
         import qsym.jointfactors : jointFactors;
