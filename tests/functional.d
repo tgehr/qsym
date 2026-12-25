@@ -955,6 +955,12 @@ private Case[] cases(){
 		Case("EmbeddedMass","massD(Λ(y:ℕ).∑(k:ℕ).exp(-2)*2^k/tgamma(k+1)*δ(k)[y])","1"),
 		Case("EmbeddedNaturals","λ(m:ℕ).∑(k:ℕ).(m^k:ℝ)/tgamma(k+1)","λ(m:ℕ). exp(m)"),
 		Case("EmbeddedIntegers","λ(z:ℤ).∑(k:ℕ).(z^k:ℝ)*k/tgamma(k+1)","λ(z:ℤ). z·exp(z)"),
+		// Polynomials in naturals whose values are whole, and sums of them.
+		Case("WholeTriangular","λ(n:ℕ).(floorN(1/2*n*(n+1)):ℝ)","λ(n:ℕ). (1/2·n·(n+1):ℝ)"),
+		Case("WholeQuotient","λ(m:ℕ).λ(n:ℕ).(divN(m*n*(n+1),2):ℝ)","λ(m:ℕ). λ(n:ℕ). (1/2·m·n·(n+1):ℝ)"),
+		Case("WholeInteger","λ(n:ℕ).(floor(1/2*n*(n-3)):ℝ)","λ(n:ℕ). (1/2·n·(n-3):ℝ)"),
+		Case("WholeBoth","λ(m:ℕ).λ(n:ℕ).(floorN(1/4*m*(m+1)*n*(n+1)):ℝ)","λ(m:ℕ). λ(n:ℕ). (1/4·m·n·(m+1)·(n+1):ℝ)"),
+		Case("WholeKept","λ(n:ℕ).(floorN(1/3*n*(n+1)):ℝ)","λ(n:ℕ). (floorN(1/3·n·(n+1)):ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

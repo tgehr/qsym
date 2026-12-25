@@ -60,22 +60,24 @@ package class Arithmetic {
   for(;n;n>>=1){if(n&1)r=mul(r,p);if(n>1)p=mul(p,p);}
   return r;
  }
- bool parse(Term t,out Polynomial p,uint depth=0){
+ // With `whole`, in the naturals that a term embeds, whatever these are.
+ bool parse(Term t,out Polynomial p,uint depth=0,bool whole=false){
   budget.spend();if(depth>128)throw new Limit;
   if(arena.isNumber(t)){p=constant(arena.number(t));return true;}
   auto n=arena.view(t);
-  if(n.op==Op.variable&&numeric(n.sort)){put(p,[t.id,1].idup,Number(1));return true;}
-  if(n.op==Op.builtin&&n.value>=Builtin.castNZ&&n.value<=Builtin.castRC)return parse(arena.viewChild(t,0),p,depth+1);
+  if(n.op==Op.variable&&(whole?n.sort==Sort.natural:numeric(n.sort))){put(p,[t.id,1].idup,Number(1));return true;}
+  if(n.op==Op.builtin&&n.value>=Builtin.castNZ&&n.value<=Builtin.castRC)return parse(arena.viewChild(t,0),p,depth+1,whole);
   bool add_=n.op==Op.add||n.op==Op.builtin&&(n.value==Builtin.addN||n.value==Builtin.addZ||n.value==Builtin.addQ);
   bool mul_=n.op==Op.mul||n.op==Op.builtin&&(n.value==Builtin.mulN||n.value==Builtin.mulZ||n.value==Builtin.mulQ);
   bool inv=n.op==Op.inv||n.op==Op.builtin&&n.value==Builtin.invQ;
   bool pow=n.op==Op.pow||n.op==Op.builtin&&n.value>=Builtin.powNN&&n.value<=Builtin.powCN;
+  if(whole&&n.sort==Sort.natural&&!add_&&!mul_&&!(pow&&(n.op==Op.pow||arena.isNumber(arena.viewChild(t,1))))){put(p,[t.id,1].idup,Number(1));return true;}
   if(!add_&&!mul_&&!inv&&!pow)return false;
   Polynomial left,right;
   // Even a zero multiplier or exponent must not erase a partial operand.
-  if(!parse(arena.viewChild(t,0),left,depth+1))return false;
+  if(!parse(arena.viewChild(t,0),left,depth+1,whole))return false;
   if(add_||mul_){
-   if(!parse(arena.viewChild(t,1),right,depth+1))return false;
+   if(!parse(arena.viewChild(t,1),right,depth+1,whole))return false;
    p=add_?add(left,right):mul(left,right);return true;
   }
   if(inv){

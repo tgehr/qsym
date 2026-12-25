@@ -7053,7 +7053,7 @@ private Case[] cases(){
 	Case("DetLoopCountMean","λ(n:ℕ).∫(x:ℕ).((x:ℝ))·((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+1)))(n))[x]","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
 	Case("DetLoopSquareMass","λ(n:ℕ).massD((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x*x+1)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
 	Case("DetLoopTriangleMass","λ(n:ℕ).massD((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+n)))(n))","ℕ→ℝ","λ(n:ℕ). (1:ℝ)"),
-	Case("DetLoopTriangleMean","λ(n:ℕ).∫(x:ℕ).((x:ℝ))·((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+n)))(n))[x]","ℕ→ℝ","λ(n:ℕ). (floorN(n·(1/2·n+1/2)):ℝ)"),
+	Case("DetLoopTriangleMean","λ(n:ℕ).∫(x:ℕ).((x:ℝ))·((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+n)))(n))[x]","ℕ→ℝ","λ(n:ℕ). (n·(1/2·n+1/2):ℝ)"),
 	Case("DetLoopEvenGenerating","λ(n:ℕ).∫(x:ℕ).((1/2:ℝ)^x)·((μ₀(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).δ(x+2)))(n))[x]","ℕ→ℝ","λ(n:ℕ). ((1/4)^n:ℝ)"),
 	Case("DetLoopRealMean","λ(n:ℕ).λ(y:ℝ).∫dx (x)·((μ₀(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(y) else bindD(f(n sub 1),λ(x:ℝ).δ(2*x+1)))(n))[x]","ℕ→ℝ→ℝ","λ(n:ℕ). λ(y:ℝ). (y+1)·2^n-1"),
 	Case("KernelOutOfRange","μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,0)=0 then δ(get(p,7)) else f((get(p,0) sub 1,get(p,1)))","ℕ^2→Distribution(ℕ)","μ(f:ℕ^2→Distribution(ℕ)). λ(p:ℕ^2). Λ(x:ℕ). if (get(p,0))=0 then δ(get(p,7))[x] else (f((get(p,0)) sub 1,get(p,1)))[x]"),

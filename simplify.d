@@ -130,6 +130,8 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 		if(result.output.id in seen){ budget.exhausted=true; break; }
 		engine.restart();
 	}
+	// What is read below in ℝ is read back in ℕ or ℤ then, with its floors.
+	engine.keptFloors=numeric(a.sort(result.output))&&(a.sort(result.output)==Sort.natural||a.sort(result.output)==Sort.integer);
 	// A sum of integers or rationals whose summands the algebra of its sort
 	// leaves apart, as x-(x-1) or (n/2+1/2)-(n/2-1/2): read in ℝ, where
 	// products by literals spread over sums and summands cancel, and read

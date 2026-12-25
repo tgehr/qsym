@@ -57,11 +57,14 @@ package final class Engine{
 		index.set(key,cast(uint)proofs.length); proofs~=p;
 	}
 	private void memoize(ulong key,Proof p){
-		if(key>uint.max){ remember(memo,MemoKey(key,revision(cast(uint)(key>>34))),p); return; }
+		if(key>uint.max){ remember(memo,MemoKey(key,revision(cast(uint)(key>>35))),p); return; }
 		if(key>=roots.length) roots.length=cast(size_t)key+1;
 		roots[cast(uint)key]=cast(uint)proofs.length+1; proofs~=p;
 	}
-	private ulong key(Term t,uint ctx,bool probe=false){ return (cast(ulong)ctx<<34)|(cast(ulong)field.expandPowers<<33)|(cast(ulong)probe<<32)|t.id; }
+	// Whether the floors of polynomials stay, for a term that is to be read back
+	// in a lesser sort.
+	bool keptFloors;
+	private ulong key(Term t,uint ctx,bool probe=false){ return (cast(ulong)ctx<<35)|(cast(ulong)keptFloors<<34)|(cast(ulong)field.expandPowers<<33)|(cast(ulong)probe<<32)|t.id; }
 	private Proof normalize(Term t,uint ctx){ return go(t,ctx); }
 	// A completed pass may have skipped a rewrite while its target was active.
 	// Revisit its result without those provisional answers, retaining the facts,
@@ -1274,6 +1277,58 @@ package final class Engine{
 		if(go(a.call(Builtin.leN,[less,more]),ctx).after!=a.boolean(true)) return false;
 		return premised(Law.natural_floor_difference,[x,more,less],ctx,result);
 	}
+	// The floor of a polynomial in naturals with whole values, or a quotient of
+	// naturals that is one, is that polynomial in ℚ or ℝ: its coefficients in the
+	// binomials of one of the naturals are whole, naturals for a floor in ℕ, or
+	// polynomials in the others that are so themselves.
+	private bool wholeValue(Term t,uint ctx,out Proof result){
+		import qsym.polynomial:Arithmetic,Polynomial,Powers;
+		auto n=a.view(t); if(n.op!=Op.builtin||n.value!=Builtin.castZQ&&n.value!=Builtin.castQR) return false;
+		bool real_=n.value==Builtin.castQR; if(real_){ n=a.view(a.at(n.a)); if(n.op!=Op.builtin||n.value!=Builtin.castZQ) return false; }
+		auto u=a.view(a.at(n.a)); bool integer=u.op==Op.builtin&&u.value==Builtin.floorR; if(!integer){ if(u.op!=Op.builtin||u.value!=Builtin.castNZ) return false; u=a.view(a.at(u.a)); }
+		if(u.op!=Op.builtin||!integer&&u.value!=Builtin.floorN&&(real_||u.value!=Builtin.divN)) return false;
+		bool quotient=u.value==Builtin.divN; auto q=a.at(u.a); auto scale=Rational(1);
+		if(quotient){ auto k=a.at(u.b); if(!a.isNumber(k)||a.number(k).re.zero) return false; scale=Rational(1)/a.number(k).re; }
+		else{ auto r=a.view(q); if(real_==(r.op==Op.builtin&&r.value==Builtin.castQR)) return false; if(!real_) q=a.at(r.a); }
+		auto arithmetic=new Arithmetic(a); enum degree=5; Polynomial whole; try{ if(!arithmetic.parse(q,whole,0,true)) return false; }catch(Limit e) return false;
+		if(scale!=Rational(1)) foreach(ref c;whole) c=Number(c.re*scale);
+		if(!whole.length||whole.length>32) return false;
+		// The ways to map e things onto j.
+		static ulong onto(uint e,uint j){ return !e?!j:!j?0:j*(onto(e-1,j)+onto(e-1,j-1)); }
+		bool plain(const Polynomial p){ foreach(k,c;p) if(!c.im.zero||!c.re.integral||!integer&&c.re<Rational(0)) return false; return true; }
+		// The coefficients of a polynomial in the binomials of a natural.
+		bool binomial(const Polynomial p,uint x,out Polynomial[degree+1] r){
+			foreach(k,c;p){
+				uint e; uint[] rest; for(size_t i;i<k.length;i+=2){ if(k[i]==x) e=k[i+1]; else rest~=k[i..i+2]; } if(e>degree) return false;
+				foreach(j;0..e+1){ auto m=onto(e,j); if(m) arithmetic.put(r[j],rest.idup,Number(c.re*Rational(cast(long)m))); }
+			}
+			return true;
+		}
+		Term[] delegate(const Polynomial,uint) @safe read;
+		// A term in ℕ, or in ℤ, for such a coefficient.
+		bool written(const Polynomial p,out Term r,uint depth){
+			auto s=integer?Sort.integer:Sort.natural; bool as=plain(p); if(!as&&(depth>=3||!read(p,depth+1).length)) return false;
+			auto to=as?s:Sort.rational; Term sum; bool any; auto keys=p.keys; sort!((x,y)=>x<y)(keys);
+			foreach(k;keys){
+				auto term=a.number(p[k],to); bool first=p[k]==Number(1)&&k.length>0;
+				for(size_t i;i<k.length;i+=2){ auto x=a.castTo(a.at(k[i]),to); if(k[i+1]>1) x=a.pow(x,k[i+1]); term=first?x:a.mul(term,x); first=false; }
+				sum=any?a.add(sum,term):term; any=true;
+			}
+			if(!any) sum=a.number(Number(0),to); r=as?sum:a.call(integer?Builtin.floorR:Builtin.floorN,[a.castTo(sum,Sort.real_)]); return true;
+		}
+		// The natural and the terms of its binomials.
+		read=delegate Term[](const Polynomial p,uint depth) @safe{
+			uint[] atoms; foreach(k,c;p) for(size_t i;i<k.length;i+=2){ bool old; foreach(x;atoms) old|=x==k[i]; if(!old&&atoms.length<8) atoms~=k[i]; }
+			Term[] none; foreach(x;atoms){
+				Polynomial[degree+1] r; if(!binomial(p,x,r)) continue; Term[] terms=[a.at(x)];
+				foreach(ref c;r){ Term w; if(!written(c,w,depth)) break; terms~=w; } if(terms.length==degree+2) return terms;
+			}
+			return none;
+		};
+		Term[] parts; try parts=read(whole,0); catch(Limit e) return false; if(!parts.length) return false;
+		auto law=integer?real_?Law.real_whole_integer:Law.rational_whole_integer:quotient?Law.rational_whole_quotient:real_?Law.real_whole_natural:Law.rational_whole_natural;
+		return premised(law,(quotient?[q,a.at(u.b)]:[q])~parts,ctx,result);
+	}
 	// A power of -1 reads the parity of its exponent only: the terms with odd
 	// multiples in it, also in differences of naturals, where that is smaller.
 	private bool unitPower(Term t,uint ctx,out Proof result){
@@ -2216,7 +2271,7 @@ package final class Engine{
 			if(unitPower(current,ctx,across)){
 				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}
-			if(!probe&&floorDifference(current,ctx,across)){
+			if(!probe&&(floorDifference(current,ctx,across)||!keptFloors&&wholeValue(current,ctx,across))){
 				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}
 			if(!probe&&joinAcross(current,ctx,across)){

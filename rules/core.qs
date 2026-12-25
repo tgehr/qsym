@@ -2152,6 +2152,13 @@ lemma sign_natural_nonzero(w:ℝ,x:ℕ,r:ℕ):0≤w⇒true when nonzeroN(x),w=to
 lemma sign_integer_zero(w:ℝ,x:ℤ,r:ℕ):0≤w⇒true when x=0,w=toℝ(x)+toℝ(r),defined(x),defined(r);
 lemma sign_integer_zero_negated(w:ℝ,x:ℤ,r:ℕ):0≤w⇒true when x=0,w=-toℝ(x)+toℝ(r),defined(x),defined(r);
 lemma sign_natural(w:ℝ,r:ℕ):0≤w⇒true when w=toℝ(r),defined(r);
+# A polynomial in a natural whose coefficients in the binomials of it are whole
+# is its own floor.
+lemma rational_whole_natural(q:ℚ,n:ℕ,a:ℕ,b:ℕ,c:ℕ,d:ℕ,g:ℕ,h:ℕ):toℚ(floorN(toℝ(q)))⇒q when toℝ(q)=toℝ(a)+toℝ(n)·(toℝ(b)+(toℝ(n)-1)·(1/2·toℝ(c)+(toℝ(n)-2)·(1/6·toℝ(d)+(toℝ(n)-3)·(1/24·toℝ(g)+(toℝ(n)-4)·(1/120·toℝ(h)))))),defined(n),defined(a),defined(b),defined(c),defined(d),defined(g),defined(h);
+lemma rational_whole_quotient(m:ℕ,k:ℕ,n:ℕ,a:ℕ,b:ℕ,c:ℕ,d:ℕ,g:ℕ,h:ℕ):toℚ(divN(m,k))⇒toℚ(m)·toℚ(k)⁻¹ when toℝ(m)·toℝ(k)⁻¹=toℝ(a)+toℝ(n)·(toℝ(b)+(toℝ(n)-1)·(1/2·toℝ(c)+(toℝ(n)-2)·(1/6·toℝ(d)+(toℝ(n)-3)·(1/24·toℝ(g)+(toℝ(n)-4)·(1/120·toℝ(h)))))),defined(n),defined(a),defined(b),defined(c),defined(d),defined(g),defined(h);
+lemma rational_whole_integer(q:ℚ,n:ℕ,a:ℤ,b:ℤ,c:ℤ,d:ℤ,g:ℤ,h:ℤ):toℚ(floor(toℝ(q)))⇒q when toℝ(q)=toℝ(a)+toℝ(n)·(toℝ(b)+(toℝ(n)-1)·(1/2·toℝ(c)+(toℝ(n)-2)·(1/6·toℝ(d)+(toℝ(n)-3)·(1/24·toℝ(g)+(toℝ(n)-4)·(1/120·toℝ(h)))))),defined(n),defined(a),defined(b),defined(c),defined(d),defined(g),defined(h);
+lemma real_whole_natural(x:ℝ,n:ℕ,a:ℕ,b:ℕ,c:ℕ,d:ℕ,g:ℕ,h:ℕ):toℝ(floorN(x))⇒x when x=toℝ(a)+toℝ(n)·(toℝ(b)+(toℝ(n)-1)·(1/2·toℝ(c)+(toℝ(n)-2)·(1/6·toℝ(d)+(toℝ(n)-3)·(1/24·toℝ(g)+(toℝ(n)-4)·(1/120·toℝ(h)))))),defined(n),defined(a),defined(b),defined(c),defined(d),defined(g),defined(h);
+lemma real_whole_integer(x:ℝ,n:ℕ,a:ℤ,b:ℤ,c:ℤ,d:ℤ,g:ℤ,h:ℤ):toℝ(floor(x))⇒x when x=toℝ(a)+toℝ(n)·(toℝ(b)+(toℝ(n)-1)·(1/2·toℝ(c)+(toℝ(n)-2)·(1/6·toℝ(d)+(toℝ(n)-3)·(1/24·toℝ(g)+(toℝ(n)-4)·(1/120·toℝ(h)))))),defined(n),defined(a),defined(b),defined(c),defined(d),defined(g),defined(h);
 lemma natural_floor_difference(x:ℝ,n:ℕ,m:ℕ):floorN(x)⇒n sub m when m≤n,x=toℝ(n)-toℝ(m),defined(n),defined(m);
 rewrite natural_quotient_below(n:ℕ,d:ℕ):divN(n,d)<n⇒nonzeroN(n) when 2≤d,defined(d);
 # Orders of a natural and a quotient of naturals as signs of the differences of
