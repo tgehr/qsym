@@ -242,6 +242,7 @@ import QSym.RecursionShift
 import QSym.RecursionGuard
 import QSym.RecursionPeel
 import QSym.RecursionEmpty
+import QSym.RecursionCases
 import QSym.RecursionThreshold
 import QSym.NaturalArguments
 import QSym.MaskGuards

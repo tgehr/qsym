@@ -865,6 +865,13 @@ private Case[] cases(){
 		Case("MaskFactorChoose","λ(n:ℕ).λ(k:ℕ).λ(x:ℕ).(choose(n,x):ℝ)*(λ(y:ℕ).([y=k]:ℝ))(x)","λ(n:ℕ). λ(k:ℕ). λ(x:ℕ). ([x=k]·choose(n,x):ℝ)"),
 		Case("MaskFactorBelow","λ(n:ℕ).λ(x:ℕ).(λ(y:ℕ).([2*y≤n]:ℝ))(x)*(choose(n,x)*(1/2)^n)","λ(n:ℕ). λ(x:ℕ). ([2·x≤n]·(choose(n,x)·(1/2)^n):ℝ)"),
 		Case("MaskFactorMissing","λ(f:ℕ→ℝ).λ(n:ℕ).λ(k:ℕ).f(n)*(λ(y:ℕ).([y=k]:ℝ))(n)","λ(f:ℕ→ℝ). λ(n:ℕ). λ(k:ℕ). mulR(f(n),[n=k])"),
+		// Tests of an argument that change nothing.
+		Case("IndexCasesPower","λ(n:ℕ).[n=0]+[n≠0]*(3:ℝ)^(n sub 1)","λ(n:ℕ). [n=0]+[n≠0]·3^(n sub 1)"),
+		Case("IndexCasesBelow","λ(n:ℕ).λ(t:ℝ).[n≠0]*((∑(x:ℕ).[x<n]*exp(-t*(1/2)^x))*exp(2*t))+exp(t)","λ(n:ℕ). λ(t:ℝ). (∑(x:ℕ). [x<n]·(exp(-t·(1/2)^x)))·exp(2·t)+exp(t)"),
+		Case("IndexCasesOuter","λ(t:ℝ).λ(n:ℕ).[n≠0]*(∑(x:ℕ).[x<n]*exp(-t*(1/2)^x))*exp(2*t)","λ(t:ℝ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(exp(-t·(1/2)^x)))·exp(2·t)"),
+		Case("IndexCasesPrior","λ(f:ℕ→ℝ).λ(n:ℕ).[n=0]*f(0)+[n≠0]*(f(n sub 1)+f(n))","λ(f:ℕ→ℝ). λ(n:ℕ). [n=0]·f(0)+[n≠0]·(f(n sub 1)+f(n))"),
+		Case("IndexCasesTwo","λ(m:ℕ).λ(n:ℕ).[m≠0]*(∑(x:ℕ).[x<m]*(x+n)⁻¹)+[n≠0]*(∑(x:ℕ).[x<n]*(x+1)⁻¹)","λ(m:ℕ). λ(n:ℕ). (∑(x:ℕ). [x<m]·((x+n)⁻¹))+(∑(x:ℕ). [x<n]·((x+1)⁻¹))"),
+		Case("IndexCasesKept","λ(n:ℕ).[n≠0]*(1/2)+[n=0]","λ(n:ℕ). [n≠0]·(1/2)+[n=0]"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
