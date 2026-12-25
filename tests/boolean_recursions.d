@@ -9,7 +9,7 @@ import std.string:indexOf;
 @safe:
 // Recursions with Boolean values, solved through the indicators of their
 // values: a recursion with values in ℝ that the numeric solvers close.
-private struct Case{ string name,source; bool delegate(ulong) @safe oracle; bool closed=true; string parameter; }
+private struct Case{ string name,source; bool delegate(ulong) @safe oracle; bool closed=true; string parameter; bool cycle; }
 private Case[] cases(){ return [
 	// Negation at each step: the even numbers.
 	Case("Parity","μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then true else ¬f(n sub 1)",(n)=>n%2==0),
@@ -26,10 +26,10 @@ private Case[] cases(){ return [
 	// A Boolean parameter in the base, read at either value.
 	Case("Parameter","λ(b:𝔹).μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then b else ¬f(n sub 1)",(n)=>n%2==0,true,"true"),
 	Case("ParameterFalse","λ(b:𝔹).μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then b else ¬f(n sub 1)",(n)=>n%2==1,true,"false"),
-	// Unsupported: a disjunction whose test follows the call, and a choice
-	// whose both rows read the recursion.
-	Case("CallFirst","μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then false else f(n sub 1)∨n=5",(n)=>n>=5,false),
-	Case("Alternation","μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then true else if n≤3 then ¬f(n sub 1) else f(n sub 1)",(n)=>n<=3?n%2==0:false,false),
+	// By the cycles of their values: a disjunction whose test follows the call,
+	// and a choice whose both rows read the recursion.
+	Case("CallFirst","μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then false else f(n sub 1)∨n=5",(n)=>n>=5,true,"",true),
+	Case("Alternation","μ(f:ℕ→𝔹).λ(n:ℕ).if n=0 then true else if n≤3 then ¬f(n sub 1) else f(n sub 1)",(n)=>n<=3?n%2==0:false,true,"",true),
 ]; }
 int main(string[] args){
 	auto directory=args.length>1?args[1]:"build/boolean-recursions"; mkdirRecurse(directory);
@@ -41,7 +41,8 @@ int main(string[] args){
 		enforce(!r.exhausted,c.name~" exhausted");
 		enforce((text.indexOf("μ(")<0)==c.closed,c.name~" closed form");
 		auto proof=s.exportCertificate(owner.arena,r);
-		enforce((proof.indexOf("Indicator.solve")>=0)==c.closed,c.name~" indicator proof");
+		enforce((proof.indexOf("Indicator.solve")>=0)==(c.closed&&!c.cycle),c.name~" indicator proof");
+		enforce((proof.indexOf("Recursion.Cycle.")>=0)==c.cycle,c.name~" cycle proof");
 		auto again=s.run(owner.arena,text);
 		enforce(!again.exhausted&&s.format(owner.arena,again)==text,c.name~" round trip");
 		auto plainOwner=Session.open(); FunctionSyntax plain;

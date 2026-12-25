@@ -188,6 +188,7 @@ import QSym.EqualSides
 import QSym.TruthCases
 import QSym.RecursionWalk
 import QSym.RecursionStates
+import QSym.RecursionCycle
 import QSym.RecursionFraction
 import QSym.RecursionSquares
 import QSym.RecursionConvolution
