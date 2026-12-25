@@ -111,6 +111,15 @@ theorem mul_mask_within (p : Option Bool) (a b : Option ℝ) (left : Bool) (h : 
     | some v => cases left <;> simp [Value.mul, Value.mask]
   · cases left <;> simp [Value.mul, Value.mask]
 
+/-- Elsewhere under the test that the other factor is there. -/
+theorem mul_mask_guarded (p : Option Bool) (a b : Option ℝ) {d : Option Bool} (h : definedValue b = d) (left : Bool) :
+    (if left then Value.mul (Value.mask p a) b else Value.mul b (Value.mask p a)) =
+      guardValue d (Value.mask p (if left then Value.mul a b else Value.mul b a)) := by
+  subst h
+  cases b with
+  | none => cases left <;> rcases p with _ | _ | _ <;> cases a <;> simp [Value.mul, Value.mask, definedValue, guardValue]
+  | some v => cases left <;> rcases p with _ | _ | _ <;> cases a <;> simp [Value.mul, Value.mask, definedValue, guardValue]
+
 /-! A conjunct repeated beside a conjunction that holds it absorbs, as the
 guards of the rows of masses repeat the tests of their calls. -/
 

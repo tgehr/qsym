@@ -861,6 +861,10 @@ private Case[] cases(){
 		Case("SameNumbersChoose","λ(n:ℕ).λ(k:ℕ).choose(n+k,n)-choose(k+n,n)","λ(n:ℕ). λ(k:ℕ). (0:ℤ)"),
 		Case("SameNumbersPower","λ(x:ℝ).λ(n:ℕ).λ(k:ℕ).x^(n+k)-x^(k+n)","λ(x:ℝ). λ(n:ℕ). λ(k:ℕ). (0:ℝ)"),
 		Case("SameNumbersApart","λ(f:ℕ→ℝ).λ(n:ℕ).λ(k:ℕ).f(n+k)-f(n*k)","λ(f:ℕ→ℝ). λ(n:ℕ). λ(k:ℕ). f(n+k)-f(n·k)"),
+		// A test among the factors of a real product.
+		Case("MaskFactorChoose","λ(n:ℕ).λ(k:ℕ).λ(x:ℕ).(choose(n,x):ℝ)*(λ(y:ℕ).([y=k]:ℝ))(x)","λ(n:ℕ). λ(k:ℕ). λ(x:ℕ). ([x=k]·choose(n,x):ℝ)"),
+		Case("MaskFactorBelow","λ(n:ℕ).λ(x:ℕ).(λ(y:ℕ).([2*y≤n]:ℝ))(x)*(choose(n,x)*(1/2)^n)","λ(n:ℕ). λ(x:ℕ). ([2·x≤n]·(choose(n,x)·(1/2)^n):ℝ)"),
+		Case("MaskFactorMissing","λ(f:ℕ→ℝ).λ(n:ℕ).λ(k:ℕ).f(n)*(λ(y:ℕ).([y=k]:ℝ))(n)","λ(f:ℕ→ℝ). λ(n:ℕ). λ(k:ℕ). mulR(f(n),[n=k])"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

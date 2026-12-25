@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -43139,6 +43139,19 @@ final class Bindings{
 					step=emit(BindingRule.choiceShared,t.id,next.id,uint.max,uint.max,cast(uint)massReadings.length-1); return next;
 				}
 			}
+			// A product with a test among its factors, where the other one is there
+			// wherever the variables that it reads are, as the test of the product
+			// under the test that these are: such a factor holds a binomial, which
+			// the products of scalars do not read.
+			if(primitiveOp(t.id,Op.mul)&&!inner&&current.b!=uint.max&&type(t)==scalarType(Sort.real_)) foreach(left;[false,true]){
+				auto factor=at(left?current.b:current.a),masked=at(left?current.a:current.b),apart=exposeSumMasks(masked); auto m=nodes[apart.output];
+				Number number; if(!primitiveOp(apart.output,Op.mask)||containsFixed(factor.id)||node(factor).op==BoundOp.scalar&&literalNumber(arena.at(node(factor).data),number)) continue;
+				auto query=defined(factor),condition=tryForward(query); bool variables(uint id) @safe{ auto q=nodes[id]; return isTrue(id,true)||q.op==BoundOp.defined&&nodes[q.a].op==BoundOp.variable||primitiveOp(id,Op.and_)&&variables(q.a)&&variables(q.b); }
+				if(condition==uint.max||!variables(condition)) continue; auto checked=reaching(query,condition,1); if(checked.output!=condition) continue;
+				auto product=rebuild(t,ctx,left?[at(apart.output),factor]:[factor,at(apart.output)]),inside=rebuild(t,ctx,left?[at(m.b),factor]:[factor,at(m.b)]);
+				auto next=guard(at(condition),primitive(arena.at(m.data),[at(m.a),inside])); auto kept=emit(BindingRule.refl,factor.id,factor.id);
+				step=emit(BindingRule.trans,t.id,next.id,emit(BindingRule.congr,t.id,product.id,left?apart.proof:kept,left?kept:apart.proof),emit(BindingRule.maskFactorGuarded,product.id,next.id,checked.proof,uint.max,left)); return next;
+			}
 			// A scalar expression around calls as the normal form of the function
 			// that it is of these, where that is smaller, under guards that the
 			// calls are there that it reads no more: x·f(x)-f(x)·x is zero there.
@@ -55651,6 +55664,10 @@ final class Bindings{
 					auto strict="(fun hx => "~undefinedAlong(right?q.a:q.b,path,0)~")",hf="(fun c => "~binaryNone(op,"c",!right)~")";
 					proof=".ofEq (fun ξ ρ => Ascent.guard_operand_"~(right?"right ":"left ")~op~" "~hf~" "~v(nodes[g.a].a)~" "~v(right?q.a:g.b)~" "~v(right?g.b:q.b)~" "~strict~")";
 					break;
+				}
+				case BindingRule.maskFactorGuarded:{
+					bool left=p.extra!=0; auto q=nodes[p.from],factor=left?q.b:q.a,masked=nodes[left?q.a:q.b]; string v(uint id){ return "("~name(id)~".eval ξ ρ)"; }
+					proof=".ofEq (fun ξ ρ => Binding.mul_mask_guarded "~v(masked.a)~" "~v(masked.b)~" "~v(factor)~" (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ) "~(left?"true":"false")~")"; break;
 				}
 				case BindingRule.maskFactorWithin:{
 					bool left=p.extra!=0; auto q=nodes[p.from],factor=left?q.b:q.a,masked=nodes[left?q.a:q.b];
