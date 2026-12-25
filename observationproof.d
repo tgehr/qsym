@@ -223,7 +223,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     string code=header ~ "\n/- The original program, answer and displayed result precede the reduction trace.\n" ~
         "   See sourceSound and any terminal theorems at the end of this file. -/\n" ~ input.model;
     code~="\nnamespace " ~ ns ~ "\n" ~ input.openNames ~ "open scoped Distribution\n" ~
-          "attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\nset_option linter.unusedVariables false\nset_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n\n" ~
+          "attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\nset_option linter.all false\nset_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n\n" ~
           "/- Input semantics -/\n" ~ input.declarations ~
           "\n/- The simplified qsym expression, before any terminal observation. -/\n" ~ endpoint.definition;
     auto guard = report.guarded;
