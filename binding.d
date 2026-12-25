@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,fixedObserved,fixedMoving,fixedFraction,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -41949,6 +41949,13 @@ final class Bindings{
 						}else if(primitiveOp(current.a,Op.inv)||primitiveOp(current.a,Op.builtin)&&arena.view(arena.at(child.data)).value==Builtin.invQ){
 							auto z=arena.number(Number(0),elementSort(type(at(child.a))));
 							next=holds(primitive(arena.nonzero(z),[at(child.a)])); rule=BindingRule.definedReciprocal;
+						}else if(primitiveOp(current.a,Op.and_)||primitiveOp(current.a,Op.or_)){
+							// Where the first part is, and the second one where that does not
+							// decide it.
+							auto p=at(child.a),there=visit(defined(at(child.b)),depth+1),yes=arena.boolean(true); bool conjoin=primitiveOp(current.a,Op.and_);
+							if(isTrue(there.output,true)){ next=defined(p); predicateDomain=there.proof; }
+							else next=both(defined(p),primitive(arena.or_(yes,yes),[conjoin?primitive(arena.not_(yes),[p]):p,defined(at(child.b))]));
+							rule=BindingRule.definedConnective;
 						}else if(child.op==BoundOp.primitive&&arena.view(arena.at(child.data)).op==Op.not_){
 							next=defined(at(child.a)); rule=BindingRule.definedNot;
 						}else if((next=definedPartial(child))!=BoundTerm.init){ rule=BindingRule.definedPartial;
@@ -52837,6 +52844,10 @@ final class Bindings{
 					else if(nodes[p.to].op==BoundOp.defined) law="power_base"~v(f.b)~literal(f.a)~" rfl";
 					else{ Number c; literalNumber(arena.at(nodes[f.b].data),c); law=(c.re>Rational(0)?"power_exponent":"power_negative")~v(f.a)~zero()~literal(f.b)~" rfl rfl"; }
 					proof=".ofEq (fun ξ ρ => Binding.defined_"~law~")"; break;
+				}
+				case BindingRule.definedConnective:{
+					auto f=nodes[n.a]; bool there=p.left!=uint.max;
+					proof=".ofEq (fun ξ ρ => Binding.defined_"~(primitiveOp(n.a,Op.and_)?"and":"or")~(there?"_there":"")~" ("~name(f.a)~".eval ξ ρ) "~(there?"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)":"("~name(f.b)~".eval ξ ρ)")~")"; break;
 				}
 				case BindingRule.definedReciprocal:
 					proof=".ofEq (fun ξ ρ => Binding.defined_reciprocal"~(primitiveOp(n.a,Op.builtin)?"_rat":"")~" ("~name(nodes[n.a].a)~".eval ξ ρ))"; break;

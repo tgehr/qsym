@@ -225,6 +225,7 @@ import QSym.RecursionPickClosedSecond
 import QSym.RecursionPickClosedMass
 import QSym.SummationStrictNested
 import QSym.DefinedDifference
+import QSym.DefinedConnectives
 import QSym.DefinedPartial
 import QSym.RecursionVarianceReal
 import QSym.GuardMember

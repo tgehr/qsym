@@ -831,6 +831,15 @@ private Case[] cases(){
 		Case("DomainQuotient","λ(f:ℕ→ℕ).λ(n:ℕ).defined(divN(f(n),n))","λ(f:ℕ→ℕ). λ(n:ℕ). ((n∈domain(f)))∧n≠0"),
 		Case("DomainQuotientSuccessor","λ(n:ℕ).λ(k:ℕ).defined(divN(n+k,k+1))","λ(n:ℕ). λ(k:ℕ). true"),
 		Case("DomainNaturalLogarithm","λ(f:ℕ→ℕ).λ(n:ℕ).defined(logN(2,f(n)))","λ(f:ℕ→ℕ). λ(n:ℕ). (n∈domain(f))"),
+		// Where conjunctions and disjunctions are there.
+		Case("ConnectiveVariables","λ(a:𝔹).λ(b:𝔹).defined(a∧b)","λ(a:𝔹). λ(b:𝔹). true"),
+		Case("ConnectiveCallFirst","λ(f:ℕ→𝔹).λ(b:𝔹).defined(f(0)∧b)","λ(f:ℕ→𝔹). λ(b:𝔹). (0∈domain(f))"),
+		Case("ConnectiveCallSecond","λ(f:ℕ→𝔹).λ(b:𝔹).defined(b∧f(0))","λ(f:ℕ→𝔹). λ(b:𝔹). ¬b∨((0∈domain(f)))"),
+		Case("ConnectiveDisjunction","λ(f:ℕ→𝔹).λ(b:𝔹).defined(b∨f(0))","λ(f:ℕ→𝔹). λ(b:𝔹). b∨((0∈domain(f)))"),
+		Case("ConnectiveCalls","λ(f:ℕ→𝔹).λ(n:ℕ).defined(f(n)∧f(n+1))","λ(f:ℕ→𝔹). λ(n:ℕ). ((n∈domain(f)))∧(¬f(n)∨((n+1∈domain(f))))"),
+		Case("ConnectiveMasses","λ(d:Distribution(𝔹)).massD(bindD(d,λ(a:𝔹).bindD(d,λ(b:𝔹).δ(a∧b))))","λ(d:Distribution(𝔹)). ∫(a:𝔹). (∫(x:𝔹). d[x])·d[a]"),
+		// A recursion that draws whether both of two draws hold.
+		Case("DrawnBoth","λ(n:ℕ).massD(weightD(λ(b:𝔹).[b],(μ(f:ℕ→Distribution(𝔹)).λ(n:ℕ).if n=0 then addD(scaleD(1/3,δ(true)),scaleD(2/3,δ(false))) else bindD(f(n sub 1),λ(a:𝔹).bindD(f(n sub 1),λ(b:𝔹).δ(a∧b))))(n)))","λ(n:ℕ). ((1/3)^(2^n):ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
