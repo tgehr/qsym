@@ -178,7 +178,7 @@ private Case[] cases(){
 		// stays open, and a rate that grows with the index.
 		Case("RealLinearCollectedHarmonic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n+1)/n)*f(n sub 1)+1","λ(n:ℕ). (∑(x:ℕ). [x<n+1]·(((x+1)⁻¹:ℝ)))·(n+1)"),
 		// A product of several linear factors, which the open sum divides by.
-		Case("RealLinearTriangular","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else ((n+2)/n)*f(n sub 1)+n","λ(n:ℕ). (∑(x:ℕ). [x<n]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1):ℝ)))·((n+2)·1/2·(n+1))",false),
+		Case("RealLinearTriangular","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else ((n+2)/n)*f(n sub 1)+n","λ(n:ℕ). (∑(x:ℕ). [x<n]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1):ℝ)))·(1/2·(n+1)·(n+2))",false),
 		// A forcing that is not a closed scalar, a call of another function or
 		// a sum that stays open, is read as written: its sum over the product
 		// stays open.
@@ -459,7 +459,7 @@ private Case[] cases(){
 		Case("RunningMeanSquare","λ(x:ℕ→ℝ).μ(m:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else m(n sub 1)+(x(n)^2-m(n sub 1))*n⁻¹","λ(x:ℕ→ℝ). λ(n:ℕ). [n≠0]·((∑(x1:ℕ). [x1<n]·(x(x1+1)^2))·n⁻¹)"),
 		Case("VanishingFactorValues","λ(x:ℕ→ℝ).μ(m:ℕ→ℝ).λ(n:ℕ).if n=0 then 7 else (n-2)*m(n sub 1)+x(n)","λ(x:ℕ→ℝ). λ(n:ℕ). [n≤1]·([n≠0]·(x(1)-7)+[n=0]·7)+[2≤n]·(guard((1∈domain(x)),(∑(x1:ℕ). [x1<n sub 1]·(x(x1+2)·tgamma(x1+1)⁻¹))·tgamma(n-1)))"),
 		Case("SpreadCastSteps","μ(f:ℝ→ℝ).λ(x:ℝ).if x<1 then 0 else f(x-2)+x","λ(x:ℝ). x·floorN(x·(1/2)+1/2)+floorN(x·(1/2)+1/2)-floorN(x·(1/2)+1/2)^2"),
-		Case("ValuedSumMean","λ(m:ℕ).μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else ∑(k:ℕ).[k<m+1]*((E(n sub 1)+k)/((m:ℝ)+1))","λ(m:ℕ). λ(n:ℕ). (n·1/2·m:ℝ)"),
+		Case("ValuedSumMean","λ(m:ℕ).μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else ∑(k:ℕ).[k<m+1]*((E(n sub 1)+k)/((m:ℝ)+1))","λ(m:ℕ). λ(n:ℕ). (1/2·m·n:ℝ)"),
 		// Recursions whose rows sum one call over another index.
 		Case("ValuedRowsPower","λ(m:ℕ).μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ∑(k:ℕ).[k<m]*E(n sub 1)","λ(m:ℕ). λ(n:ℕ). (m^n:ℝ)"),
 		Case("ValuedRowsGuard","λ(m:ℕ).μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else [m≠0]*(m*E(n sub 1))","λ(m:ℕ). λ(n:ℕ). (m^n:ℝ)"),

@@ -722,6 +722,11 @@ private Case[] cases(){
 		Case("ClearedFactorSign","λ(x:ℝ).λ(y:ℝ).-x*(-y+1)","λ(x:ℝ). λ(y:ℝ). x·(y-1)"),
 		Case("ClearedFactorKept","λ(x:ℝ).λ(y:ℝ).2*x*(y+1/2)","λ(x:ℝ). λ(y:ℝ). 2·x·(y+1/2)"),
 		Case("ClearedFactorComplex","λ(z:ℂ).λ(w:ℂ).2*z*(1/2*w+1/2)","λ(z:ℂ). λ(w:ℂ). z·(w+1)"),
+		// Literals inside of products.
+		Case("LiteralFactorRational","λ(x:ℚ).λ(y:ℚ).x*(1/2*y)","λ(x:ℚ). λ(y:ℚ). 1/2·x·y"),
+		Case("LiteralFactorNatural","λ(m:ℕ).λ(n:ℕ).m*(2*n)*3","λ(m:ℕ). λ(n:ℕ). 6·m·n"),
+		Case("LiteralFactorInteger","λ(x:ℤ).λ(y:ℤ).x*(-2*y)","λ(x:ℤ). λ(y:ℤ). -2·x·y"),
+		Case("LiteralFactorPower","λ(n:ℕ).floorN(n*(1/2*2^n))","λ(n:ℕ). divN(2^n·n,2)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

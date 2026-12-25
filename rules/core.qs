@@ -1210,10 +1210,13 @@ rewrite indexed_CZ_ne_one(z:ℂ,n:ℤ):powCZ(z,n)≠1⇒¬(n=0∨z=1∨(z=-1∧d
 
 # Canonical placement of literal coefficients in the discrete scalar types.
 rewrite natural_literal_coefficient(x:ℕ,c:ℕ):x*c⇒c*x when literal(c);
+rewrite natural_literal_factor(x:ℕ,c:ℕ,y:ℕ):x*(c*y)⇒c*(x*y) when literal(c);
 rewrite natural_literal_constant(x:ℕ,c:ℕ):c+x⇒x+c when literal(c);
 rewrite integer_literal_coefficient(x:ℤ,c:ℤ):x*c⇒c*x when literal(c);
+rewrite integer_literal_factor(x:ℤ,c:ℤ,y:ℤ):x*(c*y)⇒c*(x*y) when literal(c);
 rewrite integer_literal_constant(x:ℤ,c:ℤ):c+x⇒x+c when literal(c);
 rewrite rational_literal_coefficient(x:ℚ,c:ℚ):x*c⇒c*x when literal(c);
+rewrite rational_literal_factor(x:ℚ,c:ℚ,y:ℚ):x*(c*y)⇒c*(x*y) when literal(c);
 rewrite rational_literal_constant(x:ℚ,c:ℚ):c+x⇒x+c when literal(c);
 
 rewrite real_tanh_asinh(x:ℝ):tanh(asinh(x))⇒x/sqrt(1+x^2);

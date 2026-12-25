@@ -8779,6 +8779,13 @@ theorem r_natural_literal_coefficient (v_x : Option (Ty.denote .natural)) (v_c :
 
 #qsym_check_axioms r_natural_literal_coefficient
 
+theorem r_natural_literal_factor (v_x : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.mulN.apply v_x (Functions.mulN.apply v_c v_y)) (Functions.mulN.apply v_c (Functions.mulN.apply v_x v_y)) := qsym_cached% by
+  cases v_x <;> cases v_c <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_literal_factor
+
 theorem r_natural_literal_constant (v_x : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural)) :
     Value.Refines (Functions.addN.apply v_c v_x) (Functions.addN.apply v_x v_c) := qsym_cached% by
   cases v_x <;> cases v_c
@@ -8793,6 +8800,13 @@ theorem r_integer_literal_coefficient (v_x : Option (Ty.denote .integer)) (v_c :
 
 #qsym_check_axioms r_integer_literal_coefficient
 
+theorem r_integer_literal_factor (v_x : Option (Ty.denote .integer)) (v_c : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer)) :
+    Value.Refines (Functions.mulZ.apply v_x (Functions.mulZ.apply v_c v_y)) (Functions.mulZ.apply v_c (Functions.mulZ.apply v_x v_y)) := qsym_cached% by
+  cases v_x <;> cases v_c <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_literal_factor
+
 theorem r_integer_literal_constant (v_x : Option (Ty.denote .integer)) (v_c : Option (Ty.denote .integer)) :
     Value.Refines (Functions.addZ.apply v_c v_x) (Functions.addZ.apply v_x v_c) := qsym_cached% by
   cases v_x <;> cases v_c
@@ -8806,6 +8820,13 @@ theorem r_rational_literal_coefficient (v_x : Option (Ty.denote .rational)) (v_c
   all_goals qsym_rule
 
 #qsym_check_axioms r_rational_literal_coefficient
+
+theorem r_rational_literal_factor (v_x : Option (Ty.denote .rational)) (v_c : Option (Ty.denote .rational)) (v_y : Option (Ty.denote .rational)) :
+    Value.Refines (Functions.mulQ.apply v_x (Functions.mulQ.apply v_c v_y)) (Functions.mulQ.apply v_c (Functions.mulQ.apply v_x v_y)) := qsym_cached% by
+  cases v_x <;> cases v_c <;> cases v_y
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_literal_factor
 
 theorem r_rational_literal_constant (v_x : Option (Ty.denote .rational)) (v_c : Option (Ty.denote .rational)) :
     Value.Refines (Functions.addQ.apply v_c v_x) (Functions.addQ.apply v_x v_c) := qsym_cached% by
