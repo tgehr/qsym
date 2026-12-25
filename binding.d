@@ -36377,8 +36377,17 @@ final class Bindings{
 				if(n.op==BoundOp.variable) return n.data!=this.depth(context(at(id)))-level;
 				return decisionsOnly(n.a)&&decisionsOnly(n.b)&&decisionsOnly(n.c);
 			}
+			// The recursion is the body, or applied there, or below the binders of
+			// further arguments and in point masses, pairs and operations.
+			Table!(uint,bool) searched_;
 			bool candidate(uint id){
 				auto n=nodes[id];
+				if(n.op==BoundOp.lambda||n.op==BoundOp.distributionDirac&&sort!=Sort.real_) return candidate(n.a);
+				if(n.op==BoundOp.primitive||n.op==BoundOp.pair||n.op==BoundOp.vectorCons||n.op==BoundOp.guard){
+					if(searched_.get(id,false)) return false; searched_.set(id,true);
+					foreach(c;[n.a,n.b,n.c]) if(c!=uint.max&&candidate(c)) return true;
+					return false;
+				}
 				if(n.op==BoundOp.conditional) return candidate(n.b)||candidate(n.c);
 				if(n.op==BoundOp.distributionDirac&&sort==Sort.real_){
 					Sort outSort;
