@@ -641,6 +641,12 @@ private Case[] cases(){
 		// Sums of products with a difference of naturals.
 		Case("SpreadProduct","λ(n:ℕ).∑(x:ℕ).[x<n]*((n sub x)*x:ℝ)","λ(n:ℕ). (n·(1/6·n^2-1/6):ℝ)"),
 		Case("SpreadGreater","λ(n:ℕ).∑(x:ℕ).∑(y:ℕ).[x<n]*[y<n]*max(x,y)","λ(n:ℕ). (n·(-1/2·n-1/6+2/3·n^2):ℝ)"),
+		// Ways through a lattice.
+		Case("LatticeWays","μ(f:ℕ→ℕ→ℕ).λ(m:ℕ).λ(n:ℕ).if m=0 then 1 else if n=0 then 1 else f(m sub 1)(n)+f(m)(n sub 1)","λ(m:ℕ). λ(n:ℕ). choose(m+n,n)"),
+		Case("LatticePairs","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then 1 else if get(p,1)=0 then 1 else f((get(p,0) sub 1,get(p,1)))+f((get(p,0),get(p,1) sub 1))","λ(p:ℕ^2). choose((get(p,0))+(get(p,1)),get(p,1))"),
+		Case("LatticeWeights","λ(a:ℝ).λ(b:ℝ).μ(f:ℕ→ℕ→ℝ).λ(m:ℕ).λ(n:ℕ).if m=0 then b^n else if n=0 then a^m else a*f(m sub 1)(n)+b*f(m)(n sub 1)","λ(a:ℝ). λ(b:ℝ). λ(m:ℕ). λ(n:ℕ). choose(m+n,n)·a^m·b^n"),
+		Case("LatticeEdges","μ(f:ℕ→ℕ→ℚ).λ(m:ℕ).λ(n:ℕ).if m=0 then (if n=0 then 3 else f(0)(n sub 1)/2) else if n=0 then f(m sub 1)(0)/3 else f(m sub 1)(n)/3+f(m)(n sub 1)/2","λ(m:ℕ). λ(n:ℕ). 3·choose(m+n,n)·(1/2)^n·(1/3)^m"),
+		Case("LatticeSigned","μ(f:ℕ→ℕ→ℤ).λ(m:ℕ).λ(n:ℕ).if m=0 then 1 else if n=0 then (-1)^m else f(m)(n sub 1)-f(m sub 1)(n)","λ(m:ℕ). λ(n:ℕ). choose(m+n,n)·(-1)^m"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
