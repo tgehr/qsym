@@ -573,10 +573,11 @@ private Case[] cases(){
 		Case("FractionHalf","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1/2 else 1/(2+f(n sub 1))","λ(n:ℕ). ((-1/8·sqrt(2)+1/4)·(-sqrt(2)+1)^n+(1/8·sqrt(2)+1/4)·(sqrt(2)+1)^n)·((-3/8·sqrt(2)+1/2)·(-sqrt(2)+1)^n+(3/8·sqrt(2)+1/2)·(sqrt(2)+1)^n)⁻¹",false),
 		Case("FractionKept","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1/(1-f(n sub 1))","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(-f(n sub 1)+1)⁻¹"),
 		// Recursions with a test of a parameter, applied below its binder.
-		Case("InnerCasesApplied","λ(m:ℕ).λ(n:ℕ).(μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else [m≠0]*E(n sub 1))(n)","λ(m:ℕ). (if m≠0 then λ(n:ℕ). (1:ℝ) else λ(n:ℕ). [n=0])"),
-		Case("InnerCasesTerm","λ(m:ℕ).λ(n:ℕ).2*(μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else [m≠0]*(2*E(n sub 1)))(n)+1","λ(m:ℕ). (if m≠0 then λ(n:ℕ). (2·2^n+1:ℝ) else λ(n:ℕ). [n=0]·2+1)"),
-		Case("InnerCasesDirac","λ(m:ℕ).μ(E:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(E(n sub 1),λ(x:ℝ).δ([m≠0]*x))","λ(m:ℕ). (if m≠0 then λ(n:ℕ). δ(1:ℝ) else λ(n:ℕ). δ([n=0]))"),
+		Case("InnerCasesApplied","λ(m:ℕ).λ(n:ℕ).(μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else [m≠0]*E(n sub 1))(n)","λ(m:ℕ). λ(n:ℕ). [m≠0∨n=0]"),
+		Case("InnerCasesTerm","λ(m:ℕ).λ(n:ℕ).2*(μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else [m≠0]*(2*E(n sub 1)))(n)+1","λ(m:ℕ). λ(n:ℕ). [m≠0]·(2·2^n+1)+[m=0]·([n=0]·2+1)"),
+		Case("InnerCasesDirac","λ(m:ℕ).μ(E:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(E(n sub 1),λ(x:ℝ).δ([m≠0]*x))","λ(m:ℕ). λ(n:ℕ). δ([m≠0∨n=0])"),
 		Case("InnerCasesReal","λ(x:ℝ).λ(n:ℕ).(μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else [x<1]*E(n sub 1)+1)(n)","λ(x:ℝ). (if x<1 then λ(n:ℕ). (n+1:ℝ) else λ(n:ℕ). (1:ℝ))"),
+		Case("ChoiceMassRecursion","λ(m:ℕ).μ(E:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(1:ℝ) else bindD(E(n sub 1),λ(x:ℝ).δ([m≠0]*(m*x)))","λ(m:ℕ). λ(n:ℕ). δ(m^n:ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -750,7 +751,7 @@ private Case[] cases(){
 		Case("FactoredLast","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)+n else f(n sub 1))","λ(n:ℕ). (floorN(min(n,4))·(1/2·floorN(min(n,4))+1/2)+1:ℝ)"),
 		// Both branches multiply the call by a factor, or one is the call alone:
 		// the call times the choice of the factors.
-		Case("FactoredProduct","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if b then 2*f(n sub 1) else 3*f(n sub 1))","λ(b:𝔹). (if b then λ(n:ℕ). (2^n:ℝ) else λ(n:ℕ). (3^n:ℝ))"),
+		Case("FactoredProduct","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if b then 2*f(n sub 1) else 3*f(n sub 1))","λ(b:𝔹). λ(n:ℕ). [b]·2^n+[¬b]·3^n"),
 		Case("FactoredProductBare","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if b then f(n sub 1) else f(n sub 1)*3)","λ(b:𝔹). (if b then λ(n:ℕ). (1:ℝ) else λ(n:ℕ). (3^n:ℝ))"),
 		Case("FactoredProductNatural","λ(b:𝔹).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else (if b then 2*f(n sub 1) else f(n sub 1)*3)","λ(b:𝔹). (if b then λ(n:ℕ). 2^n else λ(n:ℕ). 3^n)"),
 		Case("FactoredProductInteger","λ(b:𝔹).μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 1 else (if b then f(n sub 1) else -2*f(n sub 1))","λ(b:𝔹). (if b then λ(n:ℕ). (1:ℤ) else λ(n:ℕ). (-2)^n)"),
@@ -930,14 +931,14 @@ private Case[] cases(){
 		Case("BoundLateStart","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<3 then c else f(n sub 1)+1","λ(c:ℝ). λ(n:ℕ). [n≤1]·c+[2≤n]·(c+n-2)"),
 		Case("BoundTwoParameters","λ(a:ℝ).λ(b:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then a else f(n sub 1)+b","λ(a:ℝ). λ(b:ℝ). λ(n:ℕ). b·n+a"),
 		// Constants that choose by Boolean parameters.
-		Case("BoundChoiceStart","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (if b then 1 else 2) else 2*f(n sub 1)","λ(b:𝔹). (if b then λ(n:ℕ). (2^n:ℝ) else λ(n:ℕ). (2·2^n:ℝ))"),
-		Case("BoundChoiceRatio","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if b then 2 else 3)*f(n sub 1)","λ(b:𝔹). (if b then λ(n:ℕ). (2^n:ℝ) else λ(n:ℕ). (3^n:ℝ))"),
+		Case("BoundChoiceStart","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (if b then 1 else 2) else 2*f(n sub 1)","λ(b:𝔹). λ(n:ℕ). [b]·2^n+[¬b]·(2·2^n)"),
+		Case("BoundChoiceRatio","λ(b:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if b then 2 else 3)*f(n sub 1)","λ(b:𝔹). λ(n:ℕ). [b]·2^n+[¬b]·3^n"),
 		Case("ChoiceNatural","λ(b:𝔹).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then (if b then 1 else 2) else f(n sub 1)+3","λ(b:𝔹). λ(n:ℕ). [b]+[¬b]·2+3·n"),
 		Case("BoundChoiceConjunction","λ(b:𝔹).λ(c:𝔹).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (if b∧c then 1 else 0) else f(n sub 1)+1","λ(b:𝔹). λ(c:𝔹). λ(n:ℕ). (n+[b∧c]:ℝ)"),
 		// Constants that choose by order tests of real parameters.
 		Case("BoundOrderRatio","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if c>0 then 2 else 3)*f(n sub 1)","λ(c:ℝ). (if 0<c then λ(n:ℕ). (2^n:ℝ) else λ(n:ℕ). (3^n:ℝ))"),
 		Case("BoundOrderChoice","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if c>0 then 2*f(n sub 1) else 3*f(n sub 1))","λ(c:ℝ). (if 0<c then λ(n:ℕ). (2^n:ℝ) else λ(n:ℕ). (3^n:ℝ))"),
-		Case("BoundOrderStart","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (if c≤1 then 1 else 2) else 2*f(n sub 1)","λ(c:ℝ). (if c≤1 then λ(n:ℕ). (2^n:ℝ) else λ(n:ℕ). (2·2^n:ℝ))"),
+		Case("BoundOrderStart","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then (if c≤1 then 1 else 2) else 2*f(n sub 1)","λ(c:ℝ). λ(n:ℕ). [1<c]·(2·2^n)+[c≤1]·2^n"),
 		Case("BoundOrderAffine","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if c>0 then 2 else 3)*f(n sub 1)+1","λ(c:ℝ). (if 0<c then λ(n:ℕ). (2·2^n-1:ℝ) else λ(n:ℕ). (3/2·3^n-1/2:ℝ))"),
 		Case("BoundOrderLinear","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)+(if c>0 then 2 else 1)*f(n sub 2)","λ(c:ℝ). (if 0<c then λ(n:ℕ). (2/3·2^n+1/3·(-1)^n:ℝ) else λ(n:ℕ). (-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n)"),
 		Case("AppliedCompound","(λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (c+1)*f(n sub 1)+1)(3)","λ(n:ℕ). (1/3·4^n-1/3:ℝ)"),

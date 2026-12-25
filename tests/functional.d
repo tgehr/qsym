@@ -795,6 +795,10 @@ private Case[] cases(){
 		Case("LiteralPowerOffset","λ(n:ℕ).(3/2:ℝ)^(n+1)*(1/3:ℝ)^n","λ(n:ℕ). (3/2·(1/2)^n:ℝ)"),
 		Case("LiteralPowerRational","λ(n:ℕ).(1/2:ℚ)^n*(2:ℚ)^(n+1)","λ(n:ℕ). (2:ℚ)"),
 		Case("LiteralPowerTruncated","λ(n:ℕ).[2≤n]*(((2:ℝ)^(n sub 1))^2/(2:ℝ)^(n sub 2))","λ(n:ℕ). [2≤n]·(4·2^(n sub 2))"),
+		// Choices between point masses.
+		Case("ChoiceMassPower","λ(m:ℕ).λ(n:ℕ).if m≠0 then δ((m:ℝ)^n) else δ(([n=0]:ℝ))","λ(m:ℕ). λ(n:ℕ). δ(m^n:ℝ)"),
+		Case("ChoiceMassFunction","λ(m:ℕ).if m≠0 then λ(n:ℕ).δ((m:ℝ)^n) else λ(n:ℕ).δ(([n=0]:ℝ))","λ(m:ℕ). λ(n:ℕ). δ(m^n:ℝ)"),
+		Case("ChoiceMassKept","λ(x:ℝ).λ(n:ℕ).if n=0 then δ(x) else δ(exp(x)+n)","λ(x:ℝ). λ(n:ℕ). Λ(x1:ℝ). if n=0 then δ(x)[x1] else δ(n+exp(x))[x1]"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

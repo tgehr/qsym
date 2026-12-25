@@ -42711,6 +42711,27 @@ final class Bindings{
 			if(current.op==BoundOp.lambda&&!massRows&&!choicesTried.get(t.id,false)){
 				BoundTerm[] around; auto id=t.id; while(nodes[id].op==BoundOp.lambda&&around.length<8){ around~=at(id); id=nodes[id].a; }
 				auto q=nodes[id]; bool own=q.op==BoundOp.conditional&&nodes[q.b].op==BoundOp.lambda&&nodes[q.c].op==BoundOp.lambda;
+				// The point mass at the choice of the points, for one between point masses.
+				BoundTerm joined(uint c){
+					auto u=nodes[c]; if(u.op!=BoundOp.conditional||nodes[u.b].op!=BoundOp.distributionDirac||nodes[u.c].op!=BoundOp.distributionDirac) return BoundTerm.init;
+					return distribution(context(at(c)),BoundOp.distributionDirac,[conditional(at(u.a),at(nodes[u.b].a),at(nodes[u.c].a))]);
+				}
+				BoundTerm under(BoundTerm[] fs,BoundTerm x){ foreach_reverse(f;fs) x=inheritHint(f,lambda(x)); return x; }
+				// The form of a function to such a choice with that point mass, or none.
+				uint pointed(BoundTerm f){
+					BoundTerm[] fs; auto x=f.id; while(nodes[x].op==BoundOp.lambda&&fs.length<16){ fs~=at(x); x=nodes[x].a; }
+					auto mass=joined(x); return mass==BoundTerm.init?uint.max:tryForward(under(fs,mass));
+				}
+				auto mass=joined(id);
+				if(mass!=BoundTerm.init){
+					choicesTried.set(t.id,true); auto normal=tryForward(under(around,mass));
+					auto one=boundNodes(under(around,at(q.b)).id),other=boundNodes(under(around,at(q.c)).id);
+					if(normal!=uint.max&&boundNodes(normal)<=one+other){
+						auto from=at(id),to=mass,proof=emit(BindingRule.converse,id,mass.id,emit(BindingRule.conditionalMap,mass.id,id));
+						foreach_reverse(f;around){ auto x=inheritHint(f,lambda(from)),y=inheritHint(f,lambda(to)); proof=emit(BindingRule.congr,x.id,y.id,proof); from=x; to=y; }
+						if(from==t){ step=proof; return to; }
+					}
+				}
 				if(own) foreach(v;around.length..contexts[q.context].length) own&=!depends(at(q.a),cast(uint)v);
 				if(own){
 					choicesTried.set(t.id,true);
@@ -42724,7 +42745,9 @@ final class Bindings{
 					if(tryForward(within(defined(at(q.a))))==truth.id){
 						auto normal=tryForward(within(pushed(at(q.a),q.b,q.c,8)));
 						auto one=boundNodes(within(at(q.b)).id),other=boundNodes(within(at(q.c)).id);
-						if(normal!=uint.max&&boundNodes(normal)<=(one<other?other:one)){
+						// Of functions to point masses, with the choice between the points.
+						if(normal!=uint.max&&boundNodes(normal)>one+other) normal=pointed(at(normal));
+						if(normal!=uint.max&&boundNodes(normal)<=one+other){
 							auto next=within(pushed(at(q.a),q.b,q.c,1)),there=visit(within(defined(at(q.a))),0);
 							if(there.output==truth.id){ step=emit(BindingRule.choiceFunction,t.id,next.id,there.proof,uint.max,cast(uint)around.length); return next; }
 						}
