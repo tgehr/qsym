@@ -86,7 +86,7 @@ theorem brings_value {hs : List Fact} (k : ∀ f ∈ hs, Fact.holds [] f) {keep 
   · cases h
 
 section
-variable {e : Program} {M S v w : Term} {W : Mass} {Ts Us : List Tree} {N N' N₀ : Option Names} {ns : List Note} {Es : Option (List Drawn)}
+variable {e : Program} {M S v w : Term} {W : Mass} {Ts Us : List Tree} {N N' N₀ : Option Names} {ns : List Note} {E : Evidence}
 
 private theorem kept_slow (keep : Label → Bool) : Slow true (kept keep (some 0)) ∧ Slow true (kept keep none) := by
   have one : ∀ x : ℕ → ℝ, (1 : ℝ) ≤ 1 + |x 0| := fun x => le_add_of_nonneg_right (abs_nonneg _)
@@ -101,35 +101,35 @@ private theorem kept_slow (keep : Label → Bool) : Slow true (kept keep (some 0
     · rw [abs_zero]; exact zero_le_one.trans (one x)
 
 /-- The integral of the result. -/
-private theorem first_test {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} (hd : Reads make d e []) (pos : e.nonneg = true) (c : exist true e Es = true) {keep : Label → Bool}
+private theorem first_test {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} (hd : Reads make d e []) (pos : e.nonneg = true) (c : E.shows true e = true) {keep : Label → Bool}
     (hw : brings (known ns) keep e Us N w = true) {t : α → Option ℝ} (ht : ∀ v x, t (make v x) = some (kept keep (some 0) v x)) : (d.bind fun a => integrate a t) = some (w.denote []) := by
-  obtain ⟨f, g⟩ := exist_spec (Program.positive pos) (kept_slow keep).1 c
+  obtain ⟨f, g⟩ := exist (Program.positive pos) (kept_slow keep).1 c
   exact ((hd t _ (kept_tame _ _) ht).trans (Program.test_total e [] f)).trans (congrArg some (brings_value (known_holds ns) g hw))
 
 private theorem quotient (hv : (M.evident (known ns) .above && (M.times v).agrees (known ns) N' w) = true) : 0 < M.denote [] ∧ w.denote [] = M.denote [] * v.denote [] := by
   obtain ⟨p, a⟩ := Bool.and_eq_true_iff.1 hv
   exact ⟨Term.evident_spec (g := .above) (known_holds ns) p, by rw [← Term.agrees_value (known_holds ns) a, Term.times_value]⟩
 
-theorem mean {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hW : W.shows (known ns) e M = true) (c : exist true e Es = true) (hw : brings (known ns) everyone e Us N w = true)
+theorem mean {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hW : W.shows (known ns) e M = true) (c : E.shows true e = true) (hw : brings (known ns) everyone e Us N w = true)
     (hv : (M.evident (known ns) .above && (M.times v).agrees (known ns) N' w) = true) : ConditionalMean d (fun x => x) (v.denote []) := by
   obtain ⟨p, q⟩ := quotient hv
   exact ⟨_, p, mass_value hd pos hW, q ▸ first_test hd pos c hw fun _ _ => rfl⟩
 
-theorem moment {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (c : exist true e Es = true) (hw : brings (known ns) everyone e Us N w = true) : RawIntegral d (fun x => x) (w.denote []) :=
+theorem moment {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (c : E.shows true e = true) (hw : brings (known ns) everyone e Us N w = true) : RawIntegral d (fun x => x) (w.denote []) :=
   first_test hd pos c hw fun _ _ => rfl
 
 private theorem success_tests (d : Option (D (D ℝ))) (f : ℝ → ℝ) : ((bindValue d (some some)).bind fun a => integrate a fun x => some (f x)) =
     d.bind fun a => integrate a fun b => integrate b fun x => some (f x) := MixtureObservation.bind_test d some _
 
-theorem marked_mean {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hs : weighs (known ns) .one (remaining succeeds e.leaves) Ts N₀ M = true) (c : exist true e Es = true)
+theorem marked_mean {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hs : weighs (known ns) .one (remaining succeeds e.leaves) Ts N₀ M = true) (c : E.shows true e = true)
     (hw : brings (known ns) succeeds e Us N w = true) (hv : (M.evident (known ns) .above && (M.times v).agrees (known ns) N' w) = true) : ConditionalMean (bindValue d (some some)) (fun x => x) (v.denote []) := by
   obtain ⟨p, q⟩ := quotient hv
   have m := (weighs_spec (known_holds ns) hs).1
   rw [show Term.denote [] .one = 1 from rfl, one_mul, ← remaining_total] at m
   refine ⟨_, p, (success_tests d fun _ => 1).trans ?_, (success_tests d fun x => x).trans (q ▸ first_test hd pos c hw fun v x => by cases v <;> rfl)⟩
-  exact ((hd _ (kept succeeds none) (kept_tame _ _) fun v x => by cases v <;> rfl).trans (Program.test_total e [] (exist_spec (Program.positive pos) (kept_slow succeeds).2 c).1)).trans (congrArg some m)
+  exact ((hd _ (kept succeeds none) (kept_tame _ _) fun v x => by cases v <;> rfl).trans (Program.test_total e [] (exist (Program.positive pos) (kept_slow succeeds).2 c).1)).trans (congrArg some m)
 
-theorem marked_moment {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (c : exist true e Es = true) (hw : brings (known ns) succeeds e Us N w = true) :
+theorem marked_moment {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (c : E.shows true e = true) (hw : brings (known ns) succeeds e Us N w = true) :
     RawIntegral (bindValue d (some some)) (fun x => x) (w.denote []) :=
   (success_tests d fun x => x).trans (first_test hd pos c hw fun v x => by cases v <;> rfl)
 end

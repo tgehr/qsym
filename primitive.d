@@ -161,18 +161,29 @@ package final class Primitive {
         if (auto u = ofKind(".erf",f)) {
             Sum c, b;
             auto y = Sum([Part([Power(f.atom,1)],Q(1))]);
-            if (f.n < 0 || fs.length > 1 || !line(u[0],c,b)) return Sum.none;
-            auto root = a.sqrt(a.pi);
-            if (e.length) {
+            if (f.n < 0 || k < 0 || fs.length > 1 || !line(u[0],c,b)) return Sum.none;
+            auto high = a.pow(y,f.n);
+            // Of a function times the derivative of the power.
+            auto beside = (Sum q) => of(a.scale(a.mul(q,a.mul(a.pow(y,f.n-1),slope(f.atom))),Q(f.n)));
+            if (e.length < 3) {
+                // By parts.
+                auto q = e.length ? exponential(k,e) : a.scale(a.pow(x,k+1),Q(1)/Q(k+1));
+                return done(a.minus(a.mul(q,high),beside(q)));
+            }
+            auto z = a.exp(Sum(rest.exponent));
+            if (!k) {
                 // The derivative of a power of erf.
                 auto d = a.add(Sum(rest.exponent),a.mul(u[0],u[0]));
-                if (k || a.has(d,v)) return Sum.none;
-                return done(a.mul(a.over(root,a.scale(c,Q(2*(f.n+1)))),a.mul(a.exp(d),a.pow(y,f.n+1))));
+                if (a.has(d,v)) return Sum.none;
+                return done(a.mul(a.over(a.sqrt(a.pi),a.scale(c,Q(2*(f.n+1)))),a.mul(a.exp(d),a.pow(y,f.n+1))));
             }
-            if (f.n != 1 || k < 0) return Sum.none;
-            // By parts.
-            auto q = a.scale(a.pow(x,k+1),Q(1)/Q(k+1));
-            return done(a.minus(a.mul(q,y),of(a.mul(q,slope(f.atom)))));
+            if (e.length > 3) return Sum.none;
+            // For z = exp(c₀ + c₁·x + c₂·x²) the derivative of t = xᵏ⁻¹·z is 2·c₂·xᵏ·z + c₁·t + (k-1)·xᵏ⁻²·z.
+            auto t = a.mul(a.pow(x,k-1),z);
+            auto all = a.minus(a.mul(t,high),beside(t));
+            if (!e[1].zero) all = a.minus(all,a.mul(e[1],of(a.mul(t,high))));
+            if (k > 1) all = a.minus(all,a.scale(of(a.mul(a.mul(a.pow(x,k-2),z),high)),Q(k-1)));
+            return done(a.over(all,a.scale(e[2],Q(2))));
         }
         if (auto w = ofKind(".log",f)) {
             if (f.n < 0 || e.length) return Sum.none;
@@ -245,12 +256,23 @@ package final class Primitive {
         return Sum.none;
     }
 
-    // Of xᵏ·exp(c₀ + c₁·x + c₂·x²)
+    // Of xᵏ·exp(c₀ + c₁·x + c₂·x²), or with only one power of x beside c₀
     private Sum exponential(int k, Sum[] c) {
-        if (c.length > 3) return Sum.none;
         auto e = c[0];
         foreach (i; 1 .. c.length) e = a.add(e,a.mul(c[i],a.pow(x,cast(int)i)));
         auto y = a.exp(e);
+        if (c.length > 3) {
+            auto m = cast(int)c.length-1;
+            foreach (d; c[1 .. $-1]) if (!d.zero) return Sum.none;
+            if ((k+1)%m) return Sum.none;
+            // The derivative of xʲ·y is j·xʲ⁻¹·y + m·cₘ·xʲ⁺ᵐ⁻¹·y.
+            auto all = Sum.init, t = a.over(y,a.scale(c[$-1],Q(m)));
+            for (auto j = k+1-m; j >= 0; j -= m) {
+                all = a.add(all,a.mul(t,a.pow(x,j)));
+                t = a.negated(a.scale(a.over(t,a.scale(c[$-1],Q(m))),Q(j)));
+            }
+            return all;
+        }
         if (c.length == 2) {
             auto all = Sum.init, t = a.over(y,c[1]);
             foreach (i; 0 .. k+1) {
@@ -317,6 +339,12 @@ unittest {
     check("(.fn .erf (.sub (.mul (.nat 3) " ~ x ~ ") " ~ y ~ "))");
     check("(.mul " ~ x ~ " (.fn .erfc (.sub " ~ y ~ " " ~ x ~ ")))");
     check("(.mul (.fn .erf (.div " ~ x ~ " (.nat 2))) (.fn .exp (.neg (.div (.pow " ~ x ~ " 2) (.nat 4)))))");
+    enum bell = "(.fn .exp (.neg (.div (.pow " ~ x ~ " 2) (.nat 2))))", step = "(.fn .erf (.div " ~ x ~ " (.fn .sqrt (.nat 2))))";
+    check("(.mul (.pow " ~ x ~ " 2) (.mul " ~ bell ~ " (.pow " ~ step ~ " 2)))");
+    check("(.mul (.pow " ~ x ~ " 3) (.mul " ~ bell ~ " (.fn .erf (.add " ~ x ~ " " ~ y ~ "))))");
+    check("(.mul " ~ x ~ " (.pow " ~ step ~ " 2))");
+    check("(.mul (.fn .exp (.mul " ~ y ~ " " ~ x ~ ")) (.fn .erf (.sub " ~ x ~ " " ~ y ~ ")))");
+    check("(.mul (.pow " ~ x ~ " 5) (.fn .exp (.sub " ~ y ~ " (.pow " ~ x ~ " 3))))");
     check("(.div .one (.add (.pow " ~ x ~ " 2) (.add " ~ x ~ " (.nat 5))))");
     check("(.div " ~ x ~ " (.add (.mul (.nat 3) (.pow " ~ x ~ " 2)) .one))");
 }

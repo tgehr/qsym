@@ -176,8 +176,8 @@ with tempfile.TemporaryDirectory() as directory:
 
     # Nonrational projections need both the scalar reduction and a proof
     # of definedness. A total probability alone does not imply either.
-    transform = f"bindD({unit},λ(x:ℝ).δ(exp(x)))"
-    assert observe("--lean", proof, "--expectation", transform) == "e-1"
+    transform = "bindD(weightD(λ(t:ℝ).exp(-t^2)/sqrt(π),lebesgueD()),λ(x:ℝ).δ(erfc(2*x+1)))"
+    assert observe("--lean", proof, "--expectation", transform) == "erfc(1/5·sqrt(5))"
     assert "AverageDomain.BindingCertificate" in proof.read_text()
 
     # Score the original joint law. These pushforwards need no density
@@ -477,6 +477,19 @@ with tempfile.TemporaryDirectory() as directory:
     inverse = f"bindD(weightD(λ(t:ℝ).[1≤t∧t≤2]*t⁻¹,lebesgueD()),λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(x+y)))"
     assert observe("--lean", proof, inverse) == (
         "(([1≤x∧x<2]·log(x)+[2≤x∧x≤3]·(log(2)-log(x-1)))·log(2)⁻¹)·λ[x]")
+
+    # The mean is known where the density is not elementary, or where a result
+    # grows faster than every power outside of the weights.
+    normal = "weightD(λ(t:ℝ).exp(-t^2/2)/sqrt(2*π),lebesgueD())"
+    for law, mean in (
+        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ((x+y)*x)))", "1"),
+        (f"bindD({unit},λ(x:ℝ).δ(exp(x)))", "e-1"),
+        ("bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(x:ℝ).δ([0≤x]*exp(-x)))", "1/2"),
+    ):
+        assert observe("--lean", proof, "--expectation", law) == mean
+        code = proof.read_text(encoding="utf-8")
+        assert "Distribution.Cells.mean" in code and "QSym.Moment" not in code
+        assert "#qsym_check_axioms expected" in code and "reported" not in code
 
     triple = f"bindD({unit},λ(a:ℝ).bindD({unit},λ(b:ℝ).bindD({unit},λ(c:ℝ).δ(c+a+b))))"
     assert observe(triple) == ("([0≤x∧x≤3]·(1/2·x^2)+[1≤x∧x≤3]·(-3/2·(x-1)^2)"
