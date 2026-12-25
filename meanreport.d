@@ -78,7 +78,7 @@ private Report none(ref Certificate e) {
 /// The mean alone.
 Report meanReport(Arena a, FunctionResult result, bool markers, bool normalize) {
     NumberProgram p;
-    if (!NumberProgram.of(a,result,markers,p)) return Report.init;
+    if (!NumberProgram.of(a,result,markers,p) || p.parameters.length) return Report.init;
     auto e = Certificate(new Sums);
     Shares shares;
     if (normalize && !markers && !Shares.of(e,p,true,shares)) return none(e);

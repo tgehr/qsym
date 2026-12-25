@@ -111,7 +111,6 @@ struct ProjectedObservation {
 /// its data. Elsewhere `probe` is the reduction that the terms refer to.
 private string lawTheorems(ref Report report, string args, ref SourceEmbedding input, bool checked,
                            bool unnormalized, bool expectation, bool failureQuery, bool cumulative, string probe = null, string coefficients = null) {
-    import std.algorithm.searching : canFind;
     import std.string : replace;
     auto law = report.law, finite = report.finite;
     bool evaluated = finite !is null, empty = !unnormalized && law.mass == "0";
@@ -143,9 +142,12 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
     // The failure share can depend on parameters of the program.
     bool symbolic = report.leanError.length != 0;
     auto failure = symbolic ? "(errorProbability ξ)" : "errorProbability";
-    // There can be no mass for some values of the parameters.
-    bool cases = !evaluated && report.terms.conditioned;
-    auto shown = empty ? "Distribution.zeroValue" : checked && report.relation.canFind("Conditioned") ? displayed ~ " " ~ failure :
+    // There are other statements where a program has parameters.
+    auto claims = evaluated ? null : report.terms;
+    string stated(string claim, string d) {
+        return claim.replace("@d@",d).replace("@law@",displayed).replace("@p@",failure).replace("@mean@","(average ξ)");
+    }
+    auto shown = empty ? "Distribution.zeroValue" :
         checked ? "(Distribution.withFailure " ~ displayed ~ " " ~ failure ~ ")" : displayed;
     auto code = evaluated ? finite.declarations : report.terms.definitions;
     if (!evaluated && report.terms.evaluation.length) {
@@ -153,9 +155,11 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
         auto claim = report.terms.claim.length ? report.terms.claim.replace("@answer@",answer) : answer ~ " = " ~ report.terms.value;
         code ~= "\ntheorem evaluated" ~ args ~ " :\n    " ~ claim ~ " :=\n  " ~ report.terms.evaluation ~ "\n#qsym_check_axioms evaluated\n";
     }
+    if (claims !is null && claims.valid.length) args ~= "\n    (valid : " ~ claims.valid ~ ")";
     // A relation for the tests that the law integrates.
     bool countable = report.relation == "CountableEq" || report.relation == "CountableNormalized";
-    if (report.relation != "Mean") code ~= theorem("reported",(d) => "Distribution." ~ report.relation ~ " " ~ d ~ " " ~ shown,
+    if (report.relation != "Mean") code ~= theorem("reported",(d) => claims !is null && claims.lawClaim.length ? stated(claims.lawClaim,d) :
+            "Distribution." ~ report.relation ~ " " ~ d ~ " " ~ shown,
         countable ? "Distribution." ~ report.relation ~ ".source ((sourceSound γ ξ ρ).total (fun _ => rfl))" :
         "(sourceSound γ ξ ρ)." ~ (unnormalized || empty ? "total" : "normalized"),evaluated ? finite.law : report.terms.law,
         empty ? " ∧\n    " ~ displayed ~ " = Distribution.zeroValue ∧ errorProbability = 1" : "");
@@ -164,12 +168,12 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
         code ~= "\ntheorem conserved" ~ args ~ " : Distribution.massValue " ~ input.run ~ " = some 1 :=\n" ~
             "  (reported γ ξ ρ).mass.trans " ~ unit ~ "\n#qsym_check_axioms conserved\n";
     }
-    if (symbolic && checked) code ~= theorem("reportedError",(d) => "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~ d ~
-        " (Distribution.bindValue " ~ d ~ " (some some)) " ~ failure,null,report.terms.failure);
+    if (symbolic && checked) code ~= theorem("reportedError",(d) => claims.failureClaim.length ? stated(claims.failureClaim,d) :
+        "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~ d ~ " (Distribution.bindValue " ~ d ~ " (some some)) " ~ failure,null,report.terms.failure);
     // Without markers the whole mass succeeds.
     if (failureQuery && !checked)
-        code ~= theorem("reportedError",(d) => "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~
-            d ~ " " ~ d ~ " " ~ failure,null,evaluated ? finite.failure : report.terms.failure.length ? report.terms.failure :
+        code ~= theorem("reportedError",(d) => claims !is null && claims.failureClaim.length ? stated(claims.failureClaim,d) :
+            "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~ d ~ " " ~ d ~ " " ~ failure,null,evaluated ? finite.failure : report.terms.failure.length ? report.terms.failure :
             unit.length ? "(Distribution.Reported." ~ (unnormalized ? "wholeMass (conserved γ ξ ρ) zero_le_one)" : "wholeShare (conserved γ ξ ρ))") :
             empty ? "(Distribution.Reported.allFailure (reported γ ξ ρ).1)" :
             unnormalized ? null : "(Distribution.Reported.noFailure (reported γ ξ ρ))");
@@ -187,8 +191,7 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
         auto average = report.leanMean.length ? "(average ξ)" : "average";
         auto claim(string relation) {
             // The mean is that of the results, where the parameters are valid.
-            if (cases && relation == "ConditionalMean") relation = "ConditionedMean";
-            return (string d) => (symbolic && !unnormalized && !cases ? failure ~ " = 0 →\n    " : "") ~ (rows ?
+            return (string d) => claims !is null && claims.meanClaim.length ? stated(claims.meanClaim,d) : (symbolic && !unnormalized ? failure ~ " = 0 →\n    " : "") ~ (rows ?
                 text("∀ i : Fin ",law.componentMeans.length,", Distribution.",relation," ",success(d)," (fun x => scores x i) (",average," i)") :
                 "Distribution." ~ relation ~ " " ~ success(d) ~ " (" ~ law.score ~ ") " ~ average);
         }
@@ -356,18 +359,15 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
             " : Option (Distribution.D " ~ law.leanType ~ ") :=\n  " ~ law.literal ~ "\n";
     if (report.readings !is null && report.readings.integralOnly)
         enforce(expectation && unnormalized && !checked && !failureQuery, "a raw integral cannot certify the total mass");
-    auto partial = report.relation == "PartialLaw";
+    auto missing = report.terms !is null && report.terms.partially ? "Option " : "";
     auto event = report.relation == "GuardedEvent";
     if (event) {
         import qsym.eventlaw : eventDefinitions;
         code ~= eventDefinitions(report.readings.guardedEvent,args,expectation,cumulative,&endpointFor);
-    } else if (partial) {
-        enforce(!checked && !unnormalized, "partial law needs unmarked normalization");
-        code ~= "noncomputable def errorProbability (ξ : Env) : Option ℝ := " ~ report.leanError ~ "\n";
     } else if(report.readings !is null && !report.readings.integralOnly ||
        law.literal.length && report.relation != "Factored" && (checked || failureQuery || !unnormalized && law.mass=="0"))
         code ~= report.leanError.length ?
-            "noncomputable def errorProbability (ξ : Env) : ℝ := " ~ report.leanError ~ "\n" :
+            "noncomputable def errorProbability (ξ : Env) : " ~ missing ~ "ℝ := " ~ report.leanError ~ "\n" :
             "noncomputable def errorProbability : ℝ := " ~ (law.leanError.length ? law.leanError : law.error) ~ "\n";
     bool symbolic = expectation && report.readings !is null && report.readings.symbolic;
     if (symbolic) {
@@ -377,8 +377,6 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= endpointFor("Average",checkedLaw.integral.output) ~
             "\nnoncomputable def average" ~ args ~ " : Option ℝ :=\n" ~
             "  if (Test.answer γ).evalDirect ξ ρ = some true then (Average.answer γ).evalDirect ξ ρ else some 0\n";
-    } else if (expectation && partial) {
-        code ~= "\nnoncomputable def average (ξ : Env) : Option ℝ := " ~ report.leanMean ~ "\n";
     } else if (expectation && report.composition !is null) {
         code ~= "\nnoncomputable def average (ξ : Env) : " ~ report.composition.averageType ~ " :=\n  " ~
             report.composition.average ~ "\n";
@@ -387,7 +385,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     } else if (expectation && report.rowLength.length) {
         code ~= "\nnoncomputable def average (ξ : Env) : Fin " ~ report.rowLength ~ " → ℝ :=\n" ~
             "  fun i => " ~ report.leanMean ~ " i.val\n";
-    } else if(expectation && !event) code~=averageDefinition(law,report.leanMean);
+    } else if(expectation && !event) code~=averageDefinition(law,report.leanMean,missing.length != 0);
     code~="\nend " ~ ns ~ "\n\n/- qsym reduction steps -/\n" ~ certificate[header.length..$];
     import qsym.binding : BindingResult;
     // The outputs of the reductions in readable form, where a proof refers to them.
@@ -811,34 +809,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= proofs.theorem("reported",claim,guardProof);
     }
     auto massProjection = absent || report.relation == "BooleanProjection" || report.relation == "UnitProjection";
-    if (partial) {
-        // The partial score is an integral of the normalized law, including
-        // its empty branch. Conditioning is valid only for positive evidence.
-        code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.PartialLaw " ~ input.run ~
-            " (displayed ξ) (errorProbability ξ) := by\n" ~
-            "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed errorProbability\n  " ~
-            report.tactic ~ "\n#qsym_check_axioms reported\n" ~
-            "\ntheorem reportedError" ~ args ~ " :\n    (Distribution.massValue " ~ input.run ~
-            ").map (fun z => if z = 0 then 1 else 0) = errorProbability ξ :=\n" ~
-            "  (reported γ ξ ρ).error\n#qsym_check_axioms reportedError\n";
-        if (expectation) {
-            code ~= "\ntheorem expected" ~ args ~ " :\n    Distribution.PartialScore " ~ input.run ~
-                " (fun x => x) (average ξ) := by\n  apply (reported γ ξ ρ).score\n" ~
-                "  unfold displayed average\n  " ~ report.meanTactic ~ "\n#qsym_check_axioms expected\n" ~
-                "\ntheorem conditionalExpected" ~ args ~ " (x z : ℝ) (avg : average ξ = some x)\n" ~
-                "    (mass : Distribution.massValue " ~ input.run ~ " = some z) (hp : 0 < z) :\n" ~
-                "    Distribution.ConditionalMean " ~ input.run ~ " (fun v => v) x := by\n" ~
-                "  have h := expected γ ξ ρ\n  rw [avg] at h\n  exact h.conditional mass hp\n" ~
-                "#qsym_check_axioms conditionalExpected\n";
-        }
-        if (cumulative) {
-            auto ray = report.lowerRay;
-            code ~= "\ntheorem cumulative" ~ args ~ " (t : ℝ) :\n    Distribution.PartialScore " ~
-                input.run ~ " (fun x => if x ≤ t then 1 else 0)\n      (" ~ ray.lean ~ ") := by\n" ~
-                "  apply (reported γ ξ ρ).score\n  unfold displayed\n  " ~ ray.tactic ~
-                "\n#qsym_check_axioms cumulative\n";
-        }
-    } else if (report.relation == "Factored") {
+    if (report.relation == "Factored") {
         string project(string term) {
             auto live = "(Distribution.bindValue " ~ term ~ " (some some))";
             return unnormalized ? live : "Distribution.normalizeAgainst " ~ term ~ " " ~ live;

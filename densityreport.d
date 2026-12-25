@@ -136,11 +136,11 @@ private struct Density {
             e.failure = null;
         }
         auto cells = grid.cells;
-        auto factor = a.read(c,0), mass = a.inverse(factor), some = mass.known ? Sums.common(mass) : Sum.none;
+        auto factor = a.read(c,0), mass = a.inverse(factor), some = mass.known ? Sums.common(mass,a.parameters.length != 0) : Sum.none;
         bool apart = factor.parts.length != 1 || !factor.parts[0].powers.all!(x => a.atoms[x.atom].kind == Atom.Kind.function_ && [".sqrt",".pi"].canFind(a.atoms[x.atom].name));
         bool split = apart && some.known && mass.parts.length > 1 && some.parts[0].powers.length;
         auto rest = split ? a.cancelled(a.over(mass,some)) : Sum.none;
-        if (rest.known && a.value(rest) < 0) { rest = a.negated(rest); some = a.negated(some); }
+        if (rest.known && a.usual(rest) < 0) { rest = a.negated(rest); some = a.negated(some); }
         if (apart) d.apart = split ? Data.of(".inv",a.data(rest,0)) : c;
         // The value on every cell. Cells with the same one are one piece.
         Sum[] values, whole;
@@ -152,7 +152,11 @@ private struct Density {
             whole ~= a.cancelled(a.mul(v,factor));
         }
         // The factor can cancel something in all of them.
-        bool shorter(size_t i) { return whole[i].known && whole[i].parts.length < values[i].parts.length || values[i].zero; }
+        static size_t powers(Sum v) { size_t n; foreach (ref p; v.parts) n += p.powers.length; return n; }
+        bool shorter(size_t i) {
+            return values[i].zero || whole[i].known && (whole[i].parts.length < values[i].parts.length ||
+                a.parameters.length && whole[i].parts.length == values[i].parts.length && powers(whole[i]) < powers(values[i]));
+        }
         if (!apart || iota(values.length).all!shorter) { d.apart = one; values = whole; }
         bool finite(Sum v, Sum at) { return a.put(v,0,at).known && a.value(a.put(v,0,at)).isFinite; }
         for (size_t i; i < cells.length;) {

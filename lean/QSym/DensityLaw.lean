@@ -187,11 +187,13 @@ def Program.nonneg : Program → Bool
   | .point _ _ | .void => true
   | .scale w e | .draw w e => w.sure [] && e.nonneg
   | .choose _ a b | .add a b => a.nonneg && b.nonneg
+  | .undefined => false
 
 theorem Program.positive : ∀ {e : Program}, e.nonneg = true → e.Positive
   | .point _ _, _ | .void, _ => trivial
   | .scale _ _, h | .draw _ _, h => ⟨fun _ => Piece.sure_spec (Bool.and_eq_true_iff.1 h).1 fun _ h => absurd h List.not_mem_nil, positive (Bool.and_eq_true_iff.1 h).2⟩
   | .choose _ _ _, h | .add _ _, h => ⟨positive (Bool.and_eq_true_iff.1 h).1, positive (Bool.and_eq_true_iff.1 h).2⟩
+  | .undefined, h => absurd h Bool.false_ne_true
 
 /-- The density that is shown, at a number. -/
 def seen (y : Option Piece) (z : ℝ) : ℝ := y.elim 0 fun y => y.denote [z]

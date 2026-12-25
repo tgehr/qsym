@@ -91,13 +91,13 @@ package void describeMeans(ref Collected law, TypePool types, TypeId ty, scope s
 
 /// A single theorem covers every coordinate and uses the same scalar
 /// conditioning or raw integral proof that a standalone score would use.
-package string averageDefinition(ref Collected law, string parameterMean = null) {
+package string averageDefinition(ref Collected law, string parameterMean = null, bool partially = false) {
     if (parameterMean.length && law.componentMeans.length)
         return text("noncomputable def scores : ",law.leanType," → Fin ",law.componentMeans.length,
-                    " → ℝ :=\n  ",law.score,"\nnoncomputable def average (ξ : Env) : Fin ",law.componentMeans.length,
-                    " → ℝ := ",parameterMean,"\n");
+                    " → ℝ :=\n  ",law.score,"\nnoncomputable def average (ξ : Env) : ",partially ? "Option (" : "","Fin ",law.componentMeans.length,
+                    " → ℝ",partially ? ")" : ""," := ",parameterMean,"\n");
     if (parameterMean.length)
-        return "noncomputable def average (ξ : Env) : ℝ := " ~ parameterMean ~ "\n";
+        return "noncomputable def average (ξ : Env) : " ~ (partially ? "Option " : "") ~ "ℝ := " ~ parameterMean ~ "\n";
     if (!law.componentMeans.length) return "noncomputable def average : ℝ := " ~ law.mean ~ "\n";
     return text("noncomputable def scores : ",law.leanType," → Fin ",law.componentMeans.length,
                 " → ℝ :=\n  ",law.score,"\nnoncomputable def average : Fin ",law.componentMeans.length," → ℝ := ![",

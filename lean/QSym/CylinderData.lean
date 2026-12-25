@@ -62,6 +62,8 @@ inductive Program where
   | choose (c : Cond) (a b : Program)
   | add (a b : Program)
   | draw (w : Piece) (e : Program)
+  /-- An operation has no value here. -/
+  | undefined
 
 /-- The real numbers of a result, by their places. -/
 def numbers (rs : List Term) (xs : List ℝ) : ℕ → ℝ := fun i => (rs.getD i .zero).denote xs
@@ -76,6 +78,7 @@ def test (f : Label → (ℕ → ℝ) → ℝ) : Program → List ℝ → Option
   | choose c a b, xs => if c.holds xs = true then a.test f xs else b.test f xs
   | add a b, xs => Value.add (a.test f xs) (b.test f xs)
   | draw w e, xs => partialIntegral volume fun x => Value.mul (some (w.denote (x :: xs))) (e.test f (x :: xs))
+  | undefined, _ => none
 
 end Program
 
@@ -106,6 +109,7 @@ def Program.leaves : Program → List Leaf
   | .choose c a b => a.leaves.map (.times (when c)) ++ b.leaves.map (.times (when (.not c)))
   | .add a b => a.leaves ++ b.leaves
   | .draw w e => e.leaves.map (.drawn w)
+  | .undefined => []
 
 /-- What a test adds up to on the leaves. -/
 def total (f : Label → (ℕ → ℝ) → ℝ) (ls : List Leaf) (xs : List ℝ) : ℝ := (ls.map fun l => over l.k (l.value f) xs).sum
@@ -140,6 +144,7 @@ def Program.Fine (f : Label → (ℕ → ℝ) → ℝ) : Program → Prop
   | .scale _ e => e.Fine f
   | .choose _ a b | .add a b => a.Fine f ∧ b.Fine f
   | .draw w e => e.Fine f ∧ ∀ xs, ∀ l ∈ e.leaves, Good (l.k + 1) ((l.times w).value f) xs
+  | .undefined => False
 
 theorem drawn_total (w : Piece) (xs : List ℝ) : ∀ {ls : List Leaf}, (∀ l ∈ ls, Good (l.k + 1) ((l.times w).value f) xs) →
     Integrable (fun y => w.denote (y :: xs) * total f ls (y :: xs)) ∧
@@ -175,7 +180,34 @@ theorem Program.test_total : ∀ (e : Program) (xs : List ℝ), e.Fine f → e.t
     show partialIntegral volume (fun x => Value.mul (some (w.denote (x :: xs))) (e.test f (x :: xs))) = some (total f (e.leaves.map (.drawn w)) xs)
     simp_rw [fun x => test_total e (x :: xs) h.1]
     exact (Convolution.partial_of_integrable i).trans (congrArg some v)
+  | .undefined, _, h => h.elim
 #qsym_check_axioms Program.test_total
+
+/-- It has no value, whatever the numbers outside are. -/
+def Program.fails : Program → Bool
+  | .undefined => true
+  | .scale _ e | .draw _ e => e.fails
+  | .choose _ a b => a.fails && b.fails
+  | .add a b => a.fails || b.fails
+  | .point _ _ | .void => false
+
+theorem Program.missing : ∀ {e : Program}, e.fails = true → ∀ xs, e.test f xs = none
+  | .undefined, _, _ => rfl
+  | .scale w e, h, xs => congrArg (Value.mul _) (missing (e := e) h xs)
+  | .draw w e, h, xs => if_neg fun d => by
+    obtain ⟨v, hv⟩ := d.1 0
+    have hv : Value.mul _ (e.test f (0 :: xs)) = some v := hv
+    rw [missing (e := e) h (0 :: xs)] at hv; cases hv
+  | .choose c a b, h, xs => by
+    obtain ⟨ha, hb⟩ := Bool.and_eq_true_iff.1 h
+    show (if c.holds xs = true then a.test f xs else b.test f xs) = none
+    rw [missing ha xs, missing hb xs, ite_self]
+  | .add a b, h, xs => by
+    show Value.add (a.test f xs) (b.test f xs) = none
+    rcases Bool.or_eq_true_iff.1 h with h | h
+    · rw [missing h xs]; rfl
+    · rw [missing h xs]; cases a.test f xs <;> rfl
+#qsym_check_axioms Program.missing
 
 /-! Programs whose draws are bounded. -/
 
@@ -536,6 +568,7 @@ def Program.compact : Program → Bool
   | .choose _ a b | .add a b => a.compact && b.compact
   | .draw w e => wholePiece w && ((pieceEnds false w).all wholePoly && !(pieceEnds false w).isEmpty) &&
       ((pieceEnds true w).all wholePoly && !(pieceEnds true w).isEmpty) && e.compact
+  | .undefined => false
 
 /-- The leaves are bounded, and zero behind some draws. -/
 def Program.Bounded (f : Label → (ℕ → ℝ) → ℝ) (e : Program) : Prop := ∀ R : ℝ, ∃ S : ℝ, ∀ xs, (∀ i, |atomAt xs i| ≤ R) → ∀ l ∈ e.leaves, ∀ v : Fin l.k → ℝ,
@@ -648,6 +681,7 @@ theorem Program.bounded {f : Label → (ℕ → ℝ) → ℝ} (hf : Tame f) : �
     refine Fin.lastCases ?_ (fun j => ?_) i
     · exact hy.trans (le_max_left _ _)
     · exact (h1 ne j).trans ((le_max_left _ _).trans (le_max_right _ _))
+  | .undefined, h => absurd h Bool.false_ne_true
 
 /-- A bounded function that is zero outside of a box. -/
 private theorem boxed {k : ℕ} {h : (Fin k → ℝ) → ℝ} (hm : Measurable h) {S : ℝ} (hs : ∀ v, (h v ≠ 0 → ∀ i, |v i| ≤ S) ∧ |h v| ≤ S) : Integrable h := by
@@ -677,6 +711,7 @@ theorem Program.fine {f : Label → (ℕ → ℝ) → ℝ} (hf : Tame f) : ∀ e
   | .scale _ e, h => fine hf e (Bool.and_eq_true_iff.1 h).2
   | .choose _ a b, h | .add a b, h => ⟨fine hf a (Bool.and_eq_true_iff.1 h).1, fine hf b (Bool.and_eq_true_iff.1 h).2⟩
   | .draw _ e, h => ⟨fine hf e (Bool.and_eq_true_iff.1 h).2, fun xs _ hl => good hf h xs _ (List.mem_map_of_mem hl)⟩
+  | .undefined, h => absurd h Bool.false_ne_true
 
 /-- A test of a program whose draws are bounded is the sum over its leaves. -/
 theorem Program.observed {f : Label → (ℕ → ℝ) → ℝ} (hf : Tame f) {e : Program} (h : e.compact = true) (xs : List ℝ) : e.test f xs = some (total f e.leaves xs) :=

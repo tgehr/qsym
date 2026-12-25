@@ -410,7 +410,6 @@ import QSym.RealFill
 import QSym.CellStep
 import QSym.Parametric
 import QSym.ParametricMoment
-import QSym.Symmetric
 import QSym.EventLaw
 import QSym.CellMarginal
 import QSym.CellEvents
@@ -425,7 +424,6 @@ import QSym.GaussianIntervalLaw
 import QSym.MaskProduct
 import QSym.GaussianTrial
 import QSym.PowerWeight
-import QSym.SymbolicAtoms
 import QSym.DiscardedEvent
 import QSym.ArchIntegral
 import QSym.CappedIntegral

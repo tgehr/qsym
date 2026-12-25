@@ -340,6 +340,7 @@ def _root_.QSym.Distribution.Cylinder.Program.grows (b : Bool) : Program → Lis
     | (0, M :: Ds) => if M.is w then M.m.growth.map (·, Ds) else none
     | (d + 1, M :: Q :: Ds) => if M.is w && (Nat.ble (d + 1) Q.n && Q.is (powered Q.n w)) then M.m.growth.bind fun m => Q.m.growth.map fun q => (max (Q.n + m) q, Ds) else none
     | _ => none
+  | .undefined, _ => none
 
 /-- The integrals of the tests grow like this power. -/
 def Tests (b : Bool) (e : Program) (d : ℕ) : Prop := (∀ {f : Label → (ℕ → ℝ) → ℝ}, Slow b f → e.Fine f) ∧
@@ -485,6 +486,7 @@ theorem grows_spec {b : Bool} : ∀ {e : Program} {Ds Es : List Drawn} {d : ℕ}
       obtain ⟨L, hL, k⟩ := draw_extent p.1 (Drawn.is_spec p.1 c) second (growth_spec _ hn) (growth_spec _ hq)
       exact draw_tests p.1 p.2 (t.mono (Nat.le_of_ble_eq_true l)) hL k
     · cases h
+  | undefined => exact fun p => p.elim
 #qsym_check_axioms grows_spec
 
 end QSym.Distribution.Cells

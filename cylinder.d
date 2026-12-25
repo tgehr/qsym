@@ -12,7 +12,7 @@ import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
 import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.partitionreport : FiniteDraw;
-import qsym.realdata : Data, parameter, spelled;
+import qsym.realdata : Data, isParameter, parameter, spelled;
 import qsym.realterm : Polynomial, RealForm, RealTerms, rationalForm;
 import qsym.report : ObservedTerms, Report;
 import qsym.types : TypeId, TypeKind;
@@ -531,8 +531,9 @@ package struct Reading {
         e.assumed = &assumed;
         e.signs = true;
     }
-    /// Read functions in weights, conditions and results, and draws without bounds.
-    void withFunctions() { functions = e.functions = true; }
+    /// Read functions in weights, conditions and results, and draws without
+    /// bounds. A program can have no value for some values of the parameters.
+    void withFunctions() { functions = e.functions = e.partially = true; }
     /// The numbers that are read and not drawn, as Lean writes them.
     string[] parameters;
     private Data parameter(string x) {
@@ -601,17 +602,18 @@ package struct Reading {
         return x;
     }
     private size_t depth; // of the conditions
-    // Both cases of a condition.
+    // Both cases of a condition. There can be nothing where it does not hold.
     private Node split(Data c, scope Node delegate(string) @safe yes, scope Node delegate(string) @safe no, string rule) {
         auto data = overDraws(c);
         // It reads something else than the draws, or it is still open where it is known.
         if (!data.known || depth == 100) return Node.init;
+        foreach (k; e.given) if (k.condition == c.toString) return Node.init;
         Leaf.Factor[2] cases_;
         foreach (i, ref x; cases_) if (!factor(when(i ? Data.of(".not",data) : data),x)) return Node.init;
         auto h = text("h",depth);
         Node[2] both;
         foreach (i, ref x; both) {
-            x = under(c,!i,h,() => i ? no(h) : yes(h));
+            x = i && no is null ? Node(".undefined") : under(c,!i,h,() => i ? no(h) : yes(h));
             if (!x.known) return x;
         }
         auto l = both[0], r = both[1];
@@ -620,7 +622,7 @@ package struct Reading {
         foreach (z; r.leaves) y.leaves ~= z.times(cases_[1]);
         if (y.leaves.length > limit) return Node.init;
         y.term = "(.choose " ~ data.toString ~ " " ~ l.term ~ " " ~ r.term ~ ")";
-        y.proof = "(" ~ ns ~ "Obs." ~ rule ~ " (fun " ~ h ~ " => " ~ l.proof ~ ") (fun " ~ h ~ " => " ~ r.proof ~ "))";
+        y.proof = "(" ~ ns ~ "Obs." ~ rule ~ " (fun " ~ h ~ " => " ~ l.proof ~ ")" ~ (no is null ? "" : " (fun " ~ h ~ " => " ~ r.proof ~ ")") ~ ")";
         return y;
     }
     // The cases of a value that depends on a condition.
@@ -638,12 +640,27 @@ package struct Reading {
         x.parts = parts;
         return x;
     }
-    // A term, or a condition on which something in it depends.
+    // The first condition in this one that is only on the parameters.
+    private Data onParameters(Data c) {
+        auto over = overDraws(c);
+        if (over.known && over.closed) return over.mentions((f) => isParameter(f)) ? c : Data.init;
+        if (c.head == ".and" || c.head == ".or" || c.head == ".not") foreach (x; c.args) { auto y = onParameters(x); if (y.known) return y; }
+        return Data.init;
+    }
+    // A term, or a condition on which something in it depends. That it has a
+    // value can depend on a condition on the parameters.
     private OpenValue term(uint id, ref Data c) {
-        e.blocked = null;
+        e.blocked = e.needed = e.where = null;
         e.budget = 4096; // for every reading of its own
         auto x = e.term(id);
-        if (!x.known && e.blocked.length) open(e.blocked,c);
+        if (x.known) return x;
+        debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("not read: ",b.at(id)," blocked ",e.blocked," needed ",e.needed," where ",e.where," budget ",e.budget," given ",e.given); }(); }
+        auto needed = e.needed.length ? onParameters(Data.read(e.needed)) : Data.init;
+        if (needed.known) c = needed;
+        else {
+            e.needed = null;
+            if (e.blocked.length) open(e.blocked,c);
+        }
         return x;
     }
     // The value of a term, or a condition that it depends on.
@@ -659,12 +676,17 @@ package struct Reading {
             case BoundOp.distributionDirac:
                 OpenValue y;
                 if (!value(n.a,y,c)) return false;
-                x = law("(Distribution.Presentation.dirac " ~ y.value ~ ")","(Known.dirac " ~ y.proof ~ ")",[y]);
+                x = y.absent ? OpenValue.missing("(Known.missing Distribution.diracValue " ~ y.proof ~ ")") :
+                    law("(Distribution.Presentation.dirac " ~ y.value ~ ")","(Known.dirac " ~ y.proof ~ ")",[y]);
                 return true;
             case BoundOp.pair:
                 OpenValue y, z;
                 if (!both(n.a,n.b,y,z)) return false;
                 if (c.head.length) return true;
+                if (y.absent || z.absent) {
+                    x = OpenValue.missing("(Known.missing_" ~ (y.absent ? "left" : "right") ~ " Tensor.pairValue " ~ (y.absent ? y : z).proof ~ ")");
+                    return true;
+                }
                 x = OpenValue.tuple(y,z);
                 x.proof = "(Known.pair " ~ y.proof ~ " " ~ z.proof ~ ")";
                 return true;
@@ -676,11 +698,16 @@ package struct Reading {
                 OpenValue y, z;
                 if (!both(n.a,n.b,y,z)) return false;
                 if (c.head.length) return true;
+                if (y.absent || z.absent) return false;
                 x = OpenValue.list(y ~ z.parts);
                 x.proof = "(Known.cons " ~ y.proof ~ " " ~ z.proof ~ ")";
                 return true;
             case BoundOp.conditional:
                 auto p = term(n.a,c);
+                if (p.absent) {
+                    x = OpenValue.missing("(Known.missing_condition _ _ " ~ p.proof ~ ")");
+                    return true;
+                }
                 if (p.kind != OpenValue.Kind.truth) return c.head.length != 0;
                 if (!p.value.length) return open(p.data,c);
                 if (!value(p.holds ? n.b : n.c,x,c)) return false;
@@ -692,7 +719,7 @@ package struct Reading {
         with (OpenValue.Kind) final switch (x.kind) {
             case none, function_: return c.head.length != 0;
             case truth: return x.value.length || open(x.data,c);
-            case pair, row, law: return true;
+            case pair, row, law, missing: return true;
             case real_:
                 if (!x.plain) return open(x.data,c);
                 auto form = e.reals.summed(x.form);
@@ -717,10 +744,12 @@ package struct Reading {
         return all.comparison(c);
     }
 
-    // A weight. Conditions that others depend on stand in front of its cases.
-    private bool weight(uint id, out Leaf.Factor w, out string proof) {
+    // A weight. Conditions that others depend on stand in front of its cases,
+    // but one that is needed for a value stands before what the weight is for.
+    private bool weight(uint id, out Leaf.Factor w, out string proof, ref Data needed) {
         Data c;
         auto x = term(id,c);
+        if (c.known && e.needed.length) { needed = c; return false; }
         if (c.known) {
             auto test = overDraws(c);
             if (!budget || !test.known) return false;
@@ -728,13 +757,15 @@ package struct Reading {
             auto h = text("h",depth);
             Leaf.Factor[2] ws;
             string[2] proofs;
-            foreach (i; 0 .. 2) if (!under(c,!i,h,() => Node(weight(id,ws[i],proofs[i]) ? "-" : null)).known) return false;
+            foreach (i; 0 .. 2) if (!under(c,!i,h,() => Node(weight(id,ws[i],proofs[i],needed) && !missing(ws[i]) ? "-" : null)).known) return false;
             proof = "(Known.either " ~ test.toString ~ " (fun " ~ h ~ " => " ~ proofs[0] ~ ") (fun " ~ h ~ " => " ~ proofs[1] ~ "))";
             return factor(Data.of(".add",Data.of(".mask",test,ws[0].data),Data.of(".mask",Data.of(".not",test),ws[1].data)),w);
         }
         proof = x.proof;
+        if (x.absent) { w.data = Data(".undefined"); return true; }
         return x.kind == OpenValue.Kind.real_ && factor(overDraws(x.piece),w);
     }
+    private static bool missing(ref const Leaf.Factor w) { return w.data.head == ".undefined"; }
     // It is a polynomial on every piece, unless there are functions.
     private bool factor(Data t, out Leaf.Factor w) {
         w.data = t.expanded;
@@ -755,13 +786,70 @@ package struct Reading {
         return y;
     }
 
+    // Something in it has no value.
+    private static Node missing(string proof, string rule = "missing ") { return Node(".undefined","(" ~ ns ~ "Obs." ~ rule ~ proof ~ ")"); }
     // The Dirac measure at the value of a term.
     private Node point(uint id, Next next) {
         OpenValue x;
         Data c;
         if (!value(id,x,c)) return Node.init;
         if (c.head.length) return either(c,() => point(id,next));
+        if (x.absent) return missing("(Known.missing Distribution.diracValue " ~ x.proof ~ ")");
         return rule("pass " ~ x.proof,next.run(x));
+    }
+    // A draw from a weight. It has to be defined for all numbers.
+    private Node axis(uint id, Next next) {
+        Leaf.Factor w;
+        string proof;
+        Data c, where;
+        auto body = node(node(id).a).a;
+        bool weighed(OpenValue v) { return within(environment(v),() { return Node(weight(body,w,proof,c) ? "-" : null); }).known; }
+        auto x = scoped((string name, OpenValue v) {
+            if (!weighed(v)) {
+                if (c.known) c = overDraws(c);
+                if (e.where.length) where = overDraws(e.where);
+                return Node.init;
+            }
+            if (missing(w)) { where = Data.of(".truth",Data("true")); return Node.init; }
+            return drawn(name,"draw",w,w.data.toString,proof,next.run(v));
+        });
+        if (x.known) return x;
+        if (c.known) return either(atoms(c),() => run(id,next));
+        if (!where.known) return x;
+        // One of those for which it is not.
+        foreach (u; witnesses(where)) {
+            auto v = OpenValue.number(OpenValue.Kind.real_,u,null);
+            v.value = "(" ~ u.expression ~ " : ℝ)";
+            if (weighed(OpenEvaluation.bound(v)) && missing(w)) return missing(v.value ~ " " ~ proof,"missing_draw ");
+        }
+        return x;
+    }
+    // A condition on the parameters over the atoms that there are now.
+    private Data atoms(Data c) {
+        foreach (i, x; parameters) if (c.mentions((f) => f == .parameter(i))) c = c.fixed(i,Data.read(e.reals.read(x).term));
+        return c;
+    }
+    // Numbers for which a condition on the next draw can hold: where its sides
+    // are equal, between two of these, or beside one.
+    private RealForm[] witnesses(Data condition) {
+        Data[] ends;
+        void visit(Data c) {
+            if (c.head != ".le" && c.head != ".lt") { foreach (x; c.args) visit(x); return; }
+            Data slope, rest;
+            if (!c.args[1].minus(c.args[0]).line(slope,rest) || !slope.known) return;
+            auto u = rest.over(slope).negated;
+            foreach (x; ends) if (x == u) return;
+            ends ~= u;
+        }
+        visit(condition);
+        string[] names;
+        foreach_reverse (x; draws) names ~= x;
+        auto one = Data(".one"), all = ends.dup;
+        foreach (i, x; ends) foreach (y; ends[i+1 .. $]) all ~= x.plus(y).over(Data.number(Q(2)));
+        foreach (x; ends) all ~= [x.plus(one),x.minus(one)];
+        RealForm[] us;
+        foreach (x; all ~ Data(".zero")) us ~= e.reals.read(x.written(names,parameters));
+        return us;
     }
 
     Node run(uint id, Next next) {
@@ -782,25 +870,29 @@ package struct Reading {
             case BoundOp.distributionScale:
                 Leaf.Factor w;
                 string proof;
-                if (!weight(n.a,w,proof)) return Node.init;
+                Data needed;
+                if (!weight(n.a,w,proof,needed)) return needed.known ? either(needed,() => run(id,next)) : Node.init;
+                if (missing(w)) return missing("(Known.missing_left Distribution.scaleValue " ~ proof ~ ")");
                 auto x = rule("scale " ~ proof,run(n.b,next));
                 x.term = x.known ? "(.scale " ~ w.data.toString ~ " " ~ x.term ~ ")" : null;
                 foreach (ref l; x.leaves) l = l.times(w);
                 return x;
             case BoundOp.distributionWeight:
                 if (node(n.a).op != BoundOp.lambda) return Node.init;
-                Leaf.Factor w;
-                string proof;
-                bool weighed(OpenValue v) {
-                    return within(environment(v),() { return Node(weight(node(n.a).a,w,proof) ? "-" : null); }).known;
-                }
-                if (node(n.b).op != BoundOp.distributionLebesgue) return rule("weight",run(n.b,after((OpenValue v) {
-                    auto x = weighed(v) ? next.run(v) : Node.init;
+                if (node(n.b).op == BoundOp.distributionLebesgue) return axis(id,next);
+                Node weighted(OpenValue v) @safe {
+                    Leaf.Factor w;
+                    string proof;
+                    Data needed;
+                    bool found = within(environment(v),() { return Node(weight(node(n.a).a,w,proof,needed) ? "-" : null); }).known;
+                    if (needed.known) return either(needed,() => weighted(v));
+                    if (found && missing(w)) return missing(proof,"missing_factor ");
+                    auto x = found ? next.run(v) : Node.init;
                     if (!x.known) return x;
                     foreach (ref l; x.leaves) l = l.times(w);
                     return Node("(.scale " ~ w.data.toString ~ " " ~ x.term ~ ")","(" ~ ns ~ "Obs.factor " ~ proof ~ " " ~ x.proof ~ ")",x.leaves);
-                })));
-                return scoped((string name, OpenValue v) => weighed(v) ? drawn(name,"draw",w,w.data.toString,proof,next.run(v)) : Node.init);
+                }
+                return rule("weight",run(n.b,after(&weighted)));
             case BoundOp.distributionPushforwardOn:
                 if (node(n.a).op != BoundOp.lambda || node(n.b).op != BoundOp.lambda) return Node.init;
                 return onAxis(id,"real_push ",next,scoped((string name, OpenValue v) => within(environment(v),() {
@@ -820,11 +912,18 @@ package struct Reading {
                 Data c;
                 auto p = term(n.a,c);
                 if (c.head.length) return either(c,() => run(id,next));
-                return p.holds ? rule("guard " ~ p.proof,run(n.b,next)) : Node.init;
+                if (p.holds) return rule("guard " ~ p.proof,run(n.b,next));
+                if (!functions) return Node.init;
+                if (p.absent) return missing("(Known.missing_left Binding.guardValue " ~ p.proof ~ ")");
+                if (p.fails) return missing("(Known.missing_guard _ " ~ p.proof ~ ")");
+                if (p.kind == OpenValue.Kind.truth) c = onParameters(Data.read(p.data));
+                if (c.known && c.toString != p.data) return either(c,() => run(id,next));
+                return p.kind == OpenValue.Kind.truth ? split(Data.read(p.data),(h) => run(n.b,next),null,"guarded " ~ p.proof) : Node.init;
             case BoundOp.conditional:
                 Data c;
                 auto p = term(n.a,c);
                 if (c.head.length) return either(c,() => run(id,next));
+                if (p.absent) return missing("(Known.missing_condition _ _ " ~ p.proof ~ ")");
                 if (p.kind != OpenValue.Kind.truth) return Node.init;
                 if (p.value.length) return rule((p.holds ? "yes " : "no ") ~ p.proof,run(p.holds ? n.b : n.c,next));
                 return split(Data.read(p.data),(h) => run(n.b,next),(h) => run(n.c,next),"choose " ~ p.proof);

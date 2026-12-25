@@ -167,6 +167,9 @@ theorem Cond.derived {c : Cond} {b : Bool} {ns : List Note} (h : c.follows ns = 
     exact Cond.decided_spec (noted_spec hn fun _ h => absurd h List.not_mem_nil) h
   · cases h
 
+/-- A case that is not considered. -/
+theorem Cond.excluded {c : Cond} {P : Prop} (h : c.holds [] = true) (h' : c.holds [] = false) : P := absurd (h.symm.trans h') Bool.false_ne_true.symm
+
 /-- Whether a condition that was considered before would be wrong with this one. -/
 def Cond.clashes (c : Cond) (b : Bool) : Bool := Knowledge.cases.any fun d => decide (d.1.decided (c.gives b) = some !d.2)
 
@@ -192,27 +195,73 @@ theorem Cond.case_spec {c : Cond} {b : Bool} (h : c.case = some b) (xs : List �
     split_ifs at h
     exact Cond.decided_spec (fun _ h => absurd h List.not_mem_nil) h
 
-/-- Without the conditions that are decided. -/
+/-- It is zero by its form. -/
+def Term.vanishes : Term → Bool
+  | .zero => true
+  | .neg a | .inv a => a.vanishes
+  | .add a b | .sub a b => a.vanishes && b.vanishes
+  | .mul a b | .div a b => a.vanishes || b.vanishes
+  | _ => false
+
+theorem Term.vanishes_value (xs : List ℝ) : ∀ t : Term, t.vanishes = true → t.denote xs = 0
+  | .zero, _ => rfl
+  | .neg a, h => (congrArg _ (vanishes_value xs a h)).trans neg_zero
+  | .inv a, h => (congrArg _ (vanishes_value xs a h)).trans inv_zero
+  | .add a b, h => have h := Bool.and_eq_true_iff.1 h; (congrArg₂ (· + ·) (vanishes_value xs a h.1) (vanishes_value xs b h.2)).trans (add_zero 0)
+  | .sub a b, h => have h := Bool.and_eq_true_iff.1 h; (congrArg₂ (· - ·) (vanishes_value xs a h.1) (vanishes_value xs b h.2)).trans (sub_zero 0)
+  | .mul a b, h => (Bool.or_eq_true_iff.1 h).elim (fun h => mul_eq_zero_of_left (vanishes_value xs a h) _) fun h => mul_eq_zero_of_right _ (vanishes_value xs b h)
+  | .div a b, h => (Bool.or_eq_true_iff.1 h).elim (fun h => div_eq_zero_iff.2 (.inl (vanishes_value xs a h))) fun h => div_eq_zero_iff.2 (.inr (vanishes_value xs b h))
+
+/-- Zero, or the second one if this does not vanish. -/
+def Piece.unless : Piece → Piece → Piece
+  | .term t, g => bif t.vanishes then .term .zero else g
+  | _, g => g
+/-- The sum with another one if that does not vanish. -/
+def Piece.plus (g : Piece) : Piece → Piece
+  | .term t => bif t.vanishes then g else .add g (.term t)
+  | f => .add g f
+
+theorem Piece.unless_value {xs : List ℝ} : ∀ {f g : Piece}, (f.denote xs = 0 → g.denote xs = 0) → (f.unless g).denote xs = g.denote xs
+  | .term t, g, h => by
+    show (bif t.vanishes then Piece.term .zero else g).denote xs = _
+    cases c : t.vanishes with
+    | true => exact (h (t.vanishes_value xs c)).symm
+    | false => rfl
+  | .mask _ _, _, _ | .add _ _, _, _ | .mul _ _, _, _ => rfl
+theorem Piece.plus_value (xs : List ℝ) (g : Piece) : ∀ f : Piece, (g.plus f).denote xs = g.denote xs + f.denote xs
+  | .term t => by
+    show (bif t.vanishes then g else .add g (.term t)).denote xs = _
+    cases c : t.vanishes with
+    | true => exact ((congrArg _ (t.vanishes_value xs c)).trans (add_zero _)).symm
+    | false => rfl
+  | .mask _ _ | .add _ _ | .mul _ _ => rfl
+
+/-- Without the conditions that are decided, and without parts that vanish. -/
 def Piece.pruned : Piece → Piece
-  | .term t => .term t
+  | .term t => .unless (.term t) (.term t)
   | .mask c f => match c.case with
     | some true => f.pruned
     | some false => .term .zero
-    | none => .mask c f.pruned
-  | .add f g => .add f.pruned g.pruned
-  | .mul f g => .mul f.pruned g.pruned
+    | none => .unless f.pruned (.mask c f.pruned)
+  | .add f g => .plus f.pruned g.pruned
+  | .mul f g => .unless f.pruned (.unless g.pruned (.mul f.pruned g.pruned))
 
 theorem Piece.pruned_value (xs : List ℝ) : ∀ f : Piece, f.pruned.denote xs = f.denote xs
-  | .term _ => rfl
+  | .term _ => unless_value id
   | .mask c f => by
     unfold pruned
     split
     · rename_i h; rw [pruned_value xs f]; exact (if_pos (Cond.case_spec h xs)).symm
     · rename_i h; exact (if_neg (by rw [Cond.case_spec h xs]; exact Bool.false_ne_true)).symm
-    · show (if c.holds xs = true then f.pruned.denote xs else 0) = _
-      rw [pruned_value xs f]; rfl
-  | .add f g => congrArg₂ (· + ·) (pruned_value xs f) (pruned_value xs g)
-  | .mul f g => congrArg₂ (· * ·) (pruned_value xs f) (pruned_value xs g)
+    · refine (unless_value fun z => ?_).trans ?_ <;> show (if c.holds xs = true then f.pruned.denote xs else 0) = _
+      · rw [z, ite_self]
+      · rw [pruned_value xs f]; rfl
+  | .add f g => (plus_value xs _ _).trans (congrArg₂ (· + ·) (pruned_value xs f) (pruned_value xs g))
+  | .mul f g => by
+    have inner : (Piece.unless g.pruned (.mul f.pruned g.pruned)).denote xs = f.pruned.denote xs * g.pruned.denote xs :=
+      unless_value fun z => show f.pruned.denote xs * g.pruned.denote xs = 0 by rw [z, mul_zero]
+    refine (unless_value fun z => ?_).trans (inner.trans (congrArg₂ (· * ·) (pruned_value xs f) (pruned_value xs g)))
+    rw [inner, z, zero_mul]
 
 end QSym.RealTerm
 
@@ -220,33 +269,80 @@ namespace QSym.Distribution.Cylinder
 open MeasureTheory RealTerm
 variable [Values] [Knowledge] [Sound]
 
+/-! Operations on programs that leave out what does nothing. -/
+
+def Program.scaled (w : Piece) : Program → Program
+  | .void => .void
+  | e => .scale w e
+def Program.drawn (w : Piece) : Program → Program
+  | .void => .void
+  | e => .draw w e
+def Program.chosen (c : Cond) : Program → Program → Program
+  | .void, .void => .void
+  | a, b => .choose c a b
+def Program.plus : Program → Program → Program
+  | .void, b => b
+  | a, .void => a
+  | a, b => .add a b
+
+section
+variable {f : Label → (ℕ → ℝ) → ℝ}
+
+theorem Program.scaled_test (w : Piece) (e : Program) (xs : List ℝ) : (e.scaled w).test f xs = (Program.scale w e).test f xs := by
+  cases e with
+  | void => exact (congrArg some (mul_zero (w.denote xs))).symm
+  | _ => rfl
+theorem Program.drawn_test (w : Piece) (e : Program) (xs : List ℝ) : (e.drawn w).test f xs = (Program.draw w e).test f xs := by
+  cases e with
+  | void =>
+    have zero : ∀ x, Value.mul (some (w.denote (x :: xs))) (some 0) = some (0 : ℝ) := fun x => congrArg some (mul_zero _)
+    exact ((congrArg (partialIntegral volume) (funext zero)).trans
+      ((Convolution.partial_of_integrable (integrable_zero ℝ ℝ volume)).trans (congrArg some (integral_zero ℝ ℝ)))).symm
+  | _ => rfl
+theorem Program.chosen_test (c : Cond) (a b : Program) (xs : List ℝ) : (chosen c a b).test f xs = (Program.choose c a b).test f xs := by
+  cases a <;> cases b <;> first | rfl | exact (ite_self (some (0 : ℝ))).symm
+theorem Program.plus_test (a b : Program) (xs : List ℝ) : (plus a b).test f xs = Value.add (a.test f xs) (b.test f xs) := by
+  have left : ∀ y : Option ℝ, y = Value.add (some 0) y := fun y => by
+    cases y with
+    | none => rfl
+    | some y => exact congrArg some (zero_add y).symm
+  have right : ∀ y : Option ℝ, y = Value.add y (some 0) := fun y => by
+    cases y with
+    | none => rfl
+    | some y => exact congrArg some (add_zero y).symm
+  cases a <;> cases b <;> first | rfl | exact left _ | exact right _
+end
+
 /-- The same program without the parts that are not reached. -/
 def Program.pruned : Program → Program
   | .point v rs => .point v rs
   | .void => .void
-  | .scale w e => .scale w.pruned e.pruned
+  | .scale w e => e.pruned.scaled w.pruned
   | .choose c a b => match c.case with
     | some true => a.pruned
     | some false => b.pruned
-    | none => .choose c a.pruned b.pruned
-  | .add a b => .add a.pruned b.pruned
-  | .draw w e => .draw w.pruned e.pruned
+    | none => chosen c a.pruned b.pruned
+  | .add a b => plus a.pruned b.pruned
+  | .draw w e => e.pruned.drawn w.pruned
+  | .undefined => .undefined
 
 theorem Program.pruned_test {f : Label → (ℕ → ℝ) → ℝ} : ∀ (e : Program) (xs : List ℝ), e.pruned.test f xs = e.test f xs
   | .point _ _, _ | .void, _ => rfl
-  | .scale w e, xs => by
+  | .scale w e, xs => (scaled_test _ _ xs).trans (by
     show Value.mul (some (w.pruned.denote xs)) (e.pruned.test f xs) = Value.mul (some (w.denote xs)) (e.test f xs)
-    rw [Piece.pruned_value, pruned_test e xs]
+    rw [Piece.pruned_value, pruned_test e xs])
   | .choose c a b, xs => by
     show (pruned (.choose c a b)).test f xs = if c.holds xs = true then a.test f xs else b.test f xs
     unfold pruned
     split
     · rename_i h; rw [if_pos (Cond.case_spec h xs)]; exact pruned_test a xs
     · rename_i h; rw [if_neg (by rw [Cond.case_spec h xs]; exact Bool.false_ne_true)]; exact pruned_test b xs
-    · show (if c.holds xs = true then a.pruned.test f xs else b.pruned.test f xs) = _
+    · refine (chosen_test c _ _ xs).trans ?_
+      show (if c.holds xs = true then a.pruned.test f xs else b.pruned.test f xs) = _
       rw [pruned_test a xs, pruned_test b xs]
-  | .add a b, xs => congrArg₂ Value.add (pruned_test a xs) (pruned_test b xs)
-  | .draw w e, xs => congrArg (partialIntegral volume) (funext fun x => by rw [Piece.pruned_value, pruned_test e (x :: xs)])
+  | .add a b, xs => (plus_test _ _ xs).trans (congrArg₂ Value.add (pruned_test a xs) (pruned_test b xs))
+  | .draw w e, xs => (drawn_test _ _ xs).trans (congrArg (partialIntegral volume) (funext fun x => by rw [Piece.pruned_value, pruned_test e (x :: xs)]))
+  | .undefined, _ => rfl
 
 variable {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} {cs : List ℝ}
 
@@ -258,6 +354,7 @@ def Program.fixed (i : ℕ) (u : Term) : Program → Program
   | .choose c a b => .choose (c.fixed i u) (a.fixed i u) (b.fixed i u)
   | .add a b => .add (a.fixed i u) (b.fixed i u)
   | .draw w e => .draw (w.fixed i u) (e.fixed i u)
+  | .undefined => .undefined
 
 theorem Program.fixed_test {i : ℕ} {u : Term} (h : ∀ xs, Values.value i = u.denote xs) {f : Label → (ℕ → ℝ) → ℝ} : ∀ (e : Program) (xs : List ℝ), (e.fixed i u).test f xs = e.test f xs
   | .point v rs, xs => by
@@ -278,6 +375,7 @@ theorem Program.fixed_test {i : ℕ} {u : Term} (h : ∀ xs, Values.value i = u.
     rw [Cond.fixed_value h, fixed_test h a xs, fixed_test h b xs]
   | .add a b, xs => congrArg₂ Value.add (fixed_test h a xs) (fixed_test h b xs)
   | .draw w e, xs => congrArg (partialIntegral volume) (funext fun x => by rw [Piece.fixed_value h, fixed_test h e (x :: xs)])
+  | .undefined, _ => rfl
 
 theorem Reads.fixed (h : Reads make d e cs) {i : ℕ} {u : Term} (p : ∀ xs, Values.value i = u.denote xs) : Reads make d (e.fixed i u) cs :=
   fun t f hf ht => (Program.fixed_test p e cs).symm ▸ h t f hf ht
@@ -308,15 +406,25 @@ end QSym.Distribution.Cylinder
 namespace QSym.Distribution
 
 /-! What a case says. After conditioning a law is normalized. Where there is no
-mass, it is the empty one, everything has failed, and the mean is zero. -/
+mass, it is the empty one, everything has failed, and the mean is zero. Where the
+mass has no value, there is none for these, either. -/
 
-def Conditioned {α : Type} (d law : Option (D α)) : Prop := Normalized d law ∨ TotalEq d zeroValue ∧ law = zeroValue
-def BoundedConditioned (d law : Option (D ℝ)) : Prop := BoundedNormalized d law ∨ BoundedEq d zeroValue ∧ law = zeroValue
+def Conditioned {α : Type} (d law : Option (D α)) : Prop := Normalized d law ∨ TotalEq d zeroValue ∧ law = zeroValue ∨ massValue d = none ∧ law = none
+def BoundedConditioned (d law : Option (D ℝ)) : Prop := BoundedNormalized d law ∨ BoundedEq d zeroValue ∧ law = zeroValue ∨ massValue d = none ∧ law = none
 def MarkedConditioned {α : Type} (d : Option (D (D α))) (law : Option (D α)) (p : ℝ) : Prop :=
   Normalized d (withFailure law p) ∨ TotalEq d zeroValue ∧ law = zeroValue ∧ p = 1
 def MarkedBoundedConditioned (d : Option (D (D ℝ))) (law : Option (D ℝ)) (p : ℝ) : Prop :=
   MarkedBoundedNormalized d (withFailure law p) ∨ MarkedBoundedEq d zeroValue ∧ law = zeroValue ∧ p = 1
 def ConditionedMean {α : Type} (d : Option (D α)) (score : α → ℝ) (v : ℝ) : Prop := ConditionalMean d score v ∨ massValue d = some 0 ∧ v = 0
+
+/-- What is said of a number that can have no value. -/
+def Partly {α β : Type} (d : Option (D α)) (P : β → Prop) : Option β → Prop
+  | some v => P v
+  | none => massValue d = none
+/-- The same for a law with the share of the failures. -/
+def MarkedPartly {α β : Type} (d : Option (D α)) (P : Option (D β) → ℝ → Prop) (law : Option (D β)) : Option ℝ → Prop
+  | some p => P law p
+  | none => massValue d = none ∧ law = none
 
 theorem ConditionedMean.all {α : Type} {n : ℕ} {d : Option (D α)} {scores : α → Fin n → ℝ} {m : Fin n → ℝ}
     (h : ∀ i, ConditionalMean d (fun x => scores x i) (m i)) : ∀ i, ConditionedMean d (fun x => scores x i) (m i) := fun i => .inl (h i)
@@ -403,6 +511,14 @@ theorem marked_no_law {d : Option (D (D ℝ))} (m : Massive d M hs) (hd : Reads 
   refine ((hd (fun x => some (f x)) _ t.tame fun _ _ => rfl).trans v).trans ?_
   rw [(vanished m (read_mass hd) pos z).2]; rfl
 
+/-! A program without a value. -/
+
+theorem no_value {d : Option (D α)} (hd : Reads make d e []) (h : e.fails = true) : massValue d = none := (read_mass hd).trans (Program.missing h [])
+theorem no_value_met {d : Option (D α)} (hd : Meets make d e []) (h : e.fails = true) : massValue d = none :=
+  (hd (fun _ => some 1) one (fun _ => ⟨_, rfl⟩) mild_one.tame fun _ _ => rfl).trans (Program.missing h [])
+theorem undefined_law {d : Option (D ℝ)} (hd : Reads number d e []) (h : e.fails = true) : BoundedEq d none := fun f hf hb =>
+  (hd (fun x => some (f x)) (fun v x => f (number v x)) (Mild.tame ⟨fun _ => hf.comp (measurable_pi_apply 0), hb.imp fun _ h _ x => h (x 0)⟩) fun _ _ => rfl).trans (Program.missing h [])
+
 private theorem label_tame (g : Label → ℝ) : Tame fun v _ => g v := ⟨fun _ => measurable_const, fun v _ => ⟨|g v|, fun _ _ => le_rfl⟩⟩
 
 theorem no_choice {make : Label → α} {d : Option (D α)} (m : Massive d M hs) (hd : Meets (fun v _ => make v) d e []) (pos : e.nonneg = true) (z : none_ hs M = true) : TotalEq d zeroValue := fun t => by
@@ -414,6 +530,9 @@ theorem marked_no_choice {make : Label → α} {d : Option (D (D α))} (m : Mass
   refine ((hd (fun x => some (t x)) (fun v _ => t (flagged (fun v _ => make v) v fun _ => 0)) (label_tame _) fun v x => congrArg some (by cases v <;> rfl)).trans
     (label_test pos ((read_mass hd).symm.trans m.1) fun v => t (flagged (fun v _ => make v) v fun _ => 0))).trans ?_
   rw [(vanished m (read_mass hd) pos z).2]; rfl
+
+theorem undefined_choice {make : Label → α} {d : Option (D α)} (hd : Meets (fun v _ => make v) d e []) (h : e.fails = true) : TotalEq d none := fun t =>
+  (hd (fun x => some (t x)) (fun v _ => t (make v)) (fun _ => ⟨_, rfl⟩) (label_tame fun v => t (make v)) fun _ _ => rfl).trans (Program.missing h [])
 
 /-! The share of the failures. -/
 
