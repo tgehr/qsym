@@ -881,6 +881,12 @@ private Case[] cases(){
 		// Seeds that some steps take to 0 along the root 0.
 		Case("MatrixStepsPower","λ(n:ℕ).get(((((0:ℝ),(0:ℝ),(0:ℝ)),((1:ℝ),(1/2:ℝ),(1/2:ℝ)),((0:ℝ),(1/2:ℝ),(1/2:ℝ)))^n)@((1:ℝ),(0:ℝ),(0:ℝ)),1)","λ(n:ℕ). [n≠0]·([n=1]·(1/2)+1/2)"),
 		Case("MatrixStepsFour","λ(n:ℕ).get(((((0:ℚ),(1:ℚ),(0:ℚ),(0:ℚ)),((0:ℚ),(0:ℚ),(1:ℚ),(0:ℚ)),((0:ℚ),(0:ℚ),(0:ℚ),(1:ℚ)),((0:ℚ),(0:ℚ),(0:ℚ),(2:ℚ)))^n)@((1:ℚ),(2:ℚ),(3:ℚ),(5:ℚ)),0)","λ(n:ℕ). ([n=0]+[n≠0]·([n≤1]·2+[2≤n]·([n=2]·(1/2)+5/2·2^(n sub 2))):ℚ)"),
+		// Sums with binomial weights and powers of naturals or integers.
+		Case("ChoosePowersReal","λ(n:ℕ).∑(x:ℕ).[x<n+1]·((2:ℝ)^x*(choose(n,x)*(1/2)^n))","λ(n:ℕ). ((3/2)^n:ℝ)"),
+		Case("ChoosePowersFactor","λ(n:ℕ).λ(c:ℝ).∑(x:ℕ).[x<n+1]·(c*(x*((2:ℝ)^x*choose(n,x))))","λ(n:ℕ). λ(c:ℝ). [n≠0]·(2·c·n·3^(n sub 1))"),
+		Case("ChoosePowersNatural","λ(n:ℕ).∑(x:ℕ).[x<n+1]·((2:ℕ)^x*choose(n,x))","λ(n:ℕ). 3^n"),
+		Case("ChoosePowersInteger","λ(n:ℕ).∑(x:ℕ).[x<n+1]·((-1:ℤ)^x*choose(n,x))","λ(n:ℕ). ([n=0]:ℤ)"),
+		Case("ChoosePowersRest","λ(n:ℕ).∑(x:ℕ).[x<n+1]·((3:ℕ)^(n sub x)*(2^x*choose(n,x)))","λ(n:ℕ). 5^n"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

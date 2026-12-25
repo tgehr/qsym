@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,indexCases,fixedObserved,fixedMoving,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -8262,18 +8262,16 @@ final class Bindings{
 			static immutable products=["product_power","product_rest","product_scale"]; bool more=powers[i]!=BoundTerm.init;
 			laws[i]=more?"("~ns~products[i]~" "~laws[i]~" "~law~")":law; powers[i]=more?primitive(mul,[powers[i],f]):f; bases[i]=more?primitive(mul,[bases[i],base]):base;
 		}
-		// A power of one of the three kinds, through the embedding of the
-		// rationals.
+		// A power of one of the three kinds, through the embeddings of the
+		// rationals, the integers and the naturals.
 		bool powered(uint x){
-			if(!primitiveOp(x,Op.builtin)) return false;
-			auto q=nodes[x],f=arena.view(arena.at(q.data)).value; bool lifted=f==Builtin.castQR; auto cast_=q.data;
-			if(lifted){ if(!primitiveOp(q.a,Op.builtin)) return false; q=nodes[q.a]; f=arena.view(arena.at(q.data)).value; if(f!=Builtin.powQN) return false; }
-			else if(f!=Builtin.powRN) return false;
-			if(depends(at(q.a),0)) return false;
-			auto base=lifted?primitive(arena.at(cast_),[at(q.a)]):at(q.a);
-			if(nodes[q.b].op==BoundOp.variable&&nodes[q.b].data==0) power(0,at(x),base,exporting?geometricPowerProof(lifted,dropIndex(base)):"");
-			else if(!all&&left(q.b)) power(1,at(x),base,ns~(lifted?"written_restQ":"written_rest"));
-			else if(below(q.b)) power(2,at(x),base,ns~(lifted?"written_scaleQ":"written_scale"));
+			uint inner=x; Term[] casts; while(embedding(inner)&&casts.length<4){ casts~=arena.at(nodes[inner].data); inner=nodes[inner].a; }
+			static immutable Builtin[4] powers_=[Builtin.powRN,Builtin.powQN,Builtin.powZN,Builtin.powNN]; static immutable string[4] sorts=["","Q","Z","N"];
+			auto q=nodes[inner],k=casts.length; if(k>3||!primitiveOp(inner,Op.builtin)||arena.view(arena.at(q.data)).value!=powers_[k]||depends(at(q.a),0)) return false;
+			auto base=at(q.a); foreach_reverse(c;casts) base=primitive(c,[base]);
+			if(nodes[q.b].op==BoundOp.variable&&nodes[q.b].data==0) power(0,at(x),base,exporting?"(GeometricMoments.Newton.power"~sorts[k]~"R ("~name(dropIndex(at(q.a)).id)~".eval ξ ρ))":"");
+			else if(!all&&left(q.b)) power(1,at(x),base,ns~"written_rest"~sorts[k]);
+			else if(below(q.b)) power(2,at(x),base,ns~"written_scale"~sorts[k]);
 			else return false;
 			return true;
 		}
@@ -42286,6 +42284,11 @@ final class Bindings{
 				}
 				BinomialSum binomials;
 				if(next==BoundTerm.init&&binomialSum(at(result.output),binomials)){ next=binomials.closed; rule=BindingRule.rangeBinomial; extra=binomials.terms.id; }
+				// So with naturals or integers as terms, by the embedded ones.
+				if(next==BoundTerm.init&&pool.scalarSort(types[current.type],sort)&&(sort==Sort.natural||sort==Sort.integer)&&binomialReading(nodes[current.a].a)){
+					auto real_=finiteSum(inheritHint(at(current.a),lambda(embedded(at(nodes[current.a].a),Sort.real_))),bound);
+					if(taken(real_)){ next=primitive(arena.call(sort==Sort.natural?Builtin.floorN:Builtin.floorR,[arena.real_(0)]),[real_]); rule=BindingRule.rangeEmbedded; }
+				}
 				if(next==BoundTerm.init&&left.literal&&field){
 					uint certificate; BoundTerm split;
 					{ ++splitExponents; ++expandedEmbeddings; scope(exit){ --splitExponents; --expandedEmbeddings; } split=pointwise(at(current.a),certificate); }
@@ -56318,6 +56321,10 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => MatrixSteps.first_step "~tensorOperation(field,TensorOp.add)~" "~tensorOperation(field,TensorOp.mul)~(rational?" AffineRecurrence.addQ AffineRecurrence.mulQ ":" rfl rfl ")~tensorLiteral(field,0)~" "~tensorLiteral(field,1)~
 						(rational?" (div_one (0 : ℚ)) (div_one (1 : ℚ)) ":" (Option.some.inj AffineRecurrence.zero"~suffix~") (Option.some.inj AffineRecurrence.one"~suffix~") ")~to!string(mt.length)~
 						" ("~name(power.a)~".eval ξ ρ) (Binding.ne_none_of_defined (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ) rfl) ("~name(n.b)~".eval ξ ρ) ("~name(power.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.rangeEmbedded:{
+					auto sort=elementSort(types[n.type]);
+					proof=".ofEq (fun ξ ρ => Recursion.Embedding.range_"~(sort==Sort.natural?"natural":"integer")~" (fun i => "~name(nodes[n.a].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ)) ("~name(n.b)~".eval ξ ρ))"; break;
 				}
 				case BindingRule.strictSame:proof=".ofEq (fun ξ ρ => "~strictPolynomialProof(p.from,p.to)~")"; break;
 				case BindingRule.sumTotal:{

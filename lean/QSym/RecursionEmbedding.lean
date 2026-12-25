@@ -68,6 +68,16 @@ theorem natural (x : Option ℕ) : Functions.castQR.apply (Functions.castZQ.appl
 theorem integer (x : Option ℤ) : Functions.castQR.apply (Functions.castZQ.apply x) = x.map (Int.castRingHom ℝ) := by
   cases x <;> simp [Function1.apply, Functions.castQR, Functions.castZQ]
 
+/-- A finite sum of naturals or integers by that of the embedded terms. -/
+theorem range_natural (f : ℕ → Option ℕ) (n : Option ℕ) : Summation.rangeValue (some f) n =
+    Functions.floorN.apply (Summation.rangeValue (some fun i => Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (f i)))) n) := by
+  rw [range (Nat.castRingHom ℝ) (f := f) (fun i => natural (f i)) n]
+  cases Summation.rangeValue (some f) n <;> simp [Function1.apply, Functions.floorN]
+theorem range_integer (f : ℕ → Option ℤ) (n : Option ℕ) : Summation.rangeValue (some f) n =
+    Functions.floorR.apply (Summation.rangeValue (some fun i => Functions.castQR.apply (Functions.castZQ.apply (f i))) n) := by
+  rw [range (Int.castRingHom ℝ) (f := f) (fun i => integer (f i)) n]
+  cases Summation.rangeValue (some f) n <;> simp [Function1.apply, Functions.floorR]
+
 theorem solution {φ : R → ℝ} (hφ : Function.Injective φ) {back : Option ℝ → Option R} (hb : ∀ v : Option R, back (v.map φ) = v)
     {F : (α → Option ℝ) → Option (α → Option ℝ)} {G : (α → Option R) → Option (α → Option R)} {V : α → Option ℝ}
     (h : ∀ k, F (fun x => (k x).map φ) = (G k).map (fun H x => (H x).map φ)) (s : fixedValue (some F) = some V) :

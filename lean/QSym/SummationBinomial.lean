@@ -265,6 +265,30 @@ theorem written_scaleQ {W : Option ℚ} {N : Option ℕ} : ∀ n, N = some n →
     Functions.castQR.apply (Functions.powQN.apply W N) = (Functions.castQR.apply W).map (fun q => q^n) := by
   rintro n rfl; exact powerQR W n
 
+/-- And from the integers and the naturals. -/
+theorem powerZR (r : Option ℤ) (n : ℕ) : Functions.castQR.apply (Functions.castZQ.apply (Functions.powZN.apply r (some n))) =
+    (Functions.castQR.apply (Functions.castZQ.apply r)).map (fun q => q^n) := by
+  cases r <;> simp [Functions.castQR, Functions.castZQ, Functions.powZN, Function1.apply, Function2.apply]
+theorem powerNR (r : Option ℕ) (n : ℕ) : Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.powNN.apply r (some n)))) =
+    (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply r))).map (fun q => q^n) := by
+  cases r <;> simp [Functions.castQR, Functions.castZQ, Functions.castNZ, Functions.powNN, Function1.apply, Function2.apply]
+theorem written_restZ {Y : Option ℤ} {N : Option ℕ} : ∀ n k, N = some n → k ≤ n →
+    Functions.castQR.apply (Functions.castZQ.apply (Functions.powZN.apply Y (Functions.subN.apply N (some k)))) = (Functions.castQR.apply (Functions.castZQ.apply Y)).map (fun q => q^(n-k)) := by
+  rintro n k rfl h
+  rw [show Functions.subN.apply (some n) (some k) = some (n-k) by simp [Function2.apply, Functions.subN, h]]; exact powerZR Y (n-k)
+theorem written_scaleZ {W : Option ℤ} {N : Option ℕ} : ∀ n, N = some n →
+    Functions.castQR.apply (Functions.castZQ.apply (Functions.powZN.apply W N)) = (Functions.castQR.apply (Functions.castZQ.apply W)).map (fun q => q^n) := by
+  rintro n rfl; exact powerZR W n
+theorem written_restN {Y : Option ℕ} {N : Option ℕ} : ∀ n k, N = some n → k ≤ n →
+    Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.powNN.apply Y (Functions.subN.apply N (some k))))) =
+      (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply Y))).map (fun q => q^(n-k)) := by
+  rintro n k rfl h
+  rw [show Functions.subN.apply (some n) (some k) = some (n-k) by simp [Function2.apply, Functions.subN, h]]; exact powerNR Y (n-k)
+theorem written_scaleN {W : Option ℕ} {N : Option ℕ} : ∀ n, N = some n →
+    Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.powNN.apply W N))) =
+      (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply W))).map (fun q => q^n) := by
+  rintro n rfl; exact powerNR W n
+
 /-- The sum over all k is that over the k≤n: the binomials vanish above n. -/
 theorem binomial_series {p : SampledPolynomial} {cs : List ℚ} (h : checks p cs = true) {test power : ℕ → Option ℝ} (ht : NatTest test p)
     {N : Option ℕ} {X u W scale v : Option ℝ} (hp : ∀ k, power k = X.map (fun q => q^k)) (hu : u = some 1)
