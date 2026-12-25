@@ -848,6 +848,11 @@ private Case[] cases(){
 		Case("LikeSummandsPower","λ(x:ℝ).λ(n:ℕ).x^(n+1+n)","λ(x:ℝ). λ(n:ℕ). x^(2·n+1)"),
 		Case("LikeSummandsIndex","λ(f:ℕ→ℝ).λ(n:ℕ).f(n+1+n)-f(2*n+1)","λ(f:ℕ→ℝ). λ(n:{n:ℕ | (2·n+1∈domain(f))}). (0:ℝ)"),
 		Case("LikeSummandsBoth","λ(n:ℕ).λ(m:ℕ).[n+m+n=m+3]","λ(n:ℕ). λ(m:ℕ). (0:ℝ)"),
+		// The logarithm and the root of a power of a natural beside other terms.
+		Case("EmbeddedLogsFactor","λ(x:ℕ).λ(a:ℝ).a*log((2:ℝ)^x)","λ(x:ℕ). λ(a:ℝ). a·x·log(2)"),
+		Case("EmbeddedLogsSum","λ(x:ℕ).λ(y:ℕ).log((2:ℝ)^x)+log((3:ℝ)^y)","λ(x:ℕ). λ(y:ℕ). x·log(2)+y·log(3)"),
+		Case("EmbeddedLogsRoot","λ(x:ℕ).λ(a:ℝ).a*sqrt((4:ℝ)^x)","λ(x:ℕ). λ(a:ℝ). a·2^x"),
+		Case("EmbeddedLogsRational","λ(x:ℕ).λ(a:ℝ).a+log((1/3:ℝ)^x)","λ(x:ℕ). λ(a:ℝ). -x·log(3)+a"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

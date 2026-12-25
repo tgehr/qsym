@@ -220,6 +220,9 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 			// Or where an inverse cancels, as n⁻¹ against the embedding of a
 			// product with n, whatever the summands that the product then leaves.
 			bool cancelsInverse=inverses(a,output)<inverses(a,result.output);
+			// Or where the logarithm or the root of a power goes, as of 2^n, which is
+			// the embedding of a power of naturals.
+			if(powersRead(a,output)<powersRead(a,result.output)&&bareNodes(a,output)<=bareNodes(a,result.output)+2) cancelsInverse=true;
 			bool fewer=top<topBefore||top==topBefore&&inner<innerBefore&&factors<=factorsBefore||
 				inner<=innerBefore&&factors<factorsBefore&&nodes(a,output)<nodes(a,result.output)&&
 				occurrences(a,output)<=occurrences(a,result.output)&&
@@ -733,6 +736,21 @@ private bool likeSummands(Arena a,Term t) @safe{
 		met[u.id]=true;
 	}
 	walk(t); return twice;
+}
+// The nodes of a term that are no embeddings.
+private size_t bareNodes(Arena a,Term t) @safe{
+	size_t k; foreach(id;a.viewPostorder(t)) if(!Embeddings.conversion(a.view(a.at(id)))) ++k; return k;
+}
+// The logarithms and roots of powers at exponents that are not literals, through
+// the embeddings of these powers.
+private size_t powersRead(Arena a,Term t) @safe{
+	size_t k;
+	foreach(id;a.viewPostorder(t)){
+		auto n=a.view(a.at(id)); if(n.op!=Op.builtin||n.value!=Builtin.logR&&n.value!=Builtin.log2R&&n.value!=Builtin.log10R&&n.value!=Builtin.sqrtR&&n.value!=Builtin.cbrtR) continue;
+		auto x=a.viewChild(a.at(id),0); while(Embeddings.conversion(a.view(x))) x=a.viewChild(x,0);
+		auto p=a.view(x); if(p.op==Op.builtin&&(p.value==Builtin.powNN||p.value==Builtin.powZN||p.value==Builtin.powQN||p.value==Builtin.powRN)&&!a.isNumber(a.viewChild(x,1))) ++k;
+	}
+	return k;
 }
 // The summands of all the sums inside a term, each as often as it occurs.
 private size_t allSummands(Arena a,Term t) @safe{
