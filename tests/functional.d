@@ -916,6 +916,7 @@ private Case[] cases(){
 		Case("TruthEqualLeft","λ(b:𝔹).λ(c:𝔹).(true=b)∧(false=c)","λ(b:𝔹). λ(c:𝔹). b∧¬c"),
 		Case("TruthEqualNegations","λ(b:𝔹).λ(c:𝔹).(¬b)=(¬c)","λ(b:𝔹). λ(c:𝔹). b=c"),
 		Case("TruthEqualOpposite","λ(b:𝔹).(b=¬b)∨((¬b)=b)","λ(b:𝔹). false"),
+		Case("ConstantMass","λ(m:ℕ).λ(n:ℕ).massD((μ(f:ℕ→ℕ→Distribution(𝔹)).λ(m:ℕ).λ(n:ℕ).if m=0 then δ(true) else if n=0 then δ(false) else addD(scaleD(1/2,f(m sub 1)(n)),scaleD(1/2,f(m)(n sub 1))))(m)(n))","λ(m:ℕ). λ(n:ℕ). (1:ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

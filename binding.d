@@ -22648,10 +22648,10 @@ final class Bindings{
 		}
 		// The reading of a recursion by a function `guess` of its argument, in the
 		// scope with it, with the measure of the arguments and the bounds of the
-		// runs, where that satisfies the rows.
+		// runs, for naturals alone, where that satisfies the rows.
 		uint[] verifiedBy(BoundTerm fn,BoundTerm guess,BoundTerm measure,const(ulong)[] bounds,uint depth){
-			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),arrow=pool.view(type(rows)),nat=scalarType(Sort.natural); Sort sort; pool.scalarSort(arrow.fields[1],sort);
-			auto cn=push(ctx,nat),ct=push(cn,nat),zero=arena.natural_(0),n=variable(cn,0);
+			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),arrow=pool.view(type(rows)); Sort sort; pool.scalarSort(arrow.fields[1],sort); bool tuples=arrow.fields[0]!=scalarType(Sort.natural);
+			auto cn=push(ctx,arrow.fields[0]),ct=push(cn,arrow.fields[0]),zero=arena.natural_(0),n=variable(cn,0);
 			BoundTerm raised(BoundTerm x,Scope c){
 				uint[] shift; auto extra=contexts[c.index].length-contexts[context(x).index].length;
 				foreach(i;0..contexts[context(x).index].length) shift~=cast(uint)(i+extra); return rename(x,c,shift);
@@ -22678,13 +22678,15 @@ final class Bindings{
 			auto up=sort==Sort.natural?Sort.integer:sort,nought=scalar(cn,arena.number(Number(0),up));
 			BoundTerm beside(BoundTerm x){ auto s=scalarType(up); return primitive(scalarOperator(s,TensorOp.add),[embedded(x,up),primitive(scalarOperator(s,TensorOp.mul),[scalar(cn,arena.number(Number(-1),up)),embedded(value,up)])]); }
 			uint[] forms; bool[] apart;
+			// The components of a tuple are read apart, in the last stage alone.
+			auto formed=(BoundTerm x)=>tuples?visitFully(x,depth+1).output:tryForward(x);
 			foreach(k;0..bounds.length+1){
-				auto form=tryForward(on(k,plain)),other=tryForward(on(k,value)); if(form==uint.max||other==uint.max) return none;
+				auto form=formed(on(k,plain)),other=formed(on(k,value)); if(form==uint.max||other==uint.max||tuples&&form!=other) return none;
 				if(form!=other){ auto z=tryForward(on(k,nought)); if(z==uint.max||tryForward(on(k,beside(plain)))!=z||tryForward(on(k,beside(value)))!=z) return none; }
 				apart~=form!=other; forms~=other;
 			}
 			uint[] reading=[target.id,guess.id,measure.id,near.id,cast(uint)bounds.length]; foreach(b;bounds) reading~=cast(uint)b; bool replayed=true;
-			void keep(BoundTerm x,uint output){ auto r=visit(x,depth+1); replayed&=r.output==output; reading~=r.proof; }
+			void keep(BoundTerm x,uint output){ auto r=tuples?visitFully(x,depth+1):visit(x,depth+1); replayed&=r.output==output; reading~=r.proof; }
 			keep(there,yes); keep(counts,yes); foreach(k,form;forms){
 				if(apart[k]){
 					auto x=on(k,plain),y=on(k,value),thirds=[on(k,beside(plain)),on(k,beside(value)),on(k,nought)]; uint[] ids,proofs_; uint z=uint.max;
@@ -22698,6 +22700,31 @@ final class Bindings{
 			}
 			return replayed?reading:none;
 		}
+		// For a recursion on tuples with naturals in them, its rows with one of the
+		// naturals, or all of them, at zero, where these call no value and that
+		// function satisfies the rows: a constant, for one, as the mass of a draw is.
+		// The naturals together, or one of them, are the measure.
+		uint[] steadyReading(BoundTerm fn,uint depth){
+			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),arrow=pool.view(type(rows)),nat=scalarType(Sort.natural),state=arrow.fields[0],fields=stateFields(state); Sort sort;
+			if(node(rows).op!=BoundOp.lambda||fields.length<2||fields.length>4||!pool.scalarSort(arrow.fields[1],sort)||!numeric(sort)||sort==Sort.complex||!programBody(rows)) return none;
+			uint[] falling; foreach(i,f;fields) if(f==nat) falling~=cast(uint)i; if(!falling.length) return none;
+			auto cf=context(rows),cp=push(cf,state),cn=push(ctx,state),zero=arena.natural_(0); auto outer=cast(uint)contexts[ctx.index].length;
+			BoundTerm part(Scope c,uint i){ return get(variable(c,0),scalar(c,arena.natural_(i))); } uint[] seen;
+			BoundTerm[] measures; if(falling.length>1){ auto sum=part(cn,falling[0]); foreach(i;falling[1..$]) sum=primitive(arena.call(Builtin.addN,[zero,zero]),[sum,part(cn,i)]); measures~=sum; } foreach(i;falling) measures~=part(cn,i);
+			foreach(k;0..falling.length>1?falling.length+1:1){
+				BoundTerm[] values; foreach(i,f;fields) values~=f==nat&&(k==falling.length||falling[k]==i)?scalar(cp,zero):part(cp,cast(uint)i);
+				auto first=tryForward(lambda(lambda(apply(raised(rows,cp,1),tuple(cp,values,state))))); if(first==uint.max||containsOpen(first)||containsFixed(first)||nodes[first].op!=BoundOp.lambda||nodes[nodes[first].a].op!=BoundOp.lambda) continue;
+				auto form=at(nodes[nodes[first].a].a); if(depends(form,1)) continue; BoundTerm[] plain=[variable(cn,0),bottom(cn,type(fn))]; foreach(i;0..outer) plain~=variable(cn,i+1);
+				auto guess=substitute(form,cn,plain); bool old; foreach(s;seen) old|=s==guess.id; if(old) continue; seen~=guess.id;
+				// The rows with it as it is, before it is cut off below the measures.
+				BoundTerm[] given=[variable(cn,0),raised(lambda(guess),cn,1)]; foreach(i;0..outer) given~=variable(cn,i+1);
+				auto row=presentTrial(tryForward(lambda(substitute(at(node(rows).a),cn,given)))); if(row==uint.max||row!=presentTrial(tryForward(lambda(guess)))) continue;
+				foreach(measure;measures){ auto reading=verifiedBy(fn,guess,measure,null,depth); if(reading.length) return reading; }
+			}
+			return none;
+		}
+		// The readings of recursions on tuples so, in massReadings, or uint.max.
+		Table!(uint,uint) steadyReadings;
 		// For a recursion on the naturals, a function of the argument that its
 		// first values suggest and that satisfies its rows where these read it at
 		// arguments of a lesser measure, and are missing where they do not: the
@@ -38788,6 +38815,21 @@ final class Bindings{
 						}
 						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 						return Result(next.id,uint.max);
+					}
+				}
+				// A recursion on tuples whose rows give the values that they have where
+				// the naturals that fall in the calls are zero is the function of these.
+				if(!unit&&domains&&stateFields(v.fields[0]).length>1&&!readAsItIs(fn.id)){
+					auto known=steadyReadings.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						steadyReadings.set(fn.id,uint.max); auto reading=steadyReading(fn,depth); known=uint.max;
+						if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
+						found(steadyReadings,fn.id,known);
+					}
+					if(known!=uint.max){
+						auto next=at(massReadings[known][0]),proof=emit(BindingRule.fixedVerified,fn.id,next.id,uint.max,uint.max,known);
+						if(n.op==BoundOp.apply){ next=apply(next,at(n.b)); proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b)); }
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof); return Result(next.id,uint.max);
 					}
 				}
 				// A recursion on two naturals whose rows are those of Pascal's
@@ -56958,7 +57000,7 @@ final class Bindings{
 				case BindingRule.fixedVerified:{
 					// The rows at the function below the measure of their argument, run by run.
 					auto reading=result.massReadings[p.extra],lam=nodes[nodes[p.from].a],count=reading[4],bounds=reading[5..5+count],proofs_=reading[5+count..$],field=pool.view(types[nodes[p.from].type]).fields[1],sort=elementSort(field);
-					enum Nt="Binding.Env.cons (a := .scalar .natural)"; auto src=to!string(p.from)~dimArg~" γ ξ ρ",fnType=types[nodes[p.from].type];
+					auto Nt="Binding.Env.cons (a := "~leanType(pool.view(types[nodes[p.from].type]).fields[0])~")"; auto src=to!string(p.from)~dimArg~" γ ξ ρ",fnType=types[nodes[p.from].type];
 					string under(uint id){ return "(fun s => "~name(id)~".eval ξ ("~Nt~" (some s) ρ))"; }
 					string at_(uint q){ return "(congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(q)~" ξ ρ)) s)"; }
 					auto add=tensorOperation(field,TensorOp.add),mul=tensorOperation(field,TensorOp.mul),letter=sort==Sort.natural?"N":sort==Sort.integer?"Z":"Q";

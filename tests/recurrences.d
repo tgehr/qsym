@@ -251,7 +251,7 @@ private Case[] cases(){
 		Case("VanishingFactorRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1-1/(n:ℚ))+1","λ(n:ℕ). [n=0]+[n≠0]·(1/2·n+1/2)"),
 		Case("AccumulateScaledCall","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else 2*f((get(p,0) sub 1,get(p,1)+1))+1","λ(p:ℕ×ℝ). ((get(p,1))+(get(p,0))+1)·2^(get(p,0))-1"),
 		Case("AccumulateTwoCalls","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℝ). (a+1/2·n)·2^n"),
-		Case("AccumulateNaturalCalls","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). divN(n·2^n,2)+a·2^n"),
+		Case("AccumulateNaturalCalls","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). floorN(1/2·n·2^n)+a·2^n"),
 		Case("AccumulateIntegerCalls","μ(f:ℕ→ℤ→ℤ).λ(n:ℕ).λ(a:ℤ).if n=0 then a else f(n sub 1)(a)-2*f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℤ). 2·n·(-1)^n+a·(-1)^n",false),
 		Case("AccumulateCounted","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a+n)+a","λ(n:ℕ). λ(a:ℝ). a·(n+1)+n·(n·(1/3·n+1/2)+1/6)"),
 		// The means of the values and the squares of a walk by one either way.
@@ -629,6 +629,10 @@ private Case[] cases(){
 		Case("CycleKept","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 3 else f(n sub 1)*f(n sub 1)+1","μ(f:ℕ→ℕ). λ(n:ℕ). [n=0]·3+[n≠0]·(f(n sub 1)^2+1)"),
 		// The first values of a recursion are read for one that comes back while they stay small.
 		Case("GrowingValues","λ(p:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then p else f(n sub 1)^2+p","λ(p:ℝ). μ(f:ℕ→ℝ). λ(n:ℕ). [n=0]·p+[n≠0]·(f(n sub 1)^2+p)"),
+		// Recursions on tuples that a constant satisfies.
+		Case("ConstantStates","λ(p:ℝ).μ(f:ℕ→ℕ→ℝ).λ(m:ℕ).λ(n:ℕ).if m=0 then 1 else if n=0 then 1 else p*f(m sub 1)(n)+(1-p)*f(m)(n sub 1)","λ(p:ℝ). λ(m:ℕ). λ(n:ℕ). (1:ℝ)"),
+		Case("ConstantThree","μ(f:ℕ→ℕ→ℕ→ℚ).λ(k:ℕ).λ(m:ℕ).λ(n:ℕ).if k=0 then 2 else if m=0 then 2 else if n=0 then 2 else f(k sub 1)(m)(n)/3+f(k)(m sub 1)(n)/3+f(k)(m)(n sub 1)/3","λ(k:ℕ). λ(m:ℕ). λ(n:ℕ). (2:ℚ)"),
+		Case("ConstantProduct","μ(f:ℕ→ℕ→ℕ).λ(m:ℕ).λ(n:ℕ).if m=0 then 1 else if n=0 then 1 else f(m sub 1)(n)*f(m)(n sub 1)","λ(m:ℕ). λ(n:ℕ). 1"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -1109,11 +1113,12 @@ private void run(string directory=""){
 		if(c.name=="PredecessorProduct") enforce(proof.indexOf(" ξ ρ).symm)")>=0,c.name~" missing normal rows");
 		if(c.name.indexOf("ValueTest")==0) enforce(proof.indexOf("SetFixed.domain_univ_within ")>=0,c.name~" missing domain of a recursion that tests its values");
 		if(c.name.indexOf("Tensor")==0) enforce(proof.indexOf("Recursion.tensor_cases ")>=0,c.name~" missing components of an operation");
-		if(c.name.indexOf("Accumulate")==0&&c.name.indexOf("Accumulator")!=0||c.name.indexOf("Polynomial")==0) enforce(proof.indexOf("Accumulate.value_of_rows ")>=0,c.name~" missing recursions on the coefficients");
+		if(c.name.indexOf("Accumulate")==0&&c.name.indexOf("Accumulator")!=0||c.name.indexOf("Polynomial")==0&&c.name!="PolynomialConstant") enforce(proof.indexOf("Accumulate.value_of_rows ")>=0,c.name~" missing recursions on the coefficients");
 		if(c.name.indexOf("Kept")==0) enforce(proof.indexOf("Recursion.fixed_kept ")>=0,c.name~" missing recursion on some components of the state");
 		if(c.name.indexOf("Let")==0) enforce(proof.indexOf(".beta ")>=0,c.name~" missing reduced application");
 		if(c.name=="LetDouble"||c.name=="LetFibonacci") enforce(proof.indexOf("Ascent.guard_defined ")>=0,c.name~" missing strict test of the argument");
-		if(c.name.indexOf("Accumulator")==0||c.name=="CurriedCount"||c.name=="CurriedDoubling"||c.name=="CurriedBranches") enforce(proof.indexOf("Accumulate.solve")>=0,c.name~" missing accumulator proof");
+		if(c.name=="PolynomialConstant"||c.name=="AccumulatorConstantBase"||c.name=="ConstantStates"||c.name=="ConstantThree"||c.name=="ConstantProduct") enforce(proof.indexOf("Recursion.verified_value")>=0,c.name~" missing constant");
+		if(c.name.indexOf("Accumulator")==0&&c.name!="AccumulatorConstantBase"||c.name=="CurriedCount"||c.name=="CurriedDoubling"||c.name=="CurriedBranches") enforce(proof.indexOf("Accumulate.solve")>=0,c.name~" missing accumulator proof");
 		if(c.name.indexOf("Accumulators")==0) enforce(proof.indexOf("Accumulate.call_prod")>=0,c.name~" missing applied accumulators");
 		if(c.name.indexOf("Ascending")==0&&c.name!="AscendingAtPoint") enforce(proof.indexOf("Accumulate.climb")>=0,c.name~" missing climb proof");
 		if(c.name.indexOf("Threshold")==0) enforce(proof.indexOf("Accumulate.threshold ")>=0,c.name~" missing threshold proof");
