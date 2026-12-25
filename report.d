@@ -464,7 +464,8 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         report = Report.init;
     // Identity is unbounded. A law on bounded terminal probes alone
     // is insufficient for its mean, so use the original score integral.
-    if (mean && (report.relation == "BoundedEq" || report.relation == "ImageEq" || report.relation == "MarkedBoundedEq") && !report.provesMean)
+    import std.algorithm : among;
+    if (mean && report.relation.among("BoundedEq","ImageEq","MarkedBoundedEq","BoundedNormalized","MarkedBoundedNormalized") && !report.provesMean)
         report = Report.init;
     if (report.law.literal.length) return report;
     if (!mean && !errorOnly && normalize) {
@@ -1717,15 +1718,6 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
     import qsym.sweepreport : sweepReport;
     auto sweep = sweepReport(a,result,true,normalize);
     if (sweep.available) return sweep;
-    import qsym.imagedensity : imageDensity;
-    auto image = imageDensity(a,result,true);
-    if (image.available) return image;
-    import qsym.slidinglog : slidingLog;
-    auto slid = slidingLog(a,result);
-    if (slid.available) return slid;
-    import qsym.reciprocalquadratic : reciprocalQuadratic;
-    auto reciprocal = reciprocalQuadratic(a,result);
-    if (reciprocal.available) return reciprocal;
     if (normalize) {
         import qsym.partitionreport : partitionReport;
         auto marked = partitionReport(a,result,true);
@@ -1747,8 +1739,20 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
     import qsym.cylinder : cylinderReport;
     auto cells = cylinderReport(a,result,true,normalize);
     if (cells.available) return cells;
+    import qsym.densityreport : densityReport;
+    auto density = densityReport(a,result,true,normalize);
+    if (density.available) return density;
     import qsym.cylinderrow : cylinderRows;
-    return cylinderRows(a,result,true,normalize,axis);
+    auto drawn = cylinderRows(a,result,true,normalize,axis);
+    if (drawn.available) return drawn;
+    import qsym.imagedensity : imageDensity;
+    auto image = imageDensity(a,result,true);
+    if (image.available) return image;
+    import qsym.slidinglog : slidingLog;
+    auto slid = slidingLog(a,result);
+    if (slid.available) return slid;
+    import qsym.reciprocalquadratic : reciprocalQuadratic;
+    return reciprocalQuadratic(a,result);
 }
 
 /// Return a law as one point, observing its contents on bounded measurable
@@ -1932,9 +1936,6 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (counts.available) return counts;
     auto layered = nestedReport(a,result,markers,true,syntax,nestedMarkers);
     if (layered.available) return layered;
-    import qsym.quadraticdensity : quadraticDensity;
-    auto quadraticLaw = quadraticDensity(a,result,markers);
-    if (quadraticLaw.available) return quadraticLaw;
     auto remainder = zeroDensityReport(a,result,markers,true);
     if (remainder.law.literal.length) return remainder;
     import qsym.factorreport : factorReport;
@@ -1954,14 +1955,14 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.partitionreport : partitionReport;
     if (markers) {
         if (result.bindings.integrateContinuous()) {
+            auto marked = markedDensity(a,result,true,axis);
+            if (marked.available) return marked;
             import qsym.gaussianradius : gaussianFold;
             auto folded = gaussianFold(a,result);
             if (folded.available) return folded;
             import qsym.ratios : affineRatioReport;
             auto ratio = affineRatioReport(a,result);
             if (ratio.available) return ratio;
-            auto marked = markedDensity(a,result,true,axis);
-            if (marked.available) return marked;
         }
         return probeReport(a,result,true);
     }
@@ -1974,12 +1975,6 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.normalreport : normalReport;
     auto normal = normalReport(a,result,false,true,axis);
     if (normal.available) return normal;
-    import qsym.gaussianradius : gaussianRadius;
-    auto radius = gaussianRadius(a,result);
-    if (radius.available) return radius;
-    import qsym.mellin : productDensity;
-    auto mulLaw = productDensity(a,result,syntax);
-    if (mulLaw.available) return mulLaw;
     import qsym.uniformreport : uniformReport;
     auto uniform = uniformReport(a,result);
     if (uniform.terms !is null) {
@@ -1987,12 +1982,6 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         report.terms = uniform.terms;
         return report;
     }
-    import qsym.imagedensity : imageDensity;
-    auto image = imageDensity(a,result,false);
-    if (image.available) return image;
-    import qsym.cubicimage : cubicImage;
-    auto cubic = cubicImage(a,result,axis);
-    if (cubic.available) return cubic;
     auto partition = partitionReport(a,result);
     if (partition.available) return partition;
     import qsym.cylinderrow : cylinderRows;
@@ -2018,6 +2007,21 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.cylinder : cylinderReport;
     auto cells = cylinderReport(a,result,false,true);
     if (cells.available) return cells;
+    import qsym.densityreport : densityReport;
+    auto density = densityReport(a,result,false,true);
+    if (density.available) return density;
+    import qsym.gaussianradius : gaussianRadius;
+    auto radius = gaussianRadius(a,result);
+    if (radius.available) return radius;
+    import qsym.mellin : productDensity;
+    auto mulLaw = productDensity(a,result,syntax);
+    if (mulLaw.available) return mulLaw;
+    import qsym.imagedensity : imageDensity;
+    auto image = imageDensity(a,result,false);
+    if (image.available) return image;
+    import qsym.cubicimage : cubicImage;
+    auto cubic = cubicImage(a,result,axis);
+    if (cubic.available) return cubic;
     import qsym.mixedreport : mixedReport;
     auto mixed = mixedReport(a,result);
     if (mixed.tactic.length)
@@ -2390,11 +2394,6 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto point = geometricPoint(a,result,axis,*syntax,false);
             if (point.available) return point;
         }
-        if (!markers) {
-            import qsym.mellin : productDensity;
-            auto product = productDensity(a,result,syntax,false);
-            if (product.available) return product;
-        }
         import qsym.seriesreport : orbitReport, seriesReport;
         auto series = seriesReport(a,result,markers,false,axis);
         if (series.available) return series;
@@ -2403,9 +2402,6 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         if (counts.available) return counts;
         auto layered = nestedReport(a,result,markers,false,syntax,nestedMarkers);
         if (layered.available) return layered;
-        import qsym.quadraticdensity : quadraticDensity;
-        auto quadraticLaw = quadraticDensity(a,result,markers);
-        if (quadraticLaw.available) return quadraticLaw;
         auto remainder = zeroDensityReport(a,result,markers,false);
         if (remainder.law.literal.length) return remainder;
         // A transport preserves mass, including off-support failure
@@ -2425,12 +2421,6 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.normalreport : normalReport;
             auto normal = normalReport(a,result,false,false,axis);
             if (normal.available) return normal;
-            import qsym.imagedensity : imageDensity;
-            auto image = imageDensity(a,result,false);
-            if (image.available) return image;
-            import qsym.cubicimage : cubicImage;
-            auto cubic = cubicImage(a,result,axis);
-            if (cubic.available) return cubic;
             import qsym.cylinderrow : cylinderRows;
             auto drawn = cylinderRows(a,result,false,false,axis);
             if (drawn.available) return drawn;
@@ -2455,6 +2445,18 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.cylinder : cylinderReport;
             auto cells = cylinderReport(a,result,false,false);
             if (cells.available) return cells;
+            import qsym.densityreport : densityReport;
+            auto density = densityReport(a,result,false,false);
+            if (density.available) return density;
+            import qsym.mellin : productDensity;
+            auto product = productDensity(a,result,syntax,false);
+            if (product.available) return product;
+            import qsym.imagedensity : imageDensity;
+            auto image = imageDensity(a,result,false);
+            if (image.available) return image;
+            import qsym.cubicimage : cubicImage;
+            auto cubic = cubicImage(a,result,axis);
+            if (cubic.available) return cubic;
             auto smooth = smoothLaw(a,result,axis);
             if (smooth.available) return smooth;
             auto rows = supportedRows(a,result,false);
@@ -2655,7 +2657,9 @@ unittest {
     FunctionSyntax syntax;
     Report filter(string body) {
         auto result = syntax.run(a,"bindD(weightD(λ(x:ℝ).[0≤x]*exp(-x),lebesgueD()),λ(t:ℝ)." ~ body ~ ")");
-        return queryReport(a,result,false,"x",false,false,false,&syntax);
+        // The first ones have formulas for their densities, too.
+        auto kept = restrictedDensity(a,syntax,result,"x");
+        return kept.available ? kept : queryReport(a,result,false,"x",false,false,false,&syntax);
     }
     assert(filter("if t<1 then δ(t) else zeroD(ℝ)").restriction !is null);
     assert(filter("if t<1 then δ(t+1) else zeroD(ℝ)").restriction is null);

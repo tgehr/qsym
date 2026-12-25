@@ -239,6 +239,37 @@ are then compared by their covariances, which give a normal law of rows for
 bounded measurable tests: a finite measure is determined by its projections
 on lines.
 
+## Densities with integrals
+
+Products and quotients of draws, sums of a normal and a uniform draw, and
+other expressions that are a line in one of the draws have a density that is
+an integral over the rest. Weights can have exponentials, logarithms, roots
+and other functions in them, and draws need no bounds:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(y:ℝ).δ(x*y)))'
+# ([0<x∧x≤1]·-log(x))·λ[x]
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t^2),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(y:ℝ).δ(x+y)))'
+# ([0≤x∧x<1]·erf(x)+[1≤x]·(erf(x)+erf(-x+1)))·λ[x]
+```
+
+The certificate has the program as data and a tree for every integral. A tree
+cuts the range of a variable into cells on which all conditions are decided,
+and has an antiderivative on each of them. Lean differentiates it, compares
+the derivative with the function that is integrated, and takes the values or
+limits at the ends. Signs that this needs are read from the form of an
+expression. Where they are not evident, a note gives an equal expression that
+has the sign by its form.
+
+Two expressions are equal if their difference is zero with the functions in
+the place of variables. The certificate names the functions, and rules for
+those that are products or sums of others. Lean computes the difference at one
+point only, whose coordinates are so large that every coefficient has its own
+digits.
+
+There is no such report when an integral is not elementary, as for a product
+of two normal draws.
+
 ## Differentiating an observation
 
 Use `derivR(f)` for the signed derivative of a function `f : ℝ → ℝ`.

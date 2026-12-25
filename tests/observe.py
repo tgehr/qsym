@@ -109,10 +109,14 @@ with tempfile.TemporaryDirectory() as directory:
     # observations. A whole interval or an undefined row cannot.
     almost = f"bindD({unit},λ(x:ℝ).if x=0 then δ(x) else δ((-1:ℝ)))"
     assert observe("--lean", proof, almost) == "δ(-1)[x]"
-    # The uniform partition now accounts for the exceptional endpoint.
-    # Exercise the general support proof on the same row with an unbounded draw.
+    # The uniform partition now accounts for the exceptional endpoint, and
+    # integrals do for an unbounded draw. Exercise the general support proof on
+    # the same row with a weight that has no elementary antiderivative.
     assert "Uniform.Cuts.Image.report" in proof.read_text()
     assert observe("--lean", proof, almost.replace(unit, lifetime)) == "δ(-1)[x]"
+    assert "Distribution.Cells.report" in proof.read_text()
+    gamma = "weightD(λ(t:ℝ).[0≤t]*t^(1/2)*exp(-t),lebesgueD())"
+    assert observe("--lean", proof, almost.replace(unit, gamma)) == "δ(-1)[x]"
     assert "Distribution.PointRow.normalized" in proof.read_text()
     assert observe(almost.replace("x=0", "x<1/2")) != "δ(-1)[x]"
     observe(almost.replace("δ(x)", "δ(1/x)"), error="terminal observation")
@@ -449,11 +453,30 @@ with tempfile.TemporaryDirectory() as directory:
     # mean are both negative fractions, and the two means cancel.
     mixed = ("bindD(weightD(λ(t:ℝ).[-1/2≤t∧t≤3/2]*(1/2:ℝ),lebesgueD()),λ(x:ℝ)."
              "bindD(weightD(λ(t:ℝ).exp(-(t+1/2)^2)/sqrt(π),lebesgueD()),λ(y:ℝ).δ(y+x)))")
-    assert observe(mixed) == "(1/4·erf(x+1)-1/4·erf(x-1))·λ[x]"
+    assert observe("--lean", proof, mixed) == "(1/4·erf(x+1)+1/4·erf(-x+1))·λ[x]"
+    assert "Distribution.Cells.report" in proof.read_text(encoding="utf-8")
     assert observe("--lean", proof, "--expectation", mixed) == "0"
+    assert "#qsym_check_axioms expected" in proof.read_text(encoding="utf-8")
+
+    # Densities that are integrals over the other draws, with a mean, with
+    # failures, with a point, and with a mass that is not rational.
+    product = f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).bindD({unit},λ(w:ℝ).δ(x*y+w))))"
+    assert observe(product) == "([0<x∧x<1]·(-x·log(x)+x)+[1<x∧x≤2]·(x·log(x-1)-x-log(x-1)+2))·λ[x]"
+    assert observe("--lean", proof, "--expectation", product) == "3/4"
     code = proof.read_text(encoding="utf-8")
-    for name in ("reported", "conserved", "expected"):
-        assert f"#qsym_check_axioms {name}" in code
+    assert "Distribution.Cells.mean" in code and "#qsym_check_axioms reported" in code
+    failing = f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if x*y<1/2 then δ(δ(x+y)) else δ(zeroD(ℝ))))"
+    assert observe("--markers", "--error", failing) == "-1/2·log(2)+1/2"
+    assert observe("--markers", "--lean", proof, failing) == (
+        "([0≤x∧x<1]·x+[1≤x∧x<sqrt(2)]·(-x+2)+[sqrt(2)≤x∧x≤3/2]·(-x-sqrt(x^2-2)+2))·λ[x]")
+    assert "Distribution.Cells.marked_report" in proof.read_text(encoding="utf-8")
+    pointed = f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if x*y<1/2 then δ(x+y) else δ(3:ℝ)))"
+    assert observe("--lean", proof, "--expectation", pointed) == "-3/2·log(2)+9/4"
+    half = "bindD(weightD(λ(t:ℝ).exp(-t^2/2),lebesgueD()),λ(x:ℝ).if x<0 then δ(0:ℝ) else δ(x))"
+    assert observe("--lean", proof, half) == "([0≤x]·(sqrt(2·π)⁻¹·exp(-1/2·x^2)))·λ[x]+(1/2)·δ(0)[x]"
+    inverse = f"bindD(weightD(λ(t:ℝ).[1≤t∧t≤2]*t⁻¹,lebesgueD()),λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(x+y)))"
+    assert observe("--lean", proof, inverse) == (
+        "(([1≤x∧x<2]·log(x)+[2≤x∧x≤3]·(log(2)-log(x-1)))·log(2)⁻¹)·λ[x]")
 
     triple = f"bindD({unit},λ(a:ℝ).bindD({unit},λ(b:ℝ).bindD({unit},λ(c:ℝ).δ(c+a+b))))"
     assert observe(triple) == ("([0≤x∧x≤3]·(1/2·x^2)+[1≤x∧x≤3]·(-3/2·(x-1)^2)"
@@ -731,7 +754,6 @@ with tempfile.TemporaryDirectory() as directory:
     code = proof.read_text(encoding="utf-8")
     assert "RealTerm.positive_of_equal" in code and not FORBIDDEN.search(code)
 
-# Every certificate shall be a term. Those of some continuous families and of
-# independent cells are not yet.
-assert len(tactics) <= 3, tactics
+# Every certificate shall be a term. Those of independent cells are not yet.
+assert len(tactics) <= 1, tactics
 print("Terminal observation checks passed.")

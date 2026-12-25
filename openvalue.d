@@ -5,6 +5,7 @@ import qsym.drawdata : DrawData;
 import qsym.evaluation : Evaluated, Evaluation;
 import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort, Term, builtinInfo;
 import qsym.readable : readableScalar;
+import qsym.realdata : Bound, Data, Fact, facts, spelled, sure;
 import qsym.realterm : RealForm, RealTerms, rationalForm;
 import std.algorithm.sorting : sort;
 import std.array : join;
@@ -92,6 +93,12 @@ struct OpenEvaluation {
     string blocked;
     /// Read absolute values by the signs of the numbers, not as atoms.
     bool signs;
+    /// Read functions of variables. Conditions in whose scope a term stands
+    /// say that it is defined, and they decide others.
+    bool functions;
+    /// These conditions, whether they hold, and the proofs.
+    Given[] given;
+    static struct Given { string condition; bool holds; string proof; }
     /// The place of a point that has a certificate of its own.
     OpenValue delegate(uint) @safe place;
     /// The real variables of a program that is data, the outermost first, and
@@ -269,11 +276,15 @@ struct OpenEvaluation {
     // conjunction or a disjunction is not read where the first one decides.
     private OpenValue apply(Op op, uint value, Sort sort, uint arity, scope OpenValue delegate(uint) @safe operand) {
         OpenValue[] x;
+        auto outer = given;
+        scope (exit) given = outer;
         foreach (i; 0 .. arity) {
             x ~= operand(i);
+            given = outer;
             if (!x[i].known) return OpenValue.init;
             if (i) break;
             auto p = x[0];
+            if (functions && p.kind == Kind.truth && !p.value.length) given = outer ~ Given(p.data,op != Op.or_,scoped);
             if (op == Op.and_ && p.fails) return OpenValue.decided(false,"(Known.and_false _ " ~ p.proof ~ ")");
             if (op == Op.or_ && p.holds) return OpenValue.decided(true,"(Known.or_true _ " ~ p.proof ~ ")");
             if (op == Op.mask && p.fails) {
@@ -284,6 +295,37 @@ struct OpenEvaluation {
             }
         }
         return operation(op,value,sort,x);
+    }
+
+    // The name of the proof that a condition holds in its scope.
+    private string scoped() { return functions ? text("g",given.length) : "_"; }
+
+    /// A proof from the conditions in scope that a number is not negative, is
+    /// positive, or is not zero.
+    private string surely(Bound g, RealForm x) {
+        if (!functions) return null;
+        // With the functions that the atoms are.
+        Data place(size_t i) @safe {
+            auto y = spelled(reals.atoms[i]);
+            return y.known ? y.put(&place) : Data.atom(i);
+        }
+        Data written(string s) { return Data.read(s).put(&place); }
+        auto t = written(x.term);
+        string shown(Given[] all) {
+            Fact[] hs;
+            string cs, ps;
+            foreach (ref c; all) {
+                auto p = written(c.condition);
+                hs ~= facts(p,c.holds);
+                cs ~= (cs.length ? ", " : "") ~ "(" ~ (c.holds ? "true" : "false") ~ ", " ~ p.toString ~ ")";
+                ps ~= c.proof ~ ", ";
+            }
+            if (!sure(hs,t,g)) return null;
+            return "(RealTerm.surely " ~ reals.list ~ " [" ~ cs ~ "] " ~ (all.length ? "⟨" ~ ps ~ "trivial⟩" : "trivial") ~ " " ~ t.toString ~ " ." ~ text(g) ~ " rfl)";
+        }
+        auto proof = shown(null);
+        foreach_reverse (i; 0 .. given.length) if (!proof.length) proof = shown(given[i .. i+1]);
+        return proof.length || given.length < 2 ? proof : shown(given);
     }
 
     private OpenValue operation(Op op, uint value, Sort sort, OpenValue[] x) {
@@ -313,6 +355,16 @@ struct OpenEvaluation {
             string known;
             if (assumed !is null && assumed(data,holds,known))
                 return OpenValue.decided(holds,"(" ~ call(lemma) ~ ".trans (congrArg some " ~ known ~ "))");
+            string less(RealForm x, RealForm y, bool strict) {
+                auto bound = strict ? Bound.above : Bound.least;
+                if (x.poly.zero) return surely(bound,y);
+                auto p = surely(bound,r.subtracted(y,x));
+                return p.length ? (strict ? "(sub_pos.1 " : "(sub_nonneg.1 ") ~ p ~ ")" : null;
+            }
+            known = less(s,t,strict);
+            if (known.length) return OpenValue.decided(true,"(Known.holds " ~ call(lemma) ~ " " ~ known ~ ")");
+            known = less(t,s,!strict);
+            if (known.length) return OpenValue.decided(false,"(Known.refuted " ~ call(lemma) ~ " (" ~ (strict ? "not_lt.2 " : "not_le.2 ") ~ known ~ "))");
             cut(s,t);
             return OpenValue.condition(data,call(lemma));
         }
@@ -324,6 +376,8 @@ struct OpenEvaluation {
             auto above = r.ordered(zero,s,true), below = above.length ? null : r.ordered(s,zero,true);
             if (above.length || below.length)
                 return OpenValue.decided(true,"(Known." ~ yes ~ " " ~ x[0].proof ~ " " ~ (above.length ? above ~ ".ne'" : below ~ ".ne") ~ ")");
+            auto apart = surely(Bound.apart,s);
+            if (apart.length) return OpenValue.decided(true,"(Known." ~ yes ~ " " ~ x[0].proof ~ " " ~ apart ~ ")");
             cut(s,zero);
             return OpenValue.condition("(.not (.and (.le " ~ s.term ~ " .zero) (.le .zero " ~ s.term ~ ")))",call(open));
         }
@@ -332,7 +386,8 @@ struct OpenEvaluation {
             case Op.lt: return compared(true,"lt");
             case Op.and_, Op.or_:
                 auto both = op == Op.and_;
-                auto proof = call(both ? "both_hold" : "one_holds");
+                auto proof = functions && !x[0].value.length ? "(Known." ~ (both ? "both" : "one") ~ "_lazily " ~ x[0].proof ~ " (fun " ~ scoped ~ " => " ~ x[1].proof ~ "))" :
+                    call(both ? "both_hold" : "one_holds");
                 if (x[0].value.length && x[1].value.length)
                     return OpenValue.decided(both ? x[0].holds && x[1].holds : x[0].holds || x[1].holds,proof);
                 return OpenValue.condition((both ? "(.and " : "(.or ") ~ x[0].data ~ " " ~ x[1].data ~ ")",proof);
@@ -366,7 +421,10 @@ struct OpenEvaluation {
                     return OpenValue.pieces(Kind.real_,"(.add (.mask (.le .zero " ~ t ~ ") (.term " ~ t ~ ")) (.mask (.not (.le .zero " ~ t ~ ")) (.term (.neg " ~ t ~ "))))",
                         "(Known.abs_pieces " ~ x[0].proof ~ ")");
                 }
-                return closed(op,value,sort,x);
+                auto z = closed(op,value,sort,x);
+                if (z.known || !functions || op == Op.abs) return z;
+                auto form = r.inverted(x[0].form), y = x[0].form.monomial ? x[0].form : r.argument(form), away = surely(Bound.apart,y);
+                return away.length ? OpenValue.number(Kind.real_,form,"(Known.inv " ~ shown(x[0],y) ~ " " ~ away ~ ")") : z;
             case Op.builtin: break;
             default: return OpenValue.init;
         }
@@ -395,7 +453,13 @@ struct OpenEvaluation {
             case Builtin.nonzeroZ: return vanishes("nonzeroZ","zeroZ","apartZ");
             case Builtin.nonzeroQ: return vanishes("nonzeroQ","zeroQ","apartQ");
             case Builtin.expR, Builtin.sqrtR, Builtin.logR, Builtin.powerR:
-                return plain ? closed(op,value,sort,x) : OpenValue.init;
+                if (!plain) return OpenValue.init;
+                auto z = closed(op,value,sort,x);
+                if (z.known || !functions || f == Builtin.powerR) return z;
+                auto atom = r.apply_(f == Builtin.logR ? "Real.log" : "Real.sqrt",x[0].form), y = r.argument(atom), domain = surely(f == Builtin.logR ? Bound.above : Bound.least,y);
+                return domain.length ? OpenValue.number(Kind.real_,atom,"(Known.apply Functions." ~ builtinInfo(f).code ~ " " ~ shown(x[0],y) ~ " " ~ domain ~ ")") : z;
+            case Builtin.sinR, Builtin.cosR, Builtin.sinhR, Builtin.coshR, Builtin.tanhR, Builtin.atanR, Builtin.erfR, Builtin.erfcR, Builtin.erfiR:
+                return functions && plain ? closed(op,value,sort,x) : OpenValue.init;
             case Builtin.powRN: return raised(x[0],x[1]);
             case Builtin.powNN, Builtin.powZN, Builtin.powQN:
                 auto y = raised(x[0],x[1],"reads_" ~ builtinInfo(f).code);
@@ -560,7 +624,7 @@ struct OpenEvaluation {
             return x;
         }
         auto lemma = x.kind == Kind.real_ ? "masked" : "reads_masked " ~ castOf(sort) ~ "_zero";
-        return OpenValue.pieces(x.kind,"(.mask " ~ p.data ~ " " ~ x.piece ~ ")","(Known." ~ lemma ~ " " ~ p.proof ~ " (fun _ => " ~ x.proof ~ "))");
+        return OpenValue.pieces(x.kind,"(.mask " ~ p.data ~ " " ~ x.piece ~ ")","(Known." ~ lemma ~ " " ~ p.proof ~ " (fun " ~ scoped ~ " => " ~ x.proof ~ "))");
     }
 
     private void cut(RealForm x, RealForm y) {
@@ -598,10 +662,16 @@ struct OpenEvaluation {
                     z.proof = "(Known.chosen_" ~ p.value ~ " _ " ~ p.proof ~ " " ~ z.proof ~ ")";
                     return z;
                 }
-                auto x = term(n.b), y = x.known ? term(n.c) : x;
+                auto outer = given;
+                scope (exit) given = outer;
+                auto h = scoped, other = "(.not " ~ p.data ~ ")";
+                if (functions) given = outer ~ Given(p.data,true,h);
+                auto x = term(n.b);
+                if (functions) given = outer ~ Given(other,true,h);
+                auto y = x.known ? term(n.c) : x;
                 if (x.kind != Kind.real_ || y.kind != Kind.real_) return OpenValue.init;
-                return OpenValue.pieces(Kind.real_,"(.add (.mask " ~ p.data ~ " " ~ x.piece ~ ") (.mask (.not " ~ p.data ~ ") " ~ y.piece ~ "))",
-                    "(Known.chosen " ~ p.proof ~ " (fun _ => " ~ x.proof ~ ") (fun _ => " ~ y.proof ~ "))");
+                return OpenValue.pieces(Kind.real_,"(.add (.mask " ~ p.data ~ " " ~ x.piece ~ ") (.mask " ~ other ~ " " ~ y.piece ~ "))",
+                    "(Known.chosen " ~ p.proof ~ " (fun " ~ h ~ " => " ~ x.proof ~ ") (fun " ~ h ~ " => " ~ y.proof ~ "))");
             case BoundOp.first, BoundOp.rest:
                 auto x = term(n.a);
                 if (x.kind != Kind.pair) return OpenValue.init;
@@ -704,11 +774,11 @@ struct OpenEvaluation {
     }
 
     // Proofs without variables, which stand before that of a program.
-    private string[] facts;
+    private string[] lemmas;
     private string share(string proof) {
-        foreach (i, p; facts) if (p == proof) return text("h",i);
-        facts ~= proof;
-        return text("h",facts.length-1);
+        foreach (i, p; lemmas) if (p == proof) return text("h",i);
+        lemmas ~= proof;
+        return text("h",lemmas.length-1);
     }
 
     /// A program of draws and points, with binds, sums and factors, calls, and
@@ -717,9 +787,9 @@ struct OpenEvaluation {
     Program program(uint id, bool marked = false) {
         auto p = law(id,marked);
         string before;
-        foreach (i, h; facts) before ~= text("have h",i," := ",h,";\n    ");
+        foreach (i, h; lemmas) before ~= text("have h",i," := ",h,";\n    ");
         p.proof = "(" ~ before ~ p.proof ~ ")";
-        facts = null;
+        lemmas = null;
         return p;
     }
     private Program law(uint id, bool marked = false) {

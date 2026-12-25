@@ -118,6 +118,10 @@ struct Evaluation {
                     if (value != Builtin.expR && !shown.positive) return Evaluated.init;
                     auto domain = value == Builtin.expR ? "True.intro" : r.positive(shown) ~ (value == Builtin.sqrtR ? ".le" : "");
                     return Evaluated(atom,"(Known.apply " ~ f ~ " " ~ convert(x[0],shown) ~ " " ~ domain ~ ")");
+                case Builtin.sinR, Builtin.cosR, Builtin.sinhR, Builtin.coshR, Builtin.tanhR, Builtin.atanR, Builtin.erfR, Builtin.erfcR, Builtin.erfiR:
+                    // Functions that are defined everywhere.
+                    auto atom = r.apply_(nameOf(cast(Builtin)value),x[0].real_);
+                    return Evaluated(atom,"(Known.apply " ~ f ~ " " ~ convert(x[0],r.argument(atom)) ~ " True.intro)");
                 case Builtin.powerR:
                     // A power of a positive number with a rational exponent.
                     if (!x[0].real_.number || !x[0].real_.positive || !x[1].real_.number) return Evaluated.init;
@@ -145,6 +149,18 @@ struct Evaluation {
                 auto away = y.number && !y.positive ? "(RealTerm.differ [] " ~ y.term ~ " .zero rfl)" : r.above(y) ~ ".ne'";
                 return Evaluated(z,"(Known.inv " ~ convert(x[0],y) ~ " " ~ away ~ ")");
             default: return Evaluated.init;
+        }
+    }
+
+    private static string nameOf(Builtin f) {
+        switch (f) {
+            case Builtin.sinR: return "Real.sin";
+            case Builtin.cosR: return "Real.cos";
+            case Builtin.sinhR: return "Real.sinh";
+            case Builtin.coshR: return "Real.cosh";
+            case Builtin.tanhR: return "Real.tanh";
+            case Builtin.atanR: return "Real.arctan";
+            default: return "Functions." ~ builtinInfo(f).code ~ ".value";
         }
     }
 

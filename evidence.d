@@ -1,0 +1,418 @@
+/// Reasons for signs and equations of real expressions, as Lean checks them in
+/// `EvidentTerm.lean`, `PointTerm.lean` and `NamedTerm.lean`. A sign is evident by
+/// the operations in an expression and by facts that are written down. For any
+/// other one a note gives an expression for the same number whose sign is
+/// evident. Two expressions agree if their difference is zero in terms of the
+/// functions in them, for which there are rules.
+module qsym.evidence;
+
+import qsym.formalsum : Atom, Part, Power, Sum, Sums;
+import qsym.naming : digits, most, Naming;
+import qsym.ir : Rational;
+import qsym.realdata : Bound, Data;
+import std.algorithm : all, canFind, map;
+import std.array : join;
+import std.conv : text, to;
+
+@safe:
+
+private alias Q = Rational;
+
+package Data fn(string f, Data a) { return Data.of(".fn",Data(f),a); }
+package Data nat(uint n) { return Data.of(".nat",Data(text(n))); }
+package Data pow(Data a, uint n) { return Data.of(".pow",a,Data(text(n))); }
+package enum one = Data(".one"), zero = Data(".zero");
+package string list(const Data[] xs) { return "[" ~ xs.map!(x => x.toString).join(", ") ~ "]"; }
+
+/* What is evident. */
+
+package struct Known {
+    bool least, apart;
+    bool says(Bound g) const { return g == Bound.least ? least : g == Bound.apart ? apart : least && apart; }
+    static Known of(Bound g) { return Known(g != Bound.apart,g != Bound.least); }
+}
+
+/// Something that is known of an expression.
+package struct Stated {
+    Bound bound;
+    Data t;
+    string toString() const { return "(." ~ bound.text ~ ", " ~ t.toString ~ ")"; }
+}
+
+private Known stated(const Stated[] hs, Data t, Known k = Known.init) {
+    foreach (ref h; hs) {
+        if (k.least && k.apart) break;
+        auto s = Known.of(h.bound);
+        if (h.t == t) k = Known(k.least || s.least,k.apart || s.apart);
+        else if (h.t.head == ".neg" && h.t.args[0] == t) k.apart |= s.apart;
+    }
+    return k;
+}
+private bool increasing(string f) { return [".exp",".erf",".erfi",".sinh",".tanh",".atan"].canFind(f); }
+
+package Known evidence(const Stated[] hs, Data t) {
+    Known x(size_t i) { return evidence(hs,t.args[i]); }
+    Known both(Known a, Known b) { return Known(a.least && b.least,a.apart && b.apart); }
+    enum full = Known(true,true);
+    Known k;
+    switch (t.head) {
+        case ".zero": return Known(true,false);
+        case ".one": return full;
+        case ".nat", ".int", ".rat": auto q = t.numeral; return Known(q >= Q(0),!q.zero);
+        case ".neg": k = Known(false,x(0).apart); break;
+        case ".inv": k = x(0); break;
+        case ".add": auto a = x(0), b = x(1); k.least = a.least && b.least; k.apart = k.least && (a.apart || b.apart); break;
+        case ".mul", ".div": k = both(x(0),x(1)); break;
+        case ".pow": k = x(0); if (t.args[1].head.to!uint%2 == 0) k.least = true; break;
+        case ".sub":
+            auto a = t.args[0], b = t.args[1];
+            if (a.head == ".fn" && b.head == ".fn" && a.args[0] == b.args[0]) {
+                auto d = stated(hs,Data.of(".sub",a.args[1],b.args[1])), y = stated(hs,b.args[1]);
+                auto f = a.args[0].head;
+                if (increasing(f)) k = d;
+                else if (f == ".log" && y.says(Bound.above) || f == ".sqrt" && y.least) k = Known(d.least,d.least && d.apart);
+            }
+            break;
+        case ".fn":
+            auto a = x(1);
+            switch (t.args[0].head) {
+                case ".exp", ".cosh", ".erfc", ".pi": k = full; break;
+                case ".erf", ".erfi", ".sinh", ".tanh", ".atan": k = a; break;
+                case ".sqrt": k = Known(true,a.least && a.apart); break;
+                case ".abs": k = Known(true,a.apart); break;
+                case ".log": auto d = stated(hs,Data.of(".sub",t.args[1],one)); k = Known(d.least,d.least && d.apart); break;
+                default: break;
+            }
+            break;
+        default: break;
+    }
+    return stated(hs,t,k);
+}
+package bool evident(const Stated[] hs, Data t, Bound g) { return evidence(hs,t).says(g); }
+
+/// Around the sample point, a variable is between these numbers.
+package struct End {
+    bool infinite = true;
+    Sum at;
+    real value = real.infinity;
+}
+package struct Range { End lo, hi; }
+
+/// The functions in an expression that are not in the argument of another one.
+package void functions(Data t, ref Data[] all) {
+    if (t.head == ".fn") { if (!all.canFind(t)) all ~= t; }
+    else foreach (x; t.args) functions(x,all);
+}
+/// What is divided by.
+private void denominators(Data t, ref Data[] all) {
+    if (t.head == ".fn") return;
+    if (t.head == ".inv") all ~= t.args[0];
+    if (t.head == ".div") all ~= t.args[1];
+    foreach (x; t.args) denominators(x,all);
+}
+
+/// Facts about the first variables, and the notes that give them.
+package final class Reasons {
+    Sums a;
+    size_t depth;
+    Range[] ranges;
+    Stated[] hs;
+    string[] notes;
+    /// Why something was not found.
+    string failure;
+    private uint fuel = 400;
+
+    /// The facts say what the ranges are.
+    this(Sums a, Range[] ranges, Stated[] hs) {
+        this.a = a;
+        this.ranges = ranges;
+        this.hs = hs;
+        depth = ranges.length;
+    }
+    string shown() const { return "[" ~ notes.join(", ") ~ "]"; }
+    private bool fail(lazy string s) { if (!failure.length) failure = s; return false; }
+    private Sum read(Data t) { return a.read(t,depth); }
+    private Data data(Sum s) { return a.data(s,depth); }
+
+    /* Signs. */
+
+    /// Make this known.
+    bool need(Bound g, Data t) {
+        if (evident(hs,t,g)) return true;
+        if (!fuel) return fail("too many steps");
+        --fuel;
+        if (parts(g,t) && evident(hs,t,g)) return true;
+        auto s = read(t);
+        auto k = a.sign(s);
+        if (g == Bound.least ? k < 0 || !k && !s.zero : !k || k < 0 && g == Bound.above) return fail("the sign of " ~ t.toString);
+        if (g == Bound.apart) {
+            if (k < 0) { t = Data.of(".neg",t); s = a.negated(s); }
+            g = Bound.above;
+        }
+        auto e = prove(s,g);
+        if (!e.known || !evident(hs,e,g)) return fail("no reason for the sign of " ~ t.toString);
+        auto names = same(t,e);
+        if (!names.length) return false;
+        notes ~= text("(.as .",g," ",t.toString," ",e.toString," ",names,")");
+        hs = Stated(g,t) ~ hs;
+        return true;
+    }
+    // By the operations in it.
+    private bool parts(Bound g, Data t) {
+        int sign(Data x) { return a.sign(read(x)); }
+        switch (t.head) {
+            case ".neg": return g == Bound.apart && need(g,t.args[0]);
+            case ".inv": return (g == Bound.apart || sign(t.args[0]) > 0) && need(g,t.args[0]);
+            case ".mul", ".div":
+                if (g != Bound.apart && (sign(t.args[0]) <= 0 || sign(t.args[1]) <= 0)) return false;
+                return need(g,t.args[0]) && need(g,t.args[1]);
+            case ".pow":
+                if (t.args[1].head.to!uint%2 == 0) return g == Bound.least || need(Bound.apart,t.args[0]);
+                return (g == Bound.apart || sign(t.args[0]) > 0) && need(g,t.args[0]);
+            case ".fn":
+                auto x = t.args[1];
+                switch (t.args[0].head) {
+                    case ".sqrt": return g == Bound.least || need(Bound.above,x);
+                    case ".abs": return g == Bound.least || need(Bound.apart,x);
+                    case ".erf", ".erfi", ".sinh", ".tanh", ".atan": return (g == Bound.apart || sign(x) > 0) && need(g,x);
+                    case ".log": return sign(t) > 0 && need(Bound.above,Data.of(".sub",x,one));
+                    default: return false;
+                }
+            default: return false;
+        }
+    }
+
+    /// An expression for a number whose sign is evident.
+    private Data prove(Sum s, Bound g) {
+        Q q;
+        auto none = Data.init;
+        if (!s.known || !fuel) return none;
+        --fuel;
+        if (s.number(q)) return (g == Bound.least ? q >= Q(0) : q > Q(0)) ? Data.number(q) : none;
+        if (a.sign(s) <= 0) return none;
+        auto t = data(s);
+        if (evident(hs,t,g)) return t;
+        foreach (h; hs) if (h.bound == Bound.above || h.bound == g) {
+            // A multiple of something that is known.
+            Q c;
+            if (Sums.multiple(s,read(h.t),c) && c > Q(0)) return c.one ? h.t : Data.of(".mul",Data.number(c),h.t);
+        }
+        Sum[] below;
+        auto n = a.numerator(s,below);
+        if (!n.known) return none;
+        if (below.length) {
+            Data under;
+            foreach (x; below) {
+                if (a.sign(x) < 0) { x = a.negated(x); n = a.negated(n); }
+                auto e = prove(x,Bound.above);
+                if (!e.known) return e;
+                under = under.known ? Data.of(".mul",under,e) : e;
+            }
+            auto over = prove(n,g);
+            return over.known ? Data.of(".div",over,under) : over;
+        }
+        if (n.parts.length == 1) return product(n.parts[0],g);
+        Data d;
+        if (difference(n,g,d)) return d;
+        // A multiple of the distance from an end of a range, and what is left there.
+        foreach_reverse (v; 0 .. depth) {
+            Sum[] c;
+            if (!a.has(n,v) || !a.polynomial(n,v,c) || c.length < 2) continue;
+            foreach (upper; [false,true]) {
+                auto end = upper ? ranges[v].hi : ranges[v].lo;
+                if (end.infinite) continue;
+                auto rest = a.put(n,v,end.at), quotient = Sum.init, carry = Sum.init;
+                foreach_reverse (j; 1 .. c.length) {
+                    carry = a.add(c[j],a.mul(end.at,carry));
+                    quotient = a.add(quotient,a.mul(carry,a.pow(a.variable(v),cast(int)j-1)));
+                }
+                if (upper) quotient = a.negated(quotient);
+                if (a.sign(quotient) <= 0 || !rest.zero && a.sign(rest) <= 0) continue;
+                auto e = prove(quotient,Bound.above), r = rest.zero ? zero : prove(rest,Bound.least);
+                if (!e.known || !r.known) continue;
+                auto x = Data.atom(depth-1-v), end_ = data(end.at);
+                auto gap = upper ? end_.minus(x) : x.minus(end_);
+                if (!need(Bound.above,gap)) continue;
+                return gap.times(e).plus(r);
+            }
+        }
+        // A square and what is left.
+        foreach_reverse (v; 0 .. depth) {
+            Sum[] c;
+            if (!a.has(n,v) || !a.polynomial(n,v,c) || c.length != 3 || a.sign(c[2]) <= 0) continue;
+            auto h = a.over(c[1],a.scale(c[2],Q(2)));
+            auto rest = a.minus(c[0],a.mul(c[2],a.mul(h,h)));
+            auto e = prove(c[2],Bound.above), r = rest.zero && g == Bound.least ? zero : prove(rest,g);
+            if (!e.known || !r.known) continue;
+            return e.times(pow(data(a.add(a.variable(v),h)),2)).plus(r);
+        }
+        // A part of the sum that is known.
+        foreach (h; hs) if (h.bound != Bound.apart) {
+            auto f = read(h.t);
+            if (!f.known || f.parts.length < 2) continue;
+            foreach (ref p; f.parts) if (p.powers.length || p.exponent.length) {
+                foreach (ref m; n.parts) if (Sums.alike(m,p)) {
+                    auto c = m.factor/p.factor, rest = a.minus(n,a.scale(f,c));
+                    if (!(c > Q(0)) || rest.parts.length >= n.parts.length || a.sign(rest) < 0) continue;
+                    auto r = rest.zero ? zero : prove(rest,g == Bound.above && h.bound == Bound.above ? Bound.least : g);
+                    if (rest.zero && g == Bound.above && h.bound == Bound.least || !r.known) continue;
+                    return (c.one ? h.t : Data.of(".mul",Data.number(c),h.t)).plus(r);
+                }
+                break;
+            }
+        }
+        // For w·√r + u, where w and u have different signs, the difference of the squares over that of the numbers.
+        Sum w, r, u;
+        if (a.root(n,w,r,u) && a.sign(w)*a.sign(u) < 0) {
+            auto less = a.sign(w) < 0;
+            if (less) { w = a.negated(w); u = a.negated(u); }
+            auto top = a.minus(a.mul(a.mul(w,w),r),a.mul(u,u));
+            auto e = prove(less ? a.negated(top) : top,g), f = prove(w,Bound.above), h = prove(a.negated(u),Bound.above), x = data(r);
+            if (!e.known || !f.known || !h.known || !need(Bound.above,x)) return none;
+            return Data.of(".div",e,Data.of(".add",f.times(fn(".sqrt",x)),h));
+        }
+        // All parts are positive.
+        Data sum;
+        foreach (p; n.parts) {
+            auto e = a.sign(Sum([p])) > 0 ? product(p,Bound.above) : none;
+            if (!e.known) return e;
+            sum = sum.known ? Data.of(".add",sum,e) : e;
+        }
+        return sum;
+    }
+    private Data product(Part p, Bound g) {
+        Data whole;
+        void times(Data x) { whole = whole.known ? Data.of(".mul",whole,x) : x; }
+        auto c = p.factor;
+        foreach (f; p.powers) {
+            auto y = Sum([Part([Power(f.atom,1)],Q(1))]);
+            if (f.n%2 == 0) {
+                auto t = data(y);
+                if (!need(Bound.apart,t)) return Data.init;
+                times(pow(t,f.n));
+                continue;
+            }
+            auto negative = a.sign(y) < 0;
+            if (negative) { y = a.negated(y); c = -c; }
+            auto e = atom(f.atom,negative);
+            if (!e.known) return e;
+            times(f.n == 1 ? e : pow(e,f.n));
+        }
+        if (!(c > Q(0))) return Data.init;
+        if (!c.one || !whole.known) times(Data.number(c));
+        if (p.exponent.length) times(fn(".exp",data(Sum(p.exponent))));
+        return whole;
+    }
+    // Of a variable or a function, or of its negation.
+    private Data atom(size_t i, bool negative) {
+        auto x = a.atoms[i];
+        auto t = data(Sum([Part([Power(i,1)],Q(1))]));
+        if (evident(hs,t,Bound.above) && !negative) return t;
+        if (x.kind == Atom.Kind.function_) {
+            auto y = t.args[1];
+            if (x.name == ".log") {
+                // -log y = log(1/y)
+                if (negative) { if (!need(Bound.above,y)) return Data.init; y = Data.of(".div",one,y); }
+                if (!need(Bound.above,Data.of(".sub",y,one))) return Data.init;
+                return fn(".log",y);
+            }
+            if ([".erf",".erfi",".atan",".sinh",".tanh"].canFind(x.name)) {
+                if (negative) y = Data.of(".neg",y);
+                return need(Bound.above,y) ? fn(x.name,y) : Data.init;
+            }
+            if (x.name == ".sqrt" && !negative) return need(Bound.above,y) ? t : Data.init;
+            return Data.init;
+        }
+        if (x.kind != Atom.Kind.variable) return Data.init;
+        auto v = x.variable;
+        auto end = negative ? ranges[v].hi : ranges[v].lo;
+        if (end.infinite) return Data.init;
+        auto e = data(end.at);
+        auto gap = negative ? e.minus(t) : t.minus(e), rest = negative ? a.negated(end.at) : end.at;
+        auto r = rest.zero ? zero : prove(rest,Bound.least);
+        return r.known && evident(hs,gap,Bound.above) ? gap.plus(r) : Data.init;
+    }
+    // Of two values of an increasing function.
+    private bool difference(Sum s, Bound g, out Data e) {
+        if (s.parts.length != 2 || !(s.parts[0].factor+s.parts[1].factor).zero) return false;
+        auto first = s.parts[0].factor > Q(0) ? 0 : 1;
+        Data[2] t;
+        foreach (i; 0 .. 2) {
+            auto p = s.parts[i ? 1-first : first];
+            if (!p.powers.length) t[i] = fn(".exp",data(Sum(p.exponent)));
+            else if (p.powers.length == 1 && p.powers[0].n == 1 && !p.exponent.length && a.atoms[p.powers[0].atom].kind == Atom.Kind.function_) t[i] = data(Sum([Part(p.powers,Q(1))]));
+            else return false;
+        }
+        auto f = t[0].args[0].head, x = t[0].args[1], y = t[1].args[1];
+        if (t[1].args[0].head != f || !(increasing(f) || f == ".log" || f == ".sqrt")) return false;
+        if (!need(g,Data.of(".sub",x,y))) return false;
+        if (!increasing(f) && !need(f == ".log" ? Bound.above : Bound.least,y)) return false;
+        e = Data.of(".sub",t[0],t[1]);
+        auto c = s.parts[first].factor;
+        if (!c.one) e = Data.of(".mul",Data.number(c),e);
+        return true;
+    }
+
+    /* Equations. */
+
+    /// The functions for a comparison, as `Option Names`. Nothing if the expressions do not agree.
+    string same(Data s, Data t) {
+        Sum[] below;
+        auto d = a.numerator(a.minus(read(s),read(t)),below);
+        if (!d.zero) { fail("not the same: " ~ s.toString ~ " and " ~ t.toString); return null; }
+        if (!divides(s) || !divides(t)) return null;
+        Data[] fs;
+        functions(Data.of(".sub",s,t),fs);
+        if (fs.length) return (new Naming(this)).names(s,t);
+        return digits(Data.of(".sub",s,t)) < most ? "none" : stop("too large numbers");
+    }
+    /// All denominators are known not to be zero.
+    package bool divides(Data t) {
+        Data[] ds;
+        denominators(t,ds);
+        return ds.all!(x => need(Bound.apart,x));
+    }
+    /// A step was not possible.
+    package string stop(string s) { fail(s); return null; }
+}
+
+unittest {
+    import std.exception : enforce;
+    // One variable between 0 and 1, and another one above it.
+    auto a = new Sums;
+    Reasons reasons() {
+        a.at = [0.3L,0.7L];
+        auto x = a.variable(0);
+        auto r = new Reasons(a,[Range(End(false,Sum.init,0),End(false,a.number(1),1)),Range(End(false,x,0.3L))],null);
+        foreach (t; ["(.atom 1)","(.sub .one (.atom 1))","(.sub (.atom 0) (.atom 1))"]) r.hs ~= Stated(Bound.above,Data.read(t));
+        return r;
+    }
+    void known(Bound g, string t, bool found = true, size_t line = __LINE__) {
+        auto r = reasons;
+        enforce(r.need(g,Data.read(t)) == found && (!found || evident(r.hs,Data.read(t),g)),text(t," in line ",line,": ",r.failure));
+    }
+    known(Bound.above,"(.atom 0)");
+    known(Bound.above,"(.add (.atom 0) (.neg (.div (.atom 1) (.nat 2))))");
+    known(Bound.apart,"(.sub (.atom 1) (.atom 0))");
+    known(Bound.least,"(.sub (.atom 1) (.pow (.atom 1) 2))");
+    known(Bound.above,"(.sub .one (.mul (.atom 1) (.atom 1)))");
+    known(Bound.apart,"(.fn .log (.atom 1))");
+    known(Bound.above,"(.sub (.fn .exp (.atom 0)) (.fn .exp (.atom 1)))");
+    known(Bound.above,"(.sub .one (.fn .sqrt (.atom 1)))");
+    known(Bound.above,"(.add (.pow (.atom 0) 2) (.add (.atom 0) .one))");
+    known(Bound.above,"(.sub (.atom 0) .one)",false);
+    void agree(string s, string t, bool found = true, size_t line = __LINE__) {
+        auto r = reasons;
+        enforce((r.same(Data.read(s),Data.read(t)).length != 0) == found,text(s," and ",t," in line ",line,": ",r.failure));
+    }
+    agree("(.div (.sub (.pow (.atom 0) 2) (.pow (.atom 1) 2)) (.sub (.atom 0) (.atom 1)))","(.add (.atom 0) (.atom 1))");
+    agree("(.fn .log (.div (.atom 0) (.mul (.nat 4) (.atom 1))))","(.sub (.sub (.fn .log (.atom 0)) (.fn .log (.atom 1))) (.mul (.nat 2) (.fn .log (.nat 2))))");
+    agree("(.mul (.fn .exp (.atom 0)) (.fn .exp (.neg (.div (.atom 1) (.nat 2)))))","(.fn .exp (.sub (.atom 0) (.div (.atom 1) (.nat 2))))");
+    agree("(.div (.atom 0) (.fn .sqrt (.atom 0)))","(.fn .sqrt (.atom 0))");
+    agree("(.div .one (.fn .sqrt (.mul (.nat 2) (.fn .pi .zero))))","(.div (.fn .sqrt (.div (.nat 2) (.fn .pi .zero))) (.nat 2))");
+    agree("(.fn .erf (.sub (.atom 0) (.atom 1)))","(.neg (.fn .erf (.sub (.atom 1) (.atom 0))))");
+    agree("(.fn .erfc (.neg (.atom 0)))","(.add .one (.fn .erf (.atom 0)))");
+    agree("(.fn .abs (.sub (.atom 1) (.atom 0)))","(.sub (.atom 0) (.atom 1))");
+    agree("(.fn .exp (.mul (.nat 2) (.fn .log (.atom 0))))","(.pow (.atom 0) 2)");
+    agree("(.fn .log (.atom 0))","(.fn .log (.atom 1))",false);
+}

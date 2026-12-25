@@ -10,6 +10,7 @@ import qsym.cylinder;
 import qsym.drawdata : Definitions;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
+import qsym.realdata : Data;
 import qsym.realterm : Polynomial, RealForm, RealTerms, rationalForm;
 import qsym.report : ObservedTerms, Report;
 import qsym.types : TypeId, TypeKind;
@@ -792,7 +793,7 @@ private Polynomial[] identity(size_t n) {
 }
 private Leaf shownLeaf(Piece[] ws) {
     Leaf l;
-    foreach (w; ws) l = l.drawn(w);
+    foreach (w; ws) l = l.drawn(Leaf.Factor(0,Data.init,w));
     return l;
 }
 // The density that is shown has a tree in every cell, too.
