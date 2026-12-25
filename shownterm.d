@@ -24,7 +24,11 @@ package struct Shown {
         Q q;
         if (rational(t,q)) return q.toString;
         auto syntax = Syntax(null);
-        return syntax.format(a,b.lower(simple(t,b.empty(),0)));
+        auto s = b.empty();
+        // Both parts of a quotient stay sums.
+        auto x = t.head == ".div" && !t.args[1].polynomial.known ? b.primitive(a.mul(a.real_(1),a.real_(1),true),
+            [simple(t.args[0],s,0),b.primitive(a.inv(a.real_(1)),[simple(t.args[1],s,0)])]) : simple(t,s,0);
+        return syntax.format(a,b.lower(x));
     }
     // A fraction, however it is written.
     private static bool rational(Data x, out Q q) {

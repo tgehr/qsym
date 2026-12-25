@@ -585,4 +585,108 @@ theorem Tree.total {w : Piece} {T : Tree} {n : ℕ} {hs : List Fact} {v : Term} 
     exact gather (piece_front_measurable w (j + 1) _) f (i1.mono fun y hy => hy trivial) i2
 #qsym_check_axioms Tree.total
 
+/-! Integrals that are positive. -/
+
+/-- The function is positive in a part of the range, and the rest of it is not negative. So the integral is positive. -/
+def Tree.live (w : Piece) : Tree → ℕ → List Fact → Option Term → Option Term → Bool
+  | .leaf y, 0, hs, _, _ => match w.along hs y with
+    | some v => v.evident hs .above
+    | none => false
+  | .note ns T, n, hs, lo, hi => match noted ns hs with
+    | some hs => T.live w n hs lo hi
+    | none => false
+  | .cut e a b, k + 1, hs, lo, hi => a.live w (k + 1) hs lo (some e) || b.live w (k + 1) hs (some e) hi
+  | .whole ns _ _ T, k + 1, hs, lo, hi => match noted ns (within lo hi ++ hs.map Fact.up) with
+    | some ks => T.live w k ks none none
+    | none => false
+  | _, _, _, _, _ => false
+
+/-- What this says. -/
+def Lives (w : Piece) (us : List ℝ) (lo hi : Option Term) : ℕ → Prop
+  | 0 => 0 < w.denote us
+  | k + 1 => 0 < ∫ x in Between (lo.map (Term.denote us)) (hi.map (Term.denote us)), over k w.denote (x :: us)
+
+theorem Tree.live_spec {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) : ∀ {T : Tree} {n : ℕ} {hs : List Fact} {lo hi : Option Term} {v : Term},
+    T.value w n hs lo hi = some v → T.live w n hs lo hi = true → ∀ {us : List ℝ}, (∀ f ∈ hs, Fact.holds us f) → Lives w us lo hi n := by
+  intro T
+  induction T with
+  | leaf y =>
+    intro n hs lo hi v e l us h
+    cases n with
+    | succ => cases l
+    | zero =>
+      unfold live at l
+      split at l
+      · rename_i v' hv
+        show 0 < w.denote us
+        rw [Piece.along_value h hv]; exact Term.evident_spec (g := .above) h l
+      · cases l
+  | void ns y =>
+    intro n hs lo hi v e l
+    cases n <;> cases l
+  | note ns T ih =>
+    intro n hs lo hi v e l us h
+    obtain ⟨ks, hk, e⟩ := Option.bind_eq_some_iff.1 e
+    unfold live at l
+    rw [hk] at l
+    exact ih e l (noted_spec hk h)
+  | cut c a b iha ihb =>
+    intro n hs lo hi v e l us h
+    cases n with
+    | zero => cases l
+    | succ k =>
+      have whole := (Tree.value_spec e (.inl pos) h).2
+      unfold value at e
+      rw [Bool.cond_eq_ite] at e
+      split_ifs at e with o
+      obtain ⟨u, hu, e⟩ := Option.bind_eq_some_iff.1 e
+      obtain ⟨u', hu', rfl⟩ := Option.map_eq_some_iff.1 e
+      have i1 := (Tree.value_spec hu (.inl pos) h).2
+      have i2 := (Tree.value_spec hu' (.inl pos) h).2
+      have n1 : 0 ≤ u.denote us := i1.2 ▸ integral_nonneg fun x => integral_nonneg fun v => pos _
+      have n2 : 0 ≤ u'.denote us := i2.2 ▸ integral_nonneg fun x => integral_nonneg fun v => pos _
+      show 0 < ∫ x in _, _
+      rw [whole.2, Term.plus_value]
+      rcases Bool.or_eq_true_iff.1 l with l | l
+      · exact add_pos_of_pos_of_nonneg (i1.2 ▸ iha hu l h) n2
+      · exact add_pos_of_nonneg_of_pos n1 (i2.2 ▸ ihb hu' l h)
+  | whole ns F N T ih =>
+    intro n hs lo hi v e l us h
+    cases n with
+    | zero => cases l
+    | succ k =>
+      have i := (Tree.value_spec e (.inl pos) h).2.1
+      unfold value at e
+      rw [Bool.cond_eq_ite] at e
+      split_ifs at e with p
+      obtain ⟨ks, hk, e⟩ := Option.bind_eq_some_iff.1 e
+      obtain ⟨g, hg, -⟩ := Option.bind_eq_some_iff.1 e
+      unfold live at l
+      rw [hk] at l
+      have inner : ∀ x ∈ Between (lo.map (Term.denote us)) (hi.map (Term.denote us)), 0 < over k w.denote (x :: us) := fun x hx => by
+        have fs := noted_spec hk (inside_holds h hx)
+        have j := ih hg l fs
+        have t := Tree.total hg (.inl pos) fs
+        cases k with
+        | zero => rw [over_zero]; exact j
+        | succ j' =>
+          unfold Lives at j
+          rwa [(peel t.1).2.2, ← setIntegral_univ, ← unbounded (x :: us)]
+      refine (setIntegral_pos_iff_support_of_nonneg_ae (f := fun x => over k w.denote (x :: us)) (.of_forall fun x => integral_nonneg fun v => pos _) i).2
+        (((Range.between_open _ _).measure_pos volume (Range.between_nonempty fun a b ha hb => ?_)).trans_le (measure_mono fun x hx => ⟨(inner x hx).ne', hx⟩))
+      obtain ⟨l, rfl, rfl⟩ := Option.map_eq_some_iff.1 ha
+      obtain ⟨l', rfl, rfl⟩ := Option.map_eq_some_iff.1 hb
+      have := Term.evident_spec (g := .above) h p
+      exact sub_pos.1 (Term.minus_value us l' l ▸ this)
+#qsym_check_axioms Tree.live_spec
+
+theorem Tree.alive {w : Piece} (pos : ∀ xs, 0 ≤ w.denote xs) {T : Tree} {n : ℕ} {hs : List Fact} {v : Term} (e : T.value w n hs none none = some v) (l : T.live w n hs none none = true)
+    {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) : 0 < over n w.denote us := by
+  have i := Tree.live_spec pos e l h
+  cases n with
+  | zero => rw [over_zero]; exact i
+  | succ j =>
+    unfold Lives at i
+    rwa [(peel (Tree.total e (.inl pos) h).1).2.2, ← setIntegral_univ, ← unbounded us]
+
 end QSym.Distribution.Cells

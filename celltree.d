@@ -127,6 +127,9 @@ package final class Writer {
     string failure;
     /// Long parts of trees have names.
     Definitions definitions;
+    /// `Tree.live`: there has to be a cell where the function is evidently
+    /// positive, which is not found yet.
+    bool seeking;
 
     this(Sums a, Data w, size_t total, Definitions definitions) { this.a = a; this.w = w; this.total = total; this.definitions = definitions; }
 
@@ -356,7 +359,11 @@ package final class Writer {
     private string tree(string t) { return definitions.brief("tree","Distribution.Cells.Tree",t); }
     private Written written(Tree t, Reasons n) {
         string way;
-        if (t.leaf) { auto value = along(n,w,way); return Written("(.leaf " ~ way ~ ")",value); }
+        if (t.leaf) {
+            auto value = along(n,w,way);
+            if (seeking && value.head != ".zero" && n.tries(Bound.above,value)) seeking = false;
+            return Written("(.leaf " ~ way ~ ")",value);
+        }
         if (t.dead) { fail("nothing to integrate"); return Written(null,zero); }
         Data[] ends;
         foreach (i, c; t.cells) {

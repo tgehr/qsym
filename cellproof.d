@@ -9,7 +9,7 @@ import qsym.celltree : Writer;
 import qsym.collected : outcomeType;
 import qsym.cylinder : Leaf, Reading;
 import qsym.drawdata : Definitions;
-import qsym.evidence : Range, Reasons, one, zero;
+import qsym.evidence : Range, Reasons, Stated, one, zero;
 import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
@@ -196,7 +196,8 @@ package struct Certificate {
         Data raw = zero; // as Lean finds it
         string[] trees;
     }
-    bool total(Part[] ds, out Total t) {
+    /// If the sum has to be positive, one of the functions is so in a cell.
+    bool total(Part[] ds, out Total t, bool positive = false) {
         Data[] raws;
         foreach (d; ds) {
             a.at = null;
@@ -205,7 +206,9 @@ package struct Certificate {
             if (!r.ok) return fail("no integral of " ~ d.w.toString ~ ": " ~ i.trouble);
             a.at = null;
             auto w = new Writer(a,d.w,d.n,definitions);
+            w.seeking = positive;
             auto x = w.write(r.tree,closed);
+            positive = w.seeking;
             if (w.failure.length) return fail(w.failure);
             definitions = w.definitions;
             t.trees ~= x.tree;
@@ -214,8 +217,34 @@ package struct Certificate {
         }
         foreach (x; raws.retro) t.raw = x.plus(t.raw);
         a.at = null;
-        return t.value.known;
+        return t.value.known && (!positive || fail("nothing that is positive"));
     }
+    /// `Weight`: such a sum for these leaves. If its sign is needed and is not
+    /// evident, it follows from the functions.
+    bool weigh(Part[] leaves, bool sign, out Total t, out string shown) {
+        auto old = this;
+        auto hs = closed.hs;
+        auto notes = closed.notes;
+        void again() { definitions = old.definitions; failure = old.failure; closed.hs = hs; closed.notes = notes; closed.failure = null; t = t.init; }
+        if (!total(leaves,t)) return false;
+        auto M = a.data(t.value,0);
+        auto positive = sign && !t.value.zero && !closed.tries(Bound.above,M);
+        if (positive) {
+            again();
+            if (!total(leaves,t,true)) {
+                positive = false;
+                again();
+                total(leaves,t);
+            }
+        }
+        shown = "⟨" ~ (positive ? "true" : "false") ~ ", [" ~ t.trees.join(", ") ~ "], " ~ same(t.raw,M) ~ "⟩";
+        apart();
+        if (positive) closed.hs = Stated(Bound.above,M) ~ closed.hs;
+        return true;
+    }
+    /// The notes for a mass are apart from the others, which can use its sign.
+    string given;
+    private void apart() { given = closed.shown; closed.notes = null; }
     string same(Data s, Data t) { a.at = null; return definitions.brief("names","Option RealTerm.Names",closed.same(s,t)); }
 
     /// The integral of a function over the draws behind the first `k` ones, if a
@@ -324,20 +353,26 @@ package struct Certificate {
         }
     }
     /// `Mass.shows`: the mass of a program with these leaves, by those of the
-    /// draws, or as a sum of integrals that all exist.
-    bool mass(Data program, Part[] leaves, out Total all, out string shown) {
+    /// draws, or as a sum of integrals that all exist. The name of the
+    /// certificate is shown.
+    bool mass(Data program, Part[] leaves, bool sign, out Total all, out string shown) {
         string[] draws;
-        if (drawn(program,0,draws,all.value,all.raw)) shown = "(.drawn [" ~ draws.join(",\n    ") ~ "] ";
-        else {
+        if (drawn(program,0,draws,all.value,all.raw)) {
+            shown = "(.drawn [" ~ draws.join(",\n    ") ~ "] " ~ same(all.raw,a.data(all.value,0)) ~ ")";
+            apart();
+        } else {
             failure = null;
             all = all.init;
             string evidence;
-            if (!exist(program,false,evidence) || !total(leaves,all)) return false;
-            shown = "(.summed " ~ evidence ~ " [" ~ all.trees.join(", ") ~ "] ";
+            if (!exist(program,false,evidence) || !weigh(leaves,sign,all,shown)) return false;
+            shown = "(.summed " ~ evidence ~ " " ~ shown ~ ")";
         }
-        auto names = same(all.raw,a.data(all.value,0));
-        shown = definitions.add("mass","Distribution.Cells.Mass",shown ~ names ~ ")");
+        shown = definitions.add("mass","Distribution.Cells.Mass",shown);
         return true;
+    }
+    /// `mass_value`: the mass of the answer, with the facts that others use.
+    string massive(Total all, string name) {
+        return "(Distribution.Cells.mass_value (M := " ~ a.data(all.value,0).toString ~ ") (ns := " ~ given ~ ") (ks := " ~ closed.shown ~ ") (W := " ~ name ~ ") (evaluated γ ξ ρ) rfl rfl)";
     }
     /// `Program.traced`: a tree for every integral of one, or of one and the
     /// absolute values of the results, over a draw and those inside it.
@@ -387,6 +422,11 @@ package struct Certificate {
         shown = "(." ~ (found ? "moments" : "trees") ~ " [" ~ ds.join(",\n    ") ~ "])";
         return true;
     }
+}
+/// A quotient of numbers. If the second one is a sum, it stands below.
+package Data quotient(Sums a, Sum x, Sum y) {
+    Q q;
+    return y.parts.length < 2 || x.zero || Sums.multiple(x,y,q) ? a.data(a.over(x,y),0) : Data.of(".div",a.data(x,0),a.data(y,0));
 }
 /// `Term.big`: an expression that is not smaller than the absolute value of another one.
 private Data big(Data t) {

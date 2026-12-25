@@ -33,6 +33,18 @@ theorem between_measurable : ∀ lo hi : Option ℝ, MeasurableSet (Between lo h
   | none, some b => by rw [between_below]; exact measurableSet_Iio
   | none, none => by rw [between_none]; exact MeasurableSet.univ
 
+theorem between_open : ∀ lo hi : Option ℝ, IsOpen (Between lo hi)
+  | some a, some b => by rw [between_some]; exact isOpen_Ioo
+  | some a, none => by rw [between_above]; exact isOpen_Ioi
+  | none, some b => by rw [between_below]; exact isOpen_Iio
+  | none, none => by rw [between_none]; exact isOpen_univ
+
+theorem between_nonempty : ∀ {lo hi : Option ℝ}, (∀ a b, lo = some a → hi = some b → a < b) → (Between lo hi).Nonempty
+  | some a, some b, h => by rw [between_some]; exact nonempty_Ioo.2 (h a b rfl rfl)
+  | some a, none, _ => by rw [between_above]; exact nonempty_Ioi
+  | none, some b, _ => by rw [between_below]; exact nonempty_Iio
+  | none, none, _ => by rw [between_none]; exact univ_nonempty
+
 /-- The integral of `g` over a set is `v`. -/
 def Integral (g : ℝ → ℝ) (s : Set ℝ) (v : ℝ) : Prop := IntegrableOn g s ∧ ∫ x in s, g x = v
 
