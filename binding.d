@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
-	turningCases,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	turningCases,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -37306,15 +37306,18 @@ final class Bindings{
 			return [inheritHint(rows,lambda(mul(mul(x,power),trees))).id,start.id,factor.id]~proofs_;
 		}
 		// The readings of recursions on two naturals that count the ways through a
-		// lattice, in massReadings, or uint.max.
-		Table!(uint,uint) latticeReadings;
+		// lattice, or sum over those to its edges, in massReadings, or uint.max.
+		Table!(uint,uint) latticeReadings,edgeReadings;
 		// For a recursion on two naturals whose rows at (m+1,n+1) are a times the
 		// value at (m,n+1) and b times the one at (m+1,n), with c at (0,0) and at the
 		// edges the values c·a^m and c·b^n, or a or b times the value before: the value
 		// c·choose(m+n,n)·a^m·b^n. The reading: that function, a, b, c, whether each
 		// edge is of the second kind, and the proofs of the rows at these states and
-		// that a, b and c are defined.
-		uint[] latticeReading(BoundTerm fn,uint depth){
+		// that a, b and c are defined. Or with any values at the edges that do not
+		// call it, the sums of these over the ways to them: that function, a, b, the
+		// values at (0,n), at (0,n+1) and at (m+1,0) as functions of the natural, and
+		// the proofs of these, of the rows at (m+1,n+1) and that all are defined.
+		uint[] latticeReading(BoundTerm fn,uint depth,bool edges=false){
 			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),fv=pool.view(type(fn)),nat=scalarType(Sort.natural),state=fv.fields[0],field=fv.fields[1]; Sort sort;
 			if(node(rows).op!=BoundOp.lambda||pool.view(state).kind!=TypeKind.vector||!pool.scalarSort(field,sort)||sort==Sort.boolean||sort==Sort.complex||!programBody(rows)) return none;
 			auto none_=arena.natural_(0); auto outer=cast(uint)contexts[ctx.index].length,cf=push(ctx,type(fn)),cm=push(cf,nat),cn=push(cm,nat);
@@ -37333,11 +37336,33 @@ final class Bindings{
 				BoundTerm[] outside; foreach(j;0..binders){ if(depends(x,j)) return BoundTerm.init; outside~=bottom(ctx,type(variable(context(x),j))); } foreach(j;0..outer) outside~=variable(ctx,j); return substitute(x,ctx,outside);
 			}
 			auto m=variable(cn,1),n=variable(cn,0),within=lambda(lambda(lambda(row(up(m),up(n))))); auto form=tryForward(within),first=called(m,up(n)),second=called(up(m),n);
-			auto a=lowered(form,3,first.id,second.id),b=lowered(form,3,second.id,first.id),origin=lambda(row(natural(cf,0),natural(cf,0))),c=lowered(tryForward(origin),1); if(a==BoundTerm.init||b==BoundTerm.init||c==BoundTerm.init) return none;
+			auto a=lowered(form,3,first.id,second.id),b=lowered(form,3,second.id,first.id),origin=lambda(row(natural(cf,0),natural(cf,0))); if(a==BoundTerm.init||b==BoundTerm.init) return none;
+			auto c=edges?a:lowered(tryForward(origin),1); if(c==BoundTerm.init) return none;
 			BoundTerm times(BoundTerm x,BoundTerm y){ return primitive(scalarOperator(field,TensorOp.mul),[x,y]); }
 			BoundTerm powered(BoundTerm x,BoundTerm k){ return primitive(arena.call(sort==Sort.natural?Builtin.powNN:sort==Sort.integer?Builtin.powZN:sort==Sort.rational?Builtin.powQN:Builtin.powRN,[arena.number(Number(0),sort),none_]),[x,k]); }
 			bool shown=true; uint same(BoundTerm x,BoundTerm y){ if(!shown) return uint.max; auto q=agreeing(x,y,depth); shown=q!=uint.max; return q; }
 			BoundTerm rows_(BoundTerm x,BoundTerm y){ return lambda(lambda(lambda(primitive(scalarOperator(field,TensorOp.add),[times(lifted(a,cn),x),times(lifted(b,cn),y)])))); }
+			if(edges){
+				// The values at an edge as a function of the natural there.
+				auto k=variable(cm,0),zero=natural(cm,0),ck=push(ctx,nat),j=variable(ck,0),yes_=scalar(ck,arena.boolean(true)); auto rows0=lambda(lambda(row(zero,k))),rows1=lambda(lambda(row(zero,up(k)))),rows2=lambda(lambda(row(up(k),zero)));
+				BoundTerm valued(BoundTerm x){
+					auto f=tryForward(x); if(f==uint.max||containsFixed(f)||nodes[f].op!=BoundOp.lambda||nodes[nodes[f].a].op!=BoundOp.lambda) return BoundTerm.init; auto y=at(nodes[nodes[f].a].a); if(depends(y,1)) return BoundTerm.init;
+					BoundTerm[] values=[j,bottom(ck,type(fn))]; foreach(i;0..outer) values~=variable(ck,i+1); return lambda(substitute(y,ck,values));
+				}
+				auto from=valued(rows0),along=valued(rows1),up_=valued(rows2); if(from==BoundTerm.init||along==BoundTerm.init||up_==BoundTerm.init) return none;
+				BoundTerm at1(BoundTerm f,BoundTerm x){ return apply(lifted(f,context(x)),x); }
+				auto proofs=[same(rows0,lambda(lambda(at1(from,k)))),same(lambda(at1(from,up(j))),lambda(at1(along,j))),same(rows2,lambda(lambda(at1(up_,k)))),same(within,rows_(first,second)),
+					same(lambda(defined(at1(along,j))),lambda(yes_)),same(lambda(defined(at1(up_,j))),lambda(yes_)),same(defined(a),scalar(ctx,arena.boolean(true))),same(defined(b),scalar(ctx,arena.boolean(true)))]; if(!shown) return none;
+				auto cp=push(ctx,state),p=variable(cp,0),x=get(p,natural(cp,0)),y=get(p,natural(cp,1)),cs=push(cp,nat),i=variable(cs,0); BoundTerm counted(Builtin f,BoundTerm u,BoundTerm v){ return primitive(arena.call(f,[none_,none_]),[u,v]); }
+				BoundTerm ways(BoundTerm s,BoundTerm t,BoundTerm u,BoundTerm v,BoundTerm d){
+					auto before=counted(Builtin.subN,raised(u,cs,1),natural(cs,1)),rest=counted(Builtin.subN,counted(Builtin.subN,raised(v,cs,1),natural(cs,1)),i);
+					return finiteSum(lambda(times(powered(lifted(s,cs),raised(u,cs,1)),times(powered(lifted(t,cs),i),times(embedded(chooseN(counted(Builtin.addN,before,i),i),sort),at1(d,rest))))),v);
+				}
+				BoundTerm none0(BoundTerm u){ return primitive(arena.not_(arena.boolean(false)),[primitive(arena.nonzero(none_),[u])]); }
+				auto sums=primitive(scalarOperator(field,TensorOp.add),[ways(a,b,x,y,along),ways(b,a,y,x,up_)]);
+				auto next=inheritHint(rows,lambda(conditional(none0(x),at1(from,y),conditional(none0(y),at1(up_,counted(Builtin.subN,x,natural(cp,1))),sums)))); auto solved=tryForward(next); if(solved==uint.max||containsFixed(solved)) return none;
+				return [next.id,a.id,b.id,from.id,along.id,up_.id]~proofs;
+			}
 			auto proofs_=[same(origin,lambda(lifted(c,cf)))]; uint[2] kinds;
 			foreach(side;0..2){
 				auto k=variable(cm,0),zero=natural(cm,0),factor=lifted(side?b:a,cm); BoundTerm placed(BoundTerm x,scope BoundTerm delegate(BoundTerm,BoundTerm) @safe f) @safe{ return side?f(zero,x):f(x,zero); }
@@ -38941,12 +38966,15 @@ final class Bindings{
 				// One whose rows count the ways through a lattice is the binomial
 				// coefficient of the two times powers.
 				if(!unit&&domains&&stateFields(v.fields[0])==[scalarType(Sort.natural),scalarType(Sort.natural)]&&!readAsItIs(fn.id)){
-					auto known=latticeReadings.get(fn.id,uint.max-1);
-					if(known==uint.max-1){
-						auto reading=latticeReading(fn,depth); known=uint.max; if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } found(latticeReadings,fn.id,known);
+					uint known=uint.max; auto kind=BindingRule.latticeWays; foreach(edges;[false,true]) if(known==uint.max){
+						known=(edges?edgeReadings:latticeReadings).get(fn.id,uint.max-1); if(edges) kind=BindingRule.latticeEdges;
+						if(known==uint.max-1){
+							auto reading=latticeReading(fn,depth,edges); known=uint.max; if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
+							if(edges) found(edgeReadings,fn.id,known); else found(latticeReadings,fn.id,known);
+						}
 					}
 					if(known!=uint.max){
-						auto next=at(massReadings[known][0]),proof=emit(BindingRule.latticeWays,fn.id,next.id,uint.max,uint.max,known);
+						auto next=at(massReadings[known][0]),proof=emit(kind,fn.id,next.id,uint.max,uint.max,known);
 						if(n.op==BoundOp.apply){ next=apply(next,at(n.b)); proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b)); }
 						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof); return Result(next.id,uint.max);
 					}
@@ -49217,7 +49245,7 @@ final class Bindings{
 				if(closedMomentFixed(nodes[r].a)) closedMass[r]=true; else drawStep[r]=true;
 			}
 			if(p.rule==BindingRule.fixedDrawSpan||p.rule==BindingRule.fixedDrawPoints||p.rule==BindingRule.fixedWalk) drawStep[nodes[nodes[nodes[p.from].a].b].a]=true;
-			if(p.rule==BindingRule.fixedCycle||p.rule==BindingRule.latticeWays) unrolled[p.from]=true;
+			if(p.rule==BindingRule.fixedCycle||p.rule==BindingRule.latticeWays||p.rule==BindingRule.latticeEdges) unrolled[p.from]=true;
 			if(p.rule==BindingRule.fixedStates) drawStep[result.massReadings[p.extra][$-1]]=true;
 			if(p.rule==BindingRule.fixedDrawSecond){
 				// One with closed draws reads them through its program, as its moments.
@@ -57239,19 +57267,22 @@ final class Bindings{
 						"    (h := fun x => "~name(reading[3])~".eval ξ ("~Nt~" x ρ)) "~ha~" "~hm~" Recursion.power_"~suffix~" (Binding.Reduction.sound "~proofName(reading[6])~" ξ ρ)\n"~
 						"    (fun g => (congrFun (Option.some.inj (body"~src~" g)) 0).symm.trans (congrFun "~sound(reading[7])~" g)) (fun g n => "~next~")))))"; break;
 				}
-				case BindingRule.latticeWays:{
+				case BindingRule.latticeWays,BindingRule.latticeEdges:{
 					// The rows as those of the ways through a lattice.
-					auto r=result.massReadings[p.extra],proofs_=r[6..$]; auto rows=nodes[n.a].a,F=leanType(types[n.type]),field=pool.view(types[n.type]).fields[1]; auto sort=elementSort(field),V=leanType(field);
+					bool edged=p.rule==BindingRule.latticeEdges; auto r=result.massReadings[p.extra],proofs_=r[6..$]; auto rows=nodes[n.a].a,F=leanType(types[n.type]),field=pool.view(types[n.type]).fields[1]; auto sort=elementSort(field),V=leanType(field);
 					string sound(size_t i){ return "(Binding.Reduction.sound "~proofName(proofs_[i])~" ξ ρ)"; } string at_(size_t i,string[] xs){ string h=sound(i); foreach(x;xs) h="(congrFun (Option.some.inj "~h~") "~x~")"; return h; }
 					string v(uint id){ return "(("~name(id)~").eval ξ ρ)"; } string there(size_t i){ return "(Binding.ne_none_of_defined "~sound(i)~" rfl)"; }
 					auto letter=sort==Sort.natural?"N":sort==Sort.integer?"Z":"Q",suffix=sort==Sort.natural?"natural":sort==Sort.integer?"integer":sort==Sort.rational?"rational":"real",pow_=sort==Sort.natural?"NN":sort==Sort.integer?"ZN":sort==Sort.rational?"QN":"RN";
 					auto cast_=sort==Sort.natural?"(fun x : Option ℕ => x)":sort==Sort.integer?"Functions.castNZ.apply":sort==Sort.rational?"(fun x => Functions.castZQ.apply (Functions.castNZ.apply x))":"(fun x => Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply x)))";
+					string valued(uint id){ return "(fun o : Option ℕ => o.bind (fun x => ("~name(nodes[id].a)~").eval ξ (Binding.Env.cons (a := .scalar .natural) (some x) ρ)))"; }
+					string everywhere(size_t i){ return "(fun n => Binding.ne_none_of_defined "~at_(i,["n"])~" rfl)"; }
 					string edge(size_t i,uint kind,string x){ return "(Or."~(kind?"inr":"inl")~" fun h "~x~" => "~at_(i,["h",x])~")"; }
 					proof=".ofEq (fun ξ ρ => let H : (Fin 2 → ℕ) → Option ("~V~" : Binding.Ty).denote := fun x => Recursion.settle (fun n => Recursion.iterate (fun g => "~name(n.a)~".eval ξ (Binding.Env.cons (a := "~F~") (some g) ρ)) n x);\n"~
 						"    let R := fun (h : (Fin 2 → ℕ) → Option ("~V~" : Binding.Ty).denote) (s : Fin 2 → ℕ) => "~name(rows)~".eval ξ (Binding.Env.cons (a := (.vector (.scalar .natural) 2)) (some s) (Binding.Env.cons (a := "~F~") (some h) ρ));\n"~
 						"    have unfold : some H = some (R H) := unroll"~to!string(p.from)~dimArg~" γ ξ ρ;\n"~
-						"    Recursion.Lattice.solution (H := H) (R := R) unfold "~(sort==Sort.real_?"rfl rfl":"AffineRecurrence.add"~letter~" AffineRecurrence.mul"~letter)~" (cast := "~cast_~") (pow := Functions.pow"~pow_~".apply) Recursion.choose_"~suffix~" Recursion.power_"~suffix~
-						" (A := "~v(r[1])~") (B := "~v(r[2])~") (C := "~v(r[3])~") "~there(4)~" "~there(5)~" "~there(6)~" (O := some 0) (I := some 1) rfl rfl (fun h => "~at_(0,["h"])~") "~edge(1,r[4],"m")~" "~edge(2,r[5],"n")~" (fun h m n => "~at_(3,["h","m","n"])~"))"; break;
+						"    Recursion.Lattice."~(edged?"edges":"solution")~" (H := H) (R := R) unfold "~(sort==Sort.real_?"rfl rfl":"AffineRecurrence.add"~letter~" AffineRecurrence.mul"~letter)~" (cast := "~cast_~") (pow := Functions.pow"~pow_~".apply) Recursion.choose_"~suffix~" Recursion.power_"~suffix~
+						" (A := "~v(r[1])~") (B := "~v(r[2])~")"~(edged?" "~there(6)~" "~there(7)~" (O := some 0) (I := some 1) rfl rfl (F := "~valued(r[3])~") (D := "~valued(r[4])~") (E := "~valued(r[5])~") "~everywhere(4)~" "~everywhere(5)~
+							" (fun h n => "~at_(0,["h","n"])~") (fun n => "~at_(1,["n"])~") (fun h m => "~at_(2,["h","m"])~") (fun h m n => "~at_(3,["h","m","n"])~"))":" (C := "~v(r[3])~") "~there(4)~" "~there(5)~" "~there(6)~" (O := some 0) (I := some 1) rfl rfl (fun h => "~at_(0,["h"])~") "~edge(1,r[4],"m")~" "~edge(2,r[5],"n")~" (fun h m n => "~at_(3,["h","m","n"])~"))"); break;
 				}
 				case BindingRule.pascalTriangle:{
 					// The rows as those of Pascal's triangle, for any function at any two

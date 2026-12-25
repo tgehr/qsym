@@ -647,6 +647,11 @@ private Case[] cases(){
 		Case("LatticeWeights","λ(a:ℝ).λ(b:ℝ).μ(f:ℕ→ℕ→ℝ).λ(m:ℕ).λ(n:ℕ).if m=0 then b^n else if n=0 then a^m else a*f(m sub 1)(n)+b*f(m)(n sub 1)","λ(a:ℝ). λ(b:ℝ). λ(m:ℕ). λ(n:ℕ). choose(m+n,n)·a^m·b^n"),
 		Case("LatticeEdges","μ(f:ℕ→ℕ→ℚ).λ(m:ℕ).λ(n:ℕ).if m=0 then (if n=0 then 3 else f(0)(n sub 1)/2) else if n=0 then f(m sub 1)(0)/3 else f(m sub 1)(n)/3+f(m)(n sub 1)/2","λ(m:ℕ). λ(n:ℕ). 3·choose(m+n,n)·(1/2)^n·(1/3)^m"),
 		Case("LatticeSigned","μ(f:ℕ→ℕ→ℤ).λ(m:ℕ).λ(n:ℕ).if m=0 then 1 else if n=0 then (-1)^m else f(m)(n sub 1)-f(m sub 1)(n)","λ(m:ℕ). λ(n:ℕ). choose(m+n,n)·(-1)^m"),
+		// The first of two sides to win a number of rounds, and other sums over the ways to an edge.
+		Case("EdgesFirst","λ(p:ℝ).μ(f:ℕ→ℕ→ℝ).λ(m:ℕ).λ(n:ℕ).if m=0 then 1 else if n=0 then 0 else p*f(m sub 1)(n)+(1-p)*f(m)(n sub 1)","λ(p:ℝ). λ(m:ℕ). λ(n:ℕ). [m≠0]·(∑(x:ℕ). [x<n]·(choose((m sub 1)+x,x)·p^m·(-p+1)^x))+[m=0]"),
+		Case("EdgesKept","μ(f:ℕ→ℕ→ℕ).λ(m:ℕ).λ(n:ℕ).if m=0 then 1 else if n=0 then 2 else f(m sub 1)(n)+f(m)(n sub 1)","λ(m:ℕ). λ(n:ℕ). [m=0]+[m≠0]·([n=0]·2+[n≠0]·((∑(x:ℕ). [x<n]·(choose((m sub 1)+x,x)))+(∑(x:ℕ). [x<m]·(choose((n sub 1)+x,x)·2))))"),
+		Case("EdgesValues","μ(f:ℕ→ℕ→ℚ).λ(m:ℕ).λ(n:ℕ).if n=0 then m else if m=0 then 0 else f(m sub 1)(n)/2+f(m)(n sub 1)/2","λ(m:ℕ). λ(n:ℕ). [n=0]·m+[n≠0]·(∑(x:ℕ). [x<m]·((1/2)^n·(1/2)^x·choose((n sub 1)+x,x)·(m-x)))"),
+		Case("EdgesDraws","λ(m:ℕ).λ(n:ℕ).massD(weightD(λ(b:𝔹).[b],(μ(f:ℕ→ℕ→Distribution(𝔹)).λ(m:ℕ).λ(n:ℕ).if m=0 then δ(true) else if n=0 then δ(false) else addD(scaleD(1/2,f(m sub 1)(n)),scaleD(1/2,f(m)(n sub 1))))(m)(n)))","λ(m:ℕ). λ(n:ℕ). [m≠0]·(∑(x:ℕ). [x<n]·((choose((m sub 1)+x,x)·(1/2)^m·(1/2)^x:ℝ)))+[m=0]"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
