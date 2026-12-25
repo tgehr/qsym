@@ -290,7 +290,14 @@ package final class Sums {
         return s;
     }
     real value(const Sum s) const { return s.known ? value(s.parts) : real.nan; }
-    private static real real_(Q q) { return q.numerator.to!string.to!real/q.denominator.to!string.to!real; }
+    private static real real_(Q q) {
+        auto n = q.numerator.to!string, d = q.denominator.to!string;
+        enum many = 4000;
+        if (n.length < many && d.length < many) return n.to!real/d.to!real;
+        // Numbers with so many digits are too large for this type.
+        auto first(string s) { return s[0 .. min(s.length,30)].to!real; }
+        return first(n)/first(d)*10.0L^^(cast(int)(n.length-min(n.length,30))-cast(int)(d.length-min(d.length,30)));
+    }
     private real value(size_t i) const {
         import std.math : PI, atan, cos, cosh, log, sin, sinh, sqrt, tanh;
         import std.mathspecial : erf;
@@ -474,7 +481,12 @@ package final class Sums {
             case ".erfc": return minus(number(1),function_(".erf",a));
             case ".erf", ".sin", ".sinh", ".tanh", ".atan":
                 if (!a.parts.length) return a;
-                if (name == ".atan" && a.one) return scale(pi,Q(1)/Q(4));
+                if (name == ".atan" && a.parts.length == 1) {
+                    // The angles of these tangents.
+                    Q q;
+                    if (mul(a,a).number(q)) foreach (n; [3,4,6]) if (q == (n == 6 ? Q(1)/Q(3) : Q(n == 4 ? 1 : 3)))
+                        return scale(pi,(a.parts[0].factor < Q(0) ? Q(-1) : Q(1))/Q(n));
+                }
                 auto first = a.parts[0];
                 lowered(first); // as it is written
                 if (divided(a) && text(name,"(",key(a.parts),")") !in places) {
@@ -550,6 +562,11 @@ package final class Sums {
         if (!n.known || n.parts.length >= s.parts.length) return s;
         foreach (d; below) n = over(n,d);
         return n.known && n.parts.length < s.parts.length ? n : s;
+    }
+    /// Whether there are sums below.
+    bool divides(Sum s) const {
+        foreach (ref p; s.parts) foreach (x; p.powers) if (atoms[x.atom].kind == Atom.Kind.inverse) return true;
+        return false;
     }
     /// Without factors that are above and below, if this is simpler.
     Sum cancelled(Sum s) {

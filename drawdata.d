@@ -222,12 +222,13 @@ struct Definitions {
     private static struct Entry { string name, type, term; }
     private Entry[] entries;
 
-    /// The name of the definition of a term, which can have one already.
-    string add(string name, string type, string term) {
+    /// The name of the definition of a term, which can have one already. Terms
+    /// that have real numbers in them are not computable.
+    string add(string name, string type, string term, bool computable = true) {
         foreach (ref e; entries) if (e.type == type && (e.term == term || e.name == term)) return e.name;
         name = text(name,entries.length);
         entries ~= Entry(name,type,term);
-        code ~= "\ndef " ~ name ~ " : " ~ type ~ " :=\n  " ~ term ~ "\n";
+        code ~= (computable ? "\ndef " : "\nnoncomputable def ") ~ name ~ " : " ~ type ~ " :=\n  " ~ term ~ "\n";
         return name;
     }
     /// A statement that Lean finds by computation, which is used more than once.

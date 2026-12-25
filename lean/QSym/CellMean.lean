@@ -109,7 +109,7 @@ private theorem first_test {α : Type} {make : Label → (ℕ → ℝ) → α} {
 /-- A mean is a quotient by a positive number, by its form or by a comparison. -/
 def ratio (hs : List Fact) (M w : Term) (N : Option Names) (v : Term) : Bool := M.evident hs .above && (v.is (.div w M) || (M.times v).agrees hs N w)
 
-private theorem quotient (k : ∀ f ∈ hs, Fact.holds [] f) (hv : ratio hs M w N' v = true) : 0 < M.denote [] ∧ w.denote [] = M.denote [] * v.denote [] := by
+theorem ratio_value (k : ∀ f ∈ hs, Fact.holds [] f) (hv : ratio hs M w N' v = true) : 0 < M.denote [] ∧ w.denote [] = M.denote [] * v.denote [] := by
   obtain ⟨p, a⟩ := Bool.and_eq_true_iff.1 hv
   have p := Term.evident_spec (g := .above) k p
   refine ⟨p, (Bool.or_eq_true_iff.1 a).elim (fun a => ?_) fun a => by rw [← Term.agrees_value k a, Term.times_value]⟩
@@ -117,7 +117,7 @@ private theorem quotient (k : ∀ f ∈ hs, Fact.holds [] f) (hv : ratio hs M w 
 
 theorem mean {d : Option (D ℝ)} (m : Massive d M hs) (hd : Reads number d e []) (pos : e.nonneg = true) (c : E.shows true e = true) (hw : brings hs everyone e Us N w = true)
     (hv : ratio hs M w N' v = true) : ConditionalMean d (fun x => x) (v.denote []) := by
-  obtain ⟨p, q⟩ := quotient m.2 hv
+  obtain ⟨p, q⟩ := ratio_value m.2 hv
   exact ⟨_, p, m.1, q ▸ first_test m.2 hd pos c hw fun _ _ => rfl⟩
 
 theorem moment {d : Option (D ℝ)} (k : ∀ f ∈ hs, Fact.holds [] f) (hd : Reads number d e []) (pos : e.nonneg = true) (c : E.shows true e = true) (hw : brings hs everyone e Us N w = true) :
@@ -133,7 +133,7 @@ theorem kept_value {ns ks : List Note} {W : Weight} (h : W.shows (known ns) (rem
 
 theorem marked_mean {d : Option (D (D ℝ))} (m : Kept e M hs) (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (c : E.shows true e = true)
     (hw : brings hs succeeds e Us N w = true) (hv : ratio hs M w N' v = true) : ConditionalMean (bindValue d (some some)) (fun x => x) (v.denote []) := by
-  obtain ⟨p, q⟩ := quotient m.2 hv
+  obtain ⟨p, q⟩ := ratio_value m.2 hv
   refine ⟨_, p, (success_tests d fun _ => 1).trans ?_, (success_tests d fun x => x).trans (q ▸ first_test m.2 hd pos c hw fun v x => by cases v <;> rfl)⟩
   exact ((hd _ (kept succeeds none) (kept_tame _ _) fun v x => by cases v <;> rfl).trans (Program.test_total e [] (exist (Program.positive pos) (kept_slow succeeds).2 c).1)).trans
     (congrArg some ((remaining_total succeeds _).trans m.1))

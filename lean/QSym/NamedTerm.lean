@@ -352,6 +352,25 @@ def balanced (t : Term) : List (Term × Term) → Term
 def Term.equals (hs : List Fact) (bs : List Term) (rs : List Rule) (q : List (Term × Term)) (s t : Term) (l : ℕ := 0) : Bool :=
   (q.all fun r => r.1.evident hs .least) && (balanced (.sub s t) q).regular hs (isDerived bs rs) bs.length && ((balanced (.sub s t) q).named (derived bs rs) bs.length).here.nil l
 
+/-- The tangent of a part of pi. -/
+def tangent : ℕ → Term
+  | 3 => .fn .sqrt (.nat 3)
+  | 4 => .one
+  | 6 => .div .one (.fn .sqrt (.nat 3))
+  | _ => .fn .log .zero
+
+theorem tangent_value (xs : List ℝ) {n : ℕ} (h : (Nat.beq n 3 || Nat.beq n 4 || Nat.beq n 6) = true) : Real.arctan ((tangent n).denote xs) = Real.pi / (n : ℝ) := by
+  have small : ∀ k : ℝ, 2 < k → Real.arctan (Real.tan (Real.pi / k)) = Real.pi / k := fun k hk =>
+    Real.arctan_tan ((neg_lt_zero.2 (half_pos Real.pi_pos)).trans (div_pos Real.pi_pos (by linarith))) (div_lt_div_of_pos_left Real.pi_pos two_pos hk)
+  have cases : n = 3 ∨ n = 4 ∨ n = 6 := by simpa [Nat.beq_eq, or_assoc] using h
+  rcases cases with rfl | rfl | rfl
+  · show Real.arctan (Real.sqrt ((3 : ℕ) : ℝ)) = _
+    rw [Nat.cast_ofNat, ← Real.tan_pi_div_three]; exact small 3 (by norm_num)
+  · show Real.arctan 1 = _
+    rw [Real.arctan_one, Nat.cast_ofNat]
+  · show Real.arctan (1 / Real.sqrt ((3 : ℕ) : ℝ)) = _
+    rw [Nat.cast_ofNat, ← Real.tan_pi_div_six, Nat.cast_ofNat]; exact small 6 (by norm_num)
+
 /-- Whether a function is given by an expression. -/
 def rule (hs : List Fact) (bs : List Term) (rs : List Rule) (q : List (Term × Term)) : Term → Term → Bool
   | .fn .exp a, r => match exponent hs r with
@@ -366,8 +385,8 @@ def rule (hs : List Fact) (bs : List Term) (rs : List Rule) (q : List (Term × T
   | .fn .abs a, r => r.evident hs .least && (a.equals hs bs rs q r || a.equals hs bs rs q (.neg r))
   | .fn .erfc a, .sub .one (.fn .erf b) => a.equals hs bs rs q b
   | .fn .erfc a, .add .one (.fn .erf b) => a.equals hs bs rs q (.neg b)
-  | .fn .atan a, .div (.fn .pi _) (.nat 4) => a.equals hs bs rs q .one
-  | .fn .atan a, .neg (.div (.fn .pi _) (.nat 4)) => a.equals hs bs rs q (.neg .one)
+  | .fn .atan a, .div (.fn .pi _) (.nat n) => (Nat.beq n 3 || Nat.beq n 4 || Nat.beq n 6) && a.equals hs bs rs q (tangent n)
+  | .fn .atan a, .neg (.div (.fn .pi _) (.nat n)) => (Nat.beq n 3 || Nat.beq n 4 || Nat.beq n 6) && a.equals hs bs rs q (.neg (tangent n))
   | .fn f a, .fn g b => decide (f = g) && a.equals hs bs rs q b
   | .fn f a, .neg (.fn g b) => decide (f = g) && f.odd && a.equals hs bs rs q (.neg b)
   | .fn f a, .zero => f.odd && a.equals hs bs rs q .zero
@@ -511,12 +530,14 @@ theorem rule_value {bs : List Term} {rs : List Rule} (k : Right hs bs rs xs) {q 
   · rename_i a b
     show 1 - Functions.erfR.value (a.denote xs) = 1 + Functions.erfR.value (b.denote xs)
     rw [same e, show Functions.erfR.value ((Term.neg b).denote xs) = -Functions.erfR.value (b.denote xs) from Fun.odd_value (f := .erf) rfl _, sub_neg_eq_add]
-  · rename_i a b
-    show Real.arctan (a.denote xs) = Real.pi / ((4 : ℕ) : ℝ)
-    rw [same e, show Term.one.denote xs = 1 from rfl, Real.arctan_one, Nat.cast_ofNat]
-  · rename_i a b
-    show Real.arctan (a.denote xs) = -(Real.pi / ((4 : ℕ) : ℝ))
-    rw [same e, show (Term.neg .one).denote xs = -1 from rfl, Real.arctan_neg, Real.arctan_one, Nat.cast_ofNat]
+  · rename_i a _ n
+    obtain ⟨p, e⟩ := Bool.and_eq_true_iff.1 e
+    show Real.arctan (a.denote xs) = Real.pi / (n : ℝ)
+    rw [same e]; exact tangent_value xs p
+  · rename_i a _ n
+    obtain ⟨p, e⟩ := Bool.and_eq_true_iff.1 e
+    show Real.arctan (a.denote xs) = -(Real.pi / (n : ℝ))
+    rw [same e, show (Term.neg (tangent n)).denote xs = -(tangent n).denote xs from rfl, Real.arctan_neg, tangent_value xs p]
   · rename_i f a g b _ _ _ _
     obtain ⟨p, e⟩ := Bool.and_eq_true_iff.1 e
     show f.at (a.denote xs) = g.at (b.denote xs)

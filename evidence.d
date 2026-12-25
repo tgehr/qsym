@@ -140,6 +140,7 @@ package final class Reasons {
     /// The length of the numbers in the last comparison.
     real bits = 0;
     package uint fuel = 400;
+    private uint nested; // calls of `prove`
 
     /// The facts say what the ranges are.
     this(Sums a, Range[] ranges, Stated[] hs) {
@@ -224,8 +225,11 @@ package final class Reasons {
     private Data prove(Sum s, Bound g) {
         Q q;
         auto none = Data.init;
-        if (!s.known || !fuel) return none;
+        if (!s.known || !fuel || nested > 24) return none;
         --fuel;
+        ++nested;
+        scope(exit) --nested;
+        foreach (ref p; s.parts) if (p.factor.words > 8) return none; // Rules follow each other without end.
         if (s.number(q)) return (g == Bound.least ? q >= Q(0) : q > Q(0)) ? Data.number(q) : none;
         if (a.sign(s) <= 0) return none;
         auto t = direct(s,g);
@@ -268,6 +272,19 @@ package final class Reasons {
                 if (!need(Bound.above,gap)) continue;
                 return gap.times(e).plus(r);
             }
+        }
+        // Between the values at both ends of a range, or above them.
+        foreach_reverse (v; 0 .. depth) {
+            Sum[] c;
+            auto lo = ranges[v].lo, hi = ranges[v].hi;
+            if (lo.infinite || hi.infinite || !a.has(n,v) || !a.polynomial(n,v,c) || c.length > 3 || c.length == 3 && a.sign(c[2]) >= 0) continue;
+            auto first = a.put(n,v,lo.at), last = a.put(n,v,hi.at);
+            if (!first.known || !last.known || !first.zero && a.sign(first) <= 0 || !last.zero && a.sign(last) <= 0 || first.zero && last.zero && c.length < 3) continue;
+            auto x = Data.atom(depth-1-v), from = x.minus(data(lo.at)), to = data(hi.at).minus(x), width = data(a.minus(hi.at,lo.at));
+            auto e = first.zero ? zero : prove(first,Bound.above), f = last.zero ? zero : prove(last,Bound.above);
+            auto h = c.length < 3 ? zero : prove(a.negated(c[2]),Bound.above);
+            if (!e.known || !f.known || !h.known || !need(Bound.above,from) || !need(Bound.above,to) || !need(Bound.above,width)) continue;
+            return Data.of(".div",to.times(e).plus(from.times(f)),width).plus(from.times(to).times(h));
         }
         // A square and what is left.
         foreach (i; atoms(n)) {

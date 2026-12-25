@@ -327,6 +327,22 @@ the result needs. Or there is a tree for a function that is not smaller, up to a
 factor that does not depend on the draw. This tree can have cases for the draws
 before, and a result such as x/(x+y) for positive draws is not larger than one.
 
+## Finitely many results of draws
+
+Results can also be truth values, natural numbers, integers, rational numbers,
+real constants and tuples of them. Then the law is finite, whatever the draws are:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(y:ℝ).δ(x^2+y^2<1)))'
+# (1/4·π)·δ(true)[x]+(-1/4·π+1)·δ(false)[x]
+build/qsym observe --expectation 'bindD(weightD(λ(t:ℝ).[0≤t]*exp(-t),lebesgueD()),λ(x:ℝ).bindD(weightD(λ(t:ℝ).exp(-t^2/2)/sqrt(2*π),lebesgueD()),λ(y:ℝ).δ(x<y)))'
+# 1/2·exp(1/2)·erf(sqrt(2)⁻¹)-1/2·exp(1/2)+1/2
+```
+
+The certificate has the program as data and a list of the results. Each of them
+has trees for the integrals of the weights that lead to it, and its part of the
+mass. A mean is the sum of these parts times the values of the results.
+
 ## Differentiating an observation
 
 Use `derivR(f)` for the signed derivative of a function `f : ℝ → ℝ`.
