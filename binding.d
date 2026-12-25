@@ -8184,6 +8184,16 @@ final class Bindings{
 	// is, c·∑_i a_i·((∑ c_j/j!·x^j)·exp(x)) for the coefficients c_j of P_i in
 	// the basis of the binomials, and the proof of that.
 	private struct FactorialSeries{ BoundTerm terms,closed; string proof; }
+	// The base of a power at the index of a series, also through the embeddings
+	// of the rationals, the integers and the naturals, and the proof of that.
+	private BoundTerm indexPower(uint x,out string law,bool exporting){
+		static immutable Builtin[4] powers=[Builtin.powRN,Builtin.powQN,Builtin.powZN,Builtin.powNN]; static immutable string[4] sorts=["","Q","Z","N"];
+		uint inner=x; Term[] casts; Builtin value(uint y){ return cast(Builtin)arena.view(arena.at(nodes[y].data)).value; }
+		while(casts.length<4&&primitiveOp(inner,Op.builtin)&&value(inner)>=Builtin.castNZ&&value(inner)<=Builtin.castQR){ casts~=arena.at(nodes[inner].data); inner=nodes[inner].a; }
+		auto q=nodes[inner],k=casts.length; if(k>3||!primitiveOp(inner,Op.builtin)||value(inner)!=powers[k]||depends(at(q.a),0)||nodes[q.b].op!=BoundOp.variable||nodes[q.b].data!=0) return BoundTerm.init;
+		auto base=at(q.a); foreach_reverse(c;casts) base=primitive(c,[base]);
+		if(exporting) law="(GeometricMoments.Newton.power"~sorts[k]~"R ("~name(dropIndex(at(q.a)).id)~".eval ξ ρ))"; return base;
+	}
 	private bool factorialSeries(BoundTerm sum,out FactorialSeries d,bool exporting=false){
 		if(type(sum)!=scalarType(Sort.real_)||!naturalIndex(node(sum).a)) return false;
 		enum ns="GeometricMoments.Newton.";
@@ -8195,9 +8205,9 @@ final class Bindings{
 			if(primitiveOp(x,Op.mul)){ factor(nodes[x].a); factor(nodes[x].b); return; }
 			if(!depends(at(x),0)){ coefficient=coefficient==BoundTerm.init?at(x):primitive(mul,[coefficient,at(x)]); return; }
 			if(inverse==uint.max&&factorialInverse(x)){ inverse=x; return; }
-			bool lifted; auto r=geometricRatio(x,lifted);
+			bool lifted; string law; auto r=geometricRatio(x,lifted); if(r==BoundTerm.init) r=indexPower(x,law,exporting);
 			if(r!=BoundTerm.init){
-				auto proof=exporting?geometricPowerProof(lifted,dropIndex(r)):""; bool more=power!=BoundTerm.init;
+				auto proof=!exporting?"":law.length?law:geometricPowerProof(lifted,dropIndex(r)); bool more=power!=BoundTerm.init;
 				powers=more?"("~ns~"product_power "~powers~" "~proof~")":proof; power=more?primitive(mul,[power,at(x)]):at(x); base=more?primitive(mul,[base,r]):r; return;
 			}
 			BoundTerm[] p; if(!indexPolynomial(x,p)||p.length+polynomial.length>10){ read=false; return; }
