@@ -16,6 +16,7 @@ inductive Cond where
   | not (p : Cond)
   | and (p q : Cond)
   | or (p q : Cond)
+  deriving DecidableEq
 
 def Cond.holds (xs : List ℝ) : Cond → Bool
   | truth b => b
@@ -24,6 +25,14 @@ def Cond.holds (xs : List ℝ) : Cond → Bool
   | not p => !p.holds xs
   | and p q => p.holds xs && q.holds xs
   | or p q => p.holds xs || q.holds xs
+
+/-- This is not zero. -/
+def nonzero (a : Term) : Cond := .not (.and (.le a .zero) (.le .zero a))
+
+theorem nonzero_holds (a : Term) (xs : List ℝ) : (nonzero a).holds xs = !decide (a.denote xs = 0) := by
+  have e : (decide (a.denote xs ≤ 0) && decide (0 ≤ a.denote xs)) = decide (a.denote xs = 0) := by
+    rw [← Bool.decide_and]; exact decide_eq_decide.2 le_antisymm_iff.symm
+  exact congrArg (! ·) e
 
 /-- An expression, sums and products, and what is zero unless a condition holds. -/
 inductive Piece where
@@ -393,6 +402,41 @@ theorem Piece.equal (xs : List ℝ) (k : ℕ) (cs : List ℚ) (f g : Piece) (h :
     | some q =>
       simp only [hf, hg, decide_eq_true_eq] at h
       rw [on_value xs k hx hf, on_value xs k hx hg, h]
+
+/-! Expressions in the place of atoms. -/
+
+def Cond.put (σ : ℕ → Term) : Cond → Cond
+  | .truth b => .truth b
+  | .le s t => .le (s.put σ) (t.put σ)
+  | .lt s t => .lt (s.put σ) (t.put σ)
+  | .not p => .not (p.put σ)
+  | .and p q => .and (p.put σ) (q.put σ)
+  | .or p q => .or (p.put σ) (q.put σ)
+
+def Piece.put (σ : ℕ → Term) : Piece → Piece
+  | .term t => .term (t.put σ)
+  | .mask p f => .mask (p.put σ) (f.put σ)
+  | .add f g => .add (f.put σ) (g.put σ)
+  | .mul f g => .mul (f.put σ) (g.put σ)
+
+section
+variable {σ : ℕ → Term} {us vs : List ℝ} (h : ∀ i, (σ i).denote us = atomAt vs i)
+include h
+
+theorem Cond.put_value : ∀ p : Cond, (p.put σ).holds us = p.holds vs
+  | .truth _ => rfl
+  | .le s t => by simp only [Cond.put, Cond.holds, Term.put_value h]
+  | .lt s t => by simp only [Cond.put, Cond.holds, Term.put_value h]
+  | .not p => congrArg (! ·) (put_value p)
+  | .and p q => congrArg₂ (· && ·) (put_value p) (put_value q)
+  | .or p q => congrArg₂ (· || ·) (put_value p) (put_value q)
+
+theorem Piece.put_value : ∀ w : Piece, (w.put σ).denote us = w.denote vs
+  | .term t => Term.put_value h t
+  | .mask p f => by simp only [Piece.put, Piece.denote, Cond.put_value h p, put_value f]
+  | .add f g => congrArg₂ (· + ·) (put_value f) (put_value g)
+  | .mul f g => congrArg₂ (· * ·) (put_value f) (put_value g)
+end
 
 /-! Functions given piece by piece in the usual notation. -/
 

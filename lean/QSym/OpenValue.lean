@@ -24,6 +24,17 @@ theorem both_hold {p q : Option Bool} {a b : Bool} (hp : p = some a) (hq : q = s
   subst hp hq; cases a <;> rfl
 theorem one_holds {p q : Option Bool} {a b : Bool} (hp : p = some a) (hq : q = some b) : Value.or p q = some (a || b) := by
   subst hp hq; cases a <;> rfl
+/-- The second condition is read only where the first one decides nothing. -/
+theorem both_lazily {p q : Option Bool} {a b : Bool} (hp : p = some a) (hq : a = true → q = some b) : Value.and p q = some (a && b) := by
+  subst hp
+  cases a with
+  | false => rfl
+  | true => rw [hq rfl]; rfl
+theorem one_lazily {p q : Option Bool} {a b : Bool} (hp : p = some a) (hq : a = false → q = some b) : Value.or p q = some (a || b) := by
+  subst hp
+  cases a with
+  | false => rw [hq rfl]; rfl
+  | true => rfl
 theorem fails {p : Option Bool} {a : Bool} (hp : p = some a) : Value.not p = some (!a) := by subst hp; rfl
 theorem nonzero {x : Option ℝ} {a : ℝ} (hx : x = some a) : Value.nonzero x = some (!(decide (a ≤ 0) && decide (0 ≤ a))) := by
   subst hx

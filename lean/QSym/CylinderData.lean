@@ -216,6 +216,7 @@ def wholeTerm : Term → Bool
   | .neg a | .pow a _ => wholeTerm a
   | .add a b | .sub a b | .mul a b => wholeTerm a && wholeTerm b
   | .div a b => wholeTerm a && b.number.isSome
+  | .fn _ _ => false
   | _ => true
 
 theorem wholeTerm_local : ∀ t : Term, wholeTerm t = true → Local t.denote
@@ -241,6 +242,7 @@ theorem wholeTerm_local : ∀ t : Term, wholeTerm t = true → Local t.denote
       rw [RealTerm.number_eq xs hq, div_eq_mul_inv]
     rw [e]; exact (wholeTerm_local a (Bool.and_eq_true_iff.1 h).1).mul (.const _)
   | .pow a n, h => (wholeTerm_local a h).pow n
+  | .fn _ _, h => by cases h
 
 def wholePiece : Piece → Bool
   | .term t => wholeTerm t
@@ -400,6 +402,28 @@ structure Tame (f : Label → (ℕ → ℝ) → ℝ) : Prop where
   measurable (v : Label) : Measurable (f v)
   bounded (v : Label) (R : ℝ) : ∃ C, ∀ x : ℕ → ℝ, (∀ i, |x i| ≤ R) → |f v x| ≤ C
 
+private theorem integral_measurable {g : ℝ → ℝ} (hg : Continuous g) : Measurable fun x => ∫ t in (0 : ℝ)..x, g t :=
+  (intervalIntegral.continuous_primitive (fun a b => hg.intervalIntegrable a b) 0).measurable
+
+theorem fun_measurable : ∀ f : Fun, Measurable f.at
+  | .exp => Real.measurable_exp
+  | .log => Real.measurable_log
+  | .sqrt => Real.continuous_sqrt.measurable
+  | .sin => Real.measurable_sin
+  | .cos => Real.measurable_cos
+  | .sinh => Real.measurable_sinh
+  | .cosh => Real.measurable_cosh
+  | .tanh => by
+    have e : Fun.tanh.at = fun x => Real.sinh x / Real.cosh x := funext Real.tanh_eq_sinh_div_cosh
+    rw [e]; exact Real.measurable_sinh.div Real.measurable_cosh
+  | .atan => Real.continuous_arctan.measurable
+  | .erf => (integral_measurable (by fun_prop)).const_mul _
+  | .erfc => measurable_const.sub ((integral_measurable (by fun_prop)).const_mul _)
+  | .erfi => (integral_measurable (by fun_prop)).const_mul _
+  | .abs => continuous_abs.measurable
+  | .pi => measurable_const
+  | .power _ => measurable_id.pow_const _
+
 section
 variable {Ω : Type} [MeasurableSpace Ω] {ρ : Ω → List ℝ} (h : ∀ i, Measurable fun ω => atomAt (ρ ω) i)
 include h
@@ -414,6 +438,7 @@ theorem term_measurable : ∀ t : Term, Measurable fun ω => t.denote (ρ ω)
   | .mul a b => (term_measurable a).mul (term_measurable b)
   | .div a b => (term_measurable a).div (term_measurable b)
   | .pow a n => (term_measurable a).pow_const n
+  | .fn f a => (fun_measurable f).comp (term_measurable a)
 
 theorem cond_measurable : ∀ p : Cond, MeasurableSet {ω | p.holds (ρ ω) = true}
   | .truth b => by simp [Cond.holds]
@@ -768,6 +793,7 @@ def termOver (s : ℕ → Poly) : Term → Option Poly
   | .mul a b => (termOver s a).bind fun p => (termOver s b).map (RealTerm.mul p)
   | .div a b => (termOver s a).bind fun p => ((termOver s b).bind reciprocal).map (RealTerm.mul p)
   | .pow a n => (termOver s a).map (power · n)
+  | .fn _ _ => none
 
 section
 variable {s : ℕ → Poly} {us vs : List ℝ} (hs : ∀ i, atomAt vs i = eval us (s i))
@@ -806,6 +832,7 @@ theorem termOver_value : ∀ {t : Term} {p : Poly}, termOver s t = some p → t.
   | .pow a n, _, h => by
     obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.1 h
     rw [Term.denote, termOver_value hp, eval, eval, RealTerm.power_value]
+  | .fn _ _, _, h => by cases h
 end
 
 /-- The truth of a condition, where `sign` decides for polynomials. -/

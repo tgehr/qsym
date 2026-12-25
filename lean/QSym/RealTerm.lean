@@ -5,10 +5,34 @@ import QSym.AxiomCheck
 as it is written, and so is a quotient by a product of numbers and atoms.
 Anything else is an atom, one of a list of reals. Two expressions with the
 same polynomial in the atoms and their inverses are equal, and one
-computation on the coefficients decides that. -/
+computation on the coefficients decides that. A function can stand in an
+expression, too, which has no polynomial then. -/
 noncomputable section
 namespace QSym.RealTerm
 open AlgebraCertificate (Monomial multiplyPowers compareMonomial)
+
+/-- Functions of a real number, as those of the model, and π as a constant one. -/
+inductive Fun where
+  | exp | log | sqrt | sin | cos | sinh | cosh | tanh | atan | erf | erfc | erfi | abs | pi
+  | power (q : ℚ)
+  deriving DecidableEq
+
+def Fun.at : Fun → ℝ → ℝ
+  | exp => Real.exp
+  | log => Real.log
+  | sqrt => Real.sqrt
+  | sin => Real.sin
+  | cos => Real.cos
+  | sinh => Real.sinh
+  | cosh => Real.cosh
+  | tanh => Real.tanh
+  | atan => Real.arctan
+  | erf => Functions.erfR.value
+  | erfc => Functions.erfcR.value
+  | erfi => Functions.erfiR.value
+  | abs => fun x => |x|
+  | pi => fun _ => Real.pi
+  | power q => fun x => x ^ (q : ℝ)
 
 inductive Term where
   | zero
@@ -24,6 +48,8 @@ inductive Term where
   | mul (a b : Term)
   | div (a b : Term)
   | pow (a : Term) (n : ℕ)
+  | fn (f : Fun) (a : Term)
+  deriving DecidableEq
 
 /-- The atom at an index. -/
 def atomAt : List ℝ → ℕ → ℝ
@@ -45,6 +71,7 @@ def Term.denote (xs : List ℝ) : Term → ℝ
   | mul a b => a.denote xs * b.denote xs
   | div a b => a.denote xs / b.denote xs
   | pow a n => a.denote xs ^ n
+  | fn f a => f.at (a.denote xs)
 
 /-! Polynomials with rational coefficients, in the order of their monomials. -/
 
@@ -119,6 +146,7 @@ def Term.poly : Term → Option Poly
   | mul a b => a.poly.bind fun p => b.poly.map (RealTerm.mul p)
   | div a b => a.poly.bind fun p => (b.poly.bind reciprocal).map (RealTerm.mul p)
   | pow a n => a.poly.map (power · n)
+  | fn _ _ => none
 
 def monomialValue (v : ℕ → ℝ) : Monomial → ℝ
   | [] => 1
@@ -268,6 +296,7 @@ theorem poly_value (xs : List ℝ) (t : Term) {p : Poly} (h : t.poly = some p) :
   | pow a n iha =>
     obtain ⟨p, hp, rfl⟩ := Option.map_eq_some_iff.1 h
     rw [Term.denote, iha hp, power_value]
+  | fn => cases h
 
 /-- Both have a polynomial, and it is the same. -/
 def Term.same (s t : Term) : Bool :=
@@ -361,6 +390,7 @@ def Term.positive (signs : List Bool) (n : ℕ) : Term → Bool
   | mul a b => a.positive signs n && b.positive signs n
   | div a b => a.positive signs n && b.positive signs n
   | pow a _ => a.positive signs n
+  | fn .exp _ | fn .cosh _ | fn .pi _ => true
   | _ => false
 
 /-- The atoms that an expression reads are among the first `n`. -/
@@ -373,6 +403,7 @@ def Term.within (n : ℕ) : Term → Bool
   | mul a b => a.within n && b.within n
   | div a b => a.within n && b.within n
   | pow a _ => a.within n
+  | fn _ a => a.within n
   | _ => true
 
 theorem positive (xs : List ℝ) (signs : List Bool) (hx : Signed signs xs) (t : Term)
@@ -406,6 +437,63 @@ theorem positive (xs : List ℝ) (signs : List Bool) (hx : Signed signs xs) (t :
     simp only [Term.positive, Bool.and_eq_true] at h
     exact div_pos (iha h.1) (ihb h.2)
   | pow a n iha => exact pow_pos (iha h) n
+  | fn f a _ =>
+    cases f with
+    | exp => exact Real.exp_pos _
+    | cosh => exact Real.cosh_pos _
+    | pi => exact Real.pi_pos
+    | _ => cases h
+
+/-! Expressions in the place of atoms. -/
+
+def Term.put (σ : ℕ → Term) : Term → Term
+  | .atom i => σ i
+  | .neg a => .neg (a.put σ)
+  | .inv a => .inv (a.put σ)
+  | .add a b => .add (a.put σ) (b.put σ)
+  | .sub a b => .sub (a.put σ) (b.put σ)
+  | .mul a b => .mul (a.put σ) (b.put σ)
+  | .div a b => .div (a.put σ) (b.put σ)
+  | .pow a n => .pow (a.put σ) n
+  | .fn f a => .fn f (a.put σ)
+  | t => t
+
+section
+variable {σ : ℕ → Term} {us vs : List ℝ} (h : ∀ i, (σ i).denote us = atomAt vs i)
+include h
+
+theorem Term.put_value : ∀ t : Term, (t.put σ).denote us = t.denote vs
+  | .zero | .one | .nat _ | .int _ | .rat _ => rfl
+  | .atom i => h i
+  | .neg a => congrArg (- ·) (put_value a)
+  | .inv a => congrArg (·⁻¹) (put_value a)
+  | .add a b => congrArg₂ (· + ·) (put_value a) (put_value b)
+  | .sub a b => congrArg₂ (· - ·) (put_value a) (put_value b)
+  | .mul a b => congrArg₂ (· * ·) (put_value a) (put_value b)
+  | .div a b => congrArg₂ (· / ·) (put_value a) (put_value b)
+  | .pow a n => congrArg (· ^ n) (put_value a)
+  | .fn f a => congrArg f.at (put_value a)
+
+end
+
+/-- Without the atoms for which `ok` does not hold. -/
+def Term.reads (ok : ℕ → Bool) : Term → Bool
+  | .atom i => ok i
+  | .neg a | .inv a | .pow a _ | .fn _ a => a.reads ok
+  | .add a b | .sub a b | .mul a b | .div a b => a.reads ok && b.reads ok
+  | _ => true
+
+theorem Term.reads_value {ok : ℕ → Bool} {us vs : List ℝ} (h : ∀ i, ok i = true → atomAt us i = atomAt vs i) : ∀ t : Term, t.reads ok = true → t.denote us = t.denote vs
+  | .zero, _ | .one, _ | .nat _, _ | .int _, _ | .rat _, _ => rfl
+  | .atom i, hi => h i hi
+  | .neg a, hi => congrArg (- ·) (reads_value h a hi)
+  | .inv a, hi => congrArg (·⁻¹) (reads_value h a hi)
+  | .add a b, hi => congrArg₂ (· + ·) (reads_value h a (Bool.and_eq_true_iff.1 hi).1) (reads_value h b (Bool.and_eq_true_iff.1 hi).2)
+  | .sub a b, hi => congrArg₂ (· - ·) (reads_value h a (Bool.and_eq_true_iff.1 hi).1) (reads_value h b (Bool.and_eq_true_iff.1 hi).2)
+  | .mul a b, hi => congrArg₂ (· * ·) (reads_value h a (Bool.and_eq_true_iff.1 hi).1) (reads_value h b (Bool.and_eq_true_iff.1 hi).2)
+  | .div a b, hi => congrArg₂ (· / ·) (reads_value h a (Bool.and_eq_true_iff.1 hi).1) (reads_value h b (Bool.and_eq_true_iff.1 hi).2)
+  | .pow a n, hi => congrArg (· ^ n) (reads_value h a hi)
+  | .fn f a, hi => congrArg f.at (reads_value h a hi)
 
 /-- Verify a decomposition into positive summands modulo polynomial equality. -/
 theorem positive_of_equal (xs : List ℝ) (s t : Term) (h : s.same t = true)

@@ -16,16 +16,8 @@ def termAt : List Term → ℕ → Term
   | _ :: ts, i+1 => termAt ts i
 
 /-- Atoms replaced by expressions, and the others behind them moved to `n`. -/
-def Term.write (ts : List Term) (n : ℕ) : Term → Term
-  | atom i => if i < ts.length then termAt ts i else .atom (i - ts.length + n)
-  | neg a => .neg (a.write ts n)
-  | inv a => .inv (a.write ts n)
-  | add a b => .add (a.write ts n) (b.write ts n)
-  | sub a b => .sub (a.write ts n) (b.write ts n)
-  | mul a b => .mul (a.write ts n) (b.write ts n)
-  | div a b => .div (a.write ts n) (b.write ts n)
-  | pow a k => .pow (a.write ts n) k
-  | t => t
+def Term.write (ts : List Term) (n : ℕ) (t : Term) : Term :=
+  t.put fun i => if i < ts.length then termAt ts i else .atom (i - ts.length + n)
 
 /-- What is known of an atom: nothing, that it is not zero, or its square. -/
 inductive Relation where
@@ -241,22 +233,13 @@ theorem write_value (xs ys zs : List ℝ) (ts : List Term) (hw : xs = ts.map (Te
     (inside : ts.all (fun t => t.within ys.length) = true) (t : Term) :
     t.denote (xs ++ zs) = (t.write ts ys.length).denote (ys ++ zs) := by
   have size : xs.length = ts.length := by rw [hw, List.length_map]
-  induction t with
-  | atom i =>
-    simp only [Term.write]
-    split_ifs with h
-    · rw [term_value ys zs ts i h inside, ← hw]
-      exact atomAt_front xs zs i (size ▸ h)
-    · show atomAt _ i = atomAt _ _
-      rw [atomAt_behind xs zs i (size ▸ h), atomAt_behind ys zs _ (by omega), size, Nat.add_sub_cancel]
-  | neg a ih => exact congrArg Neg.neg ih
-  | inv a ih => exact congrArg Inv.inv ih
-  | add a b iha ihb => exact congrArg₂ (· + ·) iha ihb
-  | sub a b iha ihb => exact congrArg₂ (· - ·) iha ihb
-  | mul a b iha ihb => exact congrArg₂ (· * ·) iha ihb
-  | div a b iha ihb => exact congrArg₂ (· / ·) iha ihb
-  | pow a n ih => exact congrArg (· ^ n) ih
-  | _ => rfl
+  refine (Term.put_value (fun i => ?_) t).symm
+  dsimp only
+  split_ifs with h
+  · rw [term_value ys zs ts i h inside, ← hw]
+    exact (atomAt_front xs zs i (size ▸ h)).symm
+  · show atomAt _ _ = atomAt _ i
+    rw [atomAt_behind xs zs i (size ▸ h), atomAt_behind ys zs _ (by omega), size, Nat.add_sub_cancel]
 
 /-- Expressions over atoms `xs`, which are written with `ys`, and over others
 without relations. -/
@@ -310,8 +293,6 @@ end QSym.RealTerm
 namespace QSym.Distribution.FiniteLaw
 open RealTerm (Term Relation Relations)
 variable {α : Type}
-
-deriving instance DecidableEq for RealTerm.Term
 
 /-- The weights without the common factor `z⁻¹`. -/
 def numerators (z : Term) : FiniteLaw → Option FiniteLaw

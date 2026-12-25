@@ -72,6 +72,7 @@ theorem denote_append (xs ys : List ℝ) (t : Term) (h : t.within xs.length = tr
   | neg a iha => simp only [RealTerm.Term.within] at h; simp only [RealTerm.Term.denote, iha h]
   | inv a iha => simp only [RealTerm.Term.within] at h; simp only [RealTerm.Term.denote, iha h]
   | pow a n iha => simp only [RealTerm.Term.within] at h; simp only [RealTerm.Term.denote, iha h]
+  | fn f a iha => simp only [RealTerm.Term.within] at h; simp only [RealTerm.Term.denote, iha h]
   | add a b iha ihb | sub a b iha ihb | mul a b iha ihb | div a b iha ihb =>
     simp only [RealTerm.Term.within, Bool.and_eq_true] at h
     simp only [RealTerm.Term.denote, iha h.1, ihb h.2]
