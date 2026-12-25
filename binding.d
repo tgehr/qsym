@@ -19756,6 +19756,13 @@ final class Bindings{
 			}
 		}
 		Term[] coefficients_; Term offset; collect(tail,coefficients_,offset);
+		// An offset that is no number, beside coefficients that are, is a state of its
+		// own there: the matrix is one of numbers, whose powers have closed forms.
+		bool numberOnly(Term x){ Number v; auto r=simplify(arena,x,Options(DensityMode.preserve,true)); return !r.exhausted&&literalNumber(r.output,v); }
+		if(!numberOnly(offset)){
+			bool plain=true; foreach(c;coefficients_) plain&=numberOnly(c);
+			if(plain){ RecurrenceSolution states; auto r=solveCFiniteRecurrence(t,states); if(r!=BoundTerm.init){ solution=states; return r; } }
+		}
 		auto inner=push(context(t),ty.fields[0]),vec=pool.vector(ty.fields[1],order+1),mat=pool.vector(vec,order+1);
 		BoundTerm[] rows;
 		foreach(i;0..order+1){

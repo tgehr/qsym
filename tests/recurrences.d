@@ -662,6 +662,12 @@ private Case[] cases(){
 		Case("RotatingRepeated","μ(f:ℕ→ℝ).λ(n:ℕ).if n<4 then n else 2*f(n sub 1)-2*f(n sub 2)+2*f(n sub 3)-f(n sub 4)","λ(n:ℕ). (n:ℝ)"),
 		Case("RotatingRoots","μ(f:ℕ→ℝ).λ(n:ℕ).if n<4 then n else 5*f(n sub 1)-10*f(n sub 2)+10*f(n sub 3)-4*f(n sub 4)","λ(n:ℕ). 1/2·2^n+1/2·creal((1+ⅈ)^n)+1/2·cimag((1+ⅈ)^n)-1"),
 		Case("RotatingNaturals","μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then 1 else f(n sub 1)+f(n sub 2)+2*f(n sub 3)","λ(n:ℕ). floorN(2/7·sqrt(3)·cimag((1/2·ⅈ·sqrt(3)-1/2)^n)+3/7·2^n+4/7·creal((1/2·ⅈ·sqrt(3)-1/2)^n))"),
+		// Linear recursions with an offset that reads parameters.
+		Case("OffsetFibonacci","λ(c:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then n else f(n sub 1)+f(n sub 2)+c","λ(c:ℝ). λ(n:ℕ). (c·(1/2)·sqrt(5)+c·(1/2)+1)·(1/5)·(1/2·sqrt(5)+1/2)^n·sqrt(5)+(c·(1/10)·sqrt(5)-c·(1/10)-1/5)·(-1/2·sqrt(5)+1/2)^n·sqrt(5)-c"),
+		Case("OffsetNaturals","λ(c:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then n else 3*f(n sub 1)+c","λ(c:ℕ). λ(n:ℕ). floorN((1/6·c+1/3)·3^n-1/2·c+[n=0]·(1/3·c-1/3))"),
+		Case("OffsetCalls","λ(c:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then c else f(n sub 1)+2*f(n sub 2)+c","λ(c:ℕ). λ(n:ℕ). floorN(-1/2·c+c·2^n+1/2·c·(-1)^n)"),
+		Case("OffsetSum","λ(c:ℝ).λ(d:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then c else 3*f(n sub 1)-2*f(n sub 2)+d+1","λ(c:ℝ). λ(d:ℝ). λ(n:ℕ). (-d-1)·n+(d+1)·2^n+c-d-1"),
+		Case("OffsetRotating","λ(a:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then a else if n=1 then 1 else f(n sub 1)-f(n sub 2)+a","λ(a:ℝ). λ(n:ℕ). (-a+1)·(2/3)·sqrt(3)·cimag((1/2·ⅈ·sqrt(3)+1/2)^n)+a"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
