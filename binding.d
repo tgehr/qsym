@@ -61,7 +61,7 @@ private enum BindingRule:ushort{
 	sumTailNonzero,
 	conditionalPoint,
 	symmetricMoment,
-	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -23100,6 +23100,14 @@ final class Bindings{
 			auto target=inheritHint(rows,lambda(primitive(arena.call(sort==Sort.natural?Builtin.floorN:Builtin.floorR,[arena.real_(0)]),[at(nodes[solved].a)])));
 			auto result=visit(lifted,depth+1); return result.output==solved?[target.id,lifted.id,solved,result.proof]:none;
 		}
+		uint embeddedKnown(uint id,uint depth){
+			auto known=embeddedReadings.get(id,uint.max-1); if(known!=uint.max-1) return known;
+			embeddedReadings.set(id,uint.max); auto search=forwardSearch; auto reading=embeddedReading(at(id),depth); forwardSearch=search; known=uint.max;
+			if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
+			embeddedReadings.set(id,known); return known;
+		}
+		// Whether a recursion with values in ℕ or ℤ is read so, where that is asked.
+		bool readInReals(uint id,uint depth){ return domains&&!reflecting&&!thresholdNesting&&!normalizedRows&&!withoutProducts&&embeddedKnown(id,depth)!=uint.max; }
 		// The readings of recursions as products of indexed factors, in
 		// massReadings, or uint.max.
 		Table!(uint,uint) productReadings;
@@ -31471,6 +31479,8 @@ final class Bindings{
 		}
 		// The proof that two terms agree, by what follows, or uint.max.
 		uint delegate(BoundTerm,BoundTerm,uint) @safe agreeingLater;
+		// The normal form of a term with its proof, by what follows, where another is wanted.
+		Result delegate(BoundTerm,uint,uint) @safe reachingLater;
 		// Whether a natural is a sum with a positive number.
 		bool aboveLiteral(uint x){
 			auto q=nodes[x]; ulong k;
@@ -36059,6 +36069,17 @@ final class Bindings{
 		// proof of it, that the factors in front of its tests are there and, for
 		// each part, that its test and its value are there or the mass of the
 		// recursion.
+		//
+		// A recursion that draws from distributions of any support, as a geometric
+		// number that is added to the value of a call, reads so where the weight that
+		// reaches a call is there and vanishes past a bound, as past k where the point
+		// k is only reached from below: the sum over the results up to the bound. This
+		// needs that the calls are below the argument, in the branches that they are
+		// in, and that the recursion on probabilities is there at every state, where
+		// both agree by induction on the argument. A part that reads no call reads its
+		// observation. For a call: its weight, the proof of the normal form, that it is
+		// there, the bound, that this is there, that the weight vanishes past it and
+		// that its argument is below that of the rows.
 		Result fixedPointsAt(BoundTerm t,uint depth){
 			auto miss=Result(uint.max,uint.max);
 			try{
@@ -36067,7 +36088,8 @@ final class Bindings{
 				auto call=nodes[weighted.b]; if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.fixed) return miss;
 				auto recursion=at(call.a),fn=at(node(recursion).a),fv=pool.view(type(fn)),nat=scalarType(Sort.natural),reals=scalarType(Sort.real_);
 				if(fv.kind!=TypeKind.function_||fv.fields[0]!=nat||fv.fields[1]!=pool.distribution(nat)||smallArgument(call.b)) return miss;
-				if(pickRecursion(fn.id)||closedMomentFixed(fn.id)||!drawShaped(node(fn).a,1,0,false,true)||!comparesIndex(nodes[weighted.a].a)) return miss;
+				bool upward=closedMomentFixed(fn.id);
+				if(pickRecursion(fn.id)||!upward&&!drawShaped(node(fn).a,1,0,false,true)||!comparesIndex(nodes[weighted.a].a)) return miss;
 				auto ctx=context(recursion),w=at(weighted.a),z=arena.real_(0),natural0=arena.natural_(0); auto outer=contexts[ctx.index].length;
 				BoundTerm add(BoundTerm x,BoundTerm y){ return primitive(arena.add(z,z,true),[x,y]); }
 				BoundTerm mul(BoundTerm x,BoundTerm y){ return primitive(arena.mul(z,z,true),[x,y]); }
@@ -36134,8 +36156,72 @@ final class Bindings{
 					}
 					return part(body);
 				}
+				// What such a weight reads of a call where it vanishes past a bound.
+				BoundTerm bounded(Scope c,BoundTerm u,BoundTerm argument,uint binders,bool root,BoundTerm below,scope BoundTerm delegate(Scope,BoundTerm) @safe probability) @safe{
+					BoundTerm closed(BoundTerm x,uint levels){ foreach(_;0..levels) x=lambda(x); return x; }
+					// Tested as in rows, where a mask over what is there where its test holds is.
+					bool shown(BoundTerm x,uint levels) @safe{
+						++massRows; scope(exit) --massRows;
+						auto goal=closed(scalar(context(x),yes),levels),r=formReplay(closed(x,levels),goal.id,depth+1); if(r.output!=goal.id) return false; data~=r.proof; return true;
+					}
+					uint body=nodes[u.id].a,proof=uint.max;
+					if(!root){
+						auto source=closed(at(body),binders+1),normal=tryForward(source); enforce(normal!=uint.max,"a weight without a normal form");
+						body=normal; foreach(_;0..binders+1){ enforce(nodes[body].op==BoundOp.lambda,"a weight that is not a function"); body=nodes[body].a; }
+						if(at(body)!=at(nodes[u.id].a)){ auto replay=visit(source,depth+1); enforce(replay.output==normal,"another normal form of a weight"); proof=replay.proof; }
+					}
+					data~=[body,proof]; named~=body; enforce(shown(defined(at(body)),binders+1),"a weight that may be missing");
+					// The naturals that the result is compared with.
+					uint[] candidates; void compared(uint x,bool test) @safe{
+						auto q=nodes[x]; if(candidates.length>=4||bindsVariable(q.op)) return;
+						if(test&&type(at(x))==nat&&!depends(at(x),0)){ import std.algorithm:canFind; if(!candidates.canFind(x)) candidates~=x; return; }
+						foreach(i,y;[q.a,q.b,q.c]) if(y!=uint.max) compared(y,test||!i&&(primitiveOp(x,Op.mask)||q.op==BoundOp.conditional));
+						if(q.op==BoundOp.scalar&&test) foreach(i;0..arena.view(arena.at(q.data)).arity){ auto y=scalar(context(at(x)),arena.viewChild(arena.at(q.data),i)); compared(y.id,true); }
+					}
+					compared(body,false);
+					foreach(candidate;candidates){
+						auto bound=outside(candidate,1,c),kept=data.length,inner=push(c,nat),plus=arena.call(Builtin.addN,[natural0,natural0]);
+						auto later=primitive(plus,[primitive(plus,[lifted(bound,inner),natural(inner,1)]),variable(inner,0)]);
+						++massRows; scope(exit) --massRows;
+						data~=bound.id; if(!shown(defined(bound),binders)){ data=data[0..kept]; continue; }
+						// Zero, as it is written there.
+						auto beyond=closed(apply(lifted(lambda(at(body)),inner),later),binders+1); auto nothing=tryForward(beyond),zero=nothing; Number number;
+						foreach(_;0..binders+1) if(zero!=uint.max) zero=nodes[zero].op==BoundOp.lambda?nodes[zero].a:uint.max;
+						if(zero==uint.max||nodes[zero].op!=BoundOp.scalar||!literalValue(zero,number)||!number.zero){ data=data[0..kept]; continue; }
+						auto past=formReplay(beyond,nothing,depth+1); if(past.output!=nothing){ data=data[0..kept]; continue; }
+						data~=[past.proof,zero]; named~=[bound.id,zero];
+						if(below!=BoundTerm.init) enforce(shown(below,binders),"a call that may not be below the argument");
+						auto a=context(at(body));
+						return finiteSum(lambda(mul(probability(a,lifted(argument,a)),at(body))),primitive(plus,[bound,natural(c,1)]));
+					}
+					enforce(false,"a weight without a bound"); assert(0);
+				}
+				// The tests of the branches that a part of the rows is in, and whether they
+				// hold there.
+				BoundTerm[] tests; bool[] holds;
 				BoundTerm reads(uint id,uint j,Scope c,BoundTerm u,bool root) @safe{
 					auto q=nodes[id];
+					if(upward&&!depends(at(id),j+1)&&q.op!=BoundOp.bottom&&q.op!=BoundOp.distributionDirac) return distribution(c,BoundOp.distributionMass,[distribution(c,BoundOp.distributionWeight,[u,carried(id,j,c)])]);
+					if(upward) switch(q.op){
+						case BoundOp.conditional,BoundOp.guard:{
+							auto test=carried(q.a,j,c),count=tests.length; tests~=test; holds~=true;
+							auto x=reads(q.b,j,c,u,root); if(q.op==BoundOp.guard){ tests=tests[0..count]; holds=holds[0..count]; return guard(test,x); }
+							holds[$-1]=false; auto y=reads(q.c,j,c,u,root); tests=tests[0..count]; holds=holds[0..count]; return conditional(test,x,y);
+						}
+						case BoundOp.distributionBind:{
+							enforce(nodes[q.b].op==BoundOp.lambda,"a kernel that is not written out");
+							auto inner=push(c,pool.view(types[nodes[q.b].type]).fields[0]),outerTests=tests; tests=tests.dup; foreach(ref x;tests) x=lifted(x,inner);
+							auto value=reads(nodes[q.b].a,j+1,inner,lifted(u,inner),root),below=lambda(value); tests=outerTests;
+							data~=below.id; named~=below.id; return reads(q.a,j,c,below,false);
+						}
+						case BoundOp.apply:{
+							enforce(nodes[q.a].op==BoundOp.variable,"a call of another function"); auto argument=carried(q.b,j,c);
+							auto below=primitive(arena.call(Builtin.ltN,[natural0,natural0]),[argument,variable(c,j+1)]);
+							foreach_reverse(i,x;tests) below=holds[i]?conditional(x,below,scalar(c,yes)):conditional(x,scalar(c,yes),below);
+							return bounded(c,u,argument,cast(uint)contexts[c.index].length-cast(uint)outer,root,below,(Scope inner,BoundTerm m)=>apply(variable(inner,j+3),tuple(inner,[m,variable(inner,0)],state)));
+						}
+						default: break;
+					}
 					switch(q.op){
 						case BoundOp.bottom:return bottom(c,reals);
 						case BoundOp.distributionDirac:return apply(u,carried(q.a,j,c));
@@ -36170,9 +36256,30 @@ final class Bindings{
 					rows=lambda(lambda(solverRows(at(nodes[nodes[e].a].a)))); written=rows.id!=e;
 					if(written&&tryForward(rows)!=e){ rows=at(e); written=false; }
 				}
+				// One that sums its values is admitted, and solved, as outside of an observation.
+				auto wasObserving=observing; if(upward) observing=0; scope(exit) observing=wasObserving;
 				auto probabilities=inheritHint(recursion,functionFixed(inheritHint(fn,at(nodes[rows.id].a)),false));
-				auto observed=called(ctx,w,at(call.b),0,false,(Scope inner,BoundTerm m)=>apply(lifted(probabilities,inner),tuple(inner,[m,variable(inner,0)],state)));
-				auto target=guard(defined(at(weighted.b)),observed),solved=tryForward(target);
+				BoundTerm probability(Scope inner,BoundTerm m) @safe{ return apply(lifted(probabilities,inner),tuple(inner,[m,variable(inner,0)],state)); }
+				uint everywhere=uint.max; uint[] unfolding;
+				if(upward){
+					// It sums its values over the results up to a point, at lesser arguments:
+					// the argument, and the proofs of the statements that it does.
+					auto rows_=at(node(probabilities).a);
+					if(!programBody(rows_)){
+						auto measure=get(variable(push(ctx,state),0),natural(push(ctx,state),0)); uint[] statements; if(!callStatements(rows_,measure.id,statements)) return miss;
+						named~=measure.id; unfolding=[measure.id];
+						foreach(s;statements){
+							auto x=at(s); size_t under; while(node(x).op==BoundOp.lambda){ x=at(node(x).a); ++under; } auto truth=scalar(context(x),yes); foreach(_;0..under) truth=lambda(truth);
+							auto r=reachingLater(at(s),truth.id,depth+1); if(r.output!=truth.id) return miss; unfolding~=r.proof;
+						}
+					}
+					// The probabilities are there at every state.
+					auto cs=push(ctx,state),there=lambda(defined(apply(lifted(probabilities,cs),variable(cs,0)))),goal=lambda(scalar(cs,yes));
+					++massRows; scope(exit) --massRows;
+					auto r=formReplay(there,goal.id,depth+1); if(r.output!=goal.id) return miss; everywhere=r.proof;
+				}
+				auto observed=upward?bounded(ctx,w,at(call.b),0,false,BoundTerm.init,&probability):called(ctx,w,at(call.b),0,false,&probability);
+				auto target=upward?observed:guard(defined(at(weighted.b)),observed),solved=tryForward(target);
 				if(solved==uint.max||containsOpen(solved)||!distributionFree(solved)) return miss;
 				uint[] reading=[nodes[unit(variable(cV,0)).id].a,inside.id,nodes[nodes[rows.id].a].a,probabilities.id];
 				{
@@ -36181,7 +36288,9 @@ final class Bindings{
 					auto pg=written?formReplay(rows,e,depth+1):Result(e,uint.max); if(pg.output!=e) return miss;
 					reading~=[pe.proof,pg.proof];
 				}
+				if(upward) data=cast(uint)unfolding.length~unfolding~data;
 				massReadings~=reading~cast(uint)named.length~named~data;
+				if(upward) return Result(target.id,emit(BindingRule.fixedClosedPoints,t.id,target.id,uint.max,everywhere,cast(uint)(massReadings.length-1)));
 				return Result(target.id,emit(BindingRule.fixedDrawPoints,t.id,target.id,uint.max,uint.max,cast(uint)(massReadings.length-1)));
 			}catch(Exception) return miss;
 		}
@@ -37710,7 +37819,7 @@ final class Bindings{
 			auto back=emit(BindingRule.converse,g,y.id,r.proof); if(between!=uint.max) back=emit(BindingRule.trans,f,y.id,between,back);
 			return emit(BindingRule.trans,x.id,y.id,l.proof,back);
 		}
-		agreeingLater=&agreeing;
+		agreeingLater=&agreeing; reachingLater=(BoundTerm t,uint form,uint depth) @safe =>reaching(t,form,depth,true);
 		// A finite sum whose terms are c(k)·h(k) for a polynomial c in the index k and
 		// a product h of powers with k as their exponent, factorials, binomial
 		// coefficients and the inverses of these and of polynomials, of which the
@@ -37880,6 +37989,181 @@ final class Bindings{
 				auto value=lambda(times(inverse(over),sum(times(q,h),times(minus,times(put(q,natural(0)),put(h,natural(0))))))); if(containsFixed(value.id)) return none;
 				return [apply(value,at(top.b)).id,terms.id,q.id,x.id,a.id,b.id,g.id,d.id,cast(uint)taken.length]~kinds~proofs_[start..$];
 			}catch(Limit) return none;
+		}
+		// The readings of recursions as the steps of a random walk, in massReadings,
+		// or uint.max.
+		Table!(uint,uint) stepsReadings;
+		// For the rows `fn` of a recursion on the states (n,k) of two naturals, or
+		// (k,n), that has any values i(k) at n=0 and at (n+1,k) the sum over j≤k of the
+		// value at (n,j) times w(k,j), where w(k,j) for j≤k is c·q^d, or c·l^d/d!, for
+		// d=k-j-s where that is no less than zero, and zero else, as the probabilities
+		// of a sum of geometric or Poisson numbers: the value c^n times the sum over j
+		// with n·s+j≤k of i(j) times C(d+n-1,d)·q^d, or (n·l)^d/d!, for d=k-n·s-j, and
+		// i(k) at n=0. Where i(k) is v at k=r and zero else, the term at j=r. Its term,
+		// whether the state is (k,n), what kind it is, of the bits 1 for the second, 2
+		// where the rows test d≥0 in front of the value, 4 where i may be missing and 8
+		// where the sum is over d, w, c, q or l, s, the argument, i, or v with r and the test whether k is r, the
+		// proofs that i, or v and r, c and q are there, that the rows have these values
+		// and that w is so, and those that the calls are at lesser arguments.
+		uint[] stepsReading(BoundTerm fn,Scope ctx,uint depth){
+			uint[] none; auto arrow=pool.view(type(fn)),state=arrow.fields[0],field=arrow.fields[1],nat=scalarType(Sort.natural); Sort sort;
+			if(!pool.scalarSort(field,sort)||sort!=Sort.real_||programBody(fn)||histories.get(fn.id,uint.max)>=uint.max-1) return none;
+			// Numbers around the recursion that may be missing are opened first.
+			foreach(i;0..contexts[ctx.index].length){ auto around=type(variable(ctx,cast(uint)i)); if(depends(fn,cast(uint)(i+1))&&pool.view(around).kind!=TypeKind.function_) return none; }
+			auto none_=arena.natural_(0),no=arena.boolean(false),zero=arena.real_(0),yes=arena.boolean(true); auto outer=cast(uint)contexts[ctx.index].length;
+			BoundTerm natural(Scope c,ulong k){ return scalar(c,arena.natural_(k)); }
+			BoundTerm plus(BoundTerm x,BoundTerm y){ return primitive(arena.call(Builtin.addN,[none_,none_]),[x,y]); }
+			BoundTerm less(BoundTerm x,BoundTerm y){ return primitive(arena.call(Builtin.subN,[none_,none_]),[x,y]); }
+			BoundTerm multiple(BoundTerm x,BoundTerm y){ return primitive(arena.call(Builtin.mulN,[none_,none_]),[x,y]); }
+			BoundTerm atMost(BoundTerm x,BoundTerm y){ return primitive(arena.call(Builtin.leN,[none_,none_]),[x,y]); }
+			BoundTerm next(BoundTerm x){ return plus(x,natural(context(x),1)); }
+			BoundTerm times(BoundTerm x,BoundTerm y){ return primitive(scalarOperator(field,TensorOp.mul),[x,y]); }
+			BoundTerm sum(BoundTerm x,BoundTerm y){ return primitive(scalarOperator(field,TensorOp.add),[x,y]); }
+			BoundTerm number(Scope c,long k){ return scalar(c,arena.number(Number(k),sort)); }
+			BoundTerm inverse(BoundTerm x){ return primitive(arena.inv(zero),[x]); }
+			BoundTerm power(BoundTerm x,BoundTerm e){ return primitive(arena.call(Builtin.powRN,[zero,none_]),[x,e]); }
+			BoundTerm gamma(BoundTerm x){ return primitive(arena.call(Builtin.gammaR,[zero]),[x]); }
+			BoundTerm masked(BoundTerm p,BoundTerm x){ return primitive(arena.mask(no,zero),[p,x]); }
+			BoundTerm lifted(BoundTerm x,Scope to){ return raised(x,to,cast(uint)(contexts[to.index].length-contexts[context(x).index].length)); }
+			// A term below some naturals with these values for them.
+			BoundTerm put(BoundTerm x,BoundTerm[] values...){
+				auto c=context(values[0]); auto all=values.dup,more=cast(uint)contexts[c.index].length-outer; foreach(i;0..outer) all~=variable(c,more+i); return substitute(x,c,all);
+			}
+			BoundTerm closed(BoundTerm x,uint binders){ foreach(_;0..binders) x=lambda(x); return x; }
+			BoundTerm normal(BoundTerm x,uint binders){
+				auto r=tryForward(closed(x,binders)); if(r==uint.max||containsFixed(r)) return BoundTerm.init;
+				foreach(_;0..binders){ if(nodes[r].op!=BoundOp.lambda) return BoundTerm.init; r=nodes[r].a; } return at(r);
+			}
+			bool calls(uint x){ auto q=nodes[x]; if(q.op==BoundOp.apply) return true; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&calls(c)) return true; return false; }
+			auto c1=push(ctx,nat),c2=push(c1,nat),rows=lambda(fn);
+			foreach(swapped;0..2){
+				// The rows at (0,k) and at (n+1,k), for any function.
+				BoundTerm sideOf(uint e){
+					auto cx=push(ctx,type(fn)); foreach(_;0..e+1) cx=push(cx,nat); auto k=variable(cx,0),n=e?next(variable(cx,1)):natural(cx,0);
+					return closed(apply(apply(lifted(rows,cx),variable(cx,e+1)),tuple(cx,swapped?[k,n]:[n,k],state)),e+2);
+				}
+				BoundTerm[2] sides=[sideOf(0),sideOf(1)]; uint[2] values; bool fine=true;
+				foreach(uint e;0..2){ auto t=tryForward(sides[e]); foreach(_;0..e+2) if(fine){ fine=t!=uint.max&&nodes[t].op==BoundOp.lambda; if(fine) t=nodes[t].a; } if(!fine) break; values[e]=t; }
+				if(!fine||depends(at(values[0]),1)) continue;
+				auto base=belowCall(values[0],1,c1),t=nodes[values[1]]; if(base==BoundTerm.init||t.op!=BoundOp.finiteSum||nodes[t.a].op!=BoundOp.lambda) continue;
+				// The weight of the value at j in the sum up to k.
+				auto terms=nodes[t.a].a,ct=context(at(terms)),c3=push(c2,nat); CallSum split;
+				auto called=apply(variable(ct,3),tuple(ct,swapped?[variable(ct,0),variable(ct,2)]:[variable(ct,2),variable(ct,0)],state)).id;
+				// Up to k, or below it, which the weight then tests.
+				auto bound_=tryForward(closed(at(t.b),3)),place=variable(context(at(t.b)),0); bool below_=bound_==tryForward(closed(place,3)); if(!below_&&bound_!=tryForward(closed(next(place),3))) continue;
+				if(!callSum(terms,uint.max,called,c3,field,(uint id)=>belowCall(id,3,c3),split)||split.first!=BoundTerm.init) continue;
+				auto weight=split.unit?number(c3,1):split.second; if(weight==BoundTerm.init||depends(weight,2)) continue;
+				{ BoundTerm[] at_=[variable(c2,0),variable(c2,1),natural(c2,0)]; foreach(i;0..outer) at_~=variable(c2,i+2); weight=substitute(weight,c2,at_); }
+				if(below_) weight=masked(primitive(arena.call(Builtin.ltN,[none_,none_]),[variable(c2,0),variable(c2,1)]),weight);
+				// Its powers at sums of exponents as products.
+				auto written=weight; uint split_; weight=splitPowers(weight.id,split_);
+				// Its first value that is not zero, and what is raised to a power there.
+				BoundTerm first; uint from; foreach(s;0..4){ first=normal(put(weight,natural(ctx,0),natural(ctx,s)),0); if(first==BoundTerm.init||!literalIs(first.id,0)){ from=s; break; } }
+				if(first==BoundTerm.init||literalIs(first.id,0)) continue;
+				BoundTerm[] ratios; bool factorial; void within(uint x) @safe{
+					auto q=nodes[x]; if(!depends(at(x),0)) return;
+					if(primitiveOp(x,Op.builtin)){
+						auto f=cast(Builtin)arena.view(arena.at(q.data)).value; factorial|=f==Builtin.gammaR;
+						if((f==Builtin.powRN||f==Builtin.powQN||f==Builtin.powNN||f==Builtin.powZN)&&!depends(at(q.a),0)&&!depends(at(q.a),1)) ratios~=embedded(outside(q.a,2,ctx),sort);
+					}
+					factorial|=q.op==BoundOp.finiteSum; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) within(c);
+				}
+				within(weight.id); auto after=normal(times(put(weight,natural(ctx,0),natural(ctx,from+1)),inverse(first)),0); if(after!=BoundTerm.init) ratios~=after;
+				ratios~=number(ctx,1);
+				auto k2=variable(c2,1),j2=variable(c2,0),gone=from?plus(j2,natural(c2,from)):j2,d2=less(k2,gone);
+				BoundTerm overFactorial(BoundTerm d){ return inverse(gamma(embedded(next(d),sort))); }
+				// A start at one point: a literal, or a natural that the test reads or its
+				// successor.
+				BoundTerm value,start,test; auto tested=base.id; while(primitiveOp(tested,Op.builtin)&&arena.view(arena.at(nodes[tested].data)).value>=Builtin.castNZ&&arena.view(arena.at(nodes[tested].data)).value<=Builtin.castQR) tested=nodes[tested].a;
+				if(primitiveOp(tested,Op.mask)&&!depends(at(nodes[tested].b),0)) value=normal(embedded(outside(nodes[tested].b,1,ctx),sort),0);
+				if(value!=BoundTerm.init){
+					// The test whether two naturals are equal, as rows write it.
+					BoundTerm equal(BoundTerm x,BoundTerm k){
+						auto integer0=arena.integer(0); BoundTerm whole(BoundTerm y){ return primitive(arena.call(Builtin.castNZ,[none_]),[y]); }
+						return primitive(arena.not_(no),[primitive(arena.nonzero(integer0),[primitive(arena.call(Builtin.addZ,[integer0,integer0]),[whole(x),primitive(arena.call(Builtin.mulZ,[integer0,integer0]),[scalar(context(x),arena.integer(-1)),whole(k)])])])]);
+					}
+					BoundTerm[] points; foreach(k;0..4) points~=natural(ctx,k);
+					void read(uint x) @safe{
+						auto q=nodes[x]; if(q.op==BoundOp.variable){ if(q.data>=1&&type(at(x))==nat){ points~=variable(ctx,q.data-1); points~=next(points[$-1]); } return; }
+						if(q.op==BoundOp.scalar){
+							foreach(id;arena.viewPostorder(arena.at(q.data))) if(arena.view(arena.at(id)).op==Op.variable&&arena.view(arena.at(id)).sort==Sort.natural){ points~=scalar(ctx,arena.at(id)); points~=next(points[$-1]); }
+							return;
+						}
+						foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) read(c);
+					}
+					read(nodes[tested].a); auto wanted=tryForward(lambda(base));
+					foreach(i;0..2*points.length){
+						auto q=points[i/2],same=i%2?equal(lifted(q,c1),variable(c1,0)):equal(variable(c1,0),lifted(q,c1));
+						if(tryForward(lambda(masked(same,lifted(value,c1))))==wanted){ start=q; test=same; break; }
+					}
+				}
+				bool point=start!=BoundTerm.init;
+				foreach(kind;factorial?[1,0]:[0,1]) foreach(candidate;ratios){
+					auto ratio=normal(candidate,0); if(ratio==BoundTerm.init) continue;
+					auto shown=power(lifted(ratio,c2),d2); if(kind) shown=times(shown,overFactorial(d2));
+					auto left=closed(masked(atMost(j2,k2),weight),2),right=closed(masked(atMost(gone,k2),times(lifted(first,c2),shown)),2);
+					if(tryForward(left)==uint.max) continue; auto same=agreeing(left,right,depth+1); if(same==uint.max) continue;
+					uint[] proofs_; bool replayed=true;
+					void present(BoundTerm x,uint binders){
+						if(!replayed) return; auto wanted=closed(scalar(context(x),yes),binders),r=reaching(closed(defined(x),binders),wanted.id,depth+1); replayed=r.output==wanted.id; proofs_~=r.proof;
+					}
+					// A start that calls a function may be missing where the rows test in front
+					// of a call that its weight is there.
+					bool partial;
+					if(point){ present(value,0); present(start,0); }else{ present(base,1); if(!replayed&&calls(base.id)){ partial=replayed=true; proofs_=[uint.max]; } proofs_~=uint.max; }
+					present(first,0); present(ratio,0);
+					// The rows as this sum.
+					auto cb=push(push(ctx,type(fn)),nat),cs=push(push(push(ctx,type(fn)),nat),nat),cj=push(cs,nat);
+					void agree(BoundTerm x,BoundTerm y){ if(!replayed) return; auto p=agreeing(x,y,depth+1); replayed=p!=uint.max; proofs_~=p; }
+					BoundTerm at_(BoundTerm x,BoundTerm[] values_...){ auto c=context(values_[0]); BoundTerm[] all=values_.dup; foreach(i;0..outer) all~=variable(c,cast(uint)(contexts[c.index].length-outer+i)); return substitute(x,c,all); }
+					agree(sides[0],closed(at_(point?masked(test,lifted(value,c1)):base,variable(cb,0)),2));
+					auto call=apply(variable(cj,3),tuple(cj,swapped?[variable(cj,0),variable(cj,2)]:[variable(cj,2),variable(cj,0)],state));
+					if(!replayed) continue; bool tested_=from>0;
+					BoundTerm rowOf(BoundTerm w){ auto x=times(call,at_(w,variable(cj,0),variable(cj,1))); return tested_?masked(atMost(at_(gone,variable(cj,0),variable(cj,1)),variable(cj,1)),x):x; }
+					auto terms_=rowOf(written); auto whole_=agreeing(sides[1],closed(finiteSum(lambda(terms_),next(variable(cs,0))),3),depth+1);
+					if(whole_==uint.max&&tested_&&!partial){ tested_=false; terms_=rowOf(written); whole_=agreeing(sides[1],closed(finiteSum(lambda(terms_),next(variable(cs,0))),3),depth+1); }
+					if(whole_==uint.max) continue; proofs_~=whole_;
+					uint apart_; auto spread=splitPowers(terms_.id,apart_); if(spread!=rowOf(weight)) continue;
+					if(spread!=terms_){
+						auto sum_=finiteSum(lambda(terms_),next(variable(cs,0))),product_=finiteSum(lambda(spread),next(variable(cs,0))); auto step=emit(BindingRule.congr,sum_.id,product_.id,emit(BindingRule.congr,nodes[sum_.id].a,nodes[product_.id].a,apart_),emit(BindingRule.refl,nodes[sum_.id].b,nodes[sum_.id].b));
+						foreach(_;0..3){ auto f_=lambda(sum_),g_=lambda(product_); step=emit(BindingRule.congr,f_.id,g_.id,step); sum_=f_; product_=g_; } proofs_[$-1]=emit(BindingRule.trans,sides[1].id,product_.id,proofs_[$-1],step);
+					}
+					// Its value.
+					auto cp=push(ctx,state),p=variable(cp,0),n=get(p,natural(cp,swapped?1:0)),k=get(p,natural(cp,swapped?0:1));
+					BoundTerm total(BoundTerm d){
+						auto c=context(d),ni=lifted(n,c); BoundTerm r;
+						if(kind) r=times(power(times(embedded(ni,sort),lifted(ratio,c)),d),overFactorial(d));
+						else r=times(power(lifted(ratio,c),d),embedded(chooseN(plus(d,less(ni,natural(c,1))),d),sort));
+						return times(power(lifted(first,c),ni),r);
+					}
+					BoundTerm reached(BoundTerm at_first){
+						auto c=context(at_first),ni=lifted(n,c),ki=lifted(k,c),ends=from?plus(multiple(ni,natural(c,from)),at_first):at_first;
+						return masked(atMost(ends,ki),times(point?lifted(value,c):at_(base,at_first),total(less(ki,ends))));
+					}
+					// The sum over the start, or over what the steps add to n·s where the start
+					// is a polynomial of k.
+					bool turned_; if(!point&&!partial){
+						StrictPolynomial f; turned_=strictPolynomial(base.id,f,true,false,true)&&!f.conditions.length;
+						if(turned_) foreach(atom;f.atoms) turned_&=(atom&strictScalar)||atom==variable(c1,0).id||!depends(at(atom),0);
+					}
+					BoundTerm result_; if(point) result_=reached(lifted(start,cp)); else if(!turned_) result_=finiteSum(lambda(reached(variable(push(cp,nat),0))),next(k));
+					else{
+						auto before_=multiple(n,natural(cp,from)),rest=less(k,before_),cd=push(cp,nat),d=variable(cd,0);
+						result_=masked(atMost(before_,k),finiteSum(lambda(times(at_(base,less(lifted(rest,cd),d)),total(d))),next(rest)));
+					}
+					if(!kind||partial) result_=conditional(primitive(arena.not_(no),[primitive(arena.call(Builtin.nonzeroN,[none_]),[n])]),point?masked(at_(test,k),lifted(value,cp)):at_(base,k),result_);
+					auto target=inheritHint(fn,lambda(result_)),solved=tryForward(target); if(solved==uint.max||containsOpen(solved)) continue;
+					// The calls are at lesser arguments.
+					uint[] statements; if(!callStatements(fn,n.id,statements)) continue; uint[] below;
+					foreach(s;statements){
+						auto x=at(s); size_t under; while(node(x).op==BoundOp.lambda){ x=at(node(x).a); ++under; } auto truth=scalar(context(x),yes); foreach(_;0..under) truth=lambda(truth);
+						auto r=reaching(at(s),truth.id,depth+1,true); replayed&=r.output==truth.id; below~=r.proof;
+					}
+					if(!replayed) continue;
+					return [target.id,swapped,kind|(tested_?2:0)|(partial?4:0)|(turned_?8:0),weight.id,first.id,ratio.id,natural(ctx,from).id,n.id,point?value.id:base.id,point?start.id:uint.max,point?test.id:uint.max]~proofs_~same~below;
+				}
+			}
+			return none;
 		}
 		// The readings of recursions as weighted triangles, in massReadings, or
 		// uint.max.
@@ -40172,7 +40456,8 @@ final class Bindings{
 				if(!unit&&domains&&v.fields[0]==scalarType(Sort.natural)&&!readAsItIs(fn.id)){
 					auto known=affineReadings.get(fn.id,uint.max-1);
 					if(known==uint.max-1){
-						known=uint.max;
+						// With a budget of its own, whatever was tried before.
+						known=uint.max; auto search=forwardSearch; if(forwardSearch<budget) forwardSearch=budget; scope(exit) forwardSearch=search;
 						if(parameterStep(fn.id)){
 							// The recursion as it is, and then so.
 							asTheyAre~=fn.id; scope(exit) asTheyAre=asTheyAre[0..$-1];
@@ -40227,6 +40512,21 @@ final class Bindings{
 						}
 						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 						return Result(next.id,uint.max);
+					}
+				}
+				// One that sums over the last step of a random walk with geometric or
+				// Poisson steps, as the probabilities of its points do.
+				if(!unit&&domains&&stateFields(v.fields[0])==[scalarType(Sort.natural),scalarType(Sort.natural)]&&!readAsItIs(fn.id)){
+					auto known=stepsReadings.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						auto reading=stepsReading(at(node(fn).a),context(fn),depth); known=uint.max;
+						if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
+						found(stepsReadings,fn.id,known);
+					}
+					if(known!=uint.max){
+						auto next=at(massReadings[known][0]),proof=emit(BindingRule.randomSteps,fn.id,next.id,uint.max,uint.max,known);
+						if(n.op==BoundOp.apply){ next=apply(next,at(n.b)); proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b)); }
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof); return Result(next.id,uint.max);
 					}
 				}
 				// One that weighs these calls by the numbers of the steps of both kinds
@@ -40292,7 +40592,7 @@ final class Bindings{
 							// The recursion as it is, and then so.
 							asTheyAre~=fn.id; scope(exit) asTheyAre=asTheyAre[0..$-1];
 							auto direct=tryForward(fn);
-							if(direct==uint.max||containsFixed(direct)) foreach(order;orders){
+							if((direct==uint.max||containsFixed(direct))&&!readInReals(fn.id,depth)) foreach(order;orders){
 								bool all=order.length==kept.length; if(all) ++reordering;
 								scope(exit) if(all) --reordering;
 								Table!(uint,uint) moved; auto trial=tryForward(keptRecursion(fn,order,moved));
@@ -43529,6 +43829,13 @@ final class Bindings{
 					}
 				}
 			}
+			// A power of one is one where its exponent is there.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.primitive&&current.b!=uint.max&&arena.view(arena.at(current.data)).op==Op.builtin){
+				auto f=arena.view(arena.at(current.data)).value; Number base;
+				if((f==Builtin.powNN||f==Builtin.powZN||f==Builtin.powQN||f==Builtin.powRN)&&nodes[current.a].op==BoundOp.scalar&&literalNumber(arena.at(nodes[current.a].data),base)&&base.im.zero&&base.re.one){
+					next=guard(defined(at(current.b)),at(current.a)); rule=BindingRule.powerOne;
+				}
+			}
 			// Two finite sums of real scalars of the index over one range, added:
 			// the finite sum of their terms added, with its body read with its
 			// products expanded, where the scalar rules read the terms so as one
@@ -45024,12 +45331,7 @@ final class Bindings{
 			// values in ℝ.
 			if(current.op==BoundOp.fixed&&domains&&steps<budget&&!reflecting&&!thresholdNesting&&!normalizedRows&&!withoutProducts&&!peelSuppressed(result.output)&&!thresholdSuppressed(result.output)&&
 				!readAsItIs(result.output)&&!openedLater(at(result.output))){
-				auto known=embeddedReadings.get(result.output,uint.max-1);
-				if(known==uint.max-1){
-					embeddedReadings.set(result.output,uint.max); auto reading=embeddedReading(at(result.output),depth); known=uint.max;
-					if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
-					embeddedReadings.set(result.output,known);
-				}
+				auto known=embeddedKnown(result.output,depth);
 				if(known!=uint.max){
 					auto value=at(massReadings[known][0]); ++steps;
 					chain~=RewriteFrame(t.id,result.output,result.proof,emit(BindingRule.fixedEmbedded,result.output,value.id,uint.max,uint.max,known));
@@ -50246,7 +50548,7 @@ final class Bindings{
 			stack~=powers?reading[2..4]:reading[0..1];
 			if(reading[powers?0:1]==3&&nodes[sum.b].op==BoundOp.scalar) stack~=scalar(context(at(sum.b)),arena.viewChild(arena.at(nodes[sum.b].data),0)).id;
 		}
-		foreach(p;result.proofs) if(p.rule==BindingRule.fixedDrawPoints){ auto reading=result.massReadings[p.extra]; stack~=reading[0..4]~reading[7..7+reading[6]]; }
+		foreach(p;result.proofs) if(p.rule==BindingRule.fixedDrawPoints||p.rule==BindingRule.fixedClosedPoints){ auto reading=result.massReadings[p.extra]; stack~=reading[0..4]~reading[7..7+reading[6]]; }
 		foreach(p;result.proofs) if(p.rule==BindingRule.fixedGiven) foreach(k,x;result.massReadings[p.extra][1..6]) if(k!=2&&x!=uint.max) stack~=x;
 		// A completed recursion names the tests of the arguments that it is missing
 		// at, a call, and the two recursions that it is.
@@ -50283,6 +50585,7 @@ final class Bindings{
 			foreach(x;result.massReadings[p.extra][4..17]) if(x!=uint.max) stack~=x;
 			stack~=scalar(context(at(p.from)),arena.number(Number(1),elementSort(pool.view(types[nodes[p.from].type]).fields[1]))).id;
 		}
+		foreach(p;result.proofs) if(p.rule==BindingRule.randomSteps) foreach(x;result.massReadings[p.extra][3..11]) if(x!=uint.max) stack~=x;
 		// So do those of a weighted one.
 		foreach(p;result.proofs) if(p.rule==BindingRule.weightedTriangle){
 			foreach(x;result.massReadings[p.extra][3..16]) if(x!=uint.max) stack~=x;
@@ -50891,6 +51194,7 @@ final class Bindings{
 				if(p.left!=uint.max&&result.massReadings[p.left][5]==2&&pickRecursion(nodes[r].a)) closedPowers[r]=true;
 				if(closedMomentFixed(nodes[r].a)) closedMass[r]=true; else drawStep[r]=true;
 			}
+			if(p.rule==BindingRule.fixedClosedPoints){ closedMass[nodes[nodes[nodes[p.from].a].b].a]=true; auto r=result.massReadings[p.extra]; if(!r[7+r[6]]) unrolled[r[3]]=true; }
 			if(p.rule==BindingRule.fixedDrawSpan||p.rule==BindingRule.fixedDrawPoints||p.rule==BindingRule.fixedWalk) drawStep[nodes[nodes[nodes[p.from].a].b].a]=true;
 			if(p.rule==BindingRule.fixedCycle||p.rule==BindingRule.latticeWays||p.rule==BindingRule.latticeEdges) unrolled[p.from]=true;
 			if(p.rule==BindingRule.tensorStaged) unrolled[result.massReadings[p.extra][1]]=true;
@@ -54684,6 +54988,10 @@ final class Bindings{
 					string first(uint x){ auto q=nodes[x]; return q.a==k?"rfl":q.b==k?"(Summation.front_swapped _ _)":depends(at(q.a),0)?"(Summation.front_left "~first(q.a)~")":"(Summation.front_right "~first(q.b)~")"; }
 					proof=".ofEq (fun ξ ρ => "~first(p.from)~")"; break;
 				}
+				case BindingRule.powerOne:{
+					auto sort=elementSort(types[n.type]); auto one="(Numeric.calculate_sound ξ n"~to!string(nodes[n.a].data)~" 1 rfl)"; if(sort==Sort.real_) one="("~one~".trans (congrArg some Rat.cast_one))";
+					proof=".ofEq (fun ξ ρ => Summation.pow"~(sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":"R")~"_one "~one~" "~one~" ("~name(n.b)~".eval ξ ρ))"; break;
+				}
 				case BindingRule.powerSplit,BindingRule.powerScale:{ auto e=nodes[n.b]; auto sort=elementSort(types[n.type]); proof=".ofEq (fun ξ ρ => Summation.pow"~(sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":sort==Sort.real_?"R":"C")~(p.rule==BindingRule.powerSplit?"_split (":"_scale (")~name(n.a)~".eval ξ ρ) ("~name(e.a)~".eval ξ ρ) ("~name(e.b)~".eval ξ ρ))"; break; }
 				case BindingRule.sumChoose:{
 					auto body=nodes[nodes[n.a].a],out_=nodes[p.to]; bool real_=elementSort(types[n.type])==Sort.real_,cast_=arena.view(arena.at(body.data)).op==Op.builtin&&arena.view(arena.at(body.data)).value==Builtin.castQR;
@@ -58308,6 +58616,64 @@ final class Bindings{
 						(rowProofs[1]!=uint.max?"("~sound(rowProofs[0])~".trans "~sound(rowProofs[1])~".symm)":sound(rowProofs[0]))~" ("~name(callNode.b)~".eval ξ ρ))";
 					break;
 				}
+				case BindingRule.fixedClosedPoints:{
+					auto weighted=nodes[n.a],callNode=nodes[weighted.b],recursion=callNode.a,reading=result.massReadings[p.extra],data=reading[7+reading[6]..$]; size_t at_;
+					auto unitBody=reading[0],nat=scalarType(Sort.natural),state=pool.tuple([nat,nat]),rec=to!string(recursion)~dimArg~" γ ξ ρ",solution=to!string(reading[3])~dimArg~" γ ξ ρ"; enum ns="Recursion.ClosedPoints.";
+					string sound(uint q){ return "(Binding.Reduction.sound "~proofName(q)~" ξ ρ)"; }
+					string cons(TypeId type_,string v,string env){ return "(Binding.Env.cons (a := "~leanType(type_)~") (some "~v~") "~env~")"; }
+					string value(uint id,string env){ return "("~name(id)~".eval ξ "~env~")"; }
+					string along(uint q,string[] variables){ auto h=sound(q); foreach(v;variables) h="(congrFun (Option.some.inj "~h~") "~v~")"; return h; }
+					auto envQ=cons(pool.function_(state,scalarType(Sort.real_)),"Q","ρ"),rowsAt=cons(nat,"n",cons(types[nodes[recursion].type],"g","ρ")),readAt=cons(nat,"k",cons(nat,"n",envQ));
+					auto one="((Numeric.calculate_sound ξ n"~to!string(nodes[nodes[unitBody].b].data)~" (1 : ℚ) rfl).trans (congrArg some Rat.cast_one))";
+					// The recursion on probabilities solves its equation: as a program, or as
+					// one that reads its values at lesser arguments.
+					auto rows_=nodes[reading[3]].a,inside_=nodes[rows_].a; string solved="(fixed"~solution~") (unroll"~solution~")"; auto below_=data[0]; at_=1+below_;
+					if(below_){
+						auto measure=data[1],s_=leanType(state),g_=cons(types[nodes[reading[3]].type],"g","ρ");
+						solved="rfl (Recursion.history_unfold (fun s => "~name(measure)~".eval ξ (Binding.Env.cons (a := "~s_~") (some s) ρ)) (fun g s => "~name(inside_)~".eval ξ (Binding.Env.cons (a := "~s_~") (some s) "~g_~")) (fun g => "~name(rows_)~".eval ξ "~g_~") (fun _ => rfl) (fun g s => "~rowsBelow(inside_,measure,data[2..1+below_],s_)~"))";
+					}
+					// What a weight reads of a call, in the branches that it is in, by a table
+					// of probabilities and how these are read at a point a.
+					string called(bool inRows,string argument,string env,string[] variables,string[] path,string table,string function_,string there){
+						auto written=data[at_],normal=data[at_+1],present=data[at_+2],bound=data[at_+3],given=data[at_+4],past=data[at_+5],zero=data[at_+6]; at_+=7; auto envA=cons(nat,"a",env);
+						if(inRows){ auto h=along(data[at_++],variables); foreach(i,x;path) h="("~ns~x~" "~h~" h"~to!string(i)~")"; table="(fun z hz => "~table~" z ("~ns~"below_argument "~h~" z hz))"; }
+						auto h="("~ns~"reads_call (y := "~argument~") "~table~" (read := fun a => "~function_~".bind fun q => (Tensor.consValue "~argument~" (Tensor.consValue (some a) Tensor.nilValue)).bind q) (fun z hz a => "~there~") (fun hy a => "~ns~"state_none hy _)"~
+							" (u := fun a => "~value(written,envA)~") (b := "~value(bound,env)~") "~along(given,variables)~" (fun a => "~along(present,variables~"a")~") (fun d => "~along(past,variables~"d")~".trans ((Numeric.calculate_sound ξ n"~to!string(nodes[zero].data)~" (0 : ℚ) rfl).trans (congrArg some Rat.cast_zero))))";
+						return normal==uint.max?h:"("~ns~"reads_weight "~h~" (fun a => "~along(normal,variables~"a")~"))";
+					}
+					// What a weight reads of a part of the rows, below points.
+					string reads(uint id,string[] points,string envR,string envV,string[] path){
+						auto q=nodes[id]; if(q.op!=BoundOp.bottom&&q.op!=BoundOp.distributionDirac&&!depends(at(id),cast(uint)points.length+1)) return "("~ns~"reads_known (e := "~value(id,envR)~"))";
+						switch(q.op){
+							case BoundOp.bottom:return ns~"reads_missing";
+							case BoundOp.distributionDirac:return "("~ns~"reads_dirac "~value(q.a,envR)~")";
+							case BoundOp.distributionAdd:{ auto x=reads(q.a,points,envR,envV,path); return "("~ns~"reads_add "~x~" "~reads(q.b,points,envR,envV,path)~")"; }
+							case BoundOp.distributionScale:return "("~ns~"reads_scale "~value(q.a,envR)~" "~reads(q.b,points,envR,envV,path)~")";
+							case BoundOp.conditional:{ auto h="h"~to!string(path.length),x=reads(q.b,points,envR,envV,path~"below_holds"); return "("~ns~"reads_branch "~value(q.a,envR)~" (fun "~h~" => "~x~") (fun "~h~" => "~reads(q.c,points,envR,envV,path~"below_fails")~"))"; }
+							case BoundOp.guard:return "("~ns~"reads_guard "~value(q.a,envR)~" (fun h"~to!string(path.length)~" => "~reads(q.b,points,envR,envV,path~"below_holds")~"))";
+							case BoundOp.distributionBind:{
+								auto drawn=pool.view(types[nodes[q.b].type]).fields[0],v="a"~to!string(points.length);
+								auto inner=reads(nodes[q.b].a,points~v,cons(drawn,v,envR),cons(drawn,v,envV),path),below=data[at_++];
+								return "("~ns~"reads_bind (r := fun "~v~" => "~value(nodes[below].a,cons(drawn,v,envV))~") (fun "~v~" => "~inner~") "~reads(q.a,points,envR,envV,path)~")";
+							}
+							case BoundOp.apply:return called(true,value(q.b,envR),envV,["Q","n","k"]~points,path,"hg","(some Q)","Recursion.state_at hz rfl Q");
+							default:enforce(false,"missing reading of the rows of a recursion"); assert(0);
+						}
+					}
+					auto there=reads(nodes[nodes[recursion].a].a,[],rowsAt,readAt,[]),states="(Accumulate.vectorState n k)";
+					auto rows=reading[5]==uint.max?sound(reading[4]):"("~sound(reading[4])~".trans "~sound(reading[5])~".symm)";
+					auto normalized="((Recursion.two_at (Recursion.state_first n k) (Recursion.state_second n k) (fun x y => "~value(reading[1],cons(nat,"y",cons(nat,"x",cons(state,states,envQ))))~
+						")).symm.trans (congrFun (Option.some.inj (congrFun (Option.some.inj "~rows~") Q)) "~states~"))";
+					auto S=value(reading[3],"ρ"),observed=called(false,value(callNode.b,"ρ"),"ρ",[],[],"(fun z _ => table (z+1) z (Nat.lt_succ_self z))",S,"congrArg (Option.bind "~S~") (funext fun H => Recursion.state_at hz rfl H)");
+					stepPrefix~="set_option maxHeartbeats 4000000 in
+";
+					proof=".ofEq (fun ξ ρ =>
+  let table := "~ns~"fixed_table (pickC"~rec~") _ (pickCBody"~rec~") (pickCReads"~rec~") Accumulate.vectorState (fun Q s => "~value(reading[2],cons(state,"s",envQ))~")
+    ("~ns~"solution "~solved~") (fun n k => "~along(p.right,["(Accumulate.vectorState n k)"])~")
+    (fun g Q n hg k => "~ns~"reads_value ("~ns~"reads_weight (v := fun x => "~value(unitBody,cons(nat,"x",readAt))~") "~there~" (fun x => (Recursion.point_test "~one~" (some k) x).symm))
+      "~normalized~");
+  "~ns~"reads_same "~observed~" (Recursion.call_order "~value(recursion,"ρ")~" "~value(callNode.b,"ρ")~"))"; break;
+				}
 				case BindingRule.fixedDrawPoints:{
 					auto weighted=nodes[n.a],callNode=nodes[weighted.b],recursion=callNode.a,reading=result.massReadings[p.extra],data=reading[7+reading[6]..$]; size_t at_;
 					auto unitBody=reading[0],nat=scalarType(Sort.natural),state=pool.tuple([nat,nat]),rec=to!string(recursion)~dimArg~" γ ξ ρ";
@@ -59194,6 +59560,34 @@ final class Bindings{
 ";
 					proof=".ofEq (fun ξ ρ => let h := "~pascal~";
     (fixed"~src~").trans (congrArg some (Recursion.by_state (fun "~(swapped?"k n":"n k")~" => "~law~" Recursion.choose_"~suffix~(form==3?"":" Recursion.power_"~suffix)~" n k))))"; break;
+				}
+				case BindingRule.randomSteps:{
+					// The recursion solves its equation, whose rows are these.
+					auto reading=result.massReadings[p.extra]; bool swapped=reading[1]!=0,poisson=(reading[2]&1)!=0,tested=(reading[2]&2)!=0,partial=(reading[2]&4)!=0,point=reading[9]!=uint.max; auto weight=reading[3],first=reading[4],ratio=reading[5],measure=reading[7],value=reading[8],start=reading[9],test=reading[10],proofs_=reading[11..$]; ulong from; naturalLiteral(reading[6],from);
+					auto rows=nodes[p.from].a,inner=nodes[rows].a,fnType=types[nodes[p.from].type],state=leanType(pool.view(fnType).fields[0]),moved=to!string(from); enum Nt="Binding.Env.cons (a := .scalar .natural)",ns="Recursion.Steps.";
+					string sound(size_t i){ return "(Binding.Reduction.sound "~proofName(proofs_[i])~" ξ ρ)"; }
+					string along(size_t i,string[] xs...){ auto h=sound(i); foreach(x;xs) h="(congrFun (Option.some.inj "~h~") "~x~")"; return h; }
+					string S(string n,string k){ return "(Accumulate.vectorState "~(swapped?k~" "~n:n~" "~k)~")"; }
+					auto g="(Binding.Env.cons (a := "~leanType(fnType)~") (some g) ρ)",row="(fun s => "~name(inner)~".eval ξ (Binding.Env.cons (a := "~state~") (some s) "~g~"))";
+					auto unfolds="(Recursion.history_unfold (fun s => "~name(measure)~".eval ξ (Binding.Env.cons (a := "~state~") (some s) ρ)) (fun g s => "~name(inner)~".eval ξ (Binding.Env.cons (a := "~state~") (some s) "~g~")) (fun g => "~name(rows)~".eval ξ "~g~") (fun _ => rfl) (fun g s => "~
+						rowsBelow(inner,measure,proofs_[7..$],state)~"))";
+					string at_(string hn,string proof){ return "((Recursion.state_at "~(swapped?"rfl "~hn:hn~" rfl")~" "~row~").symm.trans "~proof~")"; }
+					auto solves="(R := fun g => "~row~") (Recursion.ClosedPoints.solution rfl "~unfolds~")",given=point?"(v := "~name(value)~".eval ξ ρ) (K := "~name(start)~".eval ξ ρ) (T := fun k => "~name(test)~".eval ξ ("~Nt~" (some k) ρ))":"(I := fun k => "~name(value)~".eval ξ ("~Nt~" (some k) ρ))";
+					auto starts="(fun g k => "~at_("rfl",along(4,"g","k"))~")",first_=from?"(Functions.addN.apply (Functions.mulN.apply (some n) (some "~moved~")) ":"(";
+					auto plain_=from?"("~ns~"moved "~moved~")":ns~"plain",weighs="(fun k j => "~along(6,"k","j")~")",row_=at_("(Recursion.nat_successor n)",along(5,"g","n","k"));
+					auto steps_=partial?"(fun g n k => "~row_~(tested?"":".trans ("~ns~"untested "~plain_~" k)")~")":tested?"(fun g n k h => "~row_~".trans ("~ns~"masked h (step := "~ns~(poisson?"poisson":"geometric")~"Step ("~name(first)~".eval ξ ρ) ("~name(ratio)~".eval ξ ρ)) "~plain_~" "~weighs~" k))":"(fun g n k _ => "~row_~")";
+					// A sum over what the steps add is that over the start.
+					string valued="rfl"; if(reading[2]&8){
+						valued="("~ns~"turned (J := fun x => "~name(value)~".eval ξ ("~Nt~" x ρ)) (T := "~ns~(poisson?"poisson":"geometric")~"Sum ("~name(first)~".eval ξ ρ) ("~name(ratio)~".eval ξ ρ) n) (r := n*"~moved~") (fun j => "~ns~(from?"ends_moved "~moved~" n j rfl":"ends_plain n j rfl")~") ("~ns~"steps_of "~moved~" n) k).symm";
+						if(!poisson) valued="congrArg (Binding.conditionalValue (Value.not (Functions.nonzeroN.apply (some n))) _) "~valued;
+					}
+					stepPrefix~="set_option maxHeartbeats 1000000 in\n";
+					proof=".ofEq (fun ξ ρ => "~ns~"by_values (put := fun n k => "~S("n","k")~") "~ns~(swapped?"cover_swapped":"cover")~" ("~ns~(poisson?"poisson":"geometric")~(point?"_point ":partial?"_any ":"_start ")~given~" (W := fun k j => "~name(weight)~".eval ξ ("~Nt~" (some j) ("~Nt~" (some k) ρ)))
+    (c := "~name(first)~".eval ξ ρ) "~(poisson?"(l := ":"(q := ")~name(ratio)~".eval ξ ρ) (s := "~moved~") (G := fun j => "~(from?"Functions.addN.apply (some j) (some "~moved~")":"some j")~") (E := fun n"~(point?" => "~first_~"("~name(start)~".eval ξ ρ))":" j => "~first_~"(some j))")~")
+    "~solves~" "~(point?sound(0)~" "~sound(1)~" "~ns~"equal_test"~(nodes[nodes[nodes[nodes[nodes[test].a].a].a].a].op==BoundOp.variable&&nodes[nodes[nodes[nodes[nodes[test].a].a].a].a].data==0?" ":"_turned ")~starts:partial?starts:starts~" (fun k => "~along(0,"k")~")")~"
+    "~steps_~" "~sound(2)~" "~sound(3)~" "~plain_~" (fun n r h => "~ns~(from?"ends_moved "~moved~" n r h":"ends_plain n r h")~")
+    "~weighs~")
+    (fun n k => "~valued~"))"; break;
 				}
 				case BindingRule.weightedTriangle:{
 					// The rows as those of a weighted triangle, for any function at any two

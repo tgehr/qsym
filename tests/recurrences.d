@@ -220,19 +220,19 @@ private Case[] cases(){
 		Case("CurriedPartial","(μ(f:ℕ→ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then (λ(b:ℕ).a+b) else f(n sub 1)(a+1))(4)(2)(1)","7"),
 		// Calls that keep components of the state: the recursion on the others,
 		// with those as parameters.
-		Case("KeptSum","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)))+1","λ(p:ℕ^2). (get(p,1))+(get(p,0))"),
+		Case("KeptSum","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)))+1","λ(p:ℕ^2). (get(p,0))+(get(p,1))"),
 		Case("KeptProduct","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then (0:ℝ) else f((get(p,0) sub 1,get(p,1)))+get(p,1)","λ(p:ℕ×ℝ). (get(p,1))·(get(p,0))"),
 		Case("KeptPower","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then (1:ℝ) else f((get(p,0) sub 1,get(p,1)))*get(p,1)","λ(p:ℕ×ℝ). (get(p,1))^(get(p,0))"),
 		Case("KeptFibonacci","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)≤1 then get(p,1) else f((get(p,0) sub 1,get(p,1)))+f((get(p,0) sub 2,get(p,1)))","λ(p:ℕ×ℝ). ((get(p,1))·(1/10)·sqrt(5)-(get(p,1))·(1/10))·(-1/2·sqrt(5)+1/2)^(get(p,0))·sqrt(5)+((get(p,1))·(1/10)·sqrt(5)+(get(p,1))·(1/10))·(1/2·sqrt(5)+1/2)^(get(p,0))·sqrt(5)",false),
-		Case("KeptAddition","μ(f:ℕ→ℕ→ℕ).λ(m:ℕ).λ(n:ℕ).if m=0 then n else f(m sub 1)(n)+1","λ(m:ℕ). λ(n:ℕ). n+m"),
+		Case("KeptAddition","μ(f:ℕ→ℕ→ℕ).λ(m:ℕ).λ(n:ℕ).if m=0 then n else f(m sub 1)(n)+1","λ(m:ℕ). λ(n:ℕ). m+n"),
 		// The counter is the later argument, or the last of three.
-		Case("KeptMultiplication","μ(f:ℕ→ℕ→ℕ).λ(m:ℕ).λ(n:ℕ).if n=0 then 0 else f(m)(n sub 1)+m","λ(m:ℕ). λ(n:ℕ). n·m"),
+		Case("KeptMultiplication","μ(f:ℕ→ℕ→ℕ).λ(m:ℕ).λ(n:ℕ).if n=0 then 0 else f(m)(n sub 1)+m","λ(m:ℕ). λ(n:ℕ). m·n"),
 		Case("KeptPowers","μ(f:ℝ→ℕ→ℝ).λ(x:ℝ).λ(n:ℕ).if n=0 then (1:ℝ) else x*f(x)(n sub 1)","λ(x:ℝ). λ(n:ℕ). x^n"),
 		Case("KeptTwo","μ(f:ℝ→ℝ→ℕ→ℝ).λ(x:ℝ).λ(y:ℝ).λ(n:ℕ).if n=0 then y else f(x)(y)(n sub 1)*x","λ(x:ℝ). λ(y:ℝ). λ(n:ℕ). y·x^n"),
 		// A function that every call keeps.
 		Case("KeptFunction","μ(f:ℕ→(ℕ→ℝ)→ℝ).λ(n:ℕ).λ(g:ℕ→ℝ).if n=0 then (0:ℝ) else f(n sub 1)(g)+g(n)","λ(n:ℕ). λ(g:ℕ→ℝ). ∑(x:ℕ). [x<n]·(g(x+1))"),
 		// The counter first where another component changes with it.
-		Case("KeptReordered","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,1)=0 then get(p,0) else f((get(p,0)+get(p,1),get(p,1) sub 1))","λ(p:ℕ^2). (get(p,0))+floorN((get(p,1))·(1/2·(get(p,1))+1/2))"),
+		Case("KeptReordered","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,1)=0 then get(p,0) else f((get(p,0)+get(p,1),get(p,1) sub 1))","λ(p:ℕ^2). floorN((get(p,1))·(1/2·(get(p,1))+1/2))+(get(p,0))"),
 		// Several calls at different accumulators, or calls inside arithmetic: a
 		// polynomial in the accumulator, with its coefficients as recursions on
 		// the counter.
@@ -251,7 +251,7 @@ private Case[] cases(){
 		Case("VanishingFactorRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1-1/(n:ℚ))+1","λ(n:ℕ). [n=0]+[n≠0]·(1/2·n+1/2)"),
 		Case("AccumulateScaledCall","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else 2*f((get(p,0) sub 1,get(p,1)+1))+1","λ(p:ℕ×ℝ). ((get(p,1))+(get(p,0))+1)·2^(get(p,0))-1"),
 		Case("AccumulateTwoCalls","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℝ). (a+1/2·n)·2^n"),
-		Case("AccumulateNaturalCalls","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). floorN(1/2·n·2^n)+a·2^n"),
+		Case("AccumulateNaturalCalls","μ(f:ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).if n=0 then a else f(n sub 1)(a)+f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℕ). divN(2^n·n,2)+a·2^n"),
 		Case("AccumulateIntegerCalls","μ(f:ℕ→ℤ→ℤ).λ(n:ℕ).λ(a:ℤ).if n=0 then a else f(n sub 1)(a)-2*f(n sub 1)(a+1)","λ(n:ℕ). λ(a:ℤ). 2·n·(-1)^n+a·(-1)^n",false),
 		Case("AccumulateCounted","μ(f:ℕ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).if n=0 then a else f(n sub 1)(a+n)+a","λ(n:ℕ). λ(a:ℝ). a·(n+1)+n·(n·(1/3·n+1/2)+1/6)"),
 		// The means of the values and the squares of a walk by one either way.
@@ -425,7 +425,7 @@ private Case[] cases(){
 		Case("SteppedKept","μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else f(x-1)+f(x-2)","μ(f:ℝ→ℝ). λ(x:ℝ). [1<x]·(f(x-1)+f(x-2))+[x≤1]·x"),
 		// Recursions with an affine step and a parameter beside the call.
 		Case("ParameterBeside","λ(y:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(y+n)","λ(y:ℝ). λ(n:ℕ). (y+2)·2^n-y-n-2"),
-		Case("ParameterBesideSquare","λ(y:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then y else 3*f(n sub 1)+(y+n)^2","λ(y:ℝ). λ(n:ℕ). (1/2·y^2+y·(5/2)+3/2)·3^n-1/2·y^2-y·(3/2)-y·n-1/2·n^2-3/2-3/2·n"),
+		Case("ParameterBesideSquare","λ(y:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then y else 3*f(n sub 1)+(y+n)^2","λ(y:ℝ). λ(n:ℕ). -1/2·y^2+(-y-3/2)·n+(1/2·y^2+y·(5/2)+3/2)·3^n-y·(3/2)-1/2·n^2-3/2"),
 		// Finite products whose factors are sums of multiples of the value before.
 		Case("ProductOfSums","λ(h:ℕ→ℝ).μ(p:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else p(n sub 1)+h(n)*p(n sub 1)","λ(h:ℕ→ℝ). λ(n:ℕ). ∏(x<n). h(x+1)+1"),
 		Case("ProductOfNaturalSums","λ(h:ℕ→ℕ).μ(p:ℕ→ℕ).λ(n:ℕ).if n=0 then 1 else p(n sub 1)+h(n)*p(n sub 1)","λ(h:ℕ→ℕ). λ(n:ℕ). ∏(x<n). 1+h(x+1)"),
@@ -783,6 +783,19 @@ private Case[] cases(){
 		Case("SumPairBoth","λ(s:ℕ^2). ∑(j:ℕ). [j<(get(s,1))+1]·([j=(get(s,0))]·(j+1)⁻¹:ℝ)","λ(s:ℕ^2). ([(get(s,0))≤(get(s,1))]·((get(s,0))+1)⁻¹:ℝ)"),
 		Case("SumPairNested","λ(s:ℕ^2). λ(m:ℕ). ∑(j:ℕ). [j<(get(s,1))+1]·([j=m]·(j+1)⁻¹:ℝ)","λ(s:ℕ^2). λ(m:ℕ). ([m≤(get(s,1))]·(m+1)⁻¹:ℝ)"),
 		Case("SumPairDiagonal","λ(s:ℕ^2). ∑(j:ℕ). [j<(get(s,1))+1]·choose(j+(get(s,0)),j)","λ(s:ℕ^2). choose((get(s,1))+1+(get(s,0)),(get(s,0))+1)"),
+		// The probabilities of the points of random walks with geometric or Poisson steps.
+		Case("StepsGeometric","λ(n:ℕ).λ(k:ℕ).massD(weightD(λ(x:ℕ).[x=k],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).sumD(λ(j:ℕ).scaleD((1/2)^(j+1),δ(x+j)))))(n)))","λ(n:ℕ). λ(k:ℕ). ([n≠0]·(choose(k+(n sub 1),k)·(1/2)^n·(1/2)^k)+[n=0∧k=0]:ℝ)"),
+		Case("StepsPoisson","λ(n:ℕ).λ(k:ℕ).massD(weightD(λ(x:ℕ).[x=k],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).sumD(λ(j:ℕ).scaleD(exp(-1)/tgamma(j+1),δ(x+j)))))(n)))","λ(n:ℕ). λ(k:ℕ). tgamma(k+1)⁻¹·n^k·exp(-n)"),
+		Case("StepsGeometricRate","λ(p:ℝ).λ(n:ℕ).λ(k:ℕ).massD(weightD(λ(x:ℕ).[x=k],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).sumD(λ(j:ℕ).scaleD(p*(1-p)^j,δ(x+j)))))(n)))","λ(p:ℝ). λ(n:ℕ). λ(k:ℕ). [n≠0]·(choose(k+(n sub 1),k)·p^n·(-p+1)^k)+[n=0∧k=0]"),
+		Case("StepsPoissonRate","λ(l:ℝ).λ(n:ℕ).λ(k:ℕ).massD(weightD(λ(x:ℕ).[x=k],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).sumD(λ(j:ℕ).scaleD(exp(-l)*l^j/tgamma(j+1),δ(x+j)))))(n)))","λ(l:ℝ). λ(n:ℕ). λ(k:ℕ). tgamma(k+1)⁻¹·(l·n)^k·exp(-l·n)"),
+		Case("StepsAboveZero","λ(n:ℕ).λ(k:ℕ).massD(weightD(λ(x:ℕ).[x=k],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).sumD(λ(j:ℕ).scaleD((1/2)^(j+1),δ(x+j+1)))))(n)))","λ(n:ℕ). λ(k:ℕ). ([n≠0]·([n≤k]·(choose((k sub n)+(n sub 1),k sub n)·(1/2)^k))+[n=0∧k=0]:ℝ)"),
+		Case("StepsFromStart","λ(m:ℕ).λ(n:ℕ).λ(k:ℕ).massD(weightD(λ(x:ℕ).[x=k],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(m) else bindD(f(n sub 1),λ(x:ℕ).sumD(λ(j:ℕ).scaleD((1/2)^(j+1),δ(x+j)))))(n)))","λ(m:ℕ). λ(n:ℕ). λ(k:ℕ). ([n≠0]·([m≤k]·(choose((k sub m)+(n sub 1),k sub m)·(1/2)^n·(1/2)^(k sub m)))+[n=0∧m=k]:ℝ)"),
+		// Sums over the last step of such walks.
+		Case("StepsSum","μ(f:ℕ→ℕ→ℝ).λ(n:ℕ).λ(k:ℕ).if n=0 then ([k=0]:ℝ) else ∑(j:ℕ).[j<k+1]*(f(n sub 1)(j)*(1/2)^(k sub j+1))","λ(n:ℕ). λ(k:ℕ). ([n≠0]·(choose(k+(n sub 1),k)·(1/2)^n·(1/2)^k)+[n=0∧k=0]:ℝ)"),
+		Case("StepsSumTurned","λ(k:ℕ).λ(n:ℕ).(μ(q:(ℕ×ℕ)→ℝ).λ(s:ℕ×ℕ).if get(s,1)=0 then ([get(s,0)=0]:ℝ) else ∑(j:ℕ).[j<get(s,0)+1]*(q((j,get(s,1) sub 1))*(1/2)^(get(s,0) sub j+1)))((k,n))","λ(k:ℕ). λ(n:ℕ). ([n≠0]·(choose(k+(n sub 1),k)·(1/2)^k·(1/2)^n)+[n=0∧k=0]:ℝ)"),
+		Case("StepsSumPoisson","λ(l:ℝ).μ(f:ℕ→ℕ→ℝ).λ(n:ℕ).λ(k:ℕ).if n=0 then ([k=0]:ℝ) else ∑(j:ℕ).[j<k+1]*(f(n sub 1)(j)*l^(k sub j)/tgamma(k sub j+1))","λ(l:ℝ). λ(n:ℕ). λ(k:ℕ). tgamma(k+1)⁻¹·(l·n)^k"),
+		Case("StepsSumAnyStart","λ(g:ℕ→ℝ).μ(f:ℕ→ℕ→ℝ).λ(n:ℕ).λ(k:ℕ).if n=0 then g(k) else ∑(j:ℕ).[j<k+1]*(f(n sub 1)(j)*(1/2)^(k sub j+1))","λ(g:ℕ→ℝ). λ(n:ℕ). λ(k:ℕ). [n=0]·g(k)+[n≠0]·(∑(x:ℕ). [x<k+1]·(g(x)·choose((k sub x)+(n sub 1),k sub x)·(1/2)^n·(1/2)^(k sub x)))",false),
+		Case("StepsSumStates","λ(g:ℕ→ℝ).(μ(q:(ℕ×ℕ)→ℝ).λ(s:ℕ×ℕ).if get(s,0)=0 then g(get(s,1)) else ∑(j:ℕ).[j<get(s,1)+1]*(q((get(s,0) sub 1,j))*(1/2)^(get(s,1) sub j+1)))","λ(g:ℕ→ℝ). λ(s:ℕ^2). [(get(s,0))=0]·g(get(s,1))+[(get(s,0))≠0]·(∑(x:ℕ). [x<(get(s,1))+1]·(g(x)·choose(((get(s,1)) sub x)+((get(s,0)) sub 1),(get(s,1)) sub x)·(1/2:ℝ)^(get(s,0))·(1/2:ℝ)^((get(s,1)) sub x)))"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -1264,7 +1277,7 @@ private void run(string directory=""){
 		if(c.name.indexOf("ValueTest")==0) enforce(proof.indexOf("SetFixed.domain_univ_within ")>=0,c.name~" missing domain of a recursion that tests its values");
 		if(c.name.indexOf("Tensor")==0) enforce(proof.indexOf("Recursion.tensor_cases ")>=0,c.name~" missing components of an operation");
 		if(c.name.indexOf("Accumulate")==0&&c.name.indexOf("Accumulator")!=0||c.name.indexOf("Polynomial")==0&&c.name!="PolynomialConstant") enforce(proof.indexOf("Accumulate.value_of_rows ")>=0,c.name~" missing recursions on the coefficients");
-		if(c.name.indexOf("Kept")==0) enforce(proof.indexOf("Recursion.fixed_kept ")>=0,c.name~" missing recursion on some components of the state");
+		if(c.name.indexOf("Kept")==0) enforce(proof.indexOf(c.name=="KeptSum"||c.name=="KeptAddition"?"Accumulate.solved_at ":"Recursion.fixed_kept ")>=0,c.name~" missing recursion on some components of the state");
 		if(c.name.indexOf("Let")==0) enforce(proof.indexOf(".beta ")>=0,c.name~" missing reduced application");
 		if(c.name=="LetDouble"||c.name=="LetFibonacci") enforce(proof.indexOf("Ascent.guard_defined ")>=0,c.name~" missing strict test of the argument");
 		if(c.name=="PolynomialConstant"||c.name=="AccumulatorConstantBase"||c.name=="ConstantStates"||c.name=="ConstantThree"||c.name=="ConstantProduct") enforce(proof.indexOf("Recursion.verified_value")>=0,c.name~" missing constant");

@@ -198,6 +198,8 @@ import QSym.RecursionLinear
 import QSym.RecursionSpan
 import QSym.RecursionAffine
 import QSym.RecursionPascal
+import QSym.RecursionSteps
+import QSym.RecursionClosedPoints
 import QSym.HypergeometricSums
 import QSym.RecursionWeighted
 import QSym.RecursionLattice

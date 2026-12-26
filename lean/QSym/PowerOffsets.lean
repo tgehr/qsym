@@ -1,4 +1,5 @@
 import QSym.SummationChoose
+import QSym.BindingGuard
 
 /-! Powers whose exponent is a sum, or a multiple, in every sort. -/
 namespace QSym.Summation
@@ -20,5 +21,14 @@ theorem powR_scale (r : Option ℝ) (c k : Option ℕ) : Functions.powRN.apply r
   cases r <;> cases k <;> cases c <;> simp [Function2.apply, Functions.powRN, Functions.mulN, pow_mul]
 theorem powC_scale (r : Option ℂ) (c k : Option ℕ) : Functions.powCN.apply r (Functions.mulN.apply c k) = Functions.powCN.apply (Functions.powCN.apply r c) k := by
   cases r <;> cases k <;> cases c <;> simp [Function2.apply, Functions.powCN, Functions.mulN, pow_mul]
+
+theorem powN_one {a one : Option ℕ} (ha : a = some 1) (h1 : one = some 1) (e : Option ℕ) : Functions.powNN.apply a e = Binding.guardValue (Binding.definedValue e) one := by
+  subst ha h1; cases e <;> simp [Function2.apply, Functions.powNN, Binding.guardValue, Binding.definedValue]
+theorem powZ_one {a one : Option ℤ} (ha : a = some 1) (h1 : one = some 1) (e : Option ℕ) : Functions.powZN.apply a e = Binding.guardValue (Binding.definedValue e) one := by
+  subst ha h1; cases e <;> simp [Function2.apply, Functions.powZN, Binding.guardValue, Binding.definedValue]
+theorem powQ_one {a one : Option ℚ} (ha : a = some 1) (h1 : one = some 1) (e : Option ℕ) : Functions.powQN.apply a e = Binding.guardValue (Binding.definedValue e) one := by
+  subst ha h1; cases e <;> simp [Function2.apply, Functions.powQN, Binding.guardValue, Binding.definedValue]
+theorem powR_one {a one : Option ℝ} (ha : a = some 1) (h1 : one = some 1) (e : Option ℕ) : Functions.powRN.apply a e = Binding.guardValue (Binding.definedValue e) one := by
+  subst ha h1; cases e <;> simp [Function2.apply, Functions.powRN, Binding.guardValue, Binding.definedValue]
 
 end QSym.Summation
