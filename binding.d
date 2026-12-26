@@ -727,6 +727,7 @@ final class Bindings{
 	// While the rows of a recursion on masses are read.
 	private uint massRows;
 	private uint expandedEmbeddings; // while scalar parts are compared with their embeddings expanded
+	private uint keptInverses; // and the inverses of sums that are written so stay so
 	private uint presentDifferences; // while a natural less a literal is tested through its bound
 	private uint expandedProducts; // while the bodies of functions are read with their products expanded
 	private uint splitExponents; // while they are read with the powers of literals split at differences that take off the variable
@@ -1911,6 +1912,15 @@ final class Bindings{
 			return true;
 		}
 		return read(id,r);
+	}
+	// Whether a scalar holds the inverse of a sum.
+	private bool invertsSum(Term t){
+		foreach(id;arena.viewPostorder(t)){
+			auto v=arena.view(arena.at(id)); if(v.op!=Op.inv&&(v.op!=Op.builtin||v.value!=Builtin.invQ)) continue;
+			auto x=arena.viewChild(arena.at(id),0),w=arena.view(x); while(w.op==Op.builtin&&w.value>=Builtin.castNZ&&w.value<=Builtin.castRC){ x=arena.viewChild(x,0); w=arena.view(x); }
+			if(w.op==Op.add||w.op==Op.builtin&&(w.value==Builtin.addN||w.value==Builtin.addZ||w.value==Builtin.addQ)) return true;
+		}
+		return false;
 	}
 	// A term beside the calls of a recursion in its row at n+1, in the scope of n
 	// and that around the recursion; none where it reads the recursion.
@@ -21948,7 +21958,7 @@ final class Bindings{
 	private uint searchesCut;
 	private uint searchState(bool domains){
 		uint[] s=[domains,distributeChoices,expandRows,pickClosedDraws,checkingMassDomain,thresholdNesting>0,reflecting>0,thresholdsOff>0,standardMasses>0,stageNesting>0,openGuards>0,
-			massRows>0,expandedEmbeddings>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit,fullForm,observing>0,withoutProducts>0,productsInTrials>0,compactForms,lastReadings>0];
+			massRows>0,expandedEmbeddings>0,keptInverses>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit,fullForm,observing>0,withoutProducts>0,productsInTrials>0,compactForms,lastReadings>0];
 		auto key=s.idup,known=key in searchStates; if(known) return *known;
 		auto id=cast(uint)searchStates.length; searchStates[key]=id; return id;
 	}
@@ -35160,10 +35170,16 @@ final class Bindings{
 					for(size_t i;i<truthsShown.length;i+=3) if(truthsShown[i]==x&&truthsShown[i+1]==y) return true;
 					auto p=agreeingLater(at(x),at(y),depth); if(p==uint.max) return false; truthsShown~=[x,y,p]; return true;
 				}
+				// Where two tests are the same number written in two ways, as (n+1)⁻¹·(1+a)+
+				// n·(n+1)⁻¹·a and (n+1)⁻¹+a, the proof that the second is the first.
+				uint[size_t] rewritten;
 				bool testsAgree(){
+					rewritten=null;
 					foreach(i;0..kernels.length) foreach(j;0..forms/2){
 						auto x=tests[forms*i+2*j],y=tests[forms*i+2*j+1];
-						if(x!=y&&!strictPolynomialsAgree(x,y)&&!truthsAgree(x,y)) return false;
+						if(x!=y&&!strictPolynomialsAgree(x,y)&&!truthsAgree(x,y)){
+							auto same=given?uint.max:agreeingLater(at(y),at(x),depth); if(same==uint.max) return false; rewritten[forms*i+2*j+1]=same;
+						}
 					}
 					return true;
 				}
@@ -35447,6 +35463,7 @@ final class Bindings{
 						foreach(form;0..forms){
 							auto replay=kernelReplay(k,form);
 							if(replay.output!=tests[forms*i+form]) return miss;
+							if(auto same=forms*i+form in rewritten) replay=Result(tests[forms*i+form-1],emit(BindingRule.trans,kernelTest(k,form).id,tests[forms*i+form-1],replay.proof,*same));
 							reading~=replay.proof;
 						}
 					}
@@ -43222,6 +43239,19 @@ final class Bindings{
 							result=next==t?Result(t.id,emit(BindingRule.refl,t.id,t.id)):
 								Result(next.id,emit(BindingRule.trans,t.id,next.id,result.proof,emit(rule,result.output,next.id,uint.max,uint.max,extra)));
 							current=node(next); next=BoundTerm.init; extra=uint.max;
+						}else if(read_&&!keptInverses){
+							// There the inverse of an embedded sum is folded where it stands
+							// alone and expanded by the function around it, again and again:
+							// the function is read with those that are written expanded kept.
+							import std.algorithm.mutation:swap;
+							Table!(uint,Result) keptMemo; Table!(uint,bool) keptActive,keptOpened; Result again;
+							{
+								++keptInverses; swap(memo,keptMemo); swap(active,keptActive); swap(opened,keptOpened);
+								scope(exit){ --keptInverses; swap(memo,keptMemo); swap(active,keptActive); swap(opened,keptOpened); }
+								again=visit(at(result.output),depth+1);
+							}
+							if(again.output!=result.output) result=Result(again.output,emit(BindingRule.trans,t.id,again.output,result.proof,again.proof));
+							current=nodes[result.output]; next=BoundTerm.init; extra=uint.max;
 						}
 						// The body of a function of a scalar is evaluated at
 						// arguments that exist only. Where it keeps an observation
@@ -43316,6 +43346,10 @@ final class Bindings{
 						}
 					}else if(current.op==BoundOp.scalar&&steps<budget&&!arena.isNumber(arena.at(current.data))){
 						auto source=arena.at(current.data),value=simplify(arena,source,Options(DensityMode.preserve,true));
+						if(keptInverses>0&&value.output!=source&&invertsSum(source)){
+							auto options=Options(DensityMode.preserve,true); options.expandScalarEmbeddings=true; auto spread=simplify(arena,source,options);
+							if(!spread.exhausted&&spread.output==source) value=spread;
+						}
 						auto embedded=arena.castTo(value.output,arena.sort(source));
 						if(embedded!=source&&literalCalculation(source,embedded)){
 							next=scalar(ctx,embedded); rule=BindingRule.scalarCalculation;
