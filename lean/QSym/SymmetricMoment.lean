@@ -73,6 +73,23 @@ def gaussian (outer : Bool) (m a : ℝ) (p : Form)
     rw [h]
     exact p.exp.cont
 
+/-- A product of exponential weights can reach the integrator as a
+single exponential. Extract a Gaussian envelope and retain the residual
+exponent. Its bound and reflection are checked separately. -/
+def splitExp (outer : Bool) (m a : ℝ) (p q : Form)
+    (e : ∀ x y, p.val x y = -a * ((if outer then x else y) - m)^2 + q.val x y) : Form where
+  raw := p.exp.raw
+  val x y := bell m a (if outer then x else y) * Real.exp (q.val x y)
+  eq x y := by
+    rw [p.exp.eq]
+    exact congrArg some ((congrArg Real.exp (e x y)).trans (Real.exp_add _ _))
+  cont := by
+    have h : (fun x y => bell m a (if outer then x else y) * Real.exp (q.val x y)) = p.exp.val := by
+      funext x y
+      exact ((congrArg Real.exp (e x y)).trans (Real.exp_add _ _)).symm
+    rw [h]
+    exact p.exp.cont
+
 def erfc (a : Form) : Form where
   raw x y := Functions.erfcR.apply (a.raw x y)
   val x y := Functions.erfcR.value (a.val x y)
@@ -82,6 +99,11 @@ def erfc (a : Form) : Form where
 def reflected (m n : ℝ) (f g : Form)
     (h : ∀ x y, f.val (2*m-x) (2*n-y) = g.val x y) : Factor m n :=
   Factor.erfc m n f.val g.val f.cont h
+
+def reflectedExp (m n : ℝ) (f g : Form)
+    (h : ∀ x y, f.val (2*m-x) (2*n-y) = g.val x y)
+    (c : ℝ) (hb : ∀ x y, f.val x y ≤ c) : Factor m n :=
+  Factor.boundedExp m n f.val g.val f.cont h c hb
 
 theorem int_pos (z : ℤ) (h : 0 < z) : (0 : ℝ) < z := by exact_mod_cast h
 theorem rat_pos (q : ℚ) (h : 0 < q) : (0 : ℝ) < q := by exact_mod_cast h
