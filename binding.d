@@ -709,6 +709,9 @@ final class Bindings{
 	private Table!(uint,ubyte) turnedSums;
 	// And those with the embeddings of their terms spread.
 	private Table!(uint,ubyte) spreadSums;
+	// And those that are split by a test of their terms, by the sum as one of
+	// the truth value of the test.
+	private Table!(uint,ubyte) decidedSums;
 	private bool checkingMassDomain;
 	// Inside the reading of rows whose variables are values but free, as the
 	// rows of a sum below the argument at the plain sum: a guard of the
@@ -36667,6 +36670,32 @@ final class Bindings{
 		// recursive kernel. Split the enclosing function once and specialise
 		// all occurrences together. In particular, a repeated observation of
 		// one sample must not become a fresh independent trial on each visit.
+		// The value of a function at a truth value.
+		Result atTruth(BoundTerm fn,BoundTerm choice){
+			auto redex=apply(fn,choice),value=substituteArgument(at(node(fn).a),choice),seq=sequence(choice,value);
+			auto reduced=emit(BindingRule.beta,redex.id,seq.id);
+			return Result(value.id,emit(BindingRule.trans,redex.id,value.id,reduced,
+				emit(BindingRule.seqScalar,seq.id,value.id)));
+		}
+		// A function as both outcomes of a test in its body; `total` is the proof
+		// that the test has a value everywhere.
+		Result decided(BoundTerm binder,BoundTerm decision,uint total){
+			// Factor the decision through a fresh Boolean binder, respecting
+			// the intervening lambda, kernel and integral scopes.
+			auto body=at(node(binder).a),outer=context(body),factored=this.abstracted(body,decision);
+			if(!depends(factored,0)||substituteArgument(factored,decision)!=body) return Result(uint.max,uint.max);
+			auto yes=scalar(outer,arena.boolean(true)),no=scalar(outer,arena.boolean(false)),fn=lambda(factored),before=apply(fn,decision),after=sequence(decision,body);
+			auto fact=emit(BindingRule.beta,before.id,after.id);
+			auto cases=conditional(decision,apply(fn,yes),apply(fn,no));
+			auto target=inheritHint(binder,lambda(cases));
+			auto proof=emit(BindingRule.invariantCases,binder.id,target.id,total,fact);
+			auto left=atTruth(fn,yes),right=atTruth(fn,no);
+			auto specialized=conditional(decision,at(left.output),at(right.output));
+			auto branch=emit(BindingRule.congr,cases.id,specialized.id,emit(BindingRule.refl,decision.id,decision.id),left.proof,right.proof);
+			auto split=inheritHint(binder,lambda(specialized));
+			auto reduced=emit(BindingRule.congr,target.id,split.id,branch);
+			return Result(split.id,emit(BindingRule.trans,binder.id,split.id,proof,reduced));
+		}
 		Result invariantCases(BoundTerm binder,uint depth,uint leaves=1){
 			auto miss=Result(uint.max,uint.max);
 			auto body=at(node(binder).a),outer=context(body);
@@ -36724,35 +36753,15 @@ final class Bindings{
 				return (op==BoundOp.distributionKernel||op==BoundOp.distributionFixed||op==BoundOp.fixed)&&seek(fn);
 			}
 			if(steps>=budget||!candidate(body.id)||leaves>=(budget-steps)/(cost+1)) return miss;
-			auto yes=scalar(outer,arena.boolean(true)),no=scalar(outer,arena.boolean(false));
-			auto total=checkedScalarPredicate(lambda(defined(decision)),lambda(yes),depth);
+			auto total=checkedScalarPredicate(lambda(defined(decision)),lambda(scalar(outer,arena.boolean(true))),depth);
 			if(total.output==uint.max) return miss;
 
-			// Factor the decision through a fresh Boolean binder, respecting
-			// the intervening lambda, kernel and integral scopes.
-			auto factored=this.abstracted(body,decision);
-			if(!depends(factored,0)||substituteArgument(factored,decision)!=body) return miss;
-			auto fn=lambda(factored),before=apply(fn,decision),after=sequence(decision,body);
-			auto fact=emit(BindingRule.beta,before.id,after.id);
-			auto cases=conditional(decision,apply(fn,yes),apply(fn,no));
-			auto target=inheritHint(binder,lambda(cases));
-			auto proof=emit(BindingRule.invariantCases,binder.id,target.id,total.proof,fact);
+			auto cases=decided(binder,decision,total.proof); if(cases.output==uint.max) return miss;
+			auto split=at(cases.output); auto proof=cases.proof;
 
 			// Expose further shared tests before a recursive application gets
 			// a chance to unroll. Bound the prospective decision tree using the
 			// remaining normalization budget and the size of the kernel.
-			Result specialize(BoundTerm choice){
-				auto redex=apply(fn,choice),value=substituteArgument(factored,choice),seq=sequence(choice,value);
-				auto reduced=emit(BindingRule.beta,redex.id,seq.id);
-				return Result(value.id,emit(BindingRule.trans,redex.id,value.id,reduced,
-					emit(BindingRule.seqScalar,seq.id,value.id)));
-			}
-			auto left=specialize(yes),right=specialize(no);
-			auto specialized=conditional(decision,at(left.output),at(right.output));
-			auto branch=emit(BindingRule.congr,cases.id,specialized.id,emit(BindingRule.refl,decision.id,decision.id),left.proof,right.proof);
-			auto split=inheritHint(binder,lambda(specialized));
-			auto reduced=emit(BindingRule.congr,target.id,split.id,branch);
-			proof=emit(BindingRule.trans,binder.id,split.id,proof,reduced);
 			auto further=invariantCases(split,depth,2*leaves);
 			if(further.output!=uint.max)
 				return Result(further.output,emit(BindingRule.trans,binder.id,further.output,proof,further.proof));
@@ -41397,10 +41406,12 @@ final class Bindings{
 					// A mask below a coercion is not read by the tail and interval rules:
 					// (∑(x:ℤ). [0≤x]·(1/2)^x:ℝ) must sum like its rational summand.
 					if(exposed.output!=nodes[current.a].a&&!useful&&b.op==BoundOp.primitive&&arena.view(arena.at(b.data)).op==Op.mask) useful=true;
-					if(exposed.output!=nodes[current.a].a&&useful){
-						auto fn=inheritHint(at(current.a),lambda(at(exposed.output))),out_=summation(fn);
+					// The rules below read a sum whose terms are written back.
+					auto fn=inheritHint(at(current.a),lambda(at(exposed.output))),out_=summation(fn);
+					if(exposed.output!=nodes[current.a].a&&useful&&!active.get(out_.id,false)){
 						auto fp=emit(BindingRule.congr,current.a,fn.id,exposed.proof),sp=emit(BindingRule.congr,result.output,out_.id,fp);++steps;
-						auto tail=visit(out_,depth+1),rest=emit(BindingRule.trans,result.output,tail.output,sp,tail.proof);
+						auto tail=visit(out_,depth+1); if(tail.output==result.output) tail=Result(out_.id,emit(BindingRule.refl,out_.id,out_.id));
+						auto rest=emit(BindingRule.trans,result.output,tail.output,sp,tail.proof);
 						result=Result(tail.output,emit(BindingRule.trans,t.id,tail.output,result.proof,rest));
 						active.set(t.id,false);memo.set(t.id,result);return result;
 					}
@@ -43084,6 +43095,34 @@ final class Bindings{
 							excludedZero=emit(BindingRule.refl,current.b,current.b);
 						}
 					}
+				}
+			}
+			// A sum whose terms test something that does not read the index, beside a
+			// test of the index or below one, is that of either outcome of the test,
+			// where both are taken: `[b≤k∨a≤k]·t` sums as t where a≤k holds, and as
+			// [b≤k]·t where it does not.
+			if(next==BoundTerm.init&&steps<budget&&(current.op==BoundOp.summation||current.op==BoundOp.finiteSum)&&nodes[current.a].op==BoundOp.lambda){
+				auto whole=at(result.output); uint[] tests;
+				void find(uint id) @safe{
+					auto q=nodes[id]; if(types[q.type]==scalarType(Sort.boolean)&&!depends(at(id),0)){ if(q.op!=BoundOp.scalar||arena.view(arena.at(q.data)).op!=Op.boolLit){ foreach(x;tests) if(x==id) return; tests~=id; } return; }
+					if(bindsVariable(q.op)) return; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) find(c);
+				}
+				find(nodes[current.a].a); if(tests.length>3) tests=null;
+				foreach(test;tests){
+					auto p=dropIndex(at(test)),named=abstracted(whole,p); if(!depends(named,0)||substituteArgument(named,p)!=whole) continue;
+					if(!decidedSums.get(named.id,0)){
+						decidedSums.set(named.id,1); bool taken=true;
+						foreach(v;[true,false]) if(taken){ auto s=tryForward(substituteArgument(named,scalar(ctx,arena.boolean(v)))); taken=s!=uint.max&&!holdsSum(s); }
+						if(taken) decidedSums.set(named.id,2);
+					}
+					if(decidedSums.get(named.id,0)!=2) continue;
+					// As a function of a truth value that it does not read.
+					auto cu=push(ctx,scalarType(Sort.boolean)),yes=scalar(ctx,arena.boolean(true)),there=raised(p,cu,1),binder=lambda(raised(whole,cu,1));
+					auto total=checkedScalarPredicate(lambda(defined(there)),lambda(scalar(cu,arena.boolean(true))),depth+1); if(total.output==uint.max) continue;
+					auto split=decided(binder,there,total.proof); if(split.output==uint.max) continue;
+					auto from=atTruth(binder,yes),to=atTruth(at(split.output),yes); auto before=apply(binder,yes),after=apply(at(split.output),yes); enforce(from.output==whole.id,"a sum below a truth value");
+					next=at(to.output); rule=BindingRule.trans; excludedZero=to.proof;
+					predicateDomain=emit(BindingRule.trans,whole.id,after.id,emit(BindingRule.converse,whole.id,before.id,from.proof),emit(BindingRule.congr,before.id,after.id,split.proof,emit(BindingRule.refl,yes.id,yes.id))); break;
 				}
 			}
 			// A sum whose terms take the lesser or the greater of two values or an

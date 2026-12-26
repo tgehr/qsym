@@ -991,6 +991,11 @@ private Case[] cases(){
 		Case("ExtremeEquationNaturals","λ(m:ℕ).λ(n:ℕ).[floorN(max((m:ℝ),(n:ℝ)))=m]","λ(m:ℕ). λ(n:ℕ). [n≤m]"),
 		Case("ExtremeSumNaturals","λ(m:ℕ).λ(n:ℕ).floorN(max((m:ℝ),(n:ℝ)))+floorN(min((m:ℝ),(n:ℝ)))","λ(m:ℕ). λ(n:ℕ). m+n"),
 		Case("ExtremeEquationKept","λ(x:ℝ).λ(y:ℝ).λ(z:ℝ).[max(x,y)=z]","λ(x:ℝ). λ(y:ℝ). λ(z:ℝ). [max(x,y)=z]"),
+		// Sums whose terms test something that does not read the index.
+		Case("TruthSumsWithin","λ(a:ℕ).λ(k:ℕ).∑(b:ℕ).[b≤k]*[a≤k]*((1/2)^(b+1):ℝ)","λ(a:ℕ). λ(k:ℕ). [a≤k]·(-(1/2)^(k+1)+1)"),
+		Case("TruthSumsEither","λ(a:ℕ).λ(k:ℕ).∑(b:ℕ).[b≤k∨a≤k]*((1/2)^(b+1):ℝ)","λ(a:ℕ). λ(k:ℕ). [a≤k]+[k<a]·(-(1/2)^(k+1)+1)"),
+		Case("TruthSumsFinite","λ(a:ℕ).λ(n:ℕ).∑(b:ℕ).[b<n]*[a=2∨b=1]*(b+1:ℝ)","λ(a:ℕ). λ(n:ℕ). ([a=2]·((1/2·n+1/2)·n)+[a≠2∧2≤n]·2:ℝ)"),
+		Case("TruthSumsKept","λ(f:ℕ→ℝ).λ(a:ℕ).∑(b:ℕ).[b=a∨a≤2]*f(b)","λ(f:ℕ→ℝ). λ(a:ℕ). ∑(b:ℕ). [b=a∨a≤2]·f(b)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
