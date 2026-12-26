@@ -338,7 +338,41 @@ private struct Density {
     Part[] parts;
     Data data;   // `Piece`
     string grid; // the cells with the integrals on each of them
+    string compact; // single scaled-log density, in the same notation as the product rule
     bool apart;  // whether the factor of the integrals stands in front
+
+    // A density with its open end at zero may contain a power of a
+    // logarithm that has been expanded into logs of individual factors.
+    // Infer a scale from the opposite endpoint. Accept only if the
+    // complete formal polynomial re-expands to a rational multiple.
+    private static Data scaledLog(Sums a, Sum value, Sum edge, real sample, out string compact) {
+        import qsym.mellin : scaledLogDensity;
+        Q end;
+        if (value.parts.length < 2 || !edge.number(end) || end.zero) return Data.init;
+        int degree;
+        foreach (p; value.parts) {
+            if (p.exponent.length || !p.powers.length) return Data.init;
+            int n;
+            foreach (f; p.powers) {
+                auto x = a.atoms[f.atom];
+                if (x.kind != Atom.Kind.function_ || x.name != ".log" || f.n <= 0 || f.n > 32 - n) return Data.init;
+                n += f.n;
+            }
+            if (degree && n != degree) return Data.init;
+            degree = n;
+        }
+        auto old = a.at, marks = a.signs.length;
+        scope(exit) { a.at = old; a.signs.length = marks; }
+        a.at = [sample];
+        auto arg = a.scale(a.variable(0),end.inverse);
+        auto powers = a.pow(a.log(arg),degree);
+        Q coefficient;
+        if (!Sums.multiple(value,powers,coefficient)) return Data.init;
+        compact = scaledLogDensity(end,degree,coefficient);
+        auto y = Data.of(".fn",Data(".log"),Data.number(end.inverse).times(Data.atom(0)));
+        if (degree > 1) y = Data.of(".pow",y,Data(text(degree)));
+        return Data.number(coefficient).times(y);
+    }
 
     /// The integrals have the factor `c`. If this is a product of roots, it is
     /// a part of the values.
@@ -370,7 +404,19 @@ private struct Density {
                 Data above, below;
                 if (!hi.infinite) below = Data.of(!next && finite(values[i],hi.at) ? ".le" : ".lt",x,a.data(hi.at,0));
                 if (!lo.infinite) above = Data.of(finite(values[i],lo.at) ? ".le" : ".lt",a.data(lo.at,0),x);
-                d.parts ~= Part(!above.known ? below : below.known ? Data.of(".and",above,below) : above,a.data(values[i],1,true));
+                Data value;
+                if (!lo.infinite && !hi.infinite &&
+                    ((lo.at.zero && above.head == ".lt" && below.head == ".le") ||
+                     (hi.at.zero && above.head == ".le" && below.head == ".lt"))) {
+                    value = scaledLog(a,values[i],lo.at.zero ? hi.at : lo.at,cells[i].at,d.compact);
+                    if (value.known && hi.at.zero) {
+                        auto first = below;
+                        below = above;
+                        above = first;
+                    }
+                }
+                d.parts ~= Part(!above.known ? below : below.known ? Data.of(".and",above,below) : above,
+                    value.known ? value : a.data(values[i],1,true));
             }
             i = j+1;
         }
@@ -664,6 +710,7 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     string formula(Data t) { return syntax.format(a,b.lower(terms_.simple(t,ctx,0))); }
     auto open = b.push(ctx,b.scalarType(Sort.real_));
     auto pdf = grouped(syntax.format(a,b.lower(b.substitute(terms_.sum(density,density.apart ? c : one,open),ctx,[b.scalar(ctx,a.variable(Sort.real_,0))]))));
+    if (!density.apart && density.parts.length == 1 && density.compact.length) pdf = density.compact;
     Report report;
     auto law = &report.law;
     string[] shown;

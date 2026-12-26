@@ -512,6 +512,7 @@ import QSym.Projected
 import QSym.AffineRatio
 import QSym.ContinuousOrder
 import QSym.ConditionalUniform
+import QSym.ConditionalFactors
 import QSym.GaussianComparison
 import QSym.UniformOrder
 import QSym.GaussianIntervalLaw

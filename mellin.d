@@ -40,15 +40,17 @@ package struct Product {
 /// at zero keeps its logarithm off the singular point. Retain the outer
 /// reflection when the interval product is negative.
 package string mellinDensity(Rational scale, size_t degree, Rational weight = Rational(1)) {
+    auto height = (scale < Rational(0) ? -scale : scale).inverse * weight;
+    foreach (i; 2 .. degree+1) height = height / Rational(cast(long)i);
+    return scaledLogDensity(scale,degree,degree % 2 ? -height : height);
+}
+
+package string scaledLogDensity(Rational scale, size_t degree, Rational height) {
     enum z = "@axis@";
     bool negative = scale < Rational(0);
-    auto height = (negative ? -scale : scale).inverse;
-    auto arg = height.one ? (negative ? "-" ~ z : z) : scale.inverse.toString ~ "·" ~ z;
+    auto arg = (negative ? -scale : scale).one ? (negative ? "-" ~ z : z) : scale.inverse.toString ~ "·" ~ z;
     auto support = negative ? z ~ "<0∧" ~ scale.toString ~ "≤" ~ z :
         "0<" ~ z ~ "∧" ~ z ~ "≤" ~ scale.toString;
-    height = height * weight;
-    foreach (i; 2 .. degree+1) height = height / Rational(cast(long)i);
-    if (degree % 2) height = -height;
     auto power = "log(" ~ arg ~ ")" ~ (degree==1 ? "" : text("^",degree));
     auto factor = height.one ? power : height == Rational(-1) ? "-" ~ power :
         "(" ~ height.toString ~ "·" ~ power ~ ")";
