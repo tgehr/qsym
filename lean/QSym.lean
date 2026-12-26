@@ -198,6 +198,7 @@ import QSym.RecursionLinear
 import QSym.RecursionSpan
 import QSym.RecursionAffine
 import QSym.RecursionPascal
+import QSym.RecursionWeighted
 import QSym.RecursionLattice
 import QSym.RecursionEdges
 import QSym.ChoiceShared
