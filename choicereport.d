@@ -22,7 +22,7 @@ import qsym.rowvalue : WrittenRows, carrierOf, hasRows, isRow, numericBits;
 import qsym.shownterm : Shown;
 import qsym.spec : Parameter;
 import qsym.types : TypeId, TypeKind, TypePool;
-import std.algorithm : SwapStrategy, all, canFind, endsWith, sort;
+import std.algorithm : SwapStrategy, all, any, canFind, endsWith, sort;
 import std.array : join;
 import std.conv : text;
 import std.range : retro;
@@ -107,8 +107,14 @@ Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize
     auto rows = type != TypeId.init && hasRows(b,type) ? new WrittenRows(a,b,variables) : null;
     TypeId entry;
     if (rows !is null && !isRow(b,type,entry) && !columns.names.length) return Report.init; // The parts have names.
-    if (!NumberProgram.finite(a,result,markers,p,values,reading,rows)) return Report.init;
+    if (!NumberProgram.finite(a,result,markers,p,values,reading,rows)) { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("choice: no finite program"); }(); } return Report.init; }
     if (type == b.scalarType(Sort.real_) && !numbers) return Report.init;
+    debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("choice: ",p.parameters," ",values.length," ",reading.constants.length," ",ProductPrinter(a,b).carrier(type)); }(); }
+    // Numbers that depend on the parameters are listed, too.
+    if (rows is null && p.parameters.length && reading.constants.any!(t => t.written(null,p.parameters).canFind("ξ"))) {
+        rows = new WrittenRows(a,b,variables);
+        if (!NumberProgram.finite(a,result,markers,p,values,reading,rows)) return Report.init;
+    }
     Definitions definitions;
     string carrier, listed;
     if (rows !is null) {
@@ -118,7 +124,6 @@ Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize
         p.making = "(making ξ)";
         p.make = "(fun v _ => (making ξ) v)";
     } else if (p.parameters.length) {
-        foreach (t; reading.constants) if (t.written(null,p.parameters).canFind("ξ")) return Report.init;
         carrier = ProductPrinter(a,b).carrier(type);
         if (!carrier.length) return Report.init;
         p.make = maker(definitions,reading,values,carrier);

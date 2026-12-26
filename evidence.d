@@ -368,6 +368,8 @@ package final class Reasons {
             auto e = prove(k,Bound.above), left = rest.zero ? zero : prove(rest,Bound.least);
             if (e.known && left.known) return e.times(fn(".erfc",data(y))).plus(left);
         }
+        auto away = distances(n,g);
+        if (away.known) return away;
         // All parts are positive.
         Data sum;
         foreach (p; n.parts) {
@@ -376,6 +378,82 @@ package final class Reasons {
             sum = sum.known ? Data.of(".add",sum,e) : e;
         }
         return sum;
+    }
+    // A polynomial in an atom that is between two numbers, or on one side of
+    // one, as a sum of products of the distances from these.
+    private Data distances(Sum s, Bound g) {
+        enum most = 40;
+        static struct End { bool known; Q at, unit; Stated h; }
+        foreach (i; atoms(s)) {
+            Sum[] all;
+            if (!powers(s,i,all) || all.length < 3 || all.length > most) continue;
+            Q[] c;
+            foreach (x; all) { Q q; if (x.zero) c ~= Q(0); else if (x.number(q)) c ~= q; else break; }
+            if (c.length != all.length) continue;
+            End lo, hi;
+            foreach (h; hs) if (h.bound != Bound.apart) {
+                auto f = read(h.t);
+                if (!f.known || !f.parts.length || f.parts.length > 2) continue;
+                auto k = f.parts[0].powers.length ? 0 : 1;
+                if (k >= f.parts.length) continue;
+                auto x = f.parts[k], rest = f.parts.length > 1 ? f.parts[1-k] : Part.init;
+                if (x.powers.length != 1 || x.powers[0].atom != i || x.powers[0].n != 1 || x.exponent.length || rest.powers.length || rest.exponent.length) continue;
+                auto at = f.parts.length > 1 ? Q(0)-rest.factor/x.factor : Q(0);
+                auto lower = x.factor > Q(0);
+                auto old = lower ? lo : hi;
+                if (old.known && (old.at == at ? old.h.bound == Bound.above || h.bound != Bound.above : lower ? at < old.at : at > old.at)) continue;
+                (lower ? lo : hi) = End(true,at,lower ? x.factor : Q(0)-x.factor,h);
+            }
+            if (!lo.known && !hi.known || lo.known && hi.known && lo.at >= hi.at) continue;
+            // Polynomials in the first distance, of which the powers of the other one are the rest.
+            static Q[] times(Q[] x, Q[] y) {
+                auto z = new Q[x.length+y.length-1];
+                z[] = Q(0);
+                foreach (i, u; x) foreach (j, v; y) z[i+j] = z[i+j]+u*v;
+                return z;
+            }
+            Q[] line, unit = [Q(1)];
+            if (lo.known && hi.known) {
+                auto width = hi.at-lo.at;
+                line = [lo.at/width,hi.at/width];
+                unit = [Q(1)/width,Q(1)/width];
+            } else line = lo.known ? [lo.at,Q(1)] : [hi.at,Q(-1)];
+            Q[] sum = [c[$-1]];
+            foreach_reverse (k; 0 .. c.length-1) {
+                sum = times(sum,line);
+                Q[] rest = [c[k]];
+                foreach (_; k+1 .. c.length) rest = times(rest,unit);
+                foreach (j, x; rest) sum[j] = sum[j]+x;
+            }
+            for (;;) {
+                bool strict, negative;
+                auto n = sum.length-1;
+                foreach (j, x; sum) {
+                    if (x < Q(0)) negative = true;
+                    auto a_ = unit.length > 1 ? j : lo.known ? j : 0, b_ = unit.length > 1 ? n-j : lo.known ? 0 : j;
+                    if (x > Q(0) && (!a_ || lo.h.bound == Bound.above) && (!b_ || hi.h.bound == Bound.above)) strict = true;
+                }
+                if (!negative && (strict || g != Bound.above)) {
+                    Data whole;
+                    foreach (j, x; sum) if (!x.zero) {
+                        auto a_ = unit.length > 1 ? j : lo.known ? j : 0, b_ = unit.length > 1 ? n-j : lo.known ? 0 : j;
+                        Data t;
+                        void factor(End y, size_t m) {
+                            foreach (_; 0 .. m) x = x/y.unit;
+                            if (m) { auto p = m == 1 ? y.h.t : pow(y.h.t,cast(uint)m); t = t.known ? Data.of(".mul",t,p) : p; }
+                        }
+                        factor(lo,a_);
+                        factor(hi,b_);
+                        if (!t.known) t = Data.number(x); else if (!x.one) t = Data.of(".mul",Data.number(x),t);
+                        whole = whole.known ? Data.of(".add",whole,t) : t;
+                    }
+                    return whole.known ? whole : zero;
+                }
+                if (unit.length == 1 || sum.length > all.length+8 || sum.length > most) break;
+                sum = times(sum,unit);
+            }
+        }
+        return Data.init;
     }
     // A part of the sum is known.
     private Data partly(Sum s, Bound g) {
@@ -625,6 +703,12 @@ unittest {
     known(Bound.above,"(.sub .one (.fn .sqrt (.atom 1)))");
     known(Bound.above,"(.add (.pow (.atom 0) 2) (.add (.atom 0) .one))");
     known(Bound.above,"(.sub (.atom 0) .one)",false);
+    // Polynomials between two numbers.
+    known(Bound.above,"(.pow (.sub .one (.atom 1)) 3)");
+    known(Bound.above,"(.sub (.add (.sub .one (.mul (.nat 3) (.atom 1))) (.mul (.nat 3) (.pow (.atom 1) 2))) (.pow (.atom 1) 3))");
+    known(Bound.above,"(.sub .one (.pow (.sub .one (.atom 1)) 7))");
+    known(Bound.above,"(.add (.sub (.pow (.atom 1) 2) (.atom 1)) (.rat (26/100)))");
+    known(Bound.above,"(.add (.sub (.pow (.atom 1) 2) (.atom 1)) (.rat (24/100)))",false);
     // Numbers as values of a logarithm or an exponential function, and squares of a function.
     known(Bound.above,"(.sub (.fn .exp (.atom 0)) (.add .one (.mul (.nat 0) (.atom 1))))");
     known(Bound.above,"(.sub (.fn .log (.nat 2)) (.fn .log (.add .one (.atom 1))))");

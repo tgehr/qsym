@@ -314,6 +314,27 @@ package struct Cases {
         }
         return false;
     }
+    // Whether a polynomial in one parameter is zero, or on which side of zero it
+    // is, is first the question on which side of a root the parameter is.
+    private static Data simpler(ref Situation s, Data c) {
+        import qsym.univariate : solved;
+        auto e = c;
+        while (e.head == ".not") e = e.args[0];
+        if (e.head == ".and" && e.args[0].head == ".le" && e.args[1].head == ".le" && e.args[0].args[0] == e.args[1].args[1] && e.args[0].args[1] == e.args[1].args[0]) e = e.args[0];
+        size_t i;
+        Q[] cs, roots;
+        if (e.head != ".le" && e.head != ".lt" || !e.args[1].minus(e.args[0]).inParameter(i,cs) || cs.length < 3 || !solved(cs,roots)) return c;
+        auto x = Data.of(".fn",Data(parameter(i)),zero);
+        foreach (r; roots) {
+            auto y = Data.number(r), n = new Reasons(s.sums,null,null);
+            auto most = n.tries(Bound.least,y.minus(x)), least = n.tries(Bound.least,x.minus(y));
+            // Two of its sides can be left, or all three.
+            auto d = most || !least ? Data.of(".lt",x,y) : Data.of(".lt",y,x);
+            if (decided(n.hs,d) >= 0) d = most || !least ? Data.of(".le",x,y) : d;
+            if (decided(n.hs,d) < 0 && !s.conditions.canFind!(k => k.condition == d)) return d;
+        }
+        return c;
+    }
     // Two facts can say that a parameter has one value.
     private bool pinned(ref Situation s, out Known k) {
         auto n = new Reasons(s.sums,null,null);
@@ -368,6 +389,7 @@ package struct Cases {
             return known.length <= 3*depth;
         }
         Case nothing() {
+            debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("nothing is known for ",known.map!(k => text(k.holds ? "" : "not ",(k.value.known ? k.value : k.condition).written(null,program.parameters)))); }(); }
             here.unknown = true;
             here.at = s;
             return ++lost > 8 ? null : here;
@@ -382,7 +404,7 @@ package struct Cases {
             auto c = undecided(s,p.data);
             if (!c.known || here.missing) break;
             Known k;
-            if (!derived(s,c,k)) return split(here,known,c);
+            if (!derived(s,c,k)) return split(here,known,simpler(s,c));
             known = with_(known,k);
             here.known ~= known[$-1];
             if (!possible) return nothing;
@@ -421,7 +443,7 @@ package struct Cases {
             auto c = e.undecided.head == ".zero" ? Data.init : positive(e,e.a.read(e.undecided,0));
             if (!c.known || known.canFind!(k => !k.value.known && k.condition == c)) return nothing;
             definitions = before;
-            return split(here,known,c);
+            return split(here,known,simpler(s,c));
         }
         // The mass can be zero, or there can be no successes. Then the law is
         // empty, or it stays the same and the mean is zero.
@@ -431,7 +453,8 @@ package struct Cases {
             auto M = empty ? e.undecided : e.successes;
             if (M.head == ".zero") return here;
             definitions = before;
-            auto c = positive(e,e.a.read(M,0));
+            auto c = positive(e,e.a.read(M,0)), d = simpler(s,c);
+            if (d != c) return split(here,known,d);
             // Otherwise it is zero or less by its form, or it is not seen directly.
             auto h = gives(c,false);
             Q k;
@@ -473,7 +496,7 @@ package struct Cases {
         // A law without a mean can have one for some of the parameters.
         if (!open.known) return meanless ? here : nothing;
         here.report = Report.init;
-        return split(here,known,open);
+        return split(here,known,simpler(s,open));
     }
     // That a number is positive, or not negative, as a condition. A product has
     // the sign of its only factor with an unknown one. The parts of a sum are on

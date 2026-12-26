@@ -129,6 +129,27 @@ struct Data {
     Polynomial polynomial() { return polynomial((i) => 2*i,false); }
     /// `Term.form`: the parameters are variables, too, and the atoms have every other place.
     Polynomial form() { return polynomial((i) => 4*i,true); }
+    /// The coefficients of a polynomial that only reads one parameter.
+    bool inParameter(out size_t parameter, out Q[] c) {
+        auto p = form;
+        if (!p.known) return false;
+        bool found;
+        foreach (x; p.parts) {
+            if (x.monomial.length > 1) return false;
+            size_t n;
+            if (x.monomial.length) {
+                auto y = x.monomial[0];
+                if (y.variable%4 != 2 || found && parameter != y.variable/4) return false;
+                found = true;
+                parameter = y.variable/4;
+                n = y.exponent;
+            }
+            if (n > 1000) return false;
+            while (c.length <= n) c ~= Q(0);
+            c[n] = x.factor;
+        }
+        return found;
+    }
     private Polynomial polynomial(scope size_t delegate(size_t) @safe place, bool parameters) {
         Polynomial x(size_t i) { return args[i].polynomial(place,parameters); }
         switch (head) {

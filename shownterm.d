@@ -242,6 +242,8 @@ package struct Shown {
             foreach (y; x.monomial) { auto z = power(place(y.variable),y.exponent); m = m.known ? mul(m,z) : z; }
             add(x.factor,m);
         }
+        // A power of a sum can be shorter as it is written.
+        if (s.size > 3*t.size) { foreach (_; 0 .. n) above = above*c; return t; }
         return n > 1 ? Data.of(".pow",s,Data(n.to!string)) : s;
     }
     /// In the form in which the engine leaves it.

@@ -47,18 +47,32 @@ package struct Mean {
         if (normalize && markers && !e.weigh(whole,true,mass,weight)) return false;
         if (!e.total(first,t)) return false;
         auto w = m.value = a.data(t.value,0);
-        auto text = "(E := " ~ evidence ~ ") (w := " ~ w.toString ~ ") (Us := [" ~ t.trees.join(", ") ~ "]) (N := " ~ e.same(t.raw,w) ~ ")";
+        auto trees = "[" ~ t.trees.join(", ") ~ "]", names = e.same(t.raw,w), ratio = "none";
         auto M = a.data(mass.value,0);
         if (normalize) {
             if (!e.closed.need(Bound.above,M)) return false;
             m.value = quotient(a,t.value,mass.value);
-            text ~= " (v := " ~ m.value.toString ~ ") (N' := " ~ (m.value == Data.of(".div",w,M) ? "none" : e.same(M.times(m.value),w)) ~ ")";
+            // One of the results can be a shorter way to write it.
+            foreach (l; p.leaves) if (!p.fails(l) && l.results[0].closed && l.results[0].size < m.value.size) {
+                auto before = e.closed.failure;
+                if (e.closed.same(l.results[0],m.value).length) m.value = l.results[0];
+                e.closed.failure = before;
+            }
+            if (m.value != Data.of(".div",w,M)) ratio = e.same(M.times(m.value),w);
         }
         if (e.closed.failure.length || e.failure.length) return false;
         auto facts = !normalize ? "(Distribution.Cells.known_holds " ~ e.closed.shown ~ ")" : !markers ? shares.massive(e) :
             "(Distribution.Cells.kept_value (M := " ~ M.toString ~ ") (ns := " ~ e.given ~ ") (ks := " ~ e.closed.shown ~ ") (W := " ~ weight ~ ") rfl)";
+        // Lean computes closed terms faster.
+        auto known = !normalize ? "(Distribution.Cells.known " ~ e.closed.shown ~ ")" : !markers ? "(" ~ shares.facts(e) ~ ")" :
+            "(Distribution.Cells.signed (Distribution.Cells.Weight.positive " ~ weight ~ ") " ~ M.toString ~ " " ~ e.given ~ " " ~ e.closed.shown ~ ")";
+        string computed(string name, string f, string rest) {
+            return e.program.length ? e.definitions.claim(name,"Distribution.Cells." ~ f ~ " " ~ known ~ " " ~ rest ~ " = true") : "rfl";
+        }
+        auto first_ = computed("brings","brings",(markers ? "Distribution.Cylinder.succeeds " : "Distribution.Cylinder.everyone ") ~ e.program ~ " " ~ trees ~ " " ~ names ~ " " ~ w.toString);
+        auto text = "(E := " ~ evidence ~ ") (w := " ~ w.toString ~ ") (Us := " ~ trees ~ ") (N := " ~ names ~ ")" ~ (normalize ? " (v := " ~ m.value.toString ~ ") (N' := " ~ ratio ~ ")" : "");
         m.proof = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "mean" : "moment") ~ " " ~ text ~
-            "\n    " ~ facts ~ "\n    " ~ e.reads ~ " rfl rfl" ~ (normalize ? " rfl" : "") ~ ")";
+            "\n    " ~ facts ~ "\n    " ~ e.reads ~ " rfl " ~ first_ ~ (normalize ? " " ~ computed("ratio","ratio",M.toString ~ " " ~ w.toString ~ " " ~ ratio ~ " " ~ m.value.toString) : "") ~ ")";
         return true;
     }
     void write(Shown shown, const string[] parameters, ref Report report) {
