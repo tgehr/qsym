@@ -872,6 +872,11 @@ private Case[] cases(){
 		Case("RestaurantTables","λ(t:ℕ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).addD(scaleD((t+1)/(t+1+(n sub 1)),δ(a+1)),scaleD((n sub 1)/(t+1+(n sub 1)),δ(a)))))(n)))","λ(t:ℕ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(((t+1)·(x+t+1)⁻¹:ℝ))"),
 		// The mean of (1/3)^x for a sum of n numbers, each 1 more than a drawn one that has the weights (1/2)^j.
 		Case("DrawnStepPower","λ(n:ℕ).massD(weightD(λ(x:ℕ).(1/3)^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(j:ℕ).scaleD((1/2)^j,δ(j))),λ(j:ℕ).scaleD(1/2,bindD(f(n sub 1),λ(a:ℕ).δ(a+1+j)))))(n)))","λ(n:ℕ). ((1/5)^n:ℝ)"),
+		// Sums of n waiting times with a chance p, for p in an interval, and guests of a restaurant with a positive rate.
+		Case("WaitingSumMass","λ(p:{p:ℝ|0<p∧p≤1}).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(b:ℕ).μ(d:Distribution(ℕ)).addD(scaleD(p,δ(b)),scaleD(1-p,bindD(d,λ(a:ℕ).δ(a+1))))))(n))","λ(p:{p:ℝ | 0<p∧p≤1}). λ(n:ℕ). (1:ℝ)"),
+		Case("WaitingSumUpper","λ(p:{p:ℝ|0≤p∧p<1}).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(b:ℕ).μ(d:Distribution(ℕ)).addD(scaleD(1-p,δ(b)),scaleD(p,bindD(d,λ(a:ℕ).δ(a+1))))))(n))","λ(p:{p:ℝ | 0≤p∧p<1}). λ(n:ℕ). (1:ℝ)"),
+		Case("WaitingSumClosed","λ(p:{p:ℝ|0≤p∧p≤1}).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(b:ℕ).μ(d:Distribution(ℕ)).addD(scaleD((1+p)/2,δ(b)),scaleD((1-p)/2,bindD(d,λ(a:ℕ).δ(a+1))))))(n))","λ(p:{p:ℝ | 0≤p∧p≤1}). λ(n:ℕ). (1:ℝ)"),
+		Case("RestaurantMass","λ(t:{t:ℝ|0<t}).λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).addD(scaleD(t/(t+(n sub 1)),δ(a+1)),scaleD((n sub 1)/(t+(n sub 1)),δ(a)))))(n))","λ(t:{t:ℝ | 0<t}). λ(n:ℕ). (1:ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
