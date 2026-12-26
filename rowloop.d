@@ -11,13 +11,13 @@ import qsym.drawn : Drawn, Several;
 import qsym.evidence : one;
 import qsym.functional : FunctionSyntax;
 import qsym.ir : Arena, Number, Op, Rational, Sort, Term;
+import qsym.loopbody : keeps;
 import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.parameters : Cases;
 import qsym.realdata : Data;
 import qsym.realterm : RealForm, RealTerms, rationalForm;
 import qsym.rowproduct : lengthNames;
 import qsym.rowvalue : isRow;
-import qsym.samecalls : SameCalls;
 import qsym.sharedproof : withNames;
 import qsym.types : TypeId, TypeKind;
 import std.algorithm : canFind;
@@ -340,14 +340,13 @@ package struct Fill {
         e.variables = around(e);
         return e;
     }
-    private Reading* reading(string rules = null) {
+    private Reading* reading() {
         auto r = new Reading(a,b);
         r.withFunctions;
         r.withNumbers = true;
         r.e.lengths = lengths;
         r.e.variables = around(r.e);
         r.also = (string x) => Drawn(a,b,syntax).named(r,x) != Term.init;
-        if (rules.length) r.rules = rules;
         return r;
     }
     /// The number of a round.
@@ -763,21 +762,14 @@ package struct Fill {
         },() => cast(string)null,true)))) return fail("the next number");
         auto round = drawn.whole;
         if (round.term != behindCall) return fail("what is behind the call");
-        auto q = reading(rounds ~ "All.");
-        enter(q,At.next);
-        string same;
-        auto calls = SameCalls(b,q,outside,(uint call, ref Data c) {
-            auto index = lower(q.e,node(call).b,"j");
-            return index.length ? index ~ " hs" : null;
-        });
-        inside_(q,() { same = calls.of(inside); return Node(same.length ? "-" : null); });
-        if (!same.length) return fail("not the same");
+        auto called = keeps(b,inside,1);
+        if (!called.length) return fail("the calls");
         auto e = evaluation(new RealTerms);
         auto N_ = e.evaluates(input,e.exactly(count));
         if (!N_.length) return fail("the number");
-        proof = "(" ~ ns ~ "Grows.counted " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl " ~ N_ ~ " (fun n ω => " ~ mark ~ " (n, ![" ~ ns ~ "cells (fun _ => none) n ω]))" ~
+        proof = "(" ~ ns ~ "Grows.counted " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl " ~ called ~ " " ~ N_ ~ " (fun n ω => " ~ mark ~ " (n, ![" ~ ns ~ "cells (fun _ => none) n ω]))" ~
             "\n      (fun ω => congrArg (fun c => some (.dirac (" ~ mark ~ " (" ~ N ~ ", c)))) " ~ done ~ ")" ~
-            "\n      ⟨fun g ω => " ~ start ~ ",\n      fun j hj g T u U failed before =>\n        " ~ over(drawn.reading,withNames(round.proof)) ~ ",\n      fun j hj g h hs =>\n        " ~ over(q,withNames(same)) ~ "⟩)";
+            "\n      ⟨fun g ω => " ~ start ~ ",\n      fun j hj g T u U failed before =>\n        " ~ over(drawn.reading,withNames(round.proof)) ~ "⟩)";
         return true;
     }
 
@@ -843,22 +835,8 @@ package struct Fill {
         enter(r,At.last);
         auto stop = leaves(r,inside);
         if (!stop.length) return fail("the end");
-        string same;
-        if (!counted) {
-            auto q = reading(rounds ~ "All.");
-            scope(success) same = over(q,withNames(same));
-            enter(q,At.round);
-            auto calls = SameCalls(b,q,outside,(uint call, ref Data c) {
-                OpenValue[] vs;
-                needed = Data.init;
-                auto p = following(q,node(call).b,vs);
-                if (!p.length) { c = needed; return null; }
-                auto v = drawn.joined(",",(size_t i) => vs[drawn.order[i]].value);
-                return p ~ " (hs " ~ argument(v) ~ ")";
-            });
-            inside_(q,() { same = calls.of(inside); return Node(same.length ? "-" : null); });
-            if (!same.length) return fail("not the same");
-        }
+        auto called = counted ? "-" : keeps(b,inside,1);
+        if (!called.length) return fail("the calls");
         auto fills = "⟨fun m g ω => " ~ stop ~ ",\n      fun j hj m g ω T f u tame next failed =>\n        " ~ drawn.proof ~ "⟩";
         auto last = evaluation(new RealTerms);
         auto states = sigma ~ "\n      (fun c => " ~ behind(last,"c").value ~ ")", start = "(fun ω => " ~ together(starts) ~ ")";
@@ -867,7 +845,7 @@ package struct Fill {
             if (!steps(counts)) return fail("the recursion");
             proof = "(" ~ ns ~ "Fills.counted rfl rfl " ~ enough ~ "\n      " ~ counts ~ "\n      " ~ states ~ "\n      " ~ start ~ "\n      " ~ fills ~ ")";
             recursion_ = "(" ~ ns ~ "Counts.defined rfl " ~ started ~ "\n      " ~ counts ~ ")";
-        } else proof = "(" ~ ns ~ "Fills.loop " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl\n      " ~ states ~ "\n      " ~ start ~ "\n      " ~ fills ~ "\n      (fun j hj g h ω hs =>\n        " ~ same ~ "))";
+        } else proof = "(" ~ ns ~ "Fills.loop " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl " ~ called ~ "\n      " ~ states ~ "\n      " ~ start ~ "\n      " ~ fills ~ ")";
         return true;
     }
     string mark() { return marked ? "Distribution.Presentation.dirac" : "(fun x => x)"; }
