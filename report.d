@@ -1931,9 +1931,6 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         import qsym.roundreport : roundReport;
         auto rounds = whole(roundReport(a,result,markers,true,syntax));
         if (rounds.available) return rounds;
-        import qsym.randomwalk : binomialReport;
-        auto binomial = markers ? binomialReport(a,result,axis,*syntax) : Report.init;
-        if (binomial.available) return binomial;
     }
     import qsym.seriesreport : orbitReport, seriesReport;
     auto series = seriesReport(a,result,markers,true,axis,syntax);

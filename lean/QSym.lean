@@ -350,7 +350,6 @@ import QSym.ImageDensity
 import QSym.MixtureObservation
 import QSym.ErrorFunctionBasis
 import QSym.BinaryWalk
-import QSym.DegenerateWalk
 import QSym.ReverseProduct
 import QSym.AutomatonSearch
 import QSym.RandomSearch
@@ -366,7 +365,6 @@ import QSym.ChooseSupport
 import QSym.IndexedStep
 import QSym.FillStep
 import QSym.DensityProduct
-import QSym.BinomialLaw
 import QSym.BindingCases
 import QSym.GeometricImage
 import QSym.DistributionGraphTranslation
@@ -485,5 +483,6 @@ import QSym.CellCases
 import QSym.CellChoice
 import QSym.Rounds
 import QSym.RoundLaws
+import QSym.RoundKernels
 
 #qsym_check_library

@@ -113,6 +113,13 @@ struct OpenEvaluation {
     string[] places, constants;
     /// Natural numbers with a certified domain, in the order of the report.
     Term[] lengths;
+    /// Exponents and the numbers of binomials can be any numbers that can be
+    /// written. A number is the greatest one for an index, so that differences
+    /// are natural numbers, too. The proof is about them as they are written.
+    void most(OpenValue index, OpenValue bound, string proof) { mosts ~= Most(index,bound,proof); }
+    private static struct Most { OpenValue index, bound; string proof; }
+    private Most[] mosts;
+    private OpenValue[string] differences; // by their polynomials
     uint budget = 4096;
     private struct Cut { size_t atom; Rational at; }
     private Cut[] cuts; // the numbers where a condition on an atom changes
@@ -558,9 +565,16 @@ struct OpenEvaluation {
             case Builtin.subN:
                 if (!x[0].plain || !x[1].plain) return OpenValue.init;
                 auto least = r.ordered(x[1].form,x[0].form,false);
+                auto difference = r.subtracted(x[0].form,x[1].form);
+                if (!least.length) foreach (ref m; mosts) if (x[0].form.term == m.bound.form.term && x[1].form.term == m.index.form.term) {
+                    least = "(((Nat.cast_le (α := ℝ)).2 " ~ m.proof ~ ").trans_eq " ~ m.bound.reading ~ ")";
+                    auto y = OpenValue.number(Kind.exact,difference,"-");
+                    y.value = argument(m.bound.value) ~ " - " ~ m.index.value;
+                    y.reading = "((Nat.cast_sub " ~ m.proof ~ ").trans (congrArg₂ (fun p q : ℝ => p - q) " ~ m.bound.reading ~ " " ~ m.index.reading ~ "))";
+                    differences[difference.poly.key] = y;
+                }
                 if (!least.length) return OpenValue.init;
-                return OpenValue.number(Kind.exact,r.subtracted(x[0].form,x[1].form),
-                    "(Known.reads_subN " ~ x[0].proof ~ " " ~ x[1].proof ~ " " ~ least ~ ")");
+                return OpenValue.number(Kind.exact,difference,"(Known.reads_subN " ~ x[0].proof ~ " " ~ x[1].proof ~ " " ~ least ~ ")");
             case Builtin.divN:
                 if (!x[0].plain || !x[1].plain || !x[1].form.number || x[1].form.value.zero) return OpenValue.init;
                 auto top = written(x[0].form,Sort.natural), below = numeral(x[1].form.value,Sort.natural);
@@ -639,7 +653,13 @@ struct OpenEvaluation {
     // variable is an atom, for the base as it was met with first.
     private OpenValue raised(OpenValue x, OpenValue n, string lemma = "power") {
         Line l;
-        if (!x.plain || !line(n,l,4096)) return OpenValue.init;
+        if (!x.plain) return OpenValue.init;
+        if (!line(n,l,4096)) {
+            auto i = mosts.length && n.kind == Kind.exact && n.plain ? written(n.form,Sort.natural) : OpenValue.init;
+            if (!i.known) return i;
+            auto power = reals.power(x.form,argument(i.value)), base = reals.argument(power);
+            return OpenValue.number(Kind.real_,power,text("(Known.",lemma,"_index ",argument(i.value)," ",x.kind == Kind.real_ ? shown(x,base) : reads(x,base)," ",n.proof," ",as(n,i),")"));
+        }
         if (l.closed) return OpenValue.number(Kind.real_,reals.raised(x.form,l.from),
             text("(Known.",lemma,"_number ",l.from," ",x.proof," ",n.proof," ",reals.equal(n.form,natural(l.from)),")"));
         auto power = reals.power(x.form,l.index), base = reals.argument(power);
@@ -649,6 +669,11 @@ struct OpenEvaluation {
         auto exponent = reals.added(natural(l.from),reals.multiplied(natural(l.step),l.atom));
         return OpenValue.number(Kind.real_,reals.multiplied(reals.raised(base,l.from),reals.raised(power,l.step)),
             text("(Known.",lemma,"_affine ",l.from," ",l.step," ",l.index," ",hx," ",n.proof," ",reals.equal(n.form,exponent),")"));
+    }
+    // That an exact number is this one, as it is written.
+    private string as(OpenValue x, OpenValue y) {
+        auto same = reals.equal(x.form,y.form);
+        return y.reading == "rfl" ? same : "(" ~ same ~ ".trans " ~ y.reading ~ ".symm)";
     }
     // The inverse of a number that is not zero, for the operand as it stands
     // in the form.
@@ -683,7 +708,14 @@ struct OpenEvaluation {
     // A binomial in the column k, by either of its lower indices.
     private OpenValue choose(OpenValue x, OpenValue y) {
         Line top, low;
-        if (x.kind != Kind.exact || y.kind != Kind.exact || !line(x,top,4096) || !line(y,low,4096) || top.step != 1) return OpenValue.init;
+        if (x.kind != Kind.exact || y.kind != Kind.exact) return OpenValue.init;
+        if (mosts.length) {
+            auto n = x.plain ? written(x.form,Sort.natural) : OpenValue.init, k = n.known && y.plain ? written(y.form,Sort.natural) : OpenValue.init;
+            if (!k.known) return k;
+            auto N = argument(n.value), K = argument(k.value);
+            return OpenValue.number(Kind.exact,reals.binomial(N,K),text("(Known.choose_value ",N," ",K," ",x.proof," ",y.proof," ",as(x,n)," ",as(y,k),")"));
+        }
+        if (!line(x,top,4096) || !line(y,low,4096) || top.step != 1) return OpenValue.init;
         bool column = low.closed && low.from == top.from;
         if (!column && (low.from || low.step != 1 || low.index != top.index)) return OpenValue.init;
         auto k = natural(top.from);
@@ -909,6 +941,7 @@ struct OpenEvaluation {
     OpenValue written(RealForm form, Sort s) {
         OpenValue sum, none;
         if (!exact(s) || !form.poly.known) return none;
+        if (auto y = form.poly.key in differences) return embedding(y.form,y.value,y.reading,Sort.natural,s);
         OpenValue constant = numeral(Rational(0),s);
         foreach (p; form.poly.parts) {
             if (s != Sort.rational && !p.factor.integral || s == Sort.natural && p.factor < Rational(0)) return none;

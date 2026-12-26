@@ -99,6 +99,13 @@ theorem choose_index {x y : Option ℕ} {r s : ℝ} (i k : ℕ) (hx : Reads Nat.
   · rw [Nat.cast_injective h']
   · rw [Nat.cast_injective h', Nat.choose_symm_add]
 
+/-- The same for numbers as they are written. -/
+theorem choose_value {x y : Option ℕ} {r s : ℝ} (n k : ℕ) (hx : Reads Nat.cast x r) (hy : Reads Nat.cast y s) (h : r = (n : ℝ)) (h' : s = (k : ℝ)) :
+    Reads Nat.cast (Binding.chooseValue x y) ((n.choose k : ℕ) : ℝ) := by
+  obtain ⟨n, rfl, rfl⟩ := hx
+  obtain ⟨k, rfl, rfl⟩ := hy
+  exact ⟨n.choose k, rfl, by rw [Nat.cast_injective h, Nat.cast_injective h']⟩
+
 theorem factorial_product {g : ℕ → Option ℕ} (hg : ∀ j, Reads Nat.cast (g j) ((j : ℝ) + 1)) :
     naturalProduct g = some fun n => some n.factorial := by
   have e : g = fun j => Functions.addN.apply (some j) (some 1) := funext fun j => by

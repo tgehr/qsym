@@ -99,6 +99,7 @@ private final class Case {
     bool missing;     // The program has no value.
     bool unknown;     // Nothing is found, or this case is left out.
     bool single;      // A parameter has one value.
+    bool gate, shut;  // This is the condition in front of a program, or the case without it.
     Situation at;
     string program;   // with fewer parts than outside
     string law, error, mean;    // in Lean
@@ -141,8 +142,38 @@ package struct Cases {
         }
         shown.variables = variables;
         auto all = Cases(b,p,shown,normalize,(() @trusted => cast(Run)run)(),type,definitions,mean);
-        auto root = all.visit(null);
+        auto root = p.gate.known ? all.gated : all.visit(null);
         return root is null ? Report.init : all.merged(root);
+    }
+    // Without the condition of the gate everything fails, or there is nothing.
+    private Case gated() {
+        enum rounds = "Distribution.Rounds.";
+        auto here = new Case, other = new Case;
+        here.gate = true;
+        here.condition = program.gate;
+        here.yes = visit(with_(null,Known(program.gate,true)));
+        here.no = other;
+        other.shut = true;
+        other.known = with_(null,Known(program.gate,false));
+        auto fails = program.shutFails, marked = program.markers;
+        if (!fails && normalize) {
+            // The results are numbers.
+            auto make = text("(make := ",marked ? "Distribution.Cylinder.flagged " : "","fun _ _ => (0 : ",type,"))");
+            other.massive = "(" ~ rounds ~ "empty_mass reads) (" ~ rounds ~ "empty_" ~ (marked ? "reads " : "meets ") ~ make ~ " reads) rfl";
+            return here.yes is null ? null : here;
+        }
+        auto r = &other.report, law = &r.law;
+        r.relation = normalize ? "Normalized" : "TotalEq";
+        law.display = law.mean = r.leanMean = "0";
+        law.literal = "Distribution.zeroValue";
+        law.error = r.leanError = law.leanError = fails ? "1" : "0";
+        r.terms = new ObservedTerms;
+        string lemma(string name) { return "(" ~ rounds ~ name ~ " reads)"; }
+        r.terms.law = lemma(fails ? normalize ? "fails_normalized" : "fails_raw" : marked ? "empty_marked" : "empty_raw");
+        r.terms.failure = lemma(fails ? normalize ? "fails_share" : "fails_mass" : "empty_failures");
+        r.terms.mean = lemma(fails ? normalize ? "fails_mean" : "fails_moment" : marked ? "empty_marked_moment" : "empty_moment");
+        r.terms.conditioned = true;
+        return here.yes is null ? null : here;
     }
 
     /* The cases. */
@@ -490,10 +521,12 @@ package struct Cases {
             if (!derived(c.at,inside,k) || k.holds) excluded = false;
             return text(s,"(RealTerm.Cond.excluded ",valid," ",k.reason,")");
         }
+        if (c.shut) return text(s,"have reads := ",reads,"\n      ",leaf(c));
         if (c.yes is null) return text(s,"have reads := ",reads,".within ",definitions.claim("reached",program_ ~ ".pruned = " ~ c.program),"\n      ",leaf(c));
         ++level;
         s ~= ns ~ (same(c) ? "both" : "split") ~ (two ? "₂" : "") ~ " (P := " ~ statement ~ ") " ~ c.condition.toString;
-        foreach (x; [c.yes,c.no]) s ~= text("\n      (fun h",level," => ",proof(x,two,same,statement,leaf,level,sound,program_,reads,inside,valid),")");
+        foreach (i, x; [c.yes,c.no]) s ~= text("\n      (fun h",level," => ",
+            proof(x,two,same,statement,leaf,level,sound,program_,c.gate ? text("(",reads,".",i+1," h",level,")") : reads,inside,valid),")");
         return s;
     }
 

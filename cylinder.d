@@ -787,6 +787,13 @@ package struct Reading {
         return t.known && (functions || t.piece(w.w));
     }
     private static Data when(Data c) { return Data.of(".mask",c,Data.of(".term",Data(".one"))); }
+    /// A program with a weight.
+    package Node scaled(Data t, Node x) {
+        Leaf.Factor w;
+        if (!x.known || !factor(Data.of(".term",t),w)) return Node.init;
+        foreach (ref l; x.leaves) l = l.times(w);
+        return Node("(.scale " ~ w.data.toString ~ " " ~ x.term ~ ")",x.proof,x.leaves);
+    }
 
     /* Laws. */
 

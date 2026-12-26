@@ -1027,6 +1027,29 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--markers", "--error", "--lean", proof, coins) == "λ(n:ℕ). λ(p:ℝ). [p<0∨1<p]·[0<n]"
     assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
 
+    # Sums over a range with binomial weights are such loops, and tests of the
+    # parameters can stand in front of them.
+    def kernel(weight, value, n="n"):
+        return f"rangeD({n}+1,λ(i:ℕ).scaleD((choose({n},i):ℝ)*{weight},δ({value})))"
+    biased, binomial = "p^i*(1-p)^(n sub i)", "∑(k:ℕ). [k≤n]·choose(n,k)·p^k·(-p+1)^(n-k)·δ(k)[x]"
+    down = ("(μ(k:ℕ×ℤ→Distribution(ℤ)).λ(s:ℕ×ℤ).if get(s,0)=0 then δ(get(s,1)) else "
+            "addD(scaleD(1/2,k(get(s,0) sub 1,get(s,1)-1)),scaleD(1/2,k(get(s,0) sub 1,get(s,1)+1))))(n,0)")
+    for flags, source, law, average, error in (
+            ((), "λ(n:ℕ).λ(p:ℝ)." + kernel(biased, "i"), "λ(n:ℕ). λ(p:{p:ℝ | 0≤p∧p≤1}). " + binomial, "λ(n:ℕ). λ(p:{p:ℝ | 0≤p∧p≤1}). p·n", None),
+            ((), "λ(n:ℕ)." + kernel("(1/2)^(2*n)", "2*i", "2*n"), "λ(n:ℕ). ∑(k:ℕ). choose(2·n,k)·(1/2)^(2·n)·δ(2·k)[x]", "λ(n:ℕ). 2·n", None),
+            ((), "λ(n:ℕ).λ(m:ℕ)." + kernel("(1/3)^(1+(n+m))", "i", "(1+(n+m))"), "λ(n:ℕ). λ(m:ℕ). ∑(k:ℕ). choose(n+m+1,k)·(1/2)^(n+m+1)·δ(k)[x]", "λ(n:ℕ). λ(m:ℕ). 1/2·(n+m+1)", None),
+            (("--nonormalize",), "λ(n:ℕ)." + kernel("2^i", "(i:ℤ)-3"), "λ(n:ℕ). ∑(k:ℕ). choose(n,k)·2^k·δ(-3+k)[x]", "λ(n:ℕ). 3^n·(-3+2/3·n)", None),
+            ((), f"λ(n:ℕ).λ(p:ℝ).if 0<p then {down} else zeroD(ℤ)", "λ(n:ℕ). λ(p:ℝ). [0<p]·∑(k:ℕ). choose(n,k)·(1/2)^n·δ(-n+2·k)[x]", "λ(n:ℕ). λ(p:ℝ). 0", None),
+            (("--markers",), "λ(n:ℕ).λ(p:ℝ).if p<0∨1<p then δ(zeroD(ℕ)) else " + kernel(biased, "δ(i)"),
+             "λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·" + binomial, "λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·p·n", "λ(n:ℕ). λ(p:ℝ). [p<0∨1<p]")):
+        assert observe(*flags, "--lean", proof, source) == law, observe(*flags, source)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+        assert observe(*flags, "--expectation", "--lean", proof, source) == average, observe(*flags, "--expectation", source)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+        if error is not None:
+            assert observe(*flags, "--error", "--lean", proof, source) == error, observe(*flags, "--error", source)
+            assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
 # Every certificate shall be a term. Those of independent cells are not yet.
 assert len(tactics) <= 1, tactics
 print("Terminal observation checks passed.")

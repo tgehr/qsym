@@ -219,6 +219,8 @@ package struct NumberProgram {
     bool everywhere;              // Tests are defined for all values.
     string[] parameters;          // the numbers that are read and not drawn, as Lean writes them
     string claim;                 // what the certificate says of the answer, where this is something else
+    Data gate;                    // That is said under this condition. Without it everything fails, or there is nothing.
+    bool shutFails;
 
     static bool of(Arena a, FunctionResult result, bool markers, out NumberProgram p) {
         auto b = result.bindings;
