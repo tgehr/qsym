@@ -15,6 +15,7 @@ import qsym.partitionreport : FiniteDraw;
 import qsym.realdata : Bound, Data, isParameter, nonnegative, parameter, spelled;
 import qsym.realterm : Polynomial, RealForm, RealTerms, rationalForm;
 import qsym.report : ObservedTerms, Report;
+import qsym.rowvalue : WrittenRows;
 import qsym.types : TypeId, TypeKind;
 import std.algorithm.searching : any, endsWith, startsWith;
 import std.algorithm.sorting : sort;
@@ -531,6 +532,8 @@ package struct Reading {
     string tame = "hF";
     /// What a call of a bound function stands for, with what follows it.
     Node delegate(uint, Next) @safe call;
+    /// Truth values can be comparisons of the parameters.
+    bool withComparisons;
     /// Numbers of exact sorts can depend on variables.
     bool withNumbers;
     /// Rules by which a test has a value for every real number, if the draws in it do not matter for this.
@@ -738,13 +741,28 @@ package struct Reading {
                 if (!value(p.holds ? n.b : n.c,x,c)) return false;
                 x.proof = "(Known.chosen_" ~ p.value ~ " _ " ~ p.proof ~ " " ~ x.proof ~ ")";
                 return true;
+            case BoundOp.guard:
+                // The value can be a tuple whose parts are read here.
+                if (node(n.b).op != BoundOp.pair && node(n.b).op != BoundOp.vectorCons) break;
+                auto p = term(n.a,c);
+                if (!p.holds) break;
+                if (!value(n.b,x,c)) return false;
+                if (c.head.length) return true;
+                if (x.absent) break;
+                x.proof = "(Known.guard " ~ p.proof ~ " " ~ x.proof ~ ")";
+                return true;
             default: break;
         }
         x = term(id,c);
         with (OpenValue.Kind) final switch (x.kind) {
             case none, function_: return c.head.length != 0;
-            case truth: return x.value.length || open(x.data,c);
-            case pair, row, law, missing, other: return true;
+            case truth:
+                if (!x.value.length && withComparisons) {
+                    auto t = overDraws(x.data);
+                    if (t.known && t.closed && (t.head == ".le" || t.head == ".lt")) x.value = "(decide (" ~ t.written(null,parameters) ~ "))";
+                }
+                return x.value.length || open(x.data,c);
+            case pair, row, law, missing, other, list, spread: return true;
             case real_:
                 if (!x.plain) return open(x.data,c);
                 auto form = e.reals.summed(x.form);
@@ -1088,10 +1106,17 @@ package struct Reading {
         return true;
     }
     /// The same with results that consist of truth values, numbers of exact
-    /// sorts and constants. They are kept for their labels.
-    Node finite(uint id, bool marked, ref OpenValue[string] values) {
+    /// sorts and constants. They are kept for their labels, which say what they
+    /// are, or their places in the list of all results.
+    Node finite(uint id, bool marked, ref OpenValue[string] values, WrittenRows* rows = null) {
         return whole(id,marked,(OpenValue x, ref Leaf l, ref string[] rs) {
             if (!digits(x,l.label)) return false;
+            if (rows !is null) {
+                size_t i;
+                while (i < rows.results.length && rows.results[i].value != x.value) ++i;
+                if (i == rows.results.length) rows.results ~= x;
+                l.label = [text("(true, ",i,")")];
+            }
             values[l.label.join(", ")] = x;
             return l.label.length != 0;
         },null,() => withConstants && !marked ? "hy" : null);
@@ -1128,7 +1153,7 @@ package struct Reading {
                 label ~= "(false, " ~ q.numerator.to!string ~ ")";
                 if (rational(x)) label ~= "(false, " ~ q.denominator.to!string ~ ")";
                 return true;
-            case pair, row:
+            case pair, row, list, spread:
                 x.parts = x.parts.dup;
                 foreach (ref y; x.parts) if (!digits(y,label)) return false;
                 return true;
@@ -1137,12 +1162,16 @@ package struct Reading {
     }
     private static bool rational(OpenValue x) { return x.value.endsWith(" : ℚ)"); }
     /// In which order such values are listed: truth first, and then from below.
-    static int order(OpenValue x, OpenValue y, scope real delegate(Data) @safe value = null) {
-        if (x.kind == OpenValue.Kind.truth) return y.holds-x.holds;
+    /// If they are shown as numbers, zero comes before one.
+    static int order(OpenValue x, OpenValue y, scope real delegate(Data) @safe value = null, bool numbers = false) {
+        if (x.kind == OpenValue.Kind.truth) return numbers ? x.holds-y.holds : y.holds-x.holds;
         auto depends = x.kind == OpenValue.Kind.exact && (x.data.length || y.data.length);
         if (x.kind == OpenValue.Kind.exact && !depends) return x.form.value < y.form.value ? -1 : y.form.value < x.form.value;
         if (depends || x.kind == OpenValue.Kind.real_) { auto p = value(Data.read(x.data)), q = value(Data.read(y.data)); return p < q ? -1 : p > q; }
-        foreach (i, z; x.parts) if (auto r = order(z,y.parts[i],value)) return r;
+        // Short rows before longer ones.
+        if (x.parts.length != y.parts.length) return x.parts.length < y.parts.length ? -1 : 1;
+        numbers = numbers || x.kind == OpenValue.Kind.list || x.kind == OpenValue.Kind.spread;
+        foreach (i, z; x.parts) if (auto r = order(z,y.parts[i],value,numbers)) return r;
         return 0;
     }
     /// The value with a label `v`, which has the form of this one.

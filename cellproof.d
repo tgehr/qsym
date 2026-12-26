@@ -13,10 +13,11 @@ import qsym.evidence : Range, Reasons, Stated, nat, one, sample, zero;
 import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
-import qsym.openvalue : OpenValue;
+import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.primitive : Primitive;
 import qsym.realdata : Bound, Data, Fact, facts, nonnegative, nonzero, sure;
 import qsym.report : ObservedTerms, Report;
+import qsym.rowvalue : WrittenRows;
 import qsym.types : TypeId;
 import std.algorithm : any, canFind, max;
 import std.array : join;
@@ -244,21 +245,33 @@ package struct NumberProgram {
         return false;
     }
     /// The same for finitely many results: truth values, numbers of exact sorts, constants, and tuples of them.
-    static bool finite(Arena a, FunctionResult result, bool markers, out NumberProgram p, out OpenValue[string] values, out Reading done) {
+    /// The results can have rows in them, if there is a reader for these.
+    static bool finite(Arena a, FunctionResult result, bool markers, out NumberProgram p, out OpenValue[string] values, out Reading done, WrittenRows* rows = null) {
         auto b = result.bindings;
         if (b is null || !b.integrateContinuous() || outcomeType(result,markers) == TypeId.init) return false;
         string[] parameters;
         for (;;) {
-            auto r = Reading(a,b); // It has a pointer to itself while it reads.
+            auto r = new Reading(a,b); // It has a pointer to itself while it reads.
             r.withFunctions;
             r.withConstants = true;
             r.parameters = parameters;
             values = null;
-            auto x = r.finite(result.reduction.output.id,markers,values);
-            if (!ordered(r,parameters)) continue;
+            if (rows !is null) {
+                rows.r = r;
+                rows.results = null;
+                r.e.rows = &rows.read;
+            }
+            auto x = r.finite(result.reduction.output.id,markers,values,rows);
+            if (!ordered(*r,parameters)) continue;
             if (!read(x,markers,r.parameters,p) || !values.length) return false;
-            done = r;
+            done = *r;
             p.everywhere = !markers;
+            if (rows !is null) {
+                // The results are in a list.
+                string[] vs;
+                foreach (v; rows.results) vs ~= v.value;
+                p.making = "(fun v => [" ~ vs.join(", ") ~ "].getD (v.getD 0 (false, 0)).2.toNat " ~ OpenEvaluation.argument(vs[0]) ~ ")";
+            }
             return true;
         }
     }

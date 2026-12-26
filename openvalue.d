@@ -22,7 +22,8 @@ import std.conv : text;
 /// real number that it embeds into (`Known.Reads`). A term with a missing
 /// value has none, which is what the proof says.
 struct OpenValue {
-    enum Kind { none, real_, exact, truth, pair, row, function_, law, missing, other }
+    /// A row that is written out is listed, or it has one value at all places up to an end.
+    enum Kind { none, real_, exact, truth, pair, row, function_, law, missing, other, list, spread }
     Kind kind;
     bool plain;    // a number without conditions
     RealForm form; // of such a number

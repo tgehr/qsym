@@ -591,6 +591,7 @@ import QSym.RoundLaws
 import QSym.KnownRow
 import QSym.RowLoop
 import QSym.RowLaw
+import QSym.RowValue
 import QSym.RoundKernels
 
 #qsym_check_library

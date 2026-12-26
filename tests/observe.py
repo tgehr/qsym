@@ -978,10 +978,18 @@ with tempfile.TemporaryDirectory() as directory:
     headed = (f"λ(n:ℕ).(μ₀(k:ℕ→Distribution({bits})).λ(m:ℕ).if m=0 then δ(((0:ℕ),λ(i:ℕ).undefined(𝔹))) else "
               f"bindD(k(m sub 1),λ(r:{bits}).addD(scaleD((1/3:ℝ)^m,{longer.format('true')}),"
               f"scaleD(1-(1/3:ℝ)^m,{longer.format('false')}))))(2*n)")
+    short = ("addD(scaleD(1/5,δ(((0:ℕ),λ(i:ℕ).undefined(ℕ)))),scaleD(4/5,addD("
+             "scaleD(5/8,δ(((2:ℕ),λ(i:ℕ).guard(i<2,1)))),scaleD(3/8,δ(((2:ℕ),λ(i:ℕ).guard(i≤1,3*i)))))))")
+    shared = "λ(n:ℕ).bindD(addD(scaleD(1/3,δ((1:ℤ))),scaleD(2/3,δ((4:ℤ)))),λ(k:ℤ).δ((n,λ(i:ℕ).guard(i<n,k))))"
     for flags, source, shown in (
             ((), headed, "λ(n:ℕ). ∏(i<2·n). ((-1/3·(1/3:ℝ)^i+1)·δ(0)[x[i]]+(1/3·(1/3:ℝ)^i)·δ(1)[x[i]])"),
             (("--expectation",), headed, "λ(n:ℕ). [1/3·(1/3:ℝ)^i for i in 0..2·n]"),
-            (("--nonormalize",), "λ(n:ℕ).δ((n,λ(i:ℕ).guard(i<n,2*i+1)))", "λ(n:ℕ). δ([2·i+1 for i in 0..n])[x]")):
+            (("--nonormalize",), "λ(n:ℕ).δ((n,λ(i:ℕ).guard(i<n,2*i+1)))", "λ(n:ℕ). δ([2·i+1 for i in 0..n])[x]"),
+            # One of finitely many rows: of different lengths, or with one value everywhere.
+            ((), short, "1/5·δ()[x]+3/10·δ(0,3)[x]+1/2·δ(1,1)[x]"),
+            ((), shared, "λ(n:ℕ). 1/3·δ([1 for i in 0..n])[x]+2/3·δ([4 for i in 0..n])[x]"),
+            (("--expectation",), shared, "λ(n:ℕ). [3 for i in 0..n]"),
+            (("--nonormalize", "--expectation"), shared, "λ(n:ℕ). [3 for i in 0..n]")):
         assert observe(*flags, "--lean", proof, source) == shown, observe(*flags, source)
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
 
