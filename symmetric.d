@@ -136,6 +136,96 @@ private struct FiniteBranch {
         return total.words <= 256;
     }
 
+    // After scalar normalization an entire masked likelihood can be one
+    // scalar. Keep the mask separate from the strict positivity check on
+    // its body. The two alternatives may have unrelated return values.
+    string pairProof, pairArgs, pairSupport, pairCentered;
+    string mid, midValue, midProof;
+    bool single;
+    bool readPair(uint id) {
+        import qsym.evaluation : Evaluation;
+        import qsym.realterm : RealTerms;
+        enum ns = "Distribution.CommonAtoms.";
+        auto sum = node(id);
+        if (sum.op != BoundOp.distributionAdd || maps.length) return false;
+        auto x = node(sum.a), y = node(sum.b);
+        if (x.op != BoundOp.distributionScale || y.op != x.op || x.a != y.a) return false;
+        auto g = scalar(x.a);
+        if (g == Term.init || a.view(g).op != Op.mask) return false;
+        auto support = a.at(a.view(g).a), test = a.view(support);
+        if (test.op != Op.le && test.op != Op.lt) return false;
+        auto l = node(x.b), r = node(y.b);
+        Term inner;
+        if (l.op == BoundOp.distributionScale && r.op == l.op && l.a == r.a) {
+            inner = scalar(l.a);
+            if (inner == Term.init) return false;
+            l = node(l.b);
+            r = node(r.b);
+        }
+        if (l.op != BoundOp.distributionDirac || r.op != l.op) return false;
+        auto left = scalar(l.a), right = scalar(r.a);
+        if (left == Term.init || right == Term.init) return false;
+
+        auto values = new RealTerms;
+        auto e = Evaluation(a,b,values);
+        auto c = e.scalar(parameter), zero = e.scalar(a.real_(0));
+        if (!c.isReal || !zero.isReal || values.atoms.length != 1) return false;
+        // Only proofs within the positive branch may refer to h. All
+        // positions and factors, including those hidden by zero, must exist.
+        values.atoms[0].sign = "h";
+        auto a0 = e.scalar(a.at(test.a)), a1 = e.scalar(a.at(test.b));
+        auto w = e.scalar(a.at(a.view(g).b));
+        if (!a0.isReal || !a1.isReal || !w.isReal || !w.real_.positive) return false;
+        auto condition = "(" ~ a0.value ~ (test.op == Op.le ? " ≤ " : " < ") ~ a1.value ~ ")";
+        auto hs = "(" ~ ns ~ (test.op == Op.le ? "eqLE " : "eqLT ") ~ a0.proof ~ " " ~ a1.proof ~ ")";
+        auto pair = "(" ~ ns ~ (inner == Term.init ? "pairBare " : "pair ") ~ condition ~ " " ~
+            hs ~ " " ~ w.proof ~ " " ~ values.positive(w.real_);
+        if (inner != Term.init) {
+            auto k = e.scalar(inner);
+            if (!k.isReal || !k.real_.positive) return false;
+            pair ~= " " ~ k.proof ~ " " ~ values.positive(k.real_);
+        }
+        auto u = e.scalar(left), v = e.scalar(right);
+        if (!u.isReal || !v.isReal) return false;
+        pair ~= " (" ~ ns ~ "dirac " ~ u.proof ~ ") (" ~ ns ~ "dirac " ~ v.proof ~ "))";
+        auto hp = "(congrArg₂ Value.lt " ~ zero.proof ~ " " ~ c.proof ~ ")";
+        auto hn = "(congrArg₂ Value.lt " ~ c.proof ~ " " ~ zero.proof ~ ")";
+        pairArgs = c.value ~ " " ~ condition ~ " (" ~ u.value ~ ") (" ~ v.value ~ ")";
+        pairProof = "(" ~ ns ~ "law " ~ pairArgs ~ "\n      " ~ hp ~ " " ~ hn ~
+            "\n      (fun h => " ~ pair ~ "))";
+        pairSupport = condition;
+        extent = support;
+        if (u.real_.poly.known && v.real_.poly.known && u.real_.poly.parts == v.real_.poly.parts) {
+            pairProof = "(" ~ ns ~ "merge " ~ pairArgs ~ " " ~ pairProof ~ " " ~
+                values.equal(u.real_,v.real_) ~ ")";
+            pairArgs = c.value ~ " " ~ condition ~ " (" ~ u.value ~ ")";
+            single = true;
+            atoms = [Atom(left,u.value,Rational(1))];
+            total = Rational(1);
+            return true;
+        }
+        // Cancel opposite terms in the first moment independently of
+        // the support calculation. Only a zero midpoint survives unchanged
+        // when the evidence vanishes.
+        auto sumValue = RealTerms.added(u.real_,v.real_);
+        auto parts = sumValue.poly.parts;
+        if (sumValue.poly.known && !parts.length)
+            pairCentered = values.equal(u.real_,RealTerms.negated(v.real_));
+        else if (sumValue.poly.known && parts.length == 1 && !parts[0].monomial.length) {
+            import qsym.realterm : rationalForm;
+            auto q = parts[0].factor / Rational(2);
+            if (q.words <= 64) {
+                auto m = rationalForm(q);
+                mid = q.toString;
+                midValue = "(" ~ m.expression ~ ")";
+                midProof = values.equal(sumValue,RealTerms.added(m,m));
+            }
+        }
+        atoms = [Atom(left,u.value,Rational(1)), Atom(right,v.value,Rational(1))];
+        total = Rational(2);
+        return true;
+    }
+
     bool read(uint root) {
         auto branch = node(root);
         while (branch.op == BoundOp.distributionBind) {
@@ -155,7 +245,7 @@ private struct FiniteBranch {
         auto empty = node(branch.c);
         if (empty.op != BoundOp.guard || !comparison(empty.a,Op.lt,parameter,a.real_(0)) ||
             node(empty.b).op != BoundOp.distributionZero) return false;
-        return collect(branch.b,null,Rational(1),Term.init);
+        return readPair(branch.b) || collect(branch.b,null,Rational(1),Term.init);
     }
 
     bool opposite(Term x, Term y) {
@@ -175,6 +265,10 @@ private struct FiniteBranch {
             auto l = realTerm(x), r = realTerm(y);
             if (!l.length || !r.length) return Report.init;
             support = l ~ (cut.op == Op.le ? " ≤ " : " < ") ~ r;
+            if (pairProof.length) {
+                support = pairSupport;
+                dead = p ~ "<0";
+            }
             live ~= "∧" ~ syntax.scalar.format(a,extent);
             dead ~= "∨" ~ syntax.scalar.format(a,cut.op == Op.le ? a.lt(y,x) : a.le(y,x));
         }
@@ -190,18 +284,19 @@ private struct FiniteBranch {
             auto k = weight == "1" ? "" : weight ~ "·";
             auto q = "(" ~ weight ~ ") ";
             points ~= k ~ "δ(" ~ x ~ ")[@axis@]";
-            proof ~= q ~ "•ᵐ δᵐ " ~ y;
+            proof ~= (single ? "" : q ~ "•ᵐ ") ~ "δᵐ " ~ y;
             pmf ~= k ~ "[" ~ axis ~ "=" ~ x ~ "]";
             cdf ~= k ~ "[" ~ x ~ "≤" ~ axis ~ "]";
-            ray ~= q ~ "* (if " ~ y ~ " ≤ t then 1 else 0)";
-            mean ~= k ~ "(" ~ x ~ ")";
-            average ~= q ~ "* " ~ y;
+            ray ~= (single ? "" : q ~ "* ") ~ "(if " ~ y ~ " ≤ t then 1 else 0)";
+            mean ~= single ? x : k ~ "(" ~ x ~ ")";
+            average ~= (single ? "" : q ~ "* ") ~ y;
         }
         string display = view(points.join("+"));
         string literal = legal ~ "(" ~ enabled ~ "some (" ~ proof.join(" +ᵐ ") ~
             ") else Distribution.zeroValue) else none";
         bool centered = atoms.length == 2 && atoms[0].weight == atoms[1].weight &&
             (opposite(atoms[0].value,atoms[1].value) || opposite(atoms[1].value,atoms[0].value));
+        if (pairProof.length) centered = pairCentered.length != 0;
         auto law = Collected(display,"ℝ",literal);
         law.latticePMF = view(pmf.join("+"));
         law.error = domain ~ "[" ~ dead ~ "])";
@@ -214,6 +309,21 @@ private struct FiniteBranch {
         report.lowerRay.display = view(cdf.join("+"));
         report.lowerRay.lean = score(ray.join(" + "));
         report.lowerRay.tactic = "qsym_partial_score";
+        if (pairProof.length) {
+            import qsym.report : ObservedTerms;
+            enum ns = "Distribution.CommonAtoms.";
+            auto scoreTerm = ns ~ (single ? "singleScore " : "score ") ~ pairArgs;
+            auto meanTerm = centered ? ns ~ "centered " ~ pairArgs ~ " (reported γ ξ ρ) " ~ pairCentered :
+                scoreTerm ~ " (fun x => x) (reported γ ξ ρ)";
+            if (midProof.length) {
+                report.law.mean = view(mid);
+                report.leanMean = score(midValue);
+                meanTerm = ns ~ "midpoint " ~ pairArgs ~ " " ~ midValue ~ " (reported γ ξ ρ) " ~ midProof;
+            }
+            report.tactic = report.meanTactic = report.lowerRay.tactic = null;
+            report.terms = new ObservedTerms(pairProof,meanTerm);
+            report.lowerRay.proof = scoreTerm ~ " (fun x => if x ≤ t then 1 else 0) (reported γ ξ ρ)";
+        }
         return report;
     }
 }

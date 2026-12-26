@@ -815,27 +815,33 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         // The partial score is an integral of the normalized law, including
         // its empty branch. Conditioning is valid only for positive evidence.
         code ~= "\ntheorem reported" ~ args ~ " :\n    Distribution.PartialLaw " ~ input.run ~
-            " (displayed ξ) (errorProbability ξ) := by\n" ~
-            "  rw [sourceSound γ ξ ρ]\n  unfold answer displayed errorProbability\n  " ~
-            report.tactic ~ "\n#qsym_check_axioms reported\n" ~
+            " (displayed ξ) (errorProbability ξ) := " ~
+            (report.terms !is null ?
+                "\n  Known.transport (P := fun d => Distribution.PartialLaw d (displayed ξ) (errorProbability ξ))\n      (sourceSound γ ξ ρ) " ~ report.terms.law :
+                "by\n  rw [sourceSound γ ξ ρ]\n  unfold answer displayed errorProbability\n  " ~ report.tactic) ~
+            "\n#qsym_check_axioms reported\n" ~
             "\ntheorem reportedError" ~ args ~ " :\n    (Distribution.massValue " ~ input.run ~
             ").map (fun z => if z = 0 then 1 else 0) = errorProbability ξ :=\n" ~
             "  (reported γ ξ ρ).error\n#qsym_check_axioms reportedError\n";
         if (expectation) {
             code ~= "\ntheorem expected" ~ args ~ " :\n    Distribution.PartialScore " ~ input.run ~
-                " (fun x => x) (average ξ) := by\n  apply (reported γ ξ ρ).score\n" ~
-                "  unfold displayed average\n  " ~ report.meanTactic ~ "\n#qsym_check_axioms expected\n" ~
+                " (fun x => x) (average ξ) := " ~
+                (report.terms !is null ? "\n  " ~ report.terms.mean :
+                    "by\n  apply (reported γ ξ ρ).score\n  unfold displayed average\n  " ~ report.meanTactic) ~
+                "\n#qsym_check_axioms expected\n" ~
                 "\ntheorem conditionalExpected" ~ args ~ " (x z : ℝ) (avg : average ξ = some x)\n" ~
                 "    (mass : Distribution.massValue " ~ input.run ~ " = some z) (hp : 0 < z) :\n" ~
-                "    Distribution.ConditionalMean " ~ input.run ~ " (fun v => v) x := by\n" ~
-                "  have h := expected γ ξ ρ\n  rw [avg] at h\n  exact h.conditional mass hp\n" ~
+                "    Distribution.ConditionalMean " ~ input.run ~ " (fun v => v) x :=\n" ~
+                "  Distribution.PartialScore.conditional (avg ▸ (expected γ ξ ρ) : Distribution.PartialScore " ~
+                input.run ~ " (fun v => v) (some x)) mass hp\n" ~
                 "#qsym_check_axioms conditionalExpected\n";
         }
         if (cumulative) {
             auto ray = report.lowerRay;
             code ~= "\ntheorem cumulative" ~ args ~ " (t : ℝ) :\n    Distribution.PartialScore " ~
-                input.run ~ " (fun x => if x ≤ t then 1 else 0)\n      (" ~ ray.lean ~ ") := by\n" ~
-                "  apply (reported γ ξ ρ).score\n  unfold displayed\n  " ~ ray.tactic ~
+                input.run ~ " (fun x => if x ≤ t then 1 else 0)\n      (" ~ ray.lean ~ ") := " ~
+                (ray.proof.length ? "\n  " ~ ray.proof :
+                    "by\n  apply (reported γ ξ ρ).score\n  unfold displayed\n  " ~ ray.tactic) ~
                 "\n#qsym_check_axioms cumulative\n";
         }
     } else if (report.relation == "Factored") {

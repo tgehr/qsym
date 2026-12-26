@@ -480,6 +480,8 @@ import QSym.Parametric
 import QSym.StrictDraw
 import QSym.ParametricMoment
 import QSym.Symmetric
+import QSym.CommonWeight
+import QSym.CommonAtoms
 import QSym.EventLaw
 import QSym.CellMarginal
 import QSym.CellEvents
