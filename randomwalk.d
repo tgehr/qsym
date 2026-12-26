@@ -4,7 +4,7 @@ import std.conv : text;
 import qsym.collected : Collected;
 import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena, Rational, Term;
-import qsym.randomwalkchecked : WalkPlan, checkedWalk, fixedWalk, forwardWalk;
+import qsym.randomwalkchecked : ShiftOrder, WalkPlan, checkedWalk, fixedWalk, forwardWalk;
 import qsym.report : Report;
 
 /// A finite path is indexed by its binary digits. Coincident outcomes
@@ -22,6 +22,7 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
     import qsym.rowproduct : lengthNames;
     WalkSource source;
     WalkPlan plan;
+    ShiftOrder shifted;
     Term length;
     bool symbolic;
     import qsym.binomialrange : binomialRange, reducedRange;
@@ -39,7 +40,7 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
             source = symbolic ? WalkSource.checkedRange : WalkSource.markedRange;
         }
     } else {
-        if (checked ? !checkedWalk(a,b,application,count,parameter,m,seed,jump,plan) :
+        if (checked ? !checkedWalk(a,b,application,count,parameter,m,seed,jump,plan,&shifted) :
                       !fixedWalk(a,b,application,count,q,m,seed,jump,drift,plan)) return Report.init;
         length = a.at(b.node(b.at(count)).data);
         symbolic = checked;
@@ -54,6 +55,27 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
     auto report = binaryLaw(axis,n,N,q,m,seed,jump,source,
         symbolic ? vars[slot(parameter)].name : null,symbolic ? text("(ξ.real ",slot(parameter),")") : null,
         drift,flipped,plan,countdown);
+    if (shifted != ShiftOrder.absent) {
+        import qsym.ir : Op;
+        import qsym.report : ObservedTerms;
+        if (!report.available || !a.isNumber(length) && a.view(length).op != Op.variable) return Report.init;
+        auto P = text("(ξ.real ",slot(parameter),")");
+        auto radix = plan.radix, k = plan.cutoff, shift = plan.shift;
+        enum ns = "Distribution.BinaryWalk.ShiftedTrials.";
+        auto args = text(radix," ",k," ",shift," ",seed," ",jump," ");
+        auto marked = text("(",ns,"law ",args,shifted == ShiftOrder.before," ",N," ",P,
+            " (of_decide_eq_true rfl) (of_decide_eq_true rfl))");
+        auto terms = new ObservedTerms;
+        terms.program = true;
+        terms.law = marked ~ ".1";
+        terms.failure = marked ~ ".2.2";
+        terms.mean = text("(",ns,"mean ",args,N," ",P," ",marked,")");
+        report.leanMean = text("((",seed," : ℕ) : ℝ) + ((",jump," : ℕ) : ℝ)*",P,
+            "*(DivideConquer.shiftedDepth ",radix," ",k," ",shift," ",N,")");
+        report.relation = "Normalized";
+        report.tactic = report.meanTactic = null;
+        report.terms = terms;
+    }
     report.scalarParameters = lengths;
     return report;
 }

@@ -11,6 +11,9 @@ package struct WalkPlan {
     uint cutoff, stride, radix, shift;
 }
 
+/// The order is part of the program whose value the proof computes.
+package enum ShiftOrder { absent, before, after }
+
 package struct Walk {
     Arena a;
     Bindings b;
@@ -117,20 +120,34 @@ package struct Walk {
         body = inside(inner.b,BoundOp.lambda);
         return body != absent;
     }
-    bool bernoulli(uint i) {
+    // A precondition can retain exact injections even when the corresponding
+    // coefficient has already folded to a literal of the reals.
+    bool realFromNatural(uint i, uint value) {
+        if (node(i).op != BoundOp.scalar) return false;
+        auto t = a.at(node(i).data);
+        foreach (op; [Builtin.castQR,Builtin.castZQ,Builtin.castNZ]) {
+            auto v = a.view(t);
+            if (v.op != Op.builtin || v.value != op) return false;
+            t = a.viewChild(t,0);
+        }
+        return t == a.natural_(value);
+    }
+    bool bernoulli(uint i, bool castBounds = false) {
         auto choice = node(i);
         if (choice.op != BoundOp.conditional || !failure(choice.c) ||
             !primitive(choice.a,Op.and_)) return false;
         auto bounds = node(choice.a), lo = node(bounds.a), hi = node(bounds.b);
         auto p = lo.b;
         if (!primitive(bounds.a,Op.le) || !primitive(bounds.b,Op.le) ||
-            !realLiteral(lo.a,0) || !parameter(p,2) || hi.a != p || !realLiteral(hi.b,1)) return false;
+            !parameter(p,2) || hi.a != p) return false;
+        if (castBounds ? !realFromNatural(lo.a,0) || !realFromNatural(hi.b,1) :
+                         !realLiteral(lo.a,0) || !realLiteral(hi.b,1)) return false;
         auto sum = node(choice.b), no = node(sum.a), yes = node(sum.b);
         if (sum.op != BoundOp.distributionAdd || no.op != BoundOp.distributionScale ||
             yes.op != BoundOp.distributionScale || yes.a != p ||
             !boolean(success(no.b),false) || !boolean(success(yes.b),true)) return false;
         auto w = node(no.a);
-        return primitive(no.a,Op.add) && w.a == hi.b &&
+        return primitive(no.a,Op.add) && realLiteral(w.a,1) &&
             primitive(w.b,Op.mul) && realLiteral(node(w.b).a,-1) && node(w.b).b == p;
     }
     bool scaledBit(uint i, out uint value) {
@@ -409,7 +426,8 @@ package bool forwardWalk(Arena a, Bindings b, uint application,
 /// particular the guard on the probability belongs to the step, not the
 /// initial state: the seed succeeds even for probabilities outside [0,1].
 package bool checkedWalk(Arena a, Bindings b, uint application,
-    out uint count, out uint probability, out uint multiplier, out uint seed, out uint increment, out WalkPlan plan) {
+    out uint count, out uint probability, out uint multiplier, out uint seed, out uint increment, out WalkPlan plan,
+    ShiftOrder* shifted = null) {
     auto w = Walk(a,b);
     auto app = w.node(application);
     if (app.op != BoundOp.apply || !w.pair(app.b,count,probability) ||
@@ -432,7 +450,19 @@ package bool checkedWalk(Arena a, Bindings b, uint application,
         if (!w.checkedBind(bits,source,mapped) || !w.scaledBit(w.success(mapped),increment)) return false;
         bits = source;
     } else if (!w.scaledBit(term,increment)) return false;
-    if (!w.bernoulli(bits)) return false;
+    uint next, forwarded;
+    if (!w.bernoulli(bits)) {
+        // The shifted argument may occur on either side of the addition.
+        // Only use this transition witness for the direct counted step.
+        auto call = w.node(previous);
+        if (shifted is null || w.variable(term,0) || !w.bernoulli(bits,true) ||
+            !w.builtin(branch.a,Builtin.ltN) || w.node(branch.a).a != n ||
+            call.op != BoundOp.apply || !w.variable(call.a,1) || !w.pair(call.b,next,forwarded) ||
+            !w.parameter(forwarded,0) || !w.descent(next,n,plan) || !plan.shift) return false;
+        *shifted = w.node(w.node(next).a).b == n ? ShiftOrder.before : ShiftOrder.after;
+        multiplier = 1;
+        return true;
+    }
 
     // Total arguments can reach the call directly. A partial subtraction
     // must pass the actual domain check before invoking the recursive kernel.
@@ -443,7 +473,6 @@ package bool checkedWalk(Arena a, Bindings b, uint application,
         previous = source;
     }
     auto call = w.node(previous);
-    uint next, forwarded;
     if (call.op == BoundOp.apply)
         return w.variable(call.a,1) && w.pair(call.b,next,forwarded) && w.parameter(forwarded,0) &&
             w.descent(next,n,plan);

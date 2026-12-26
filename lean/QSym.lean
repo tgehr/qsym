@@ -414,6 +414,7 @@ import QSym.ImageDensity
 import QSym.MixtureObservation
 import QSym.ErrorFunctionBasis
 import QSym.BinaryWalk
+import QSym.ShiftedTrials
 import QSym.DegenerateWalk
 import QSym.ReverseProduct
 import QSym.AutomatonSearch
