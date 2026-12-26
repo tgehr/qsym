@@ -32514,9 +32514,11 @@ final class Bindings{
 					}
 					// So is a value whose closed scalar parts, read back alone, are as
 					// they were, and with the embeddings expanded one with a test that
-					// always exists, too: the two readings would alternate.
+					// always exists, or a power, or one in ℚ, too, as t+1 for a parameter t in ℕ: the
+					// two readings would alternate.
+					bool raisedTo(Term x){ foreach(k;arena.viewPostorder(x)){ auto v=arena.view(arena.at(k)); if(v.op==Op.builtin&&(v.value==Builtin.powRN||v.value==Builtin.powQN)&&!arena.isNumber(arena.viewChild(arena.at(k),1))) return true; } return false; }
 					bool tested(Term x){ foreach(k;arena.viewPostorder(x)) if(arena.view(arena.at(k)).op==Op.mask) return true; return false; }
-					if(mode==BoundOp.scalar&&!d.exhausted&&(d.output==arena.boolean(true)?expandedEmbeddings>0&&tested(value.output):domainCovered(d.output,path,true))&&refolded(simplified)==t) return BoundTerm.init;
+					if(mode==BoundOp.scalar&&!d.exhausted&&(d.output==arena.boolean(true)?expandedEmbeddings>0&&(arena.sort(source)==Sort.rational||tested(value.output)||raisedTo(value.output)):domainCovered(d.output,path,true))&&refolded(simplified)==t) return BoundTerm.init;
 					if(commit){ exhausted|=d.exhausted; extra=cast(uint)scalarDomains.length; scalarDomains~=ScalarDomain(source,d,value,index,sort,path,mode); }
 					else if(d.exhausted) return BoundTerm.init;
 					if(mode==BoundOp.defined) return restoreBody(d.output,ctx,argument);

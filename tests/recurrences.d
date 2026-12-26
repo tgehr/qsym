@@ -868,6 +868,10 @@ private Case[] cases(){
 		Case("RowsApart","λ(t:ℕ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (f(n sub 1)*(t+n)+t)/(t+n)","λ(t:ℕ). λ(n:ℕ). ∑(x:ℕ). [x<n]·((t·(t+x+1)⁻¹:ℝ))"),
 		Case("RowsApartSum","λ(t:ℕ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (t+1)*(t+n)⁻¹+(n sub 1)*(t+n)⁻¹*f(n sub 1)+(t+1)*(t+n)⁻¹*f(n sub 1)","λ(t:ℕ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(((t+1)·(t+x+1)⁻¹:ℝ))"),
 		Case("RowsApartTuple","λ(t:ℕ).μ(f:ℕ→ℝ^2).λ(n:ℕ).if n=0 then (1,0) else (get(f(n sub 1),0),(t+n)⁻¹*((t+1)*get(f(n sub 1),0)+(t+n)*get(f(n sub 1),1)))","λ(t:ℕ). λ(n:ℕ). ((1:ℝ),∑(x:ℕ). [x<n]·(((t+1)·(t+x+1)⁻¹:ℝ)))"),
+		// The mean number of tables of n guests, each of whom takes a new one with a chance (t+1)/(t+k) for the k-th.
+		Case("RestaurantTables","λ(t:ℕ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(a:ℕ).addD(scaleD((t+1)/(t+1+(n sub 1)),δ(a+1)),scaleD((n sub 1)/(t+1+(n sub 1)),δ(a)))))(n)))","λ(t:ℕ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(((t+1)·(x+t+1)⁻¹:ℝ))"),
+		// The mean of (1/3)^x for a sum of n numbers, each 1 more than a drawn one that has the weights (1/2)^j.
+		Case("DrawnStepPower","λ(n:ℕ).massD(weightD(λ(x:ℕ).(1/3)^x,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(j:ℕ).scaleD((1/2)^j,δ(j))),λ(j:ℕ).scaleD(1/2,bindD(f(n sub 1),λ(a:ℕ).δ(a+1+j)))))(n)))","λ(n:ℕ). ((1/5)^n:ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
