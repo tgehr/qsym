@@ -4839,6 +4839,8 @@ final class Bindings{
 	private bool closedPickFixed(uint fn){
 		return nodes[fn].op==BoundOp.lambda&&!programBody(at(fn))&&!pickRecursion(fn)&&!drawShaped(nodes[fn].a,1,0,true)&&closedPickRecursion(fn);
 	}
+	/// The rows of a kernel that draw naturals below its argument and call it there.
+	private bool pickedKernel(uint fn){ return nodes[fn].op==BoundOp.lambda&&!programBody(at(fn))&&pickRecursion(fn); }
 	/// A recursion with closed draws whose first moments are read through its
 	/// program: not one that draws naturals below its argument, nor one read as
 	/// a draw. Its body may be a program whose calls are the sources of its
@@ -36353,14 +36355,15 @@ final class Bindings{
 		// function where the readers of recursions then solve it; it stays as
 		// it is otherwise, and at a closed argument, whose finite path the
 		// readings of the application follow. So is a kernel whose rows are a
-		// program that calls it below its argument. One with point masses at
+		// program that calls it below its argument, and one whose rows draw naturals
+		// below it, as where a uniform draw is a number times a finite sum. One with point masses at
 		// every call is not: it is the point mass at the recursion on values.
 		Result closedKernelMass(BoundTerm t){
 			auto miss=Result(uint.max,uint.max); uint[] ops;
 			auto call=nodes[observationInput(node(t).a,ops)];
 			if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.distributionKernel||closedFixedArgument(at(call.b))) return miss;
 			auto fn=at(nodes[nodes[call.a].a].a);
-			if(!depends(at(node(fn).a),1)||diracShaped(node(fn).a,1)||rankedBranches(fn)||!closedPickFixed(fn.id)&&!(programBody(fn)&&rankedCalls(node(fn).a))) return miss;
+			if(!depends(at(node(fn).a),1)||diracShaped(node(fn).a,1)||rankedBranches(fn)||!closedPickFixed(fn.id)&&!pickedKernel(fn.id)&&!(programBody(fn)&&rankedCalls(node(fn).a))) return miss;
 			auto function_=inheritHint(at(call.a),functionFixed(fn,false));
 			if(node(function_).op!=BoundOp.fixed) return miss;
 			auto search=forwardSearch; uint lifted;
@@ -51037,6 +51040,11 @@ final class Bindings{
 				default:enforce(false,"missing program of a recursion that draws"); assert(0);
 			}
 		}
+		// That a source that reads no call is the same at every recursion.
+		string pickStill(uint id,size_t depth_,bool closed){
+			auto before=closedPick; closedPick=closed; scope(exit) closedPick=before; auto e=pickEquation(id,cast(uint)depth_);
+			return e=="rfl"?"(fun _ _ _ => rfl)":"(fun _ _ _ => ("~e~").symm.trans "~e~")";
+		}
 		// Where the rest of a program after a call has a bounded choice, premises
 		// on its masses or moments follow from those on the term that it evaluates
 		// to: `law` names how, and `over` what they are for.
@@ -51271,6 +51279,7 @@ final class Bindings{
 			}
 			// So does the kernel of a program with closed draws, read as its function.
 			if(p.rule==BindingRule.kernelRankedFunction&&closedPickFixed(nodes[p.to].a)) closedMass[p.to]=true;
+			if(p.rule==BindingRule.kernelRankedFunction&&pickedKernel(nodes[p.to].a)) drawStep[p.to]=true;
 			if(p.rule==BindingRule.fixedRankedConstant||p.rule==BindingRule.distributionRankedKernel||p.rule==BindingRule.fixedNowhere||p.rule==BindingRule.fixedClosedFirst||p.rule==BindingRule.fixedSettled) rankedStep[p.from]=true;
 			// A shift reads both recursions through their programs.
 			if(p.rule==BindingRule.fixedProduct){ rankedStep[p.from]=true; rankedStep[result.massReadings[p.extra][3]]=true; }
@@ -57672,6 +57681,14 @@ final class Bindings{
 							"(Distribution.Atomic.ranked_functionValue h).trans (Distribution.Atomic.ranked_fixedValue h).symm)";
 						break;
 					}
+					if(pickedKernel(fn)){
+						// So does one that draws naturals below its argument.
+						auto callback=leanType(types[n.type]),pick=to!string(p.to)~dimArg~" γ ξ ρ";
+						auto step="(fun (g : ("~callback~" : Binding.Ty).denote) (x : ℕ) => "~name(nodes[fn].a)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some x) (Binding.Env.cons (a := "~callback~") (some g) ρ)))",row="(congrFun (Option.some.inj (pickBody"~pick~" ";
+						proof=".ofEq (fun ξ ρ => let h : Distribution.Atomic.ReadsLower id "~step~" := fun x f g ih => "~row~"f)) x).trans ((Recursion.Pick.eval_below (fun y hy => ih y hy) (pick"~pick~") (pickBelow"~pick~" x)).trans "~row~"g)) x).symm); "~
+							"(Distribution.Atomic.ranked_functionValue h).trans (Distribution.Atomic.ranked_fixedValue h).symm)";
+						break;
+					}
 					if(!programBody(at(fn))){
 						// A bind whose continuation reads another call is not a
 						// Recursion.Program. Prove the same lower-rank condition
@@ -57929,7 +57946,7 @@ final class Bindings{
 									}
 									if(drawSum(q.a)) return "("~pk~(closed&&realComposed(id)?"uniform_rdraw ":"uniform_draw ")~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
-										return "("~pk~(closed&&realComposed(id)?"uniform_rbind_fixed ":"uniform_bind_fixed ")~pickUniform(q.a,points,pointTypes)~" "~kernel~" (fun _ _ _ => rfl))";
+										return "("~pk~(closed&&realComposed(id)?"uniform_rbind_fixed ":"uniform_bind_fixed ")~pickUniform(q.a,points,pointTypes)~" "~kernel~" "~pickStill(q.a,points.length,closed)~")";
 									enforce(nodes[q.a].op==BoundOp.apply,"a source that reads the recursion but is not a call");
 									uint first=uint.max,second=uint.max;
 									for(size_t j=3;j+2<kernelsEnd;j+=3) if(reading[j]==q.b){ first=reading[j+1]; second=reading[j+2]; }
@@ -58191,7 +58208,7 @@ final class Bindings{
 									}
 									if(drawSum(q.a)) return "("~pk~(closed&&realComposed(id)?"rdraw ":"draw ")~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
-										return closed&&realComposed(id)?"("~pk~"rbind_fixed "~hw~" "~kernel~" (fun _ _ _ => rfl))":"("~pk~"bind_fixed "~kernel~" (fun _ _ _ => rfl))";
+										return (closed&&realComposed(id)?"("~pk~"rbind_fixed "~hw~" "~kernel:"("~pk~"bind_fixed "~kernel)~" "~pickStill(q.a,points.length,closed)~")";
 									enforce(nodes[q.a].op==BoundOp.apply&&(closed||!realComposition(nodes[q.b].a)),"a source that reads the recursion but is not a call");
 									size_t found=size_t.max;
 									for(size_t j=4;j+stride-1<reading.length-2-expandedTail;j+=stride) if(reading[j]==q.b) found=j;
@@ -58372,7 +58389,7 @@ final class Bindings{
 									}
 									if(drawSum(q.a)) return "("~pk~(closed&&realComposed(id)?"quadratic_rdraw ":"quadratic_draw ")~kernel~")";
 									if(!depends(at(q.a),1+cast(uint)points.length))
-										return closed&&realComposed(id)?"("~pk~"quadratic_rbind_fixed "~hw~" "~kernel~" (fun _ _ _ => rfl))":"("~pk~"quadratic_bind_fixed "~kernel~" (fun _ _ _ => rfl))";
+										return (closed&&realComposed(id)?"("~pk~"quadratic_rbind_fixed "~hw~" "~kernel:"("~pk~"quadratic_bind_fixed "~kernel)~" "~pickStill(q.a,points.length,closed)~")";
 									enforce(nodes[q.a].op==BoundOp.apply&&(closed||!realComposition(nodes[q.b].a)),"a source that reads the recursion but is not a call");
 									size_t found=size_t.max;
 									for(size_t j=6;j+6<reading.length-2-expandedTail;j+=7) if(reading[j]==q.b) found=j;
