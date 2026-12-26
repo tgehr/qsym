@@ -11,6 +11,7 @@ import QSym.FlooredTests
 import QSym.WholeValues
 import QSym.BalancedOrders
 import QSym.FlooredOrders
+import QSym.FlooredOffsets
 import QSym.NestedExtremes
 import QSym.ConjugatePowers
 import QSym.TurningCases
@@ -13970,6 +13971,22 @@ theorem r_integer_floored_maximum_at_least_strict (v_m : Option (Ty.denote .inte
   exact Value.refines_integer_floored_maximum_at_least_strict v_m v_n v_k
 
 #qsym_check_axioms r_integer_floored_maximum_at_least_strict
+
+theorem r_natural_floor_shift (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_x) (some true)) :
+    Value.Refines (Functions.floorN.apply (Value.add v_x (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) (Functions.addN.apply (Functions.floorN.apply v_x) v_n) := qsym_cached% by
+  exact Value.refines_natural_floor_shift v_x v_n hp0
+
+#qsym_check_axioms r_natural_floor_shift
+
+theorem r_natural_floor_shift_literal (v_x : Option (Ty.denote .real)) (v_c : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add v_c (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))))) (some true))
+    (hp1 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) v_x) (some true))
+    (hp2 : Value.Defined v_n) :
+    Value.Refines (Functions.floorN.apply (Value.add v_x v_c)) (Functions.addN.apply (Functions.floorN.apply v_x) v_n) := qsym_cached% by
+  exact Value.refines_natural_floor_shift_literal v_x v_c v_n hp0 hp1 hp2
+
+#qsym_check_axioms r_natural_floor_shift_literal
 
 theorem r_natural_floor_le (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) :
     Value.Refines (Functions.leN.apply (Functions.floorN.apply v_x) v_n) (Value.lt v_x (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (some (((1) : Int) : ℝ)))) := qsym_cached% by

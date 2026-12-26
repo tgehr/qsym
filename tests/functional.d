@@ -978,6 +978,12 @@ private Case[] cases(){
 		Case("FlooredNone","λ(k:ℕ).λ(m:ℕ).[m≤k]*floorN((m:ℝ)-(k:ℝ))","λ(k:ℕ). λ(m:ℕ). 0"),
 		Case("FlooredSum","λ(k:ℕ).λ(m:ℕ).[k≤m]*(k+floorN((m:ℝ)-(k:ℝ))+1)","λ(k:ℕ). λ(m:ℕ). [k≤m]·(m+1)"),
 		Case("SuccessorInterval","λ(k:ℤ).λ(m:ℤ).[m<k+1∧k≤m]","λ(k:ℤ). λ(m:ℤ). [m=k]"),
+		// Natural summands below a floor in ℕ.
+		Case("FlooredOffset","λ(a:ℕ).λ(n:ℕ).floorN(a*2+sqrt(n))","λ(a:ℕ). λ(n:ℕ). floorN(sqrt(n))+2·a"),
+		Case("FlooredOffsets","λ(a:ℕ).λ(n:ℕ).floorN(a+3+sqrt(5)^n+n)","λ(a:ℕ). λ(n:ℕ). floorN(sqrt(5)^n)+a+3+n"),
+		Case("FlooredOffsetFraction","λ(n:ℕ).floorN(n+1/2)","λ(n:ℕ). n"),
+		Case("FlooredOffsetTested","λ(a:ℕ).λ(x:ℝ).[0≤x]*floorN(a+x)","λ(a:ℕ). λ(x:ℝ). [0≤x]·(floorN(x)+a)"),
+		Case("FlooredOffsetKept","λ(a:ℕ).λ(x:ℝ).floorN(a+x)","λ(a:ℕ). λ(x:ℝ). floorN(x+a)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

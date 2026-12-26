@@ -73,7 +73,7 @@ private Case[] cases(){
 		Case("BelowOneFactored","μ(f:ℕ→ℝ).λ(n:ℕ).if n<1 then 1 else (if n≤5 then 3*f(n sub 1) else 2*f(n sub 1))","λ(n:ℕ). (3^floorN(min(n,5))·2^floorN(n-5):ℝ)"),
 		Case("BelowOneSwapped","μ(f:ℕ→ℕ).λ(n:ℕ).[¬(n<1)]·(f(n sub 1)+n)+[n<1]·0","λ(n:ℕ). floorN(n·(1/2·n+1/2))"),
 		// Rows that come step first under the base test come base first.
-		Case("FlippedZero","μ(f:ℕ→ℕ).λ(n:ℕ).[¬(n=0)]·(if n=3 then f(n sub 1) else f(n sub 1)+2)+[n=0]·1","λ(n:ℕ). 2·(floorN(min(n,2))+floorN(n-3))+1"),
+		Case("FlippedZero","μ(f:ℕ→ℕ).λ(n:ℕ).[¬(n=0)]·(if n=3 then f(n sub 1) else f(n sub 1)+2)+[n=0]·1","λ(n:ℕ). 2·(floorN(n-3)+floorN(min(n,2)))+1"),
 		Case("FlippedSecond","μ(f:ℕ→ℕ).λ(n:ℕ).[¬(n<2)]·(f(n sub 1)+f(n sub 2))+[n<2]·1","λ(n:ℕ). floorN((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^n+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^n)"),
 		// Two seeds before a first-order step are a simple root 0 of the
 		// matrix power: it closes with a correction at n=0, where the seeds do
@@ -412,7 +412,7 @@ private Case[] cases(){
 		Case("SteppedProduct","μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then 1 else f(x-1)*x","λ(x:ℝ). ∏(x1<floorN(ceil(x)-1)). x+1+x1-floorN(ceil(x)-1)"),
 		Case("SteppedAt","(μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else 2*f(x-1))(7/2)","4"),
 		Case("SteppedTest","μ(f:ℝ→𝔹).λ(x:ℝ).if x≤0 then x=0 else f(x-1)","λ(x:ℝ). x=floorN(ceil(x))"),
-		Case("SteppedRational","μ(f:ℚ→ℚ).λ(x:ℚ).if x≤1 then x else f(x-1)","λ(x:ℚ). x-floorN(ceil(x-1))"),
+		Case("SteppedRational","μ(f:ℚ→ℚ).λ(x:ℚ).if x≤1 then x else f(x-1)","λ(x:ℚ). x-floorN(ceil(x)-1)"),
 		Case("SteppedRationalBelow","μ(f:ℚ→ℚ).λ(x:ℚ).if x<1 then x else 3*f(x-2)","λ(x:ℚ). 3^floorN(1/2·x+1/2)·(x-2·floorN(1/2·x+1/2))"),
 		Case("SteppedNatural","μ(f:ℕ→ℕ).λ(n:ℕ).if 100<n then n else f(n+7)","λ(n:ℕ). n+[n≤100]·(7·divN(107 sub n,7))"),
 		Case("SteppedNaturalCount","μ(f:ℕ→ℕ).λ(n:ℕ).if 10≤n then 0 else f(n+2)+1","λ(n:ℕ). [n≤9]·divN(11 sub n,2)"),
@@ -805,7 +805,7 @@ private Case[] cases(){
 		// A step that chooses its row by a threshold of the index on ℤ: the
 		// phases of the recursion on ℕ.
 		Case("CountdownPhaseAffine","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else (if n≤5 then 2*f(n-1)+1 else 3*f(n-1))","λ(n:ℤ). [n≤0]+[1≤n]·([5≤n]·(63·3^(floorN(n) sub 5))+[n≤4]·(2·2^floorN(n)-1))"),
-		Case("CountdownPhaseStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤-2 then 1 else (if n<3 then f(n-1)+1 else 2*f(n-1))","λ(n:ℤ). ([n≤-2]+[-1≤n]·([2≤n]·(5·2^(floorN(n+2) sub 4))+[n≤1]·(floorN(n+2)+1)):ℝ)"),
+		Case("CountdownPhaseStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤-2 then 1 else (if n<3 then f(n-1)+1 else 2*f(n-1))","λ(n:ℤ). ([n≤-2]+[-1≤n]·([2≤n]·(5·2^(floorN(n) sub 2))+[n≤1]·(floorN(n+2)+1)):ℝ)"),
 		Case("CountdownPhaseLower","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else (if 3≤n then 2*f(n-1) else f(n-1)+n)","λ(n:ℤ). ([n≤0]+[1≤n]·([2≤n]·(4·2^(floorN(n) sub 2))+[n≤1]·(floorN(n)·(1/2·floorN(n)+1/2)+1)):ℝ)"),
 		Case("CountdownPhaseLowerStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else (if 3<n then 2*f(n-1) else f(n-1)+n)","λ(n:ℤ). ([n≤0]+[1≤n]·([3≤n]·(7·2^(floorN(n) sub 3))+[n≤2]·(floorN(n)·(1/2·floorN(n)+1/2)+1)):ℝ)"),
 		Case("CountdownFoldedBase","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then (λ(x:ℝ).x+1)(2) else 2*f(n-1)","λ(n:ℤ). [n≤0]·3+[1≤n]·(3·2^floorN(n))"),
@@ -816,25 +816,25 @@ private Case[] cases(){
 		Case("CountdownFlippedPowers","μ(f:ℤ→ℚ).λ(n:ℤ).if 2<n then f(n-1)*(if n≤4 then 2 else 3) else 1","λ(n:ℤ). ([3≤n]·(2^floorN(min(floorN(n-2),2))·3^floorN(floorN(n-2)-2))+[n≤2]:ℚ)"),
 		// Down by up to K steps, from s = c-K+1 the recursion on ℕ whose first K
 		// values are base rows.
-		Case("LaggedStride","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-2)+1","λ(n:ℤ). ([n≤0]+[1≤n]·(divN(floorN(n+1),2)+1):ℝ)"),
+		Case("LaggedStride","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤0 then 1 else f(n-2)+1","λ(n:ℤ). ([n≤0]+[1≤n]·(divN(floorN(n)+1,2)+1):ℝ)"),
 		Case("LaggedFibonacci","μ(f:ℤ→ℝ).λ(n:ℤ).if n≤1 then 1 else f(n-1)+f(n-2)","λ(n:ℤ). [2≤n]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(n)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(n))+[n≤1]"),
 		Case("LaggedFibonacciInteger","μ(f:ℤ→ℤ).λ(n:ℤ).if n≤1 then n else f(n-1)+f(n-2)","λ(n:ℤ). [n≤1]·n+[2≤n]·floor(-1/5·(-1/2·sqrt(5)+1/2)^floorN(n)·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^floorN(n)·sqrt(5))"),
 		Case("LaggedThird","μ(f:ℤ→ℝ).λ(n:ℤ).if n<3 then n^2 else f(n-1)+2*f(n-3)","λ(n:ℤ). [3≤n]·(get((((((0:ℝ),(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)),((2:ℝ),(0:ℝ),(1:ℝ)))^(floorN(n)))@((0:ℝ),(1:ℝ),(4:ℝ))),0))+[n≤2]·n^2"),
-		Case("LaggedFlippedFibonacci","μ(f:ℤ→ℤ).λ(n:ℤ).if 0<n then f(n-1)+f(n-2) else 1","λ(n:ℤ). [1≤n]·floor((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(n+1)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(n+1))+[n≤0]"),
+		Case("LaggedFlippedFibonacci","μ(f:ℤ→ℤ).λ(n:ℤ).if 0<n then f(n-1)+f(n-2) else 1","λ(n:ℤ). [1≤n]·floor((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^(floorN(n)+1)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^(floorN(n)+1))+[n≤0]"),
 		Case("LaggedPhase","μ(f:ℤ→ℝ).λ(n:ℤ).if n<2 then 1 else (if n≤5 then f(n-1)+f(n-2) else 2*f(n-1))","λ(n:ℤ). [2≤n]·([n≤4]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(n)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(n))+[5≤n]·(8·2^(floorN(n) sub 5)))+[n≤1]"),
-		Case("LaggedAbove","μ(f:ℤ→ℝ).λ(n:ℤ).if 0<n then 2*f(n-2) else 1","λ(n:ℤ). [1≤n]·2^divN(floorN(n+1),2)+[n≤0]"),
+		Case("LaggedAbove","μ(f:ℤ→ℝ).λ(n:ℤ).if 0<n then 2*f(n-2) else 1","λ(n:ℤ). [1≤n]·2^divN(floorN(n)+1,2)+[n≤0]"),
 		Case("LaggedRational","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤-1 then 1 else f(n-2)/2+f(n-1)","λ(n:ℤ). [n≤-1]+[0≤n]·(get((((((0:ℚ),(1:ℚ)),(1/2,(1:ℚ)))^(floorN(n+2)))@((1:ℚ),(1:ℚ))),0))"),
 		// Up by up to K steps to a ceiling c, from s = c+K-1 down.
 		Case("LaggedClimbStride","μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+2)+1","λ(n:ℤ). ([5≤n]+[n≤4]·(divN(floorN(-n+6),2)+1):ℝ)"),
 		Case("LaggedClimbFibonacci","μ(f:ℤ→ℝ).λ(n:ℤ).if n≥3 then 1 else f(n+1)+f(n+2)","λ(n:ℤ). [n≤2]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(-n+4)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(-n+4))+[3≤n]"),
-		Case("LaggedClimbLess","μ(f:ℤ→ℝ).λ(n:ℤ).if n<0 then f(n+2)*2 else n","λ(n:ℤ). ([n≤-1]·(2^divN(floorN(-n+1),2)·(2·divN(floorN(-n+1),2)-floorN(-n+1)+1))+[0≤n]·n:ℝ)"),
+		Case("LaggedClimbLess","μ(f:ℤ→ℝ).λ(n:ℤ).if n<0 then f(n+2)*2 else n","λ(n:ℤ). ([0≤n]·n+[n≤-1]·(2^divN(floorN(-n)+1,2)·(2·divN(floorN(-n)+1,2)-floorN(-n))):ℝ)"),
 		Case("LaggedClimbAbove","μ(f:ℤ→ℚ).λ(n:ℤ).if 2<n then 1 else f(n+1)/2+f(n+3)","λ(n:ℤ). [3≤n]+[n≤2]·(get((((((0:ℚ),(1:ℚ),(0:ℚ)),((0:ℚ),(0:ℚ),(1:ℚ)),((1:ℚ),(0:ℚ),1/2))^(floorN(-n+5)))@((1:ℚ),(1:ℚ),(1:ℚ))),0))"),
-		Case("LaggedClimbInteger","μ(f:ℤ→ℤ).λ(n:ℤ).if n≤-1 then f(n+1)+f(n+2) else n+1","λ(n:ℤ). [n≤-1]·floor((-1/2·sqrt(5)+1/2)^floorN(-n+1)+(1/2·sqrt(5)+1/2)^floorN(-n+1))+[0≤n]·(n+1)"),
+		Case("LaggedClimbInteger","μ(f:ℤ→ℤ).λ(n:ℤ).if n≤-1 then f(n+1)+f(n+2) else n+1","λ(n:ℤ). [n≤-1]·floor((-1/2·sqrt(5)+1/2)^(floorN(-n)+1)+(1/2·sqrt(5)+1/2)^(floorN(-n)+1))+[0≤n]·(n+1)"),
 		// A recursion on ℤ that climbs by one to a ceiling c is its base row from
 		// c up, and below c the recursion on ℕ with the same rows read at c-n.
 		Case("ClimbCount","μ(f:ℤ→ℝ).λ(n:ℤ).if 5≤n then 1 else f(n+1)+1","λ(n:ℤ). ([5≤n]+[n≤4]·(floorN(-n+5)+1):ℝ)"),
 		Case("ClimbDouble","μ(f:ℤ→ℤ).λ(n:ℤ).if n≥10 then 0 else 2*f(n+1)+1","λ(n:ℤ). ([n≤9]·(2^floorN(-n+10)-1):ℤ)"),
-		Case("ClimbStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if 0<n then n else f(n+1)*2","λ(n:ℤ). ([1≤n]·n+[n≤0]·2^floorN(-n+1):ℝ)"),
+		Case("ClimbStrict","μ(f:ℤ→ℝ).λ(n:ℤ).if 0<n then n else f(n+1)*2","λ(n:ℤ). ([1≤n]·n+[n≤0]·2^(floorN(-n)+1):ℝ)"),
 		Case("ClimbBelow","μ(f:ℤ→ℝ).λ(n:ℤ).if n<3 then f(n+1)+n else 0","λ(n:ℤ). ([n≤2]·(floorN(-n+3)·(-1/2·floorN(-n+3)+5/2)):ℝ)"),
 		Case("ClimbWeak","μ(f:ℤ→ℚ).λ(n:ℤ).if n≤-2 then f(n+1)/2 else 1","λ(n:ℤ). ([n≤-2]·(1/2)^floorN(-n-1)+[-1≤n]:ℚ)"),
 		Case("ClimbParameter","λ(c:ℝ).μ(f:ℤ→ℝ).λ(n:ℤ).if 0≤n then c else c*f(n+1)","λ(c:ℝ). λ(n:ℤ). [n≤-1]·(c·c^floorN(-n))+[0≤n]·c"),
@@ -874,7 +874,7 @@ private Case[] cases(){
 		// The call times a choice of literal factors by a test of the index is
 		// the call times their powers at the indicators of the tests.
 		Case("FactoredPowers","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤5 then 2*f(n sub 1) else 3*f(n sub 1))","λ(n:ℕ). (2^floorN(min(n,5))·3^floorN(n-5):ℝ)"),
-		Case("FactoredPowersSkip","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n=3 then f(n sub 1) else 2*f(n sub 1))","λ(n:ℕ). (2^(floorN(min(n,2))+floorN(n-3)):ℝ)"),
+		Case("FactoredPowersSkip","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n=3 then f(n sub 1) else 2*f(n sub 1))","λ(n:ℕ). (2^(floorN(n-3)+floorN(min(n,2))):ℝ)"),
 		Case("FactoredPowersStrict","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if 2<n then 2*f(n sub 1) else 3*f(n sub 1))","λ(n:ℕ). (2^floorN(n-2)·3^floorN(min(n,2)):ℝ)"),
 		Case("FactoredPowersRight","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(if n≤5 then 2 else 3)","λ(n:ℕ). (2^floorN(min(n,5))·3^floorN(n-5):ℝ)"),
 		Case("FactoredPowersLeft","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else (if n≤5 then 2 else 3)*f(n sub 1)","λ(n:ℕ). (3·2^floorN(min(n,5))·3^floorN(n-5):ℝ)"),
@@ -885,7 +885,7 @@ private Case[] cases(){
 		Case("FactoredPowersInverse","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)/2 else 3*f(n sub 1))","λ(n:ℕ). ((1/2)^floorN(min(n,4))·3^floorN(n-4):ℝ)"),
 		Case("FactoredPowersInverseBoth","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)/2 else f(n sub 1)/3)","λ(n:ℕ). ((1/2)^floorN(min(n,4))·(1/3)^floorN(n-4):ℝ)"),
 		Case("FactoredPowersInverseRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else (if n≤4 then f(n sub 1)/2 else 3*f(n sub 1))","λ(n:ℕ). (1/2)^floorN(min(n,4))·3^floorN(n-4)"),
-		Case("FactoredPowersInverseSkip","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 8 else (if n=2 then f(n sub 1) else f(n sub 1)/2)","λ(n:ℕ). (8·(1/2:ℚ)^([n≠0]+floorN(n-2)):ℝ)"),
+		Case("FactoredPowersInverseSkip","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 8 else (if n=2 then f(n sub 1) else f(n sub 1)/2)","λ(n:ℕ). (8·(1/2:ℚ)^(floorN(n-2)+[n≠0]):ℝ)"),
 		Case("FactoredPowersInverseFraction","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (if 2<n then f(n sub 1)/(3/2) else 2*f(n sub 1))","λ(n:ℕ). ((2/3)^floorN(n-2)·2^floorN(min(n,2)):ℝ)"),
 		// A choice of choices of literal factors: the product of the powers of
 		// the factors at the conjunctions of the tests that choose them.

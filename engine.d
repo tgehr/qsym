@@ -2314,6 +2314,16 @@ package final class Engine{
 					memoize(k,p); return p;
 				}
 			}
+			// The floor of a sum of rationals has the whole summands beside it that
+			// the one of these as real numbers has.
+			if(!probe&&n.op==Op.builtin&&(n.value==Builtin.floorN||n.value==Builtin.floorR||n.value==Builtin.ceilR)){
+				auto x=a.view(a.at(n.a)); Proof wide,shifted; Instance literal;
+				if(x.op==Op.builtin&&x.value==Builtin.castQR) wide=embeddings.expand(current,ctx);
+				if(wide!=Proof.init&&wide.after!=current&&a.view(a.at(a.view(wide.after).a)).op==Op.add&&(attempt(n.value==Builtin.floorN?Law.natural_floor_shift:n.value==Builtin.floorR?Law.real_floor_shift:Law.real_ceil_shift,wide.after,ctx,shifted)||
+					elementary.propose(wide.after,literal)&&instanceProof(literal,ctx,shifted))&&shifted.after!=wide.after){
+					p=d.trans(p,d.trans(wide,shifted,ctx),ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
+				}
+			}
 			Proof signed;
 			if(negativePower(current,ctx,signed)){ p=d.trans(p,signed,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p; }
 			// The greater or the lesser of two terms whose order is decided by more

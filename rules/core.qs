@@ -1947,6 +1947,8 @@ rewrite integer_floored_maximum_at_most(m:ℤ,n:ℤ,k:ℤ):floor(max(toℝ(m),to
 rewrite integer_floored_maximum_at_least(m:ℤ,n:ℤ,k:ℤ):k≤floor(max(toℝ(m),toℝ(n)))⇒k≤m∨k≤n;
 rewrite integer_floored_maximum_at_most_strict(m:ℤ,n:ℤ,k:ℤ):floor(max(toℝ(m),toℝ(n)))<k⇒m<k∧n<k;
 rewrite integer_floored_maximum_at_least_strict(m:ℤ,n:ℤ,k:ℤ):k<floor(max(toℝ(m),toℝ(n)))⇒k<m∨k<n;
+rewrite natural_floor_shift(x:ℝ,n:ℕ):floorN(x+toℝ(n))⇒floorN(x)+n when 0≤x;
+lemma natural_floor_shift_literal(x:ℝ,c:ℝ,n:ℕ):floorN(x+c)⇒floorN(x)+n when c=toℝ(n),0≤x,defined(n);
 rewrite natural_floor_le(x:ℝ,n:ℕ):floorN(x)≤n⇒x<toℝ(n)+1;
 rewrite natural_floor_lt(x:ℝ,n:ℕ):floorN(x)<n⇒x<toℝ(n) when 1≤n;
 rewrite natural_lt_floor(x:ℝ,n:ℕ):n<floorN(x)⇒toℝ(n)+1≤x;

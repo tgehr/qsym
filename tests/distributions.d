@@ -5205,7 +5205,7 @@ private Case[] cases(){
 	// The same on ℤ, where the recursion on values counts down, or climbs, to
 	// a threshold: its rows read on ℕ keep the call that the sequence reads.
 	Case("DiracSeqTotalInteger","μ(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n<2 then δ(1) else bindD(f(n-1),λ(v1:ℝ).bindD(f(n-2),λ(v2:ℝ).δ((if n≤5 then v1+v2 else 2*v1))))","ℤ→Distribution(ℝ)","λ(n:ℤ). δ([2≤n]·([n≤4]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(n)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(n))+[5≤n]·(8·2^(floorN(n) sub 5)))+[n≤1])"),
-	Case("DiracSeqTotalIntegerDraw","μ(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n<0 then δ(1) else bindD(f(n-1),λ(v1:ℝ).bindD(f(n-2),λ(v2:ℝ).δ(2*v1)))","ℤ→Distribution(ℝ)","λ(n:ℤ). δ([n≤-1]+[0≤n]·(1/2·2^floorN(n+2)))"),
+	Case("DiracSeqTotalIntegerDraw","μ(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n<0 then δ(1) else bindD(f(n-1),λ(v1:ℝ).bindD(f(n-2),λ(v2:ℝ).δ(2*v1)))","ℤ→Distribution(ℝ)","λ(n:ℤ). δ([n≤-1]+[0≤n]·(2·2^floorN(n)))"),
 	Case("DiracSeqTotalIntegerDecided","μ(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n<2 then δ(1) else bindD(f(n-1),λ(v1:ℝ).bindD(f(n-2),λ(v2:ℝ).δ((if n≤1 then v1 else 3*v2))))","ℤ→Distribution(ℝ)","λ(n:ℤ). δ([n≤1]+[2≤n]·3^divN(floorN(n),2))"),
 	Case("DiracSeqTotalClimb","μ(f:ℤ→Distribution(ℝ)).λ(n:ℤ).if n>8 then δ(1) else bindD(f(n+1),λ(v1:ℝ).bindD(f(n+2),λ(v2:ℝ).δ((if n≥7 then v1+v2 else 2*v1))))","ℤ→Distribution(ℝ)","λ(n:ℤ). δ([n≤8]·([8≤n]·((-1/10·sqrt(5)+1/2)·(-1/2·sqrt(5)+1/2)^floorN(-n+10)+(1/10·sqrt(5)+1/2)·(1/2·sqrt(5)+1/2)^floorN(-n+10))+[n≤7]·(3·2^(floorN(-n+10) sub 3)))+[9≤n])"),
 	// Recursions on a counter and an accumulator: their recursions on values

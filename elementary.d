@@ -310,16 +310,16 @@ package final class Elementary{
 		if(f==Builtin.absC&&cartesian(a.at(n.a))){
 			result=instantiate(a,Law.complex_norm_components,[a.at(n.a)]); return true;
 		}
-		if(f==Builtin.floorR||f==Builtin.ceilR){
+		if(f==Builtin.floorR||f==Builtin.ceilR||f==Builtin.floorN){
 			auto x=a.at(n.a);
 			if(a.view(x).op==Op.add){
 				auto operands=a.multisetTerms(a.multiset(x,Op.add));
 				foreach(i,e;operands){
 					budget.spend(); if(!a.isNumber(e.term)) continue;
-					auto value=a.number(e.term); if(!value.re.integral||value.zero) continue;
+					auto value=a.number(e.term); if(!value.re.integral||value.zero||f==Builtin.floorN&&value.re<Rational(0)) continue;
 					--operands[i].count;
-					result=instantiate(a,f==Builtin.floorR?Law.real_floor_shift_literal:Law.real_ceil_shift_literal,
-						[a.region(Op.add,Sort.real_,operands),e.term,a.number(value,Sort.integer)]); return true;
+					result=instantiate(a,f==Builtin.floorR?Law.real_floor_shift_literal:f==Builtin.ceilR?Law.real_ceil_shift_literal:Law.natural_floor_shift_literal,
+						[a.region(Op.add,Sort.real_,operands),e.term,a.number(value,f==Builtin.floorN?Sort.natural:Sort.integer)]); return true;
 				}
 			}
 		}

@@ -289,6 +289,7 @@ import QSym.OrderJoin
 import QSym.OrderArithmetic
 import QSym.BalancedOrders
 import QSym.FlooredOrders
+import QSym.FlooredOffsets
 import QSym.FlooredExtremes
 import QSym.FlooredTests
 import QSym.WholeValues
