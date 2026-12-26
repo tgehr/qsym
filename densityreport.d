@@ -88,6 +88,37 @@ private struct Density {
     string grid; // the cells with the integrals on each of them
     Data apart = one; // the factor of the integrals that stands in front
 
+    // A density with its open end at zero may contain a power of a
+    // logarithm that has been expanded into logs of individual factors.
+    // Infer a scale from the opposite endpoint. Accept only if the
+    // complete formal polynomial re-expands to a rational multiple.
+    private static Data scaledLog(Sums a, Sum value, Sum edge, real sample) {
+        Q end;
+        if (value.parts.length < 2 || !edge.number(end) || end.zero) return Data.init;
+        int degree;
+        foreach (p; value.parts) {
+            if (p.exponent.length || !p.powers.length) return Data.init;
+            int n;
+            foreach (f; p.powers) {
+                auto x = a.atoms[f.atom];
+                if (x.kind != Atom.Kind.function_ || x.name != ".log" || f.n <= 0 || f.n > 32 - n) return Data.init;
+                n += f.n;
+            }
+            if (degree && n != degree) return Data.init;
+            degree = n;
+        }
+        auto old = a.at, marks = a.signs.length;
+        scope(exit) { a.at = old; a.signs.length = marks; }
+        a.at = [sample];
+        auto arg = a.scale(a.variable(0),end.inverse);
+        auto powers = a.pow(a.log(arg),degree);
+        Q coefficient;
+        if (!Sums.multiple(value,powers,coefficient)) return Data.init;
+        auto y = Data.of(".fn",Data(".log"),Data.number(end.inverse).times(Data.atom(0)));
+        if (degree > 1) y = Data.of(".pow",y,Data(text(degree)));
+        return Data.number(coefficient).times(y);
+    }
+
     /// The integrals have the factor `c`. Its roots and what it cancels are parts
     /// of the values.
     static bool of(ref Certificate e, Part[] ds, Data c, out Density d) {
@@ -176,7 +207,13 @@ private struct Density {
                 Data above, below;
                 if (!hi.infinite) below = Data.of(!next && finite(values[i],hi.at) ? ".le" : ".lt",x,a.data(hi.at,0));
                 if (!lo.infinite) above = Data.of(finite(values[i],lo.at) ? ".le" : ".lt",a.data(lo.at,0),x);
-                d.parts ~= Shown.Part(!above.known ? below : below.known ? Data.of(".and",above,below) : above,a.collected(values[i],1));
+                Data value;
+                if (!lo.infinite && !hi.infinite &&
+                    ((lo.at.zero && above.head == ".lt" && below.head == ".le") ||
+                     (hi.at.zero && above.head == ".le" && below.head == ".lt")))
+                    value = scaledLog(a,values[i],lo.at.zero ? hi.at : lo.at,cells[i].at);
+                d.parts ~= Shown.Part(!above.known ? below : below.known ? Data.of(".and",above,below) : above,
+                    value.known ? value : a.collected(values[i],1));
             }
             i = j+1;
         }
@@ -505,7 +542,7 @@ private string grouped(string s) {
     check(draw("x",draw("y","δ(x+y)"),normal),"(1/2·erf(-z·sqrt(2)⁻¹+sqrt(2)⁻¹)+1/2·erf(z·sqrt(2)⁻¹))·λ[z]","1/2");
     check(draw("x",draw("y","δ(x+y)"),"[0≤t]*exp(-t)"),"([0≤z∧z<1]·(-exp(-z)+1)+[1≤z]·(exp(-z+1)-exp(-z)))·λ[z]","3/2");
     // Points beside the density, and paths that are lost or fail.
-    check(draw("x",draw("y","if x<1/2 then δ(x*y) else δ((3:ℝ))")),"([0<z∧z≤1/2]·(-log(2)-log(z)))·λ[z]+(1/2)·δ(3)[z]","25/16");
+    check(draw("x",draw("y","if x<1/2 then δ(x*y) else δ((3:ℝ))")),"([0<z∧z≤1/2]·-log(2·z))·λ[z]+(1/2)·δ(3)[z]","25/16");
     check(draw("x","if x<0 then δ(0:ℝ) else δ(x)",normal),"([0≤z]·(sqrt(2·π)⁻¹·exp(-1/2·z^2)))·λ[z]+(1/2)·δ(0)[z]","sqrt(2·π)⁻¹");
     check(draw("x",draw("y","if x*y<1/2 then δ(x+y) else zeroD(ℝ)")),"([0≤z∧z<1]·z+[1≤z∧z<sqrt(2)]·(-z+2)+[sqrt(2)≤z∧z≤3/2]·(-z-sqrt(z^2-2)+2))·λ[z]","3/4",false,false);
     // Masses that are not evidently positive, but the weights are so somewhere.
