@@ -208,6 +208,15 @@ theorem Source.Law.second {A : Source β} {B : Source γ} {p : Option (D β)} {q
     refine ⟨x, hx, ?_⟩
     show A.test (fun _ => (B.test f u).getD 0) u = _
     rw [both t, e]; exact congrArg some (by ring)
+/-- The same if only a part `f` of the first is kept. -/
+theorem Source.Law.and_of (f : β → β') [MeasurableSpace β'] {A : Source β} {B : Source γ} {p : Option (D β')} {q : Option (D γ)} (a : (A.through f).Law all exact p) (b : B.Law all exact q) :
+    ((A.and B).through fun x => (f x.1, x.2)).Law all exact (pairs p q) := by
+  obtain ⟨m, z, hz, h⟩ := a.and b
+  exact ⟨m, z, hz, fun g hg u => ⟨fun v => (h.tame g hg u).1 (f v), (h.tame g hg u).2⟩, h.test, h.closes⟩
+theorem Source.Law.first_of (f : β → β') [MeasurableSpace β'] {A : Source β} {B : Source γ} {p : Option (D β')} {q : Option (D γ)} (a : (A.through f).Law all exact p) (b : B.Law all exact q) (one : massValue q = some 1) :
+    ((A.and B).through fun x => f x.1).Law all exact p := by
+  obtain ⟨m, z, hz, h⟩ := a.first b one
+  exact ⟨m, z, hz, fun g hg u => ⟨fun v => (h.tame g hg u).1 (f v), (h.tame g hg u).2⟩, h.test, h.closes⟩
 theorem Source.Law.nothing : Source.nothing.Law all exact (some (.dirac ())) :=
   ⟨fun _ => rfl, 1, .one, fun _ _ _ => trivial, fun f _ _ => ⟨f (), rfl, congrArg some (one_mul _).symm⟩, fun _ _ _ h => h.comp (measurable_id.prodMk measurable_const)⟩
 end
@@ -618,6 +627,8 @@ end
 #qsym_check_axioms Source.Law.nothing
 #qsym_check_axioms Source.Law.pair
 #qsym_check_axioms Source.Law.first
+#qsym_check_axioms Source.Law.and_of
+#qsym_check_axioms Source.Law.first_of
 #qsym_check_axioms Source.Law.second
 #qsym_check_axioms Source.Law.one
 #qsym_check_axioms Source.Law.within

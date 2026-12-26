@@ -20,7 +20,7 @@ import qsym.rowvalue : carrierOf, hasRows, isRow;
 import qsym.sharedproof : withNames;
 import qsym.spec : Parameter;
 import qsym.types : TypeId, TypeKind;
-import std.algorithm : all, any, canFind, count;
+import std.algorithm : all, any, canFind, count, countUntil;
 import std.array : join, replace, split;
 import std.conv : text;
 
@@ -80,12 +80,15 @@ private struct Part {
         }
         return "(" ~ source ~ "Law.fill " ~ y ~ " " ~ x ~ ")";
     }
-    /// The same for one of several rows.
-    string literal(size_t k) const { return "Distribution.IndependentProduct.independent " ~ argument(row.N) ~ " (fun j : ℕ => " ~ laws[drawn.part(k)].literal ~ ") " ~ ns ~ "entries"; }
+    /// The same for one of several rows or values.
+    string literal(size_t k) const {
+        auto x = laws[drawn.part(k)].literal;
+        return row is null ? "some (" ~ x ~ ")" : "Distribution.IndependentProduct.independent " ~ argument(row.N) ~ " (fun j : ℕ => " ~ x ~ ") " ~ ns ~ "entries";
+    }
     string law(size_t k, bool normalize) const {
         auto place = drawn.part(k);
-        return "(" ~ source ~ "Law.fill_of (fun x : " ~ drawn.carrier ~ " => " ~ drawn.place(place,"x") ~ ") (" ~ ns ~ "measurable_entries _) (fun j hj => " ~
-            keeping(length,0,normalize,(size_t i) => i == place,(size_t i) => named(i,"_law",true),(size_t i) => mass(i),source ~ "Law.pair") ~ "))";
+        auto x = keeping(length,0,normalize,(size_t i) => i == place,(size_t i) => named(i,"_law",true),(size_t i) => mass(i),source ~ "Law.pair");
+        return row is null ? x : "(" ~ source ~ "Law.fill_of (fun x : " ~ drawn.carrier ~ " => " ~ drawn.place(place,"x") ~ ") (" ~ ns ~ "measurable_entries _) (fun j hj => " ~ x ~ "))";
     }
     /// That it has a mass.
     private string mass(size_t i) const { return named(i,"_mean",true) ~ ".mass"; }
@@ -134,8 +137,9 @@ private string among(size_t n, size_t k, string proof, scope string delegate(str
     foreach_reverse (l; 0 .. k) proof = "(" ~ source ~ "Mean.behind (fun x : " ~ all(null,l+1,type) ~ " => " ~ at(argument(place(n,k,"x",l+1))) ~ ") " ~ mass(l) ~ " " ~ proof ~ ")";
     return proof;
 }
-// The law of those of `n` things from `i` on that are kept, by the laws of all of them.
-private string keeping(size_t n, size_t i, bool normalize, scope bool delegate(size_t) @safe keep, scope string delegate(size_t) @safe law, scope string delegate(size_t) @safe mass, string and) {
+// The law of those of `n` things from `i` on that are kept, by the laws of all
+// of them. Of one with a function in `partly` only the value of this is kept.
+private string keeping(size_t n, size_t i, bool normalize, scope bool delegate(size_t) @safe keep, scope string delegate(size_t) @safe law, scope string delegate(size_t) @safe mass, string and, const string[] partly = null) {
     string all(string op, scope string delegate(size_t) @safe of) {
         auto x = of(n-1);
         foreach_reverse (j; i+1 .. n-1) x = "(" ~ op ~ " " ~ of(j) ~ " " ~ x ~ ")";
@@ -145,10 +149,11 @@ private string keeping(size_t n, size_t i, bool normalize, scope bool delegate(s
     if (i+1 == n) return law(i);
     bool later;
     foreach (j; i+1 .. n) if (keep(j)) later = true;
-    if (!keep(i)) return "(" ~ source ~ "Law.second " ~ law(i) ~ " " ~ one(law(i),mass(i)) ~ " " ~ keeping(n,i+1,normalize,keep,law,mass,and) ~ ")";
-    if (later) return "(" ~ and ~ " " ~ law(i) ~ " " ~ keeping(n,i+1,normalize,keep,law,mass,and) ~ ")";
+    auto f = partly.length && partly[i].length ? "_of " ~ partly[i] ~ " " : " ";
+    if (!keep(i)) return "(" ~ source ~ "Law.second " ~ law(i) ~ " " ~ one(law(i),mass(i)) ~ " " ~ keeping(n,i+1,normalize,keep,law,mass,and,partly) ~ ")";
+    if (later) return "(" ~ and ~ f ~ law(i) ~ " " ~ keeping(n,i+1,normalize,keep,law,mass,and,partly) ~ ")";
     auto rest = all(and,law);
-    return "(" ~ source ~ "Law.first " ~ law(i) ~ " " ~ rest ~ " " ~ one(rest,all(ns ~ "both",mass)) ~ ")";
+    return "(" ~ source ~ "Law.first" ~ f ~ law(i) ~ " " ~ rest ~ " " ~ one(rest,all(ns ~ "both",mass)) ~ ")";
 }
 /// A number, a truth value or a row in a value, with its place as it is shown and in Lean.
 private struct Unit {
@@ -438,7 +443,7 @@ private struct Chain {
             ys ~= y;
             return Node("-","-",[Leaf.init]);
         },() => "-",true));
-        if (!first.known || !seen.length) return null;
+        if (!first.known || !seen.length) { fail("no program"); return null; }
         size_t[] places;
         TypeId[] types;
         foreach (i, u; seen[0]) if (!seen.all!(x => !x[i].moves && x[i].value.value == u.value.value)) { places ~= i; types ~= u.type; }
@@ -457,7 +462,7 @@ private struct Chain {
             OpenValue[] vs;
             visit(y,type,"","",(Unit u) { if (places.canFind(i++)) vs ~= u.value; return u.value; });
             return end(r,vs,(string v) => "(next " ~ v ~ ")");
-        },() => "(fun y => ⟨_, next y⟩)",true)))) return null;
+        },() => "(fun y => ⟨_, next y⟩)",true)))) { fail("dependent values"); return null; }
         auto drawn = &p.values, name = p.name;
         // The value with these in their places.
         auto whole = (ref OpenEvaluation e) {
@@ -531,17 +536,19 @@ private struct Chain {
             return u.value;
         });
         if (strange || !units.length) { fail("something else in the result: " ~ result.value); return Report.init; }
-        // Some of the parts can be left out, or all rows of a part but one.
+        // Some of the parts can be left out, or all rows or values of a part but one.
         size_t[] keep;
-        size_t only = size_t.max;
+        enum everything = size_t.max;
+        auto only = new size_t[n];
+        only[] = everything;
         foreach (i, ref p; parts) {
             auto m = units.count!(x => x.part == i);
             if (m) keep ~= i;
             if (!m || m == p.length) continue;
-            if (n > 1 || m > 1 || p.row is null) { fail("some values of a part are not returned"); return Report.init; }
-            only = units[0].value;
+            if (m > 1) { fail("some values of a part are not returned"); return Report.init; }
+            only[i] = units[units.countUntil!(x => x.part == i)].value;
         }
-        bool full = keep.length == n && only == size_t.max;
+        bool full = keep.length == n && only.all!(x => x == everything);
 
         // The place of an entry has a name that is not used otherwise.
         auto names = axis.split(","), i = "i";
@@ -588,10 +595,11 @@ private struct Chain {
         string spelled;
         auto first = &parts[units[0].part];
         bool row = units.length == 1 && first.row !is null && result.value == first.value(units[0].value);
-        // The function of the row, if this is the only one that is left.
+        // The function of a row, or the value, if this is the only one of its part that is left.
         auto left = result;
-        if (only != size_t.max) left = replaced(result,first.value(only),"(" ~ first.row.N ~ ", " ~ first.name ~ ")");
-        string literal(size_t k) { return only != size_t.max ? parts[k].literal(only) : parts[k].literal; }
+        string alone(size_t k) { return parts[k].row !is null ? "(" ~ parts[k].row.N ~ ", " ~ parts[k].name ~ ")" : parts[k].name; }
+        foreach (k; keep) if (only[k] != everything) left = replaced(left,parts[k].value(only[k]),alone(k));
+        string literal(size_t k) { return only[k] != everything ? parts[k].literal(only[k]) : parts[k].literal; }
         if (row) {
             auto l = literal(keep[0]);
             law.literal = l[0 .. $-"entries".length] ~ "row";
@@ -625,21 +633,24 @@ private struct Chain {
         auto drawn = "(evaluated γ ξ ρ)";
         if (!full) {
             string[] places;
-            foreach (k; keep) places ~= only != size_t.max ? parts[k].place(only,"x") : .place(n,k,"x");
+            foreach (k; keep) places ~= only[k] != everything ? parts[k].place(only[k],.place(n,k,"x")) : .place(n,k,"x");
             auto function_ = places[$-1];
             foreach_reverse (x; places[0 .. $-1]) function_ = "(" ~ x ~ ", " ~ function_ ~ ")";
             auto tuple = parts[$-1].carrier;
             foreach_reverse (ref p; parts[0 .. $-1]) tuple = "(" ~ p.carrier ~ " × " ~ tuple ~ ")";
             drawn = "(" ~ ns ~ "Draws.through (p := fun x : " ~ tuple ~ " => " ~ function_ ~ ") (rest := " ~ returned(left,keep) ~ ")\n      " ~ drawn ~ ")";
         }
-        auto lawful = only != size_t.max ? parts[0].law(only,normalize) : keeping(n,0,normalize,(size_t k) => keep.canFind(k),(size_t k) => parts[k].law,(size_t k) => parts[k].massive,source ~ "Law.and");
+        auto partly = new string[n];
+        foreach (k; keep) if (only[k] != everything) partly[k] = "(A := " ~ parts[k].source_ ~ ") (fun x : " ~ parts[k].carrier ~ " => " ~ parts[k].place(only[k],"x") ~ ")";
+        auto lawful = keeping(n,0,normalize,(size_t k) => keep.canFind(k),(size_t k) => only[k] != everything ? parts[k].law(only[k],normalize) : parts[k].law,(size_t k) => parts[k].massive,source ~ "Law.and",partly);
         string images;
         if (!finite) {
             string[string] places;
             foreach (j, k; keep) foreach (v; 0 .. parts[k].length) {
-                auto x = only != size_t.max ? "" : parts[k].place(v,"");
+                if (only[k] != everything && only[k] != v) continue;
+                auto x = only[k] != everything ? "" : parts[k].place(v,"");
                 auto y = projected(.place(keep.length,j,"") ~ x);
-                places[only != size_t.max ? "(" ~ parts[k].row.N ~ ", " ~ parts[k].name ~ ")" : parts[k].value(v)] = parts[k].row !is null ? "(measurable_const.prodMk " ~ y ~ ")" : y;
+                places[only[k] != everything ? alone(k) : parts[k].value(v)] = parts[k].row !is null ? "(measurable_const.prodMk " ~ y ~ ")" : y;
             }
             images = " " ~ measurable(left,keep,places);
         }
@@ -678,7 +689,25 @@ private struct Chain {
             r.meanFromLaw = false;
             law.score = m.law.score;
         } else {
-            law.mean = means.length == 1 ? means[0] : "(" ~ means.join(",") ~ ")";
+            // As the result is put together.
+            size_t next, all;
+            void count(TypeId t) {
+                TypeId unused;
+                auto x = b.typePool.view(t);
+                if (x.kind != TypeKind.tuple && x.kind != TypeKind.vector || isRow(b,t,unused)) { ++all; return; }
+                foreach (k; 0 .. x.kind == TypeKind.tuple ? x.fields.length : x.length) count(x.fields[x.kind == TypeKind.tuple ? k : 0]);
+            }
+            count(type);
+            string written(TypeId t) {
+                TypeId unused;
+                auto x = b.typePool.view(t);
+                if (x.kind != TypeKind.tuple && x.kind != TypeKind.vector || isRow(b,t,unused)) return means[next++];
+                string[] xs;
+                foreach (k; 0 .. x.kind == TypeKind.tuple ? x.fields.length : x.length) xs ~= written(x.fields[x.kind == TypeKind.tuple ? k : 0]);
+                return "(" ~ xs.join(",") ~ (xs.length == 1 ? ",)" : ")");
+            }
+            // The lengths of several rows can stand in front of them.
+            law.mean = all == means.length ? written(type) : "(" ~ means.join(",") ~ ")";
             r.leanMean = values.length == 1 ? values[0] : "(" ~ values.join(", ") ~ ")";
             terms.averageType = types.join(" × ");
         }
@@ -703,12 +732,14 @@ private struct Chain {
 }
 
 /// The report on a program that draws rows, and perhaps other things, and
-/// returns them. The parts of its result have the names in `axis`.
-package Report drawnReport(Arena a, FunctionResult result, bool markers, bool normalize, FunctionSyntax* syntax, string axis, bool mean = false) {
+/// returns them. The parts of its result have the names in `axis`. Without
+/// `rows` it can also return several other things that are independent.
+package Report drawnReport(Arena a, FunctionResult result, bool markers, bool normalize, FunctionSyntax* syntax, string axis, bool mean = false, bool rows = true) {
     auto b = result.bindings;
     if (syntax is null || b is null || result.exhausted || result.lowered || result.scalarOnly) return Report.init;
     auto type = outcomeType(result,markers);
-    if (type == TypeId.init || !hasRows(b,type)) return Report.init;
+    if (type == TypeId.init || rows && !hasRows(b,type)) return Report.init;
+    if (!rows && b.typePool.view(type).kind != TypeKind.tuple && b.typePool.view(type).kind != TypeKind.vector) return Report.init;
     auto p = new Chain(a,b,syntax,markers,normalize,mean);
     return p.report(result.reduction.output.id,type,axis);
 }
@@ -773,7 +804,21 @@ package Report drawnReport(Arena a, FunctionResult result, bool markers, bool no
     auto second = filled(unit,"if u<1/3 then get(s,0) else 7").replace("R","(ℕ×(ℕ→ℤ))").replace("E","ℤ");
     check(behind("bindD(" ~ second ~ ",λ(r:(ℕ×(ℕ→ℤ))).bindD(" ~ unit ~ ",λ(v:ℝ).δ((v,r,get(s,1)))))"),
         "([0≤get(x,0)∧get(x,0)≤1]·λ[get(x,0)])·(∏(i<n). (1/3·δ(i)[get(x,1)[i]]+2/3·δ(7)[get(x,1)[i]]))·(∏(i<n). (([1≤get(x,2)[i]∧get(x,2)[i]≤3]·(1/2))·λ[get(x,2)[i]]))","(1/2,[1/3·i+14/3 for i in 0..n],[2 for i in 0..n])",false);
-    // One of the parts depends on another one, or it is not returned.
+    // One of the parts depends on another one, or is the same for all that is drawn.
     check(behind("bindD(" ~ second ~ ",λ(r:(ℕ×(ℕ→ℤ))).bindD(" ~ unit ~ ",λ(v:ℝ).δ((v+get(get(s,1),1)(0),r,get(s,1)))))"),"","",false);
     check(behind("bindD(" ~ second ~ ",λ(r:(ℕ×(ℕ→ℤ))).δ(((0:ℝ),r,get(s,1))))"),"","",false);
+    // One that is not returned is left out.
+    check(filled(unit,"2*u+1").replace("→Distribution(R)","→Distribution((ℕ×(ℕ→ℤ)))").replace("δ(get(s,1))",second).replace("R","(ℕ×(ℕ→ℝ))").replace("E","ℝ"),
+        "∏(i<n). (1/3·δ(i)[x[i]]+2/3·δ(7)[x[i]])","[1/3·i+14/3 for i in 0..n]",false);
+    // One loop that fills two rows, in any order. Their entries do not depend on each other.
+    string both(string x, string y, string result, string type) {
+        string at(string v, string k) { return "(n,λ(i:ℕ).guard(i<n,if i=get(s,0) then " ~ v ~ " else get(get(s," ~ k ~ "),1)(i)))"; }
+        return ("(μ₀(k:S→Distribution(" ~ type ~ ")).λ(s:S).if get(s,0)<n then bindD(" ~ unit ~ ",λ(u:ℝ).bindD(addD(scaleD(1/3,δ((1:ℤ))),scaleD(2/3,δ((0:ℤ)))),λ(v:ℤ).k((get(s,0)+1," ~ at(x,"1") ~ "," ~ at(y,"2") ~ ")))) else δ(" ~ result ~
+            "))((0,(n,λ(i:ℕ).undefined(ℝ)),(n,λ(i:ℕ).undefined(ℤ))))").replace("S","ℕ×A×B").replace("A","(ℕ×(ℕ→ℝ))").replace("B","(ℕ×(ℕ→ℤ))");
+    }
+    enum first = "(([i≤@[i]∧@[i]≤i+1]·λ[@[i]]))", other = "2/3·δ(0)[@[i]]+1/3·δ(1)[@[i]]";
+    check(both("i+u","v","(get(s,1),get(s,2))","A×B"),"∏(i<n). (" ~ first[1 .. $-1].replace("@","get(x,0)") ~ "·(" ~ other.replace("@","get(x,1)") ~ "))","([i+1/2 for i in 0..n],[1/3 for i in 0..n])",false);
+    check(both("i+u","v","(get(s,2),get(s,1))","B×A"),"∏(i<n). ((" ~ other.replace("@","get(x,0)") ~ ")·" ~ first[1 .. $-1].replace("@","get(x,1)") ~ ")","([1/3 for i in 0..n],[i+1/2 for i in 0..n])",false);
+    check(both("i+u","v","get(s,2)","B"),"∏(i<n). (" ~ other.replace("@","x") ~ ")","[1/3 for i in 0..n]",false);
+    check(both("v+u","v","(get(s,1),get(s,2))","A×B"),"","",false);
 }

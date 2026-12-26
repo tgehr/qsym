@@ -7,7 +7,7 @@ module qsym.formalsum;
 
 import qsym.ir : Rational;
 import qsym.realdata : Data, Fact, besselIndex, isBessel, isParameter, parameterIndex;
-import std.algorithm : canFind, max, min, sort;
+import std.algorithm : all, canFind, max, min, sort;
 import std.bigint : BigInt;
 import std.conv : text, to;
 import std.math : abs, isFinite, isNaN;
@@ -1151,9 +1151,9 @@ package final class Sums {
         }
         return all;
     }
-    /// The same, where long sums have polynomials as the factors of the functions.
+    /// The same, where long sums have polynomials as the factors of the
+    /// functions, and those with the same function everywhere.
     Data collected(Sum s, size_t depth) {
-        if (s.parts.length <= 12) return data(s,depth,true);
         Part[] fs;
         Sum[] ps;
         foreach (p; s.parts) {
@@ -1164,15 +1164,16 @@ package final class Sums {
             if (i == fs.length) { fs ~= Part(gs,Q(1),p.exponent); ps ~= Sum.init; }
             ps[i] = add(ps[i],Sum([Part(xs,p.factor)]));
         }
+        if (s.parts.length <= 12 && !(fs.length == 1 && s.parts.length > 1 && (fs[0].powers.length || fs[0].exponent.length))) return data(s,depth,true);
         Data[] above, below;
         foreach (i, p; ps) {
             lowered(fs[i]);
             if (fs[i].factor < Q(0)) p = negated(p);
-            // The highest power has no sign.
+            // The highest power has no sign, if there are others.
             auto degree = (ref Part x) { int n; foreach (y; x.powers) n += y.n; return n; };
             size_t top;
             foreach (j, ref x; p.parts) if (degree(x) > degree(p.parts[top])) top = j;
-            auto negative = p.parts[top].factor < Q(0);
+            auto negative = fs.length > 1 ? p.parts[top].factor < Q(0) : p.parts.all!(y => y.factor < Q(0));
             auto x = data(negative ? negated(p) : p,depth);
             if (fs[i].powers.length || fs[i].exponent.length) {
                 auto f = data(fs[i],depth,true);

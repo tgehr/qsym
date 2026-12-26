@@ -410,7 +410,7 @@ package final class Writer {
             default: return false;
         }
     }
-    // The same for an expression that is not between any bounds, perhaps only like a logarithm.
+    // The same for an expression that is not between any bounds, perhaps only like a root or a logarithm.
     private int escapes(Reasons n, bool upwards, Data t) {
         if (auto k = steep(n,upwards,t)) return k;
         int factor(Data k, Data x) {
@@ -422,11 +422,14 @@ package final class Writer {
             return sign*s;
         }
         switch (t.head) {
-            case ".fn": return t.args[0].head == ".log" && steep(n,upwards,t.args[1]) ? 1 : 0;
+            case ".fn":
+                if (t.args[0].head == ".sqrt") return escapes(n,upwards,t.args[1]) > 0 ? 1 : 0;
+                return t.args[0].head == ".log" && steep(n,upwards,t.args[1]) ? 1 : 0;
             case ".neg": return -escapes(n,upwards,t.args[0]);
             case ".add", ".sub":
                 if (still(t.args[1])) return escapes(n,upwards,t.args[0]);
-                return still(t.args[0]) ? (t.head == ".sub" ? -1 : 1)*escapes(n,upwards,t.args[1]) : 0;
+                auto y = (t.head == ".sub" ? -1 : 1)*escapes(n,upwards,t.args[1]);
+                return still(t.args[0]) || escapes(n,upwards,t.args[0]) == y ? y : 0;
             case ".mul": return still(t.args[0]) ? factor(t.args[0],t.args[1]) : still(t.args[1]) ? factor(t.args[1],t.args[0]) : 0;
             case ".div": return still(t.args[1]) ? factor(t.args[1],t.args[0]) : 0;
             default: return 0;

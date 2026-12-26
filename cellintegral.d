@@ -11,7 +11,7 @@ import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
 import qsym.primitive : Primitive;
 import qsym.realdata : Data, isBessel;
-import std.algorithm : canFind, countUntil;
+import std.algorithm : any, canFind, countUntil;
 import std.conv : text;
 import std.math : abs, isNaN;
 
@@ -452,6 +452,31 @@ package final class Integral : Cutting {
         if (a.parametric(s)) a.open ~= s;
         return false;
     }
+    // 1 or -1 for an expression that grows or falls beyond all bounds at
+    // infinity, as all of its parts do, or 0. There can be roots in it.
+    private int grows(Sum s, size_t v, End e) {
+        int all;
+        foreach (p; s.parts) {
+            if (!a.has(Sum([p]),v)) continue;
+            if (a.has(p.exponent,v)) return 0;
+            auto side = 1;
+            auto rest = Sum([Part(null,p.factor,p.exponent)]);
+            foreach (g; p.powers) {
+                auto t = a.atoms[g.atom];
+                if (!a.has(g.atom,v)) { rest = a.mul(rest,Sum([Part([g],Q(1))])); continue; }
+                auto way = t.kind == Atom.Kind.variable ? (e.value > 0 ? 1 : -1) : t.kind == Atom.Kind.function_ && t.name == ".sqrt" && grows(t.argument,v,e) > 0 ? 1 : 0;
+                if (!way || g.n < 0) return 0;
+                if (way < 0 && g.n%2) side = -side;
+            }
+            auto sign = a.sign(rest);
+            Q number;
+            if (sign && !rest.number(number)) a.signs ~= sign > 0 ? rest : a.negated(rest);
+            side *= sign;
+            if (!side || all && side != all) return 0;
+            all = side;
+        }
+        return all;
+    }
     // The limit of an antiderivative at an end.
     private Sum limit(Sum f, size_t v, End e, real inside) {
         // Powers with any exponents.
@@ -471,7 +496,11 @@ package final class Integral : Cutting {
                 if (!a.has(s,v)) { all = a.add(all,s); continue; }
                 Sum[] c;
                 if (a.has(p.exponent,v)) {
-                    if (!a.polynomial(Sum(p.exponent),v,c)) return Sum.none;
+                    if (!a.polynomial(Sum(p.exponent),v,c)) {
+                        // Beside a power of the variable this is not enough.
+                        if (p.powers.any!(g => a.has(g.atom,v)) || grows(Sum(p.exponent),v,e) >= 0) return Sum.none;
+                        continue;
+                    }
                     auto top = c.length%2 ? c[$-1] : a.scale(c[$-1],Q(e.value > 0 ? 1 : -1));
                     if (!falls(a.negated(top))) return Sum.none;
                     continue;
@@ -481,10 +510,14 @@ package final class Integral : Cutting {
                     auto t = a.atoms[g.atom];
                     if (!a.has(g.atom,v)) { rest = a.mul(rest,Sum([Part([g],Q(1))])); continue; }
                     auto sigmoid = t.kind == Atom.Kind.function_ && (t.name == ".erf" || t.name == ".atan" || t.name == ".tanh");
-                    if (sigmoid && a.polynomial(t.argument,v,c) && c.length == 2 && g.n > 0) {
-                        auto k = a.sign(c[1]);
-                        a.signs ~= k > 0 ? c[1] : a.negated(c[1]);
-                        if ((k > 0) != (e.value > 0) && g.n%2) rest = a.negated(rest);
+                    if (sigmoid && g.n > 0) {
+                        int k;
+                        if (a.polynomial(t.argument,v,c) && c.length == 2) {
+                            k = a.sign(c[1]);
+                            a.signs ~= k > 0 ? c[1] : a.negated(c[1]);
+                            if (e.value < 0) k = -k;
+                        } else if ((k = grows(t.argument,v,e)) == 0) return Sum.none;
+                        if (k < 0 && g.n%2) rest = a.negated(rest);
                         if (t.name == ".atan") rest = a.mul(rest,a.pow(a.scale(a.pi,Q(1)/Q(2)),g.n));
                     } else if (t.name == ".expint" && a.polynomial(t.argument,v,c) && g.n > 0) {
                         auto top = c.length%2 ? c[$-1] : a.scale(c[$-1],Q(e.value > 0 ? 1 : -1));

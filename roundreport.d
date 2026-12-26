@@ -740,8 +740,8 @@ private struct Loop {
         auto y = "(" ~ (tail ? last.value : "y") ~ " : " ~ A ~ ")", claim = ns ~ "Repeats @answer@ (fun y : " ~ R ~ " => " ~ (markers ? "Distribution.Presentation.dirac " : "") ~ y ~ ") " ~
             (markers ? "(some Distribution.Presentation.zero)" : "none") ~ " " ~ N ~ " (" ~ start.value ~ " : " ~ R ~ ") " ~ next ~ " @program@";
         auto proof = rows;
-        if (!kernels) proof = "(" ~ ns ~ "Repeats." ~ (tail ? "tail " : "head ") ~ (kernel ? "(.inl rfl) rfl " : "(.inr rfl) rfl ") ~ kept ~ " " ~ plan.term ~ " " ~ sigma ~ " " ~ starts ~ " rfl\n      " ~ ends ~
-            "\n      (fun j g " ~ (tail ? "y T f u hF hT h hu" : "T f u I hF total ht hu h") ~ " =>\n        " ~ withNames(round.proof) ~ "))";
+        if (!kernels) proof = "(" ~ ns ~ "Repeats." ~ (tail ? "tail " : "head ") ~ (kernel ? "(.inl rfl) rfl " : "(.inr rfl) rfl ") ~ plan.term ~ " " ~ sigma ~ " " ~ starts ~ " rfl\n      " ~ ends ~
+            "\n      " ~ kept ~ "\n      (fun j g " ~ (tail ? "y T f u hF hT h hu" : "T f u I hF total ht hu h") ~ " =>\n        " ~ withNames(round.proof) ~ "))";
         if (gate.known) {
             claim = ns ~ "Gated " ~ gate.toString ~ " (" ~ claim ~ ") (@answer@ = " ~ (empty ? "Distribution.zeroValue" : "Distribution.diracValue Distribution.zeroValue") ~ ")";
             proof = gated ~ " (fun _ => " ~ proof ~ ") rfl)";

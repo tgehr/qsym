@@ -160,8 +160,8 @@ variable [Nonempty β] {Γ : List Binding.Ty} {A C : Binding.Ty} {ξ : Env} {ρ 
 /-- A loop that calls itself. The program `e` behind it gets the state `after` for the rows. -/
 theorem Fills.loop {b e : Binding.Expr (A :: .arrow A (.distribution C) :: Γ) (.distribution C)}
     {G : Option ((A.denote → Option (D C.denote)) → Option (A.denote → Option (D C.denote))) → Option (A.denote → Option (D C.denote))} (hG : LoopBody.Recursive G)
-    (hp : p = .app (.unary G (.lam (.lam b))) i) (calls : LoopBody.Keeps 1 A C b) (σ : ℕ → (ℕ → β) → A.denote) (after : γ → A.denote) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω))
-    (F : Fills (fun _ g s => LoopBody.body b ξ ρ g s) σ (fun ω => e.evalDirect ξ (Binding.Env.cons (some (after (make (first n ω)))) (Binding.Env.cons none ρ))) fail n E) :
+    (hp : p = .app (.unary G (.lam (.lam b))) i) (σ : ℕ → (ℕ → β) → A.denote) (after : γ → A.denote) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω))
+    (F : Fills (fun _ g s => LoopBody.body b ξ ρ g s) σ (fun ω => e.evalDirect ξ (Binding.Env.cons (some (after (make (first n ω)))) (Binding.Env.cons none ρ))) fail n E) (calls : LoopBody.Keeps 1 A C b) :
     Draws (p.evalDirect ξ ρ) (fun r => e.evalDirect ξ (Binding.Env.cons (some (after r)) (Binding.Env.cons none ρ))) fail (.fill n E make) := by
   intro T f u ok hT hu
   have stages (m : ℕ) : Recursion.iterate (fun g => some fun s => LoopBody.body b ξ ρ g s) m = Rows.stage (fun _ g s => LoopBody.body b ξ ρ g s) (fun _ => none) m := by
@@ -303,7 +303,7 @@ theorem Grows.stage [Nonempty β] {B : (ℕ → Option (D α)) → ℕ → Optio
 theorem Grows.counted [Nonempty β] {Γ : List Binding.Ty} {C : Binding.Ty} {ξ : Env} {ρ : Binding.Env Γ} {rest : γ → Option (D C.denote)} {fail : Option C.denote} {n : ℕ} {E : ℕ → Source β} {make : List β → γ}
     {p : Binding.Expr Γ (.distribution C)} {N : Binding.Expr Γ (.scalar .natural)} {b : Binding.Expr (.scalar .natural :: .arrow (.scalar .natural) (.distribution C) :: Γ) (.distribution C)}
     {G : Option ((ℕ → Option (D C.denote)) → Option (ℕ → Option (D C.denote))) → Option (ℕ → Option (D C.denote))} (hG : LoopBody.Recursive G)
-    (hp : p = .app (.unary G (.lam (.lam b))) N) (calls : LoopBody.Keeps 1 (.scalar .natural) C b) (hN : N.evalDirect ξ ρ = some n) (out : ℕ → (ℕ → β) → C.denote) (hl : ∀ ω, some (.dirac (out n ω)) = rest (make (first n ω))) (F : Grows (LoopBody.body b ξ ρ) out fail n E) :
+    (hp : p = .app (.unary G (.lam (.lam b))) N) (hN : N.evalDirect ξ ρ = some n) (out : ℕ → (ℕ → β) → C.denote) (hl : ∀ ω, some (.dirac (out n ω)) = rest (make (first n ω))) (F : Grows (LoopBody.body b ξ ρ) out fail n E) (calls : LoopBody.Keeps 1 (.scalar .natural) C b) :
     Draws (p.evalDirect ξ ρ) rest fail (.fill n E make) := by
   intro T t u ok hT hu
   exact LoopBody.tested calls hG hp hN (F.stage (fun l => Recursion.iterate (fun g => some fun s => LoopBody.body b ξ ρ g s) l) (fun _ => rfl) n le_rfl T _ u

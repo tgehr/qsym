@@ -6,33 +6,49 @@
 /// read with a memory of its own, and then 0.2 s are enough for this proof.
 module qsym.longterm;
 
-import std.algorithm.searching : canFind, endsWith;
+import std.algorithm.searching : any, canFind, endsWith, startsWith;
 import std.algorithm.sorting : sort;
 import std.array : appender;
-import std.string : indexOf;
+import std.string : indexOf, stripLeft;
 
 @safe:
 
 private enum longCommand = 4096, longPart = 1500; // bytes
 private enum opened = "open QSym in ";
 
-/// The commands of this code. They start lines without indentation, and one
+/// The commands of this code. They start lines with this indentation, and one
 /// that is read with `… in` belongs to the next.
-package string[] commands(string code) {
+package string[] commands(string code, size_t indentation = 0) {
     string[] all;
     size_t from;
     foreach (at; 1 .. code.length+1) {
-        if (at < code.length && (code[at-1] != '\n' || code[at] == ' ' || code[at] == '\n' || code[from .. at-1].endsWith(" in"))) continue;
+        if (at < code.length) {
+            if (code[at-1] != '\n') continue;
+            size_t n;
+            while (at+n < code.length && code[at+n] == ' ') ++n;
+            if (n != indentation || at+n == code.length || code[at+n] == '\n' || code[from .. at-1].endsWith(" in")) continue;
+        }
         all ~= code[from .. at];
         from = at;
     }
     return all;
 }
 
-/// The same commands. Long ones have such parts, which are applications.
-package string inParts(string code) {
+/// The same commands. Long declarations have such parts, which are applications.
+package string inParts(string code, size_t indentation = 0) {
+    enum group = "qsym_declarations\n";
+    static bool declares(string c) {
+        c = c.stripLeft;
+        auto line = c.indexOf('\n');
+        if (line > 0 && c[0 .. line].endsWith(" in")) return declares(c[line .. $]);
+        return ["abbrev ","def ","noncomputable ","private ","theorem "].any!(x => c.startsWith(x));
+    }
     auto all = appender!string;
-    foreach (c; commands(code)) all ~= c.length < longCommand || tactics(c) ? c : parts(c);
+    foreach (c; commands(code,indentation)) {
+        if (c.length < longCommand) all ~= c;
+        else if (c.startsWith(group)) { all ~= group; all ~= inParts(c[group.length .. $],2); }
+        else all ~= declares(c) && !tactics(c) ? parts(c) : c;
+    }
     return all.data;
 }
 
@@ -110,7 +126,7 @@ unittest {
     assert(all.replace(opened,"") == code);
     assert(all.count(opened) == proof.length/longPart);
     // Constructors are applied, too. A function, a tuple and an argument with a name stay as they are.
-    assert(inParts("def a : p := " ~ nested(".app",1000) ~ "\n").canFind("(open QSym in .app "));
+    assert(inParts("open A in\nnoncomputable def a : p := " ~ nested(".app",1000) ~ "\n").canFind("(open QSym in .app "));
     foreach (head; ["fun","2.5","A.f, ","f x : A.p","x :="]) {
         auto s = "def a : p := " ~ nested(head,1000) ~ "\n";
         assert(inParts(s) == s);
@@ -122,4 +138,9 @@ unittest {
         assert(inParts(s) == s);
     assert(!tactics("theorem byte : rugby.by_cases a_by"));
     assert(commands("open A in\ndef a : p :=\n  x\n\n#check a\n") == ["open A in\ndef a : p :=\n  x\n\n","#check a\n"]);
+    // Other commands can have names in brackets. There are groups of declarations.
+    auto names = "export A " ~ proof ~ "\n", grouped = "qsym_declarations\n  " ~ names ~ "  " ~ code[0 .. $-1].replace("\n","\n  ") ~ "\n";
+    assert(inParts(names) == names);
+    assert(inParts(grouped).replace(opened,"") == grouped);
+    assert(inParts(grouped).startsWith("qsym_declarations\n  " ~ names) && inParts(grouped).canFind(opened));
 }

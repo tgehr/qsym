@@ -176,8 +176,8 @@ package struct Fill {
     /// The function in Lean that puts the rows together.
     string make() const {
         string[] xs;
-        foreach (k, _; arrays) xs ~= ns ~ "entries" ~ (arrays.length == 1 ? "" : " (xs.map fun x => " ~ entry(k,"x") ~ ")");
-        return arrays.length == 1 ? xs[0] : "(fun xs => (" ~ xs.join(", ") ~ "))";
+        foreach (k, _; arrays) xs ~= ns ~ "entries" ~ (arrays.length == 1 ? "" : " (xs.map fun x : " ~ drawn.carrier ~ " => " ~ entry(k,"x") ~ ")");
+        return arrays.length == 1 ? xs[0] : "(fun xs : List " ~ drawn.carrier ~ " => (" ~ xs.join(", ") ~ "))";
     }
     /// The type of the functions.
     string made() const {
@@ -767,9 +767,9 @@ package struct Fill {
         auto e = evaluation(new RealTerms);
         auto N_ = e.evaluates(input,e.exactly(count));
         if (!N_.length) return fail("the number");
-        proof = "(" ~ ns ~ "Grows.counted " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl " ~ called ~ " " ~ N_ ~ " (fun n ω => " ~ mark ~ " (n, ![" ~ ns ~ "cells (fun _ => none) n ω]))" ~
+        proof = "(" ~ ns ~ "Grows.counted " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl " ~ N_ ~ " (fun n ω => " ~ mark ~ " (n, ![" ~ ns ~ "cells (fun _ => none) n ω]))" ~
             "\n      (fun ω => congrArg (fun c => some (.dirac (" ~ mark ~ " (" ~ N ~ ", c)))) " ~ done ~ ")" ~
-            "\n      ⟨fun g ω => " ~ start ~ ",\n      fun j hj g T u U failed before =>\n        " ~ over(drawn.reading,withNames(round.proof)) ~ "⟩)";
+            "\n      ⟨fun g ω => " ~ start ~ ",\n      fun j hj g T u U failed before =>\n        " ~ over(drawn.reading,withNames(round.proof)) ~ "⟩ " ~ called ~ ")";
         return true;
     }
 
@@ -840,12 +840,14 @@ package struct Fill {
         auto fills = "⟨fun m g ω => " ~ stop ~ ",\n      fun j hj m g ω T f u tame next failed =>\n        " ~ drawn.proof ~ "⟩";
         auto last = evaluation(new RealTerms);
         auto states = sigma ~ "\n      (fun c => " ~ behind(last,"c").value ~ ")", start = "(fun ω => " ~ together(starts) ~ ")";
+        // The type of the states does not follow from the first arguments.
+        auto stateType = "(A := " ~ b.leanType(type) ~ ")";
         if (counted) {
             string counts;
             if (!steps(counts)) return fail("the recursion");
-            proof = "(" ~ ns ~ "Fills.counted rfl rfl " ~ enough ~ "\n      " ~ counts ~ "\n      " ~ states ~ "\n      " ~ start ~ "\n      " ~ fills ~ ")";
+            proof = "(" ~ ns ~ "Fills.counted " ~ stateType ~ " rfl rfl " ~ enough ~ "\n      " ~ counts ~ "\n      " ~ states ~ "\n      " ~ start ~ "\n      " ~ fills ~ ")";
             recursion_ = "(" ~ ns ~ "Counts.defined rfl " ~ started ~ "\n      " ~ counts ~ ")";
-        } else proof = "(" ~ ns ~ "Fills.loop " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl " ~ called ~ "\n      " ~ states ~ "\n      " ~ start ~ "\n      " ~ fills ~ ")";
+        } else proof = "(" ~ ns ~ "Fills.loop " ~ stateType ~ " " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl\n      " ~ states ~ "\n      " ~ start ~ "\n      " ~ fills ~ "\n      " ~ called ~ ")";
         return true;
     }
     string mark() { return marked ? "Distribution.Presentation.dirac" : "(fun x => x)"; }

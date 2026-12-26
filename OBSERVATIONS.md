@@ -546,12 +546,24 @@ the row, which every round changes in the same way. In round i they are `s+c·i`
 or `s^(c^i)`. Rounds can fail for a marked law, and lost rounds only change the mass. A
 row without draws is `δ([v for i in 0..n])`, where v can depend on i.
 
+A round can write entries of several rows if they do not depend on each other, and a
+program can return several rows and numbers that are independent. Then its law is the
+product of theirs. What is not returned is left out.
+
+```sh
+build/qsym observe 'λ(n:ℕ).(μ₀(k:ℕ×(ℕ×(ℕ→ℝ))×(ℕ×(ℕ→ℤ))→Distribution((ℕ×(ℕ→ℝ))×(ℕ×(ℕ→ℤ)))).λ(s:ℕ×(ℕ×(ℕ→ℝ))×(ℕ×(ℕ→ℤ))).if get(s,0)<n then bindD(addD(scaleD(1/3,δ((1:ℤ))),scaleD(2/3,δ((0:ℤ)))),λ(b:ℤ).bindD(weightD(λ(u:ℝ).[0≤u∧u≤1],lebesgueD()),λ(u:ℝ).k((get(s,0)+1,(n,λ(i:ℕ).guard(i<n,if i=get(s,0) then i+2*u else get(get(s,1),1)(i))),(n,λ(i:ℕ).guard(i<n,if i=get(s,0) then b else get(get(s,2),1)(i))))))) else δ((get(s,1),get(s,2))))((0,(n,λ(i:ℕ).undefined(ℝ)),(n,λ(i:ℕ).undefined(ℤ))))'
+# λ(n:ℕ). ∏(i<n). ((([i≤get(x,0)[i]∧get(x,0)[i]≤i+2]·(1/2))·λ[get(x,0)[i]])·(2/3·δ(0)[get(x,1)[i]]+1/3·δ(1)[get(x,1)[i]]))
+```
+
 The certificate does not grow with the number of rounds. It says what the law of entry i
 is, what one round does, and what the first and the last states are.
-[RowLoop.lean](lean/QSym/RowLoop.lean) has the theorems on such loops. By
+[RowLoop.lean](lean/QSym/RowLoop.lean) has the theorems on such loops. A loop is a limit:
+[LoopBody.lean](lean/QSym/LoopBody.lean) shows that it does not change any more once a test
+of it has a value, as the law of a body only puts the laws of its calls together. By
 [RowLaw.lean](lean/QSym/RowLaw.lean) the independent product of the laws is that of the
 row, for all tests if the entries have finitely many values, and for bounded measurable
-tests otherwise.
+tests otherwise. [SourceLaw.lean](lean/QSym/SourceLaw.lean) does the same for all that a
+program draws.
 
 A program can also return one of finitely many rows. Short ones are written out, and they can
 have different lengths. A row whose length depends on parameters, or a long one, can have one

@@ -157,16 +157,16 @@ variable {Γ : List Binding.Ty} {A B : Binding.Ty} {p : Binding.Expr Γ (.distri
   {G : Option ((A.denote → Option (D B.denote)) → Option (A.denote → Option (D B.denote))) → Option (A.denote → Option (D B.denote))}
 
 /-- A loop that calls itself with the next number, and returns the last one. -/
-theorem Repeats.tail (hG : Recursive G) (hp : p = .app (.unary G (.lam (.lam b))) i) (calls : Keeps 1 A B b) (a : DivideConquer.Descent k) (σ : ℕ → R → A.denote) (hs : i.evalDirect ξ ρ = some (σ n s)) (hn : a.height n = N)
-    (stop : ∀ j, j < k → ∀ g y, body b ξ ρ g (σ j y) = some (.dirac (out y)))
+theorem Repeats.tail (hG : Recursive G) (hp : p = .app (.unary G (.lam (.lam b))) i) (a : DivideConquer.Descent k) (σ : ℕ → R → A.denote) (hs : i.evalDirect ξ ρ = some (σ n s)) (hn : a.height n = N)
+    (stop : ∀ j, j < k → ∀ g y, body b ξ ρ g (σ j y) = some (.dirac (out y))) (calls : Keeps 1 A B b)
     (round : ∀ j g y (T : B.denote → Option ℝ) (f : R → ℝ) u, (Tame fun v _ => moved next u f y v) → (fail = none → ∀ a, ∃ v, T a = some v) → (∀ z, Obs (g (σ (a.next (j + k)) z)) T (some (f z))) → (∀ a ∈ fail, T a = some u) →
       Obs (body b ξ ρ g (σ (j + k) y)) T (e.test (fun v _ => moved next u f y v) [])) : Repeats (p.evalDirect ξ ρ) out fail N s next e := by
   subst hn
   exact fun total T f u hT ht hu => tested calls hG hp hs (after_all (F := fun g => some fun s => body b ξ ρ g s) a σ stop hT hu total round ht n s)
 
 /-- A loop that calls itself first, and then changes the number. -/
-theorem Repeats.head (hG : Recursive G) (hp : p = .app (.unary G (.lam (.lam b))) i) (calls : Keeps 1 A B b) (a : DivideConquer.Descent k) (σ : ℕ → A.denote) (hs : i.evalDirect ξ ρ = some (σ n)) (hn : a.height n = N)
-    (stop : ∀ j, j < k → ∀ g, body b ξ ρ g (σ j) = some (.dirac (out s)))
+theorem Repeats.head (hG : Recursive G) (hp : p = .app (.unary G (.lam (.lam b))) i) (a : DivideConquer.Descent k) (σ : ℕ → A.denote) (hs : i.evalDirect ξ ρ = some (σ n)) (hn : a.height n = N)
+    (stop : ∀ j, j < k → ∀ g, body b ξ ρ g (σ j) = some (.dirac (out s))) (calls : Keeps 1 A B b)
     (round : ∀ j g (T : B.denote → Option ℝ) (f : R → ℝ) u (I : (R → ℝ) → ℝ), (∀ y, Tame fun v _ => moved next u f y v) → Total e → (∀ y, T (out y) = some (f y)) → (∀ a ∈ fail, T a = some u) →
       (∀ (T' : B.denote → Option ℝ) f', (∀ y, T' (out y) = some (f' y)) → (∀ a ∈ fail, T' a = some u) → Obs (g (σ (a.next (j + k)))) T' (some (I f'))) →
       Obs (body b ξ ρ g (σ (j + k))) T (some (I (ahead next e u f)))) : Repeats (p.evalDirect ξ ρ) out fail N s next e := by
