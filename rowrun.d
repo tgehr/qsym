@@ -601,7 +601,7 @@ package struct RunScan {
     auto distribution(string axis, string n, string N, Rational p, bool normalize) {
         import qsym.randomwalk : binaryLaw, WalkSource;
         return binaryLaw(axis,n,N,flipped ? Rational(1)-p : p,multiplier,seed,jump,
-            normalize ? WalkSource.row : WalkSource.rowRaw,null,null,offset,flipped);
+            normalize ? WalkSource.row : WalkSource.rowRaw,offset,flipped);
     }
 
     BooleanEvent event(string n, string N, bool symbolic, Rational p, bool joined = false, bool mean = false) {

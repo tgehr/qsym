@@ -102,7 +102,13 @@ private struct Loop {
     OpenValue[] steps;      // the numbers that can follow `y`
     string[] parameters;    // the real numbers that the weights depend on
     string starts, ends, same;  // proofs
+    string rows;                // for a sum over a range
     Node round;
+    private uint test = uint.max; // on the parameters, in front of the loop
+    private bool opposite;      // The loop is reached without it.
+    private bool empty;         // Nothing is there otherwise. If not, everything fails.
+    private Data gate;          // the condition under which it is reached
+    private string gated;       // the proof
     private size_t met;
     private bool exploring;
     private OpenValue[][] seen;
@@ -138,6 +144,10 @@ private struct Loop {
         }
         parts = all[1 .. $];
         sorts = sorts[1 .. $];
+        return counted;
+    }
+    // The number of rounds, as it is shown and for Lean.
+    private bool counted() {
         string unused;
         if (!lengthNames(a,count,*syntax,lengths,n,unused)) return false;
         auto steps = evaluation(new RealTerms).exactly(count);
@@ -550,7 +560,7 @@ private struct Loop {
         static bool before(string x, string y) { return x.length != y.length ? x.length < y.length : x < y; }
         parameters = null;
         foreach (_; 0 .. 2) {
-            if (!finds || !rounds) return false;
+            if (!guarded || !(kernels ? counts : finds && rounds)) return false;
             if (parameters.isSorted!before) return true;
             parameters.sort!before;
         }
@@ -620,24 +630,191 @@ private struct Loop {
         }
     }
 
+    /* Sums over a range with binomial weights are loops that count. */
+
+    private bool kernels;
+    private uint row;
+    // The number of rounds is that of the binomials.
+    private bool openRange(uint root) {
+        auto range = node(root), f = node(range.b);
+        if (range.op != BoundOp.distributionRange || f.op != BoundOp.lambda || node(f.a).op != BoundOp.distributionScale) return false;
+        row = f.a;
+        input = range.a;
+        uint find(uint id) {
+            if (id == uint.max || node(id).op == BoundOp.chooseN) return id;
+            auto n = node(id);
+            if (n.op != BoundOp.primitive) return uint.max;
+            auto x = find(n.a);
+            return x != uint.max ? x : find(n.b);
+        }
+        auto choose = find(node(row).a);
+        if (choose == uint.max || !closedTerm(node(choose).a,count) || !counted) return false;
+        kernels = tail = true;
+        moving = absent;
+        number = Sort.natural;
+        return true;
+    }
+    // Without brackets and types.
+    private static string plainly(string x) { return x.replace(" : ℕ","").replace("(","").replace(")",""); }
+    // A number whose power is this one, if the number of rounds is a multiple of the exponent.
+    private static bool rooted(OpenValue all, string exponent, RealForm q, out Data d, out string proof) {
+        auto ps = all.form.poly.parts;
+        if (ps.length != 1 || !ps[0].factor.small || ps[0].monomial.length != 1 || !q.number || q.value.words > 2 || q.value <= Q(0)) return false;
+        auto j = ps[0].factor.integer;
+        if (j < 2 || j > 16 || plainly(all.value) != text(j," * ",plainly(exponent))) return false;
+        // The roots of both parts of the fraction.
+        long root(long x) {
+            import std.math : pow, round;
+            auto y = cast(long)round(pow(cast(real)x,1.0L/j)), z = 1L;
+            foreach (_; 0 .. j) z *= y;
+            return z == x ? y : 0;
+        }
+        auto x = root(q.value.numerator.toLong), y = root(q.value.denominator.toLong);
+        if (!x || !y) return false;
+        d = Data.number(Q(x)/Q(y));
+        proof = text("(",ns,"root ",j," ",exponent," (RealTerm.equal [] ",Data.of(".pow",d,Data(text(j)))," ",q.term," rfl))");
+        return true;
+    }
+    // A row is a point with the weight `choose(n,y)·c^n·a^y·b^(n-y)`.
+    private bool counts() {
+        // The bound of the range is the next number.
+        auto e = evaluation(new RealTerms);
+        auto bound = e.exactly(count);
+        auto next = OpenValue.number(Kind.exact,e.reals.added(bound.form,rationalForm(Q(1))),"-");
+        next.value = bound.value ~ " + 1";
+        next.reading = "((Nat.cast_succ _).trans (congrArg (fun p : ℝ => p + 1) " ~ bound.reading ~ "))";
+        starts = e.evaluates(input,next);
+        if (!starts.length) return false;
+        auto r = reading;
+        auto y = variable(r.e,number), end = r.e.exactly(count);
+        r.e.most(y,end,"hy");
+        r.e.variables = [y];
+        auto w = r.e.term(node(row).a);
+        OpenValue x;
+        Data unused;
+        if (w.kind != Kind.real_ || !w.plain || w.form.poly.parts.length != 1 || !w.form.poly.parts[0].factor.one) return false;
+        if (!r.value(node(row).b,x,unused) || unused.known || x.kind != Kind.law || !x.parts.length) return false;
+        auto point = x.proof;
+        if (markers) {
+            x = x.parts[0];
+            if (x.kind != Kind.law || !x.parts.length) return false;
+        }
+        last = x.parts[0];
+        if (!last.plain || last.kind != Kind.real_ && last.kind != Kind.exact || !line(r,last,returned)) return false;
+        // The powers in the weight, as numbers of the list and with their bases.
+        string binomial, whole_; // the proof for the last one
+        auto whole = one;
+        string[3] powers = [".one",".one",".one"], given = ["none","none","none"];
+        Data[3] bases = [one,one,one];
+        auto all = e.written(bound.form,Sort.natural); // the number of rounds
+        if (!all.known) return false;
+        auto places = ["y",argument(argument(end.value) ~ " - y"),argument(all.value)];
+        foreach (p; w.form.poly.parts[0].monomial) {
+            if (p.variable & 1 || p.exponent != 1) return false;
+            auto atom = r.e.reals.atomForm(p.variable/2), t = &r.e.reals.at(atom);
+            if (t.name == "binomial" && t.index == "y" && !binomial.length) { binomial = atom.term; continue; }
+            size_t i;
+            while (i < places.length && (t.name != "power" || t.index != places[i])) ++i;
+            if (i == places.length && t.name == "power" && whole == one) {
+                // `(d^j)^m`, where the number of rounds is `j·m`.
+                i = 2;
+                if (!rooted(all,t.index,t.argument,bases[i],whole_)) return false;
+            } else {
+                if (i == places.length || given[i] != "none") return false;
+                bases[i] = r.overDraws(t.argument.term);
+            }
+            powers[i] = atom.term;
+            if (!bases[i].known || i == 2 && whole != one) return false;
+            given[i] = "(some " ~ bases[i].toString ~ ")";
+            if (i == 2) {
+                whole = bases[i];
+                if (!whole_.length) whole_ = "rfl";
+            }
+        }
+        if (!whole_.length) whole_ = "(one_pow _).symm";
+        if (!binomial.length) return false;
+        auto target = text("(.mul ",binomial," (.mul ",powers[2]," (.mul ",powers[0]," ",powers[1],")))");
+        auto weight = "(" ~ w.proof ~ ".trans (congrArg some (RealTerm.equal " ~ r.e.reals.list ~ " " ~ w.form.term ~ " " ~ target ~ " rfl)))";
+        // The binomials can have another spelling of it.
+        auto same = plainly(all.value) == plainly(bound.value) ? "rfl" : "(Nat.cast_injective (R := ℝ) (" ~ all.reading ~ ".trans (" ~ e.reals.equal(all.form,bound.form) ~ ".trans " ~ bound.reading ~ ".symm)))";
+        rows = "(" ~ ns ~ "Repeats.binomial " ~ given[0] ~ " " ~ given[1] ~ " " ~ whole.toString ~ " " ~ same ~ " " ~ whole_ ~ " " ~ starts ~ "\n      (fun y hy => " ~ ns ~ "Weighs.scale " ~ weight ~ "\n        " ~ point ~ "))";
+        start = first(r.e);
+        // The number of successes stays the same, or there is one more.
+        auto more = OpenValue.number(Kind.exact,r.e.reals.added(y.form,rationalForm(Q(1))),"-");
+        more.value = "y + 1";
+        more.reading = "(Nat.cast_succ y)";
+        steps = [y,more];
+        moves = new Line[2];
+        Node[2] ways;
+        foreach (i, z; steps) {
+            if (!line(r,z,moves[i])) return false;
+            ways[i] = r.scaled(bases[2].times(bases[1-i]),Node(text("(.point [(true, ",i,")] [])"),"-",[labelled(i)]));
+            if (!ways[i].known) return false;
+        }
+        parameters = r.parameters;
+        round = Node("(.add " ~ ways[0].term ~ " " ~ ways[1].term ~ ")","-",ways[0].leaves ~ ways[1].leaves);
+        return true;
+    }
+
+    /* A condition on the parameters in front of a loop. */
+
+    // Without a loop everything fails, or there is nothing.
+    private uint behindTest(uint root) {
+        auto n = node(root);
+        if (n.op != BoundOp.conditional) return root;
+        bool other(uint id) {
+            empty = node(id).op == BoundOp.distributionZero;
+            return empty || markers && walk.failure(id);
+        }
+        opposite = other(n.b);
+        if (!opposite && !other(n.c)) return root;
+        test = n.a;
+        return opposite ? n.c : n.b;
+    }
+    private bool guarded() {
+        if (test == uint.max) return true;
+        auto r = reading;
+        Data unused;
+        auto x = r.term(test,unused);
+        if (x.kind != Kind.truth || x.value.length) return false;
+        auto holds = r.overDraws(x.data);
+        if (!holds.known || !holds.closed) return false;
+        gate = opposite ? Data.of(".not",holds) : holds;
+        gated = "(" ~ ns ~ "Gated." ~ (opposite ? "other" : "choose") ~ " (c := " ~ holds.toString ~ ") rfl " ~ x.proof;
+        parameters = r.parameters;
+        return true;
+    }
+
     /// The program of a round, with what the certificate says of the loop.
     bool read(uint root, out NumberProgram p) {
-        if (!open(root) || !explore || !chosen) return false;
-        auto q = reading(ns ~ "All.");
-        auto xs = values(q);
-        enter(q,At.next,xs);
-        same = unchanged(q,xs,inside);
-        if (!same.length) return false;
-        plan.rounds(n,N);
+        root = behindTest(root);
+        if (openRange(root)) { if (!all) return false; }
+        else {
+            if (!open(root) || !explore || !chosen) return false;
+            auto q = reading(ns ~ "All.");
+            auto xs = values(q);
+            enter(q,At.next,xs);
+            same = unchanged(q,xs,inside);
+            if (!same.length) return false;
+            plan.rounds(n,N);
+        }
         auto R = leanType(tail ? number : result), A = leanType(result);
         string[] zs;
         foreach (x; steps) zs ~= "fun y : " ~ R ~ " => " ~ x.value;
         next = "(" ~ ns ~ "steps [" ~ zs.join(", ") ~ "])";
         auto y = "(" ~ (tail ? last.value : "y") ~ " : " ~ A ~ ")", claim = ns ~ "Repeats @answer@ (fun y : " ~ R ~ " => " ~ (markers ? "Distribution.Presentation.dirac " : "") ~ y ~ ") " ~
             (markers ? "(some Distribution.Presentation.zero)" : "none") ~ " " ~ N ~ " (" ~ start.value ~ " : " ~ R ~ ") " ~ next ~ " @program@";
-        auto proof = "(" ~ ns ~ "Repeats." ~ (tail ? "tail " : "head ") ~ (kernel ? "(.inl rfl) rfl " : "(.inr rfl) rfl ") ~ plan.term ~ " " ~ sigma ~ " " ~ starts ~ " rfl\n      " ~ ends ~
+        auto proof = rows;
+        if (!kernels) proof = "(" ~ ns ~ "Repeats." ~ (tail ? "tail " : "head ") ~ (kernel ? "(.inl rfl) rfl " : "(.inr rfl) rfl ") ~ plan.term ~ " " ~ sigma ~ " " ~ starts ~ " rfl\n      " ~ ends ~
             "\n      (fun j g h" ~ (tail ? " y" : "") ~ " hs =>\n        " ~ withNames(same) ~ ")\n      (fun j g " ~ (tail ? "y T f u hF hT h hu" : "T f u I hF total ht hu h") ~ " =>\n        " ~ withNames(round.proof) ~ "))";
-        return NumberProgram.part(round,markers,parameters,claim,proof,p);
+        if (gate.known) {
+            claim = ns ~ "Gated " ~ gate.toString ~ " (" ~ claim ~ ") (@answer@ = " ~ (empty ? "Distribution.zeroValue" : "Distribution.diracValue Distribution.zeroValue") ~ ")";
+            proof = gated ~ " (fun _ => " ~ proof ~ ") rfl)";
+        }
+        if (!NumberProgram.part(round,markers,parameters,claim,proof,p)) return false;
+        p.gate = gate;
+        p.shutFails = !empty;
+        return true;
     }
     string next; // the steps as a function
 
@@ -740,7 +917,8 @@ private struct RoundLaw {
         string term;
         Data m, a;        // The number goes on as `m·x + a`.
     }
-    private Choice[] all;
+    private Choice[] all; // Those without a weight are the last ones.
+    private bool nothing() const { return !all.length || all[0].weight == zero; }
     private Choice lost;
     private bool failing;
     private string before;  // names for facts that the terms use
@@ -757,11 +935,19 @@ private struct RoundLaw {
 
     private string written(Data x) { return "(" ~ x.written(null,p.parameters) ~ ")"; }
     private RealForm form(Data x) { return w.reals.read(x.written(null,p.parameters)); }
-    // For a factor behind another one, or below an exponent.
-    private string weight(ref Sums s, Data x) {
+    // A power as it is shown.
+    private string power(Sums s, Data x, string exponent) {
         Q q;
         auto t = formula.number(x);
-        return s.read(x,0).number(q) ? "(" ~ t ~ ")" : factor(t);
+        if (!s.read(x,0).number(q)) t = factor(t);
+        else if (q.one) return "1";
+        else if (!q.integral || q < Q(0)) t = "(" ~ t ~ ")";
+        return t ~ "^" ~ factor(exponent);
+    }
+    // The same in front of something, where a factor of one is left out.
+    private string times(Sums s, Data x, string exponent) {
+        auto t = power(s,x,exponent);
+        return t == "1" ? "" : t ~ "·";
     }
     // `(fun y => …)` with the proof that the embedding of such a number is `m·y + a`
     private string line(Loop.Line x, Data m, Data a) {
@@ -918,11 +1104,11 @@ private struct RoundLaw {
 
     private bool law(ref Certificate e, ref Report r, out string two, out string formed, out string rest) {
         auto s = e.a;
-        auto alone = all.length == 1 || all.length == 2 && all[1].weight == zero, none = !all.length;
-        if (all.length > 2 || none && !failing || all.length && all[0].weight == zero) return false;
+        auto alone = all.length == 1 || all.length == 2 && all[1].weight == zero, none = nothing;
+        if (all.length > 2 || none && !failing) return false;
         Q q = Q(1);
         auto m = one, a = zero, b = zero;
-        if (!none) {
+        if (all.length) {
             m = all[0].m;
             a = all[0].a;
             if (!s.read(m,0).number(q) || q.zero || all.length > 1 && all[1].m != m) return false;
@@ -931,7 +1117,7 @@ private struct RoundLaw {
         auto embeds = view(l.tail ? l.number : l.result), given = total;
         enum yes = " (fun _ _ _ => rfl)";
         string step(Choice x) { return "(fun y : " ~ R ~ " => " ~ l.steps[x.i].value ~ ")"; }
-        if (none) two = ns ~ "Two.none (f := " ~ lost.term ~ ") (next := " ~ l.next ~ ") " ~ given ~ " rfl " ~ embeds;
+        if (!all.length) two = ns ~ "Two.none (f := " ~ lost.term ~ ") (next := " ~ l.next ~ ") " ~ given ~ " rfl " ~ embeds;
         else {
             two = ns ~ "Two." ~ (all.length > 1 ? failing ? "failing" : "both" : failing ? "single_failing" : "single") ~ " (s₀ := " ~ all[0].term ~ ")" ~ (all.length > 1 ? " (s₁ := " ~ all[1].term ~ ")" : "") ~ (failing ? " (f := " ~ lost.term ~ ")" : "") ~ " (next := " ~ l.next ~ ") (v := " ~ embeds ~ ") (z₀ := " ~ step(all[0]) ~ ")" ~ (all.length > 1 ? " (z₁ := " ~ step(all[1]) ~ ")" : "") ~
                 " (m := " ~ written(m) ~ ") (a := " ~ written(a) ~ ")" ~ (all.length > 1 ? " (b := " ~ written(b) ~ ")" : "") ~ " " ~ given ~ yes ~ (all.length > 1 ? yes : "") ~ (failing ? " rfl" : "") ~
@@ -972,7 +1158,7 @@ private struct RoundLaw {
             auto sure = all[0].weight == one;
             weights = sure ? null : u ~ " ^ " ~ N;
             rows = ns ~ (sure ? "Rows.sure " ~ N : "Rows.one (fun _ => " ~ weights ~ ")");
-            shown = sure ? "" : weight(s,all[0].weight) ~ "^" ~ exponent ~ "·";
+            shown = times(s,all[0].weight,n);
         } else if (c == zero) {
             // The number does not matter.
             formed = even ? "(two.count " ~ start_ ~ ")" : "(two.digits " ~ differ ~ " " ~ start_ ~ ")";
@@ -981,14 +1167,13 @@ private struct RoundLaw {
             auto sure = W == one;
             weights = sure ? null : written(W) ~ " ^ " ~ N;
             rows = ns ~ "Rows.constant" ~ (sure ? "_sure " : " ") ~ formed ~ " (" ~ (sure ? "(" : "") ~ "congrArg (fun w : ℝ => w ^ " ~ N ~ ") " ~ equality(e,x,W) ~ (sure ? ").trans (one_pow " ~ N ~ ")" : "") ~ ")";
-            shown = sure ? "" : weight(s,W) ~ "^" ~ exponent ~ "·";
+            shown = times(s,W,n);
         } else {
             auto fair = all[0].weight == all[1].weight;
-            auto us = weight(s,all[0].weight), vs = weight(s,all[1].weight);
             auto k = even ? "k" : "Distribution.BinaryWalk.ones k";
             string biased(string i) {
                 auto successes = even ? i : "popcount(" ~ i ~ ")";
-                return (even ? "choose(" ~ n ~ "," ~ i ~ ")·" : "") ~ (fair ? us ~ "^" ~ exponent : vs ~ "^" ~ successes ~ "·" ~ us ~ "^(" ~ n ~ "-" ~ successes ~ ")") ~ "·";
+                return (even ? "choose(" ~ n ~ "," ~ i ~ ")·" : "") ~ (fair ? times(s,all[0].weight,n) : times(s,all[1].weight,successes) ~ times(s,all[0].weight,n ~ "-" ~ successes));
             }
             weights = (even ? "(Nat.choose " ~ N ~ " k : ℝ) * " : "") ~ (fair ? u ~ " ^ " ~ N : v ~ " ^ " ~ k ~ " * " ~ u ~ " ^ (" ~ N ~ " - " ~ k ~ ")");
             size = even ? "(" ~ N ~ " + 1)" : "(2 ^ " ~ N ~ ")";
@@ -1008,12 +1193,14 @@ private struct RoundLaw {
             places ~= place(scaled(s,b),digits);
             if (places.length > 3) places = places[0 .. 2] ~ places[3 .. $] ~ places[2 .. 3];
             rows = ns ~ "Rows.range _ _ _";
-            // `choose(n,k)` is zero for the others. The other factors need a condition.
+            // `choose(n,k)` is zero for the others. A power of `n-k` needs a condition.
+            auto everywhere = even && (fair || all[0].weight == one);
             string bound(string i) { return i ~ (even ? "≤" ~ n : "<2^" ~ exponent); }
-            shown = "∑(" ~ kn ~ ":ℕ). " ~ (even && fair ? "" : "[" ~ bound(kn) ~ "]·") ~ biased(kn);
+            shown = "∑(" ~ kn ~ ":ℕ). " ~ (everywhere ? "" : "[" ~ bound(kn) ~ "]·") ~ biased(kn);
             if (natural && sum(places) == kn) {
                 enum x = "@axis@";
-                r.law.latticePMF = "[" ~ x ~ "∈ℕ" ~ (even && fair ? "" : "∧" ~ bound(x)) ~ "]·" ~ biased(x)[0 .. $-"·".length];
+                r.law.latticePMF = "[" ~ x ~ "∈ℕ" ~ (everywhere ? "" : "∧" ~ bound(x)) ~ "]·" ~ biased(x);
+                r.law.latticePMF = r.law.latticePMF[0 .. $-"·".length];
             }
         }
         // The results.
@@ -1091,7 +1278,7 @@ private struct RoundLaw {
         r.law.mean = sum(parts);
         if (!l.normalize) {
             target = times(reals.atom("share","(" ~ written(x.share) ~ " ^ " ~ N ~ ")",null),target);
-            if (x.share != one) r.law.mean = weight(s,x.share) ~ "^" ~ factor(l.n) ~ "·" ~ (several(r.law.mean) ? "(" ~ r.law.mean ~ ")" : r.law.mean);
+            if (x.share != one) r.law.mean = times(s,x.share,l.n) ~ (several(r.law.mean) ? "(" ~ r.law.mean ~ ")" : r.law.mean);
         }
         auto value = reals.summed(target);
         if (!value.term.length) value = target;
@@ -1125,7 +1312,8 @@ private struct RoundLaw {
         Drift changes;
         if (!open(e,found) || !numbers(s)) return Report.init;
         auto averages = drift(e,found,changes);
-        if (e.closed.failure.length) return Report.init;
+        // Where the share of the successes can be zero, that is another case.
+        if (e.closed.failure.length || mean && !averages && !nothing) return Report.init;
         write(e,found);
         auto markers = l.markers, normalize = l.normalize;
         Report r;
@@ -1151,7 +1339,7 @@ private struct RoundLaw {
         w.reals.forget(atoms);
         auto both = before ~ "have two := " ~ two ~ ";\n      " ~ ns ~ "Repeats.", raw = normalize ? " " : "_raw ";
         if (averages) average(s,changes,r);
-        else if (!all.length) never(s,r,both);
+        else if (nothing) never(s,r,both);
         expected(r);
         if (!markers) {
             terms.law = both ~ (normalize ? "normalized " : "raw ") ~ reads ~ " shares two " ~ formed ~ rest ~ ")";
@@ -1167,14 +1355,14 @@ private struct RoundLaw {
             auto kept = zero;
             foreach_reverse (x; all) kept = kept.known && kept != zero ? Data.of(".add",x.weight,kept) : x.weight;
             string share;
-            if (!all.length) {
+            if (nothing) {
                 r.leanError = "if " ~ N ~ " = 0 then 0 else 1";
                 r.law.error = "[0<" ~ l.n ~ "]";
                 share = "(" ~ ns ~ "all_failed " ~ N ~ ")";
             } else {
                 auto u = all[0].weight, v = all.length > 1 ? all[1].weight : zero, W = clean(s,Data.of(".add",u,v));
                 r.leanError = "1 - " ~ written(W) ~ " ^ " ~ N;
-                r.law.error = "1-" ~ weight(s,W) ~ "^" ~ factor(l.n);
+                r.law.error = "1-" ~ power(s,W,l.n);
                 share = "(congrArg (fun w : ℝ => 1 - w ^ " ~ N ~ ") " ~ equality(e,Data.of(".add",u,v),W) ~ ")";
             }
             terms.law = both ~ "marked" ~ raw ~ reads ~ " shares " ~ share ~ " two " ~ formed ~ rest ~ ")";
@@ -1286,4 +1474,28 @@ package Report roundReport(Arena a, FunctionResult result, bool markers, bool no
     enum coin = "(μ(k:ℕ×ℕ→Distribution(Distribution(ℕ))).λ(s:ℕ×ℕ).if get(s,0)=0 then δ(δ(get(s,1))) else bindD(if 0≤p∧p≤1 then addD(scaleD(1-p,δ(δ(false))),scaleD(p,δ(δ(true)))) else δ(zeroD(𝔹))," ~
         "λ(v:Distribution(𝔹)).if massD(v)=0 then δ(zeroD(ℕ)) else bindD(v,λ(h:𝔹).k(get(s,0) sub 1,get(s,1)+([h]:ℕ)))))(n,3)";
     check(coin,"[0≤p∧p≤1]·(∑(k:ℕ). [k≤n]·choose(n,k)·p^k·(-p+1)^(n-k)·δ(3+k)[x])+[p<0∨1<p]·[n=0]·δ(3)[x]","[0≤p∧p≤1]·(3+p·n)+[p<0∨1<p]·[n=0]·3",true,true,"[p<0∨1<p]·[0<n]");
+    // Sums over a range with binomial weights.
+    string range(string weight, string result = "i", string end = "n+1") { return "rangeD(" ~ end ~ ",λ(i:ℕ).scaleD((choose(n,i):ℝ)*" ~ weight ~ ",δ(" ~ result ~ ")))"; }
+    enum biased = "p^i*(1-p)^(n sub i)", binomial = "∑(k:ℕ). [k≤n]·choose(n,k)·p^k·(-p+1)^(n-k)·δ(k)[x]";
+    check(range(biased),binomial,"p·n");
+    check(range("(1/2)^n","2*i+1"),"∑(k:ℕ). choose(n,k)·(1/2)^n·δ(1+2·k)[x]","1+n");
+    check(range("2^i","(i:ℤ)-3"),"∑(k:ℕ). choose(n,k)·2^k·δ(-3+k)[x]","3^n·(-3+2/3·n)",false,false);
+    check(range("2^(n sub i)","(i:ℝ)/2"),"∑(k:ℕ). [k≤n]·choose(n,k)·(1/3)^k·(2/3)^(n-k)·δ(1/2·k)[x]","1/6·n");
+    string twice(string x) { return x.replace("n+1","2*n+1").replace("choose(n,","choose(2*n,"); }
+    check(twice(range("(1/2)^(2*n)")),"∑(k:ℕ). choose(2·n,k)·(1/2)^(2·n)·δ(k)[x]","1/2·2·n");
+    check(twice(range("(1/9)^n*2^i")),"∑(k:ℕ). [k≤2·n]·choose(2·n,k)·(2/3)^k·(1/3)^(2·n-k)·δ(k)[x]","2/3·2·n",false,false);
+    assert(!law(twice(range("(1/3)^n"))).available); // This is no power of a fraction.
+    assert(!law(range(biased,"i","n")).available && !law(range(biased,"i","n+2")).available);
+    assert(!law(range(biased,"i*i")).available && !law(range("p^i*(1-p)^i")).available && !law(range("p^(i+1)")).available);
+    // Conditions in front of a loop, without which everything fails or there is nothing.
+    enum valid = "if 0≤p∧p≤1 then ";
+    check(valid ~ range(biased,"δ(i)") ~ " else δ(zeroD(ℕ))","[0≤p∧p≤1]·" ~ binomial,"[0≤p∧p≤1]·p·n",true,true,"[p<0∨1<p]");
+    check("if p<0∨1<p then δ(zeroD(ℕ)) else " ~ range(biased,"δ(i)"),"[0≤p∧p≤1]·" ~ binomial,"[0≤p∧p≤1]·p·n",true,false,"[p<0∨1<p]");
+    check(valid ~ range(biased) ~ " else zeroD(ℕ)","[0≤p∧p≤1]·" ~ binomial,"[0≤p∧p≤1]·p·n",false,true,"[p<0∨1<p]");
+    check("if 0<p then " ~ walk ~ " else zeroD(ℤ)","[0<p]·∑(k:ℕ). choose(n,k)·(1/2)^n·δ(-n+2·k)[x]","0",false,false);
+    // Where all rounds can fail, the mean depends on this.
+    enum risky = "(μ(k:ℕ×ℕ→Distribution(Distribution(ℕ))).λ(s:ℕ×ℕ).if get(s,0)=0 then δ(δ(get(s,1))) else addD(scaleD(p,k(get(s,0) sub 1,get(s,1)+1)),scaleD(1-p,δ(zeroD(ℕ)))))(n,3)";
+    check(risky,"p^n·δ(3+n)[x]","",true,true,"1-p^n");
+    assert(law(risky,true,true,true).law.mean == "[0<p]·(3+n)+[p=0]·[n=0]·3");
+    assert(law(valid ~ risky ~ " else δ(zeroD(ℕ))",true,false,true).law.mean == "[0<p∧p≤1]·p^n·(3+n)+[p=0]·[n=0]·3");
 }
