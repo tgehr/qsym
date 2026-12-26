@@ -22296,11 +22296,11 @@ final class Bindings{
 		// The bodies of functions that were normalized with their variable
 		// as a scalar variable: once each.
 		Table!(uint,bool) opened,lawsRead,compacted_,choicesTried;
-		// Opening a law substitutes a fresh scalar and changes the
-		// contexts of all nested binders. Opening those speculatively
-		// again visits each suffix in every subset of the contexts.
-		// Let the ordinary traversal handle them after this trial.
-		bool openingLaw;
+		// Opening every nested continuation in every subset of the
+		// enclosing scalar contexts visits exponentially many copies.
+		// Keep opening consecutive parameters of one law into the same
+		// context, but let ordinary traversal handle inner contexts.
+		uint openingLaw=uint.max;
 		// Independent observations can ask for the same checked scalar solution.
 		Table!(ulong,uint) solutionIndices;
 		uint recordSolution(RecurrenceSolution solution){
@@ -43985,12 +43985,12 @@ final class Bindings{
 			if(current.op==BoundOp.lambda&&!massRows){
 				auto body=at(current.a); Sort sort; auto ty=type(body); while(pool.view(ty).kind==TypeKind.function_) ty=pool.view(ty).fields[1];
 				Sort value; bool law=pool.view(ty).kind==TypeKind.distribution; auto sum=!law&&pool.scalarSort(ty,value)&&(value==Sort.real_||value==Sort.complex)?innerSum(body.id):uint.max;
-				bool apart=(law||sum!=uint.max)&&pool.scalarSort(type(variable(context(body),0)),sort)&&!lawsRead.get(body.id,false)&&(!law||!openingLaw&&plainLaw(body.id));
+				bool apart=(law||sum!=uint.max)&&pool.scalarSort(type(variable(context(body),0)),sort)&&!lawsRead.get(body.id,false)&&(!law||(openingLaw==uint.max||openingLaw==ctx.index)&&plainLaw(body.id));
 				// With the outermost of these functions.
 				if(apart) foreach(i;0..contexts[ctx.index].length){ Sort s; if(pool.scalarSort(type(variable(ctx,cast(uint)i)),s)&&depends(t,cast(uint)i)) apart=false; }
 				if(apart){
 					auto previous=openingLaw;
-					if(law) openingLaw=true;
+					if(law) openingLaw=ctx.index;
 					scope(exit) openingLaw=previous;
 					lawsRead.set(body.id,true);
 					auto index=freshScalarIndex(body.id); auto argument=arena.variable(sort,index);
