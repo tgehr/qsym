@@ -61,7 +61,7 @@ private enum BindingRule:ushort{
 	sumTailNonzero,
 	conditionalPoint,
 	symmetricMoment,
-	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,maskSuccessor,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -38206,6 +38206,32 @@ final class Bindings{
 			}
 			return none;
 		}
+		// The terms under a test that a natural n is not zero that read n-1 and hold a
+		// sum, where this is found with n as m+1, as a sum of C(x+m,x) is and one of
+		// C(x+(n-1),x) is not, for n-1 may be missing: the term with n as a variable, the
+		// function of m, its normal form and the proof of that.
+		Table!(uint,bool) successorsTried;
+		uint[] successorReading(uint mask,uint depth){
+			uint[] none; if(successorsTried.get(mask,false)) return none; auto q=nodes[mask],test=nodes[q.a],ctx=context(at(mask)),nat=scalarType(Sort.natural); auto none_=arena.natural_(0);
+			BoundTerm n; Term symbol; if(test.op==BoundOp.scalar){
+				auto v=arena.view(arena.at(test.data)); if(v.op!=Op.builtin||v.value!=Builtin.nonzeroN) return none; symbol=arena.viewChild(arena.at(test.data),0); if(arena.view(symbol).op!=Op.variable) return none; n=scalar(ctx,symbol);
+			}else{ if(!primitiveOp(q.a,Op.builtin)||arena.view(arena.at(test.data)).value!=Builtin.nonzeroN||nodes[test.a].op!=BoundOp.variable) return none; n=at(test.a); }
+			// Whether a term below k more binders reads n-1.
+			bool predecessor(uint x,uint k){
+				auto s=nodes[x]; if(s.op==BoundOp.lambda||s.op==BoundOp.fixed||s.op==BoundOp.set) return predecessor(s.a,k+1);
+				if(s.op==BoundOp.scalar){ if(symbol==Term.init) return false; foreach(id;arena.viewPostorder(arena.at(s.data))){ auto v=arena.view(arena.at(id)); if(v.op==Op.builtin&&v.value==Builtin.subN&&arena.viewChild(arena.at(id),0)==symbol) return true; } return false; }
+				if(primitiveOp(x,Op.builtin)&&arena.view(arena.at(s.data)).value==Builtin.subN){ auto a=nodes[s.a]; if(symbol==Term.init?a.op==BoundOp.variable&&a.data==nodes[n.id].data+k:a.op==BoundOp.scalar&&arena.at(a.data)==symbol) return true; }
+				foreach(c;[s.a,s.b,s.c]) if(c!=uint.max&&predecessor(c,k)) return true; return false;
+			}
+			auto sums=keptSums(q.b); if(!sums||!predecessor(q.b,0)) return none; successorsTried.set(mask,true);
+			auto inner=push(ctx,nat); BoundTerm body; auto outer=contexts[ctx.index].length;
+			if(symbol!=Term.init) body=closeOver(at(q.b),inner,symbol);
+			else{ BoundTerm[] values; foreach(i;0..outer) values~=i==nodes[n.id].data?variable(inner,0):variable(inner,cast(uint)(i+1)); body=substitute(at(q.b),inner,values); }
+			BoundTerm[] values=[primitive(arena.call(Builtin.addN,[none_,none_]),[variable(inner,0),scalar(inner,arena.natural_(1))])]; foreach(i;0..outer) values~=variable(inner,cast(uint)(i+1));
+			auto source=lambda(substitute(body,inner,values)); auto trial=tryForward(source); if(trial==uint.max||nodes[trial].op!=BoundOp.lambda||keptSums(trial)>=sums) return none;
+			auto replay=visit(source,depth+1); if(replay.output!=trial) return none;
+			return [body.id,source.id,trial,n.id,replay.proof];
+		}
 		// The readings of recursions as weighted triangles, in massReadings, or
 		// uint.max.
 		Table!(uint,uint) weightedReadings;
@@ -45154,6 +45180,14 @@ final class Bindings{
 				auto state=pool.view(types[contexts[nodes[current.a].context].type]);
 				if(state.kind==TypeKind.tuple||state.kind==TypeKind.vector){ auto without=withoutZeros(at(current.a)); if(without.id!=current.a){ next=inheritHint(at(result.output),lambda(without)); rule=BindingRule.zeroProduct; } }
 			}
+			// The sums under the test that a natural is not zero, with it as a successor.
+			if(next==BoundTerm.init&&steps<budget&&domains&&primitiveOp(result.output,Op.mask)){
+				auto reading=successorReading(result.output,depth);
+				if(reading.length){
+					massReadings~=reading; BoundTerm[] values=[primitive(arena.call(Builtin.subN,[arena.natural_(0),arena.natural_(0)]),[at(reading[3]),scalar(ctx,arena.natural_(1))])]; foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,cast(uint)i);
+					next=primitive(arena.at(current.data),[at(current.a),substitute(at(nodes[reading[2]].a),ctx,values)]); rule=BindingRule.maskSuccessor; extra=cast(uint)(massReadings.length-1);
+				}
+			}
 			// So are the scalars under a test read where it holds, but not where the
 			// scalars are written in another form, with their products or their
 			// embeddings spread, as the two would alternate.
@@ -50639,6 +50673,7 @@ final class Bindings{
 			stack~=scalar(context(at(p.from)),arena.real_(1)).id;
 		}
 		foreach(p;result.proofs) if(p.rule==BindingRule.chooseCorner) stack~=p.extra;
+		foreach(p;result.proofs) if(p.rule==BindingRule.maskSuccessor) stack~=result.massReadings[p.extra][0..4];
 		foreach(p;result.proofs) if(p.rule==BindingRule.rangeColumn) stack~=result.massReadings[p.extra][2..4];
 		// A sum of hypergeometric terms names its polynomials, what its factors read
 		// and the numbers 1 and -1.
@@ -59621,6 +59656,11 @@ final class Bindings{
 ";
 					proof=".ofEq (fun ξ ρ => let h := "~pascal~";
     (fixed"~src~").trans (congrArg some (Recursion.by_state (fun "~(swapped?"k n":"n k")~" => "~law~" Recursion.choose_"~suffix~(form==3?"":" Recursion.power_"~suffix)~" n k))))"; break;
+				}
+				case BindingRule.maskSuccessor:{
+					// The terms as a function of n, at m+1, and their normal form at m.
+					auto reading=result.massReadings[p.extra]; enum Nt="Binding.Env.cons (a := .scalar .natural)"; string of(uint f,string x){ return "("~name(f)~".eval ξ ("~Nt~" "~x~" ρ))"; }
+					proof=".ofEq (fun ξ ρ => Value.Successor.under (n := "~name(reading[3])~".eval ξ ρ) (F := fun x => "~of(reading[0],"x")~") (G := fun x => "~of(nodes[reading[2]].a,"x")~") (fun v => congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(reading[4])~" ξ ρ)) v))"; break;
 				}
 				case BindingRule.randomSteps:{
 					// The recursion solves its equation, whose rows are these.

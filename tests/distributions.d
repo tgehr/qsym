@@ -5023,6 +5023,7 @@ private Case[] cases(){
 	Case("RandomBranchingMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else bindD(f(n sub 1),λ(z:ℕ).(μ(g:ℕ→Distribution(ℕ)).λ(z:ℕ).if z=0 then δ(0) else bindD(g(z sub 1),λ(a:ℕ).addD(scaleD(1/4,δ(a)),addD(scaleD(1/4,δ(a+1)),scaleD(1/2,δ(a+2))))))(z)))(n)))","ℕ→ℝ","λ(n:ℕ). ((5/4)^n:ℝ)"),
 	Case("RandomBranchingDensityMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(1) else Λ(s:ℕ). ∫(z:ℕ). f(n sub 1)[z]·((μ(g:ℕ→Distribution(ℕ)).λ(z:ℕ).if z=0 then δ(0) else Λ(t:ℕ). ∫(a:ℕ). g(z sub 1)[a]·(1/4·δ(a)[t]+1/4·δ(a+1)[t]+1/2·δ(a+2)[t]))(z))[s])(n)))","ℕ→ℝ","λ(n:ℕ). ((5/4)^n:ℝ)"),
 	Case("RandomOffspringSumMean","λ(z:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(g:ℕ→Distribution(ℕ)).λ(z:ℕ).if z=0 then δ(0) else bindD(g(z sub 1),λ(a:ℕ).addD(scaleD(1/4,δ(a)),addD(scaleD(1/4,δ(a+1)),scaleD(1/2,δ(a+2))))))(z)))","ℕ→ℝ","λ(z:ℕ). (5/4·z:ℝ)"),
+	Case("EmbeddedSum","λ(n:ℕ).∑(k:ℕ).[k<n]·((2*k/n:ℚ):ℝ)","ℕ→ℝ","λ(n:ℕ). ([n≠0]·(n-1):ℝ)"),
 	Case("RandomInsertionDoubledMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+2*k))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/2·n-1/2):ℝ)"),
 	Case("RandomInsertionInversionsSecond","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)^2,(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else sumD(λ(k:ℕ). if k<n then bindD(f(n sub 1),λ(v:ℕ).scaleD(1/(n:ℝ),δ(v+k))) else zeroD(ℕ)))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(n·(n·(1/16·n-7/72)+5/48)-5/72):ℝ)"),
 	// The variance of the inversions of insertion sort, n(n-1)(2n+5)/72: its
@@ -8266,7 +8267,7 @@ private void run(string directory){
 		if(c.name=="Integral") enforce(text=="2",c.name~": "~text);
 		if(c.name=="RecursiveAtom") enforce(text=="1",c.name~": "~text);
 		// Some texts read in another form, whose text reads as itself.
-		auto settled=text; if(c.name=="WeightedMomentLifted"||c.name=="QuadraticMaskMassCoefficientHole"||c.name=="RealReflectionMissingPointMass") settled=s.format(a,s.run(a,settled,[],Options(DensityMode.preserve,true)));
+		auto settled=text; if(c.name=="WeightedMomentLifted"||c.name=="QuadraticMaskMassCoefficientHole"||c.name=="RealReflectionMissingPointMass"||c.name=="LogPowerOverScaleStrict") settled=s.format(a,s.run(a,settled,[],Options(DensityMode.preserve,true)));
 		auto again=s.run(a,settled,[],Options(DensityMode.preserve,true));
 		auto roundTrip=s.format(a,again);
 		enforce(roundTrip==settled,c.name~" round trip: "~settled~" -> "~roundTrip);
@@ -9636,7 +9637,7 @@ private void run(string directory){
 		if(c.name=="RandomGeometricSumKernelSecond"||c.name=="RandomGeometricKernelSecond"||c.name=="RandomGeometricAfterCallSecond"||c.name=="RandomGeometricSumKernelVariance")
 			enforce(certificate.indexOf("Recursion.fixed_pickC_second ")>=0,c.name~" second moments read through a program with closed draws");
 		if(c.name=="RandomGeometricAfterCallMean") enforce(certificate.indexOf("Recursion.fixed_pickC_moment ")>=0,c.name~" means of a program with closed draws in the kernels of its calls");
-		if(c.name=="RandomInsertionDoubledMean") enforce(certificate.indexOf("SummationCast.range_castQR ")>=0,c.name~" sums of embeddings read in ℚ");
+		if(c.name=="EmbeddedSum") enforce(certificate.indexOf("SummationCast.range_castQR ")>=0,c.name~" sums of embeddings read in ℚ");
 		if(c.name=="RandomInsertionInversionsSecond"||c.name=="RandomInsertionComparisonsSecond")
 			enforce(certificate.indexOf("Recursion.fixed_pick_second ")>=0,c.name~" second moments through the rows inside their finite sums");
 		if(c.name=="RandomBranchingMean"||c.name=="RandomBranchingDensityMean")
@@ -10385,7 +10386,7 @@ private void run(string directory){
 			enforce(has("log_axis_shifted ")==among("LogarithmPoleBounds","LogarithmPoleProduct","LogarithmPoleStrict","LogarithmScalePoleBounds"),c.name~" axis before the closed term");
 			enforce(has("log_axis_shifted' ")==among("LogarithmPole","LogarithmScalePole","LogarithmTwo"),c.name~" closed term before the axis");
 			enforce(has("log_mul_left ")==among("LogarithmProduct","LogarithmSum","LogarithmMinus","LogarithmEntropy","LogarithmPoleProduct","LogarithmTwo"),c.name~" polynomial times logarithm");
-			enforce(has("log_mul_right ")==among("LogarithmPolynomial","LogarithmMixed","LogarithmDomainProduct","LogarithmScaleJoined"),c.name~" logarithm times polynomial");
+			enforce(has("log_mul_right ")==among("LogarithmPolynomial","LogarithmMixed","LogarithmDomainProduct","LogarithmScaleGuarded","LogarithmScaleJoined"),c.name~" logarithm times polynomial");
 			enforce(has("log_add ")==among("LogarithmSum","LogarithmMixed"),c.name~" sum of logarithms");
 			enforce(has("log_add_left ")==among("LogarithmMixed","LogarithmDomain","LogarithmScaleSum","LogarithmScaleJoinedFirst"),c.name~" polynomial and logarithm");
 			enforce(has("log_add_right ")==among("LogarithmMinus"),c.name~" logarithm and polynomial");
@@ -10393,8 +10394,7 @@ private void run(string directory){
 			enforce(has("LogFraction.scale ")==scaled,c.name~" factor");
 			enforce(has("LogFraction.log ")==scaled,c.name~" value under a factor");
 			enforce(has("LogFraction.mul_left ")==scaled,c.name~" product with a factor");
-			enforce(has("LogFraction.mul_right ")==among("LogarithmScaleGuarded"),c.name~" product with a factor behind");
-			enforce(has("LogFraction.polynomial ")==among("LogarithmScaleFactors","LogarithmScaleGuarded","LogarithmScaleEntropy"),c.name~" polynomial next to a factor");
+			enforce(has("LogFraction.polynomial ")==among("LogarithmScaleFactors","LogarithmScaleEntropy"),c.name~" polynomial next to a factor");
 			// The guard of the domain around the mask, the domain of a
 			// factor, and the pole.
 			bool guardedFactor=among("LogarithmScaleGuarded","LogarithmScaleJoined","LogarithmScaleJoinedFirst","LogarithmScalePoleBounds");
@@ -10680,7 +10680,7 @@ private void run(string directory){
 			enforce(has("PowerTotal.axis ")==among("ZeroAxis","ZeroDifference"),c.name~" axis at zero");
 			enforce(has("PowerTotal.natural ")==among("ZeroNatural","ZeroScaleNatural","ZeroCubeNatural","ZeroTotal"),c.name~" natural power at zero");
 			enforce(has("PowerTotal.root ")==among("ZeroRoot","ZeroTotal"),c.name~" root at zero");
-			enforce(has("PowerTotal.mul ")==among("ZeroTotal"),c.name~" product at zero");
+			enforce(!has("PowerTotal.mul "),c.name~" product at zero");
 			// Around a pole: the value at the axis plus the pole, between the
 			// bounds moved by it.
 			bool around=c.name.indexOf("AxisPowerShift")==0&&!retained;
@@ -10756,9 +10756,9 @@ private void run(string directory){
 			enforce(has("root_power ")==among("AxisRootPower","AxisRootPowerBounds","AxisRootPowerProduct"),c.name~" power with half an odd exponent");
 			enforce(has("root_power_shifted ")==among("AxisRootPolePower"),c.name~" such a power around a pole");
 			enforce(has("root_power_shifted' ")==among("AxisRootPolePowerFirst"),c.name~" such a power with the closed term first");
-			enforce(has("root_mul ")==among("AxisRootSquare","AxisRootPowerProduct"),c.name~" root times root");
+			enforce(has("root_mul ")==among("AxisRootSquare","AxisRootScaleSquare","AxisRootPowerProduct"),c.name~" root times root");
 			enforce(has("root_mul_left ")==among("AxisRootProduct","AxisRootSum","AxisRootMinus","AxisRootInverseSum","AxisRootPoleProduct","AxisRootPoleInverseProduct","AxisRootPoleInverseFirst","AxisRootScaleSquare","AxisRootInverseUnderProduct"),c.name~" polynomial times root");
-			enforce(has("root_mul_right ")==among("AxisRootPolynomial","AxisRootMixed","AxisRootInverseProduct","AxisRootDomainProduct","AxisRootScaleJoined"),c.name~" root times polynomial");
+			enforce(has("root_mul_right ")==among("AxisRootPolynomial","AxisRootMixed","AxisRootInverseProduct","AxisRootDomainProduct","AxisRootScaleGuarded","AxisRootScaleJoined"),c.name~" root times polynomial");
 			enforce(has("root_add ")==among("AxisRootSum","AxisRootMixed","AxisRootInverseSum"),c.name~" sum of roots");
 			enforce(has("root_add_left ")==among("AxisRootMixed","AxisRootSquare","AxisRootInverseSum","AxisRootInverseDomain","AxisRootDomain","AxisRootScaleSum","AxisRootScaleSquare","AxisRootScaleJoinedFirst",
 				"AxisRootInverseOne","AxisRootInverseReflected","AxisRootInverseUnderFunction","AxisRootPoleInverseSum"),c.name~" polynomial and root");
@@ -10767,9 +10767,7 @@ private void run(string directory){
 			enforce(has("RootFraction.scale ")==scaled,c.name~" factor");
 			enforce(has("RootFraction.root ")==scaled,c.name~" value under a factor");
 			enforce(has("RootFraction.mul_left ")==scaled,c.name~" product with a factor");
-			enforce(has("RootFraction.mul_right ")==among("AxisRootScaleGuarded"),c.name~" product with a factor behind");
-			enforce(has("RootFraction.mul ")==among("AxisRootScaleSquare"),c.name~" product of roots next to a factor");
-			enforce(has("RootFraction.polynomial ")==among("AxisRootScaleFactors","AxisRootScaleGuarded"),c.name~" polynomial next to a factor");
+			enforce(has("RootFraction.polynomial ")==among("AxisRootScaleFactors"),c.name~" polynomial next to a factor");
 			// The guard of the domain around the mask, the domain of a
 			// factor, and the pole.
 			bool guardedFactor=among("AxisRootScaleSquare","AxisRootScaleGuarded","AxisRootScaleJoined","AxisRootScaleJoinedFirst","AxisRootScalePoleBounds");
@@ -11398,7 +11396,7 @@ private void run(string directory){
 			enforce(has("LogPower.scale ")==scaled,c.name~" factor");
 			// The guard of the domain around the mask, the pole, a summand
 			// that is a term, and a strict lower bound under a factor.
-			enforce(has("LogPower.guard ")==among("PoleBounds"),c.name~" guard of the domain");
+			enforce(has("LogPower.guard ")==among("PoleBounds","OverScaleBounds"),c.name~" guard of the domain");
 			enforce(has("shift_between ")==among("Pole","PoleBounds","OverPole","OverScalePole"),c.name~" pole");
 			enforce(has("between_add_constant ")==among("Constant"),c.name~" summand that is a term");
 			enforce(has("above_closed ")==among("OverScaleClosed","OverScalePole"),c.name~" lower bound that is a number");
@@ -12512,9 +12510,9 @@ private void run(string directory){
 			enforce((text.indexOf("∫")>=0)==retained,c.name~": "~text);
 			enforce(has("DensityProgram.presentation_mass_rest")!=retained,c.name~" rest beside observations");
 			enforce(!has("DensityProgram.presentation_mass_pieces"),c.name~" sum of observations only");
-			enforce(has("StepSource.Apart.left ")==among("Moment","Scaled","Fronted","Factor","Rate"),c.name~" rest in front");
-			enforce(has("StepSource.Apart.right ")==among("Four","Middle","Quotient","Below","Function"),c.name~" rest behind");
-			enforce(has("StepSource.Apart.inLeft ")==among("Four","Middle","Moment","Scaled"),c.name~" rest in the first summand");
+			enforce(has("StepSource.Apart.left ")==among("Middle","Moment","Scaled","Fronted","Factor","Rate"),c.name~" rest in front");
+			enforce(has("StepSource.Apart.right ")==among("Four","Quotient","Below","Function"),c.name~" rest behind");
+			enforce(has("StepSource.Apart.inLeft ")==among("Four","Moment","Scaled"),c.name~" rest in the first summand");
 			enforce(has("StepSource.Apart.inRight ")==among("Four","Middle"),c.name~" rest in the second summand");
 			enforce(has("StepSource.Piece.add ")==among("Four","Middle","Moment","Scaled"),c.name~" several observations");
 			enforce(has("DensityProgram.presentation_mass_gaussian_curvature")==!(retained||among("Rate","Below")),c.name~" curvature that is a term");
@@ -12532,6 +12530,10 @@ private void run(string directory){
 				enum ray="Distribution.StepSource.RayExpansion.";
 				enforce(certificate.indexOf(ray~"mass ")>=0,c.name~" integral on a ray");
 				enforce(certificate.count(ray~"add ")==19&&certificate.count(ray~"integrate ")==20,c.name~" twenty exponential terms");
+			}else if(c.name=="ManyPiecesBetween"){
+				// Twenty terms under one test of the bounds.
+				enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_interval")>=0,c.name~" integral between bounds");
+				enforce(certificate.count("Distribution.StepSource.IntervalTerms.add ")>=19,c.name~" twenty exponential terms");
 			}else{
 				enforce(certificate.indexOf("Distribution.DensityProgram.presentation_mass_pieces")>=0,c.name~" sum of observations");
 				enforce(certificate.count("Distribution.StepSource.Piece.add ")>=16,c.name~" more than sixteen summands");
