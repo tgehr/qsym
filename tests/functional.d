@@ -872,11 +872,11 @@ private Case[] cases(){
 		Case("IndexCasesPrior","λ(f:ℕ→ℝ).λ(n:ℕ).[n=0]*f(0)+[n≠0]*(f(n sub 1)+f(n))","λ(f:ℕ→ℝ). λ(n:ℕ). [n=0]·f(0)+[n≠0]·(f(n sub 1)+f(n))"),
 		Case("IndexCasesTwo","λ(m:ℕ).λ(n:ℕ).[m≠0]*(∑(x:ℕ).[x<m]*(x+n)⁻¹)+[n≠0]*(∑(x:ℕ).[x<n]*(x+1)⁻¹)","λ(m:ℕ). λ(n:ℕ). (∑(x:ℕ). [x<m]·((x+n)⁻¹))+(∑(x:ℕ). [x<n]·((x+1)⁻¹))"),
 		Case("IndexCasesKept","λ(n:ℕ).[n≠0]*(1/2)+[n=0]","λ(n:ℕ). [n≠0]·(1/2)+[n=0]"),
-		Case("RangeFactorPoint","λ(n:ℕ).λ(k:ℕ).∑(x:ℕ).[x<n+1]·((choose(n,x):ℝ)*(λ(y:ℕ).([y=k]:ℝ))(x))","λ(n:ℕ). λ(k:ℕ). ([k≤n]·choose(n,k):ℝ)"),
+		Case("RangeFactorPoint","λ(n:ℕ).λ(k:ℕ).∑(x:ℕ).[x<n+1]·((choose(n,x):ℝ)*(λ(y:ℕ).([y=k]:ℝ))(x))","λ(n:ℕ). λ(k:ℕ). (choose(n,k):ℝ)"),
 		Case("RangeFactorHalf","λ(n:ℕ).∑(x:ℕ).[x<n+1]·((choose(n,x):ℝ)*((λ(y:ℕ).([2*y=n]:ℝ))(x)*(1/2)^n))","λ(n:ℕ). ([2·divN(n,2)=n]·(choose(n,divN(n,2))·(1/2)^n):ℝ)"),
 		// An equation of a multiple of the index and an integer.
 		Case("LinePointSeries","λ(k:ℤ).∑(x:ℕ).[2*x=k]·((1/2)^x:ℝ)","λ(k:ℤ). [2·divN(floorN(k),2)=k]·(1/2)^divN(floorN(k),2)"),
-		Case("LinePointRange","λ(k:ℤ).λ(n:ℕ).∑(x:ℕ).[x<n+1]·([(x:ℤ)=(n-x)+k]·(choose(n,x):ℝ))","λ(k:ℤ). λ(n:ℕ). ([2·divN(floorN(k+n),2)=k+n]·([divN(floorN(k+n),2)≤n]·choose(n,divN(floorN(k+n),2))):ℝ)"),
+		Case("LinePointRange","λ(k:ℤ).λ(n:ℕ).∑(x:ℕ).[x<n+1]·([(x:ℤ)=(n-x)+k]·(choose(n,x):ℝ))","λ(k:ℤ). λ(n:ℕ). ([2·divN(floorN(k+n),2)=k+n]·choose(n,divN(floorN(k+n),2)):ℝ)"),
 		Case("LinePointOpposite","λ(k:ℤ).λ(f:ℕ→ℝ).∑(x:ℕ).[k-3*x=1]·f(x)","λ(k:ℤ). λ(f:ℕ→ℝ). [k=3·divN(floorN(k-1),3)+1]·f(divN(floorN(k-1),3))"),
 		// Seeds that some steps take to 0 along the root 0.
 		Case("MatrixStepsPower","λ(n:ℕ).get(((((0:ℝ),(0:ℝ),(0:ℝ)),((1:ℝ),(1/2:ℝ),(1/2:ℝ)),((0:ℝ),(1/2:ℝ),(1/2:ℝ)))^n)@((1:ℝ),(0:ℝ),(0:ℝ)),1)","λ(n:ℕ). [n≠0]·([n=1]·(1/2)+1/2)"),
@@ -890,7 +890,7 @@ private Case[] cases(){
 		// Walks of two steps that can be taken in any order, by the numbers of these.
 		Case("WalkDistance","λ(n:ℕ).massD(weightD(λ(x:ℤ).(abs(x):ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0:ℤ) else bindD(f(n sub 1),λ(x:ℤ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x-1)))))(n)))","λ(n:ℕ). ∑(x:ℕ). [x<n+1]·(abs(-n+2·x)·(choose(n,x)·(1/2)^n))"),
 		Case("WalkReturns","λ(n:ℕ).massD(weightD(λ(x:ℤ).[x=0],(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0:ℤ) else bindD(f(n sub 1),λ(x:ℤ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x-1)))))(n)))","λ(n:ℕ). ([2·divN(n,2)=n]·(choose(n,divN(n,2))·(1/2)^n):ℝ)"),
-		Case("WalkPoint","λ(k:ℤ).λ(n:ℕ).massD(weightD(λ(x:ℤ).[x=k],(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0:ℤ) else bindD(f(n sub 1),λ(x:ℤ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x-1)))))(n)))","λ(k:ℤ). λ(n:ℕ). ([2·divN(floorN(n+k),2)=n+k]·([divN(floorN(n+k),2)≤n]·(choose(n,divN(floorN(n+k),2))·(1/2)^n)):ℝ)"),
+		Case("WalkPoint","λ(k:ℤ).λ(n:ℕ).massD(weightD(λ(x:ℤ).[x=k],(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0:ℤ) else bindD(f(n sub 1),λ(x:ℤ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x-1)))))(n)))","λ(k:ℤ). λ(n:ℕ). ([2·divN(floorN(n+k),2)=n+k]·(choose(n,divN(floorN(n+k),2))·(1/2)^n):ℝ)"),
 		Case("WalkPositive","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℝ).max(x,0),(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ(0:ℝ) else bindD(f(n sub 1),λ(x:ℝ).addD(scaleD(p,δ(x+1)),scaleD(1-p,δ(x-1)))))(n)))","λ(p:ℝ). λ(n:ℕ). ∑(x:ℕ). [x<n+1]·(choose(n,x)·p^x·(-p+1)^(n sub x)·max(-n+2·x,0))"),
 		Case("WalkReciprocal","λ(n:ℕ).massD(weightD(λ(x:ℕ).(1:ℝ)/(x+1),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).addD(scaleD(1/2,δ(x+1)),scaleD(1/2,δ(x)))))(n)))","λ(n:ℕ). ∑(x:ℕ). [x<n+1]·((choose(n,x)·(1/2)^n·(x+1)⁻¹:ℝ))"),
 		// Walks whose steps double, halve or square.

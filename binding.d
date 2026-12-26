@@ -61,7 +61,7 @@ private enum BindingRule:ushort{
 	sumTailNonzero,
 	conditionalPoint,
 	symmetricMoment,
-	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,maskSuccessor,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,maskSuccessor,chosenTest,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -31209,6 +31209,69 @@ final class Bindings{
 			}
 			return whole==t?miss:Result(whole.id,proof);
 		}
+		// A term under the test that the lower argument of a binomial coefficient is not
+		// above the other one, a product with this coefficient: whether the test is that a
+		// natural m is below n for C(n,m+1), m, the turns that lead to the coefficient, 0
+		// left, 1 right and 2 into an embedding, it, and the other factors, the innermost
+		// first.
+		struct ChosenTerm{ bool strict; uint low=uint.max; Term lower; uint[] route,others; uint chosen; }
+		bool chosenTerm(uint mask,out ChosenTerm s){
+			auto q=nodes[mask],test=nodes[q.a]; uint low=uint.max,high=uint.max; Term lower,upper; bool strict;
+			if(test.op==BoundOp.scalar){
+				auto v=arena.view(arena.at(test.data)); if(v.op!=Op.builtin||v.value!=Builtin.leN&&v.value!=Builtin.ltN) return false;
+				strict=v.value==Builtin.ltN; lower=arena.viewChild(arena.at(test.data),0); upper=arena.viewChild(arena.at(test.data),1);
+			}else{
+				if(!primitiveOp(q.a,Op.builtin)) return false; auto f=arena.view(arena.at(test.data)).value; if(f!=Builtin.leN&&f!=Builtin.ltN) return false;
+				strict=f==Builtin.ltN; low=test.a; high=test.b;
+			}
+			bool tested(BoundNode c){
+				ulong k;
+				if(low==uint.max){
+					if(nodes[c.a].op!=BoundOp.scalar||nodes[c.b].op!=BoundOp.scalar||arena.at(nodes[c.a].data)!=upper) return false; auto b=arena.at(nodes[c.b].data); if(!strict) return b==lower;
+					auto v=arena.view(b); return v.op==Op.builtin&&v.value==Builtin.addN&&arena.viewChild(b,0)==lower&&arena.isNumber(arena.viewChild(b,1))&&arena.number(arena.viewChild(b,1)).re.one;
+				}
+				if(c.a!=high) return false; if(!strict) return c.b==low;
+				return primitiveOp(c.b,Op.builtin)&&arena.view(arena.at(nodes[c.b].data)).value==Builtin.addN&&nodes[c.b].a==low&&naturalLiteral(nodes[c.b].b,k)&&k==1;
+			}
+			uint[] route,others;
+			bool find(uint x){
+				auto n=nodes[x]; if(n.op==BoundOp.chooseN){ s.chosen=x; return tested(n); } if(route.length>=16) return false;
+				if(primitiveOp(x,Op.builtin)&&n.b==uint.max){ auto f=arena.view(arena.at(n.data)).value; if(f<Builtin.castNZ||f>Builtin.castQR) return false; route~=2; if(find(n.a)) return true; --route.length; return false; }
+				if(multiplicative(n)) foreach(uint turn;0..2){ route~=turn; if(find(turn?n.b:n.a)){ others~=turn?n.a:n.b; return true; } --route.length; }
+				return false;
+			}
+			if(!find(q.b)) return false; s.strict=strict; s.low=low; s.lower=lower; s.route=route; s.others=others; return true;
+		}
+		// How many such tests a term has with factors that read the innermost variable:
+		// they are there where this is a parameter.
+		size_t chosenTests(uint root){
+			size_t count; bool[ulong] seen;
+			void walk(uint id,uint index,uint level){
+				if(level>64||!depends(at(id),index)) return; auto key=cast(ulong)id<<32|index; if(key in seen) return; seen[key]=true;
+				auto q=nodes[id]; ChosenTerm s; if(primitiveOp(id,Op.mask)&&chosenTerm(id,s)) foreach(x;s.others) if(depends(at(x),index)){ ++count; break; }
+				auto below=q.op==BoundOp.lambda||q.op==BoundOp.set||q.op==BoundOp.fixed?index+1:index; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) walk(c,below,level+1);
+			}
+			walk(root,0,0); return count;
+		}
+		// For such a term whose other factors are there: whether the test is the strict
+		// one, m, how many turns there are, and these. For each factor, the innermost
+		// first, the variables that it reads, of those that are the arguments of the
+		// coefficient: how many, 0 for n and 1 for the lower one, the factor as a function
+		// of them, and the proof that this is there.
+		uint[] chosenReading(uint mask,uint depth){
+			uint[] none; ChosenTerm s; if(!chosenTerm(mask,s)) return none; auto ctx=context(at(mask)),nat=scalarType(Sort.natural); auto outer=cast(uint)contexts[ctx.index].length;
+			auto under=s.low==uint.max?scalar(ctx,s.lower).id:s.low; uint[2] arguments=[nodes[s.chosen].a,under]; uint[] there;
+			foreach(x;s.others){
+				uint[] roles; foreach(i;0..outer) if(depends(at(x),i)){
+					uint role=2; foreach_reverse(uint k;0..2) if(nodes[arguments[k]].op==BoundOp.variable&&nodes[arguments[k]].data==i) role=k; if(role==2) return none; roles~=role;
+				}
+				import std.algorithm.sorting:sort; roles.sort(); auto inner=ctx; foreach(_;roles) inner=push(inner,nat); auto more=cast(uint)roles.length; BoundTerm[] values; foreach(i;0..outer) values~=variable(inner,i+more);
+				foreach(j,role;roles) values[nodes[arguments[role]].data]=variable(inner,cast(uint)(more-1-j));
+				auto factor=substitute(at(x),inner,values),source=defined(factor),yes=scalar(inner,arena.boolean(true)); foreach(_;roles){ source=lambda(source); yes=lambda(yes); }
+				auto shown=visit(source,depth+1); if(shown.output!=yes.id) return none; there~=[more,more?roles[0]:0,more>1?roles[1]:0,factor.id,shown.proof];
+			}
+			return [s.strict,under,cast(uint)s.route.length]~s.route~there;
+		}
 		// Expose finite masks across numeric embeddings, but commit this direction
 		// only when the resulting sum can immediately become a finite sum.
 		Result exposeSumMasks(BoundTerm t){
@@ -43913,6 +43976,11 @@ final class Bindings{
 					next=guard(defined(at(current.b)),at(current.a)); rule=BindingRule.powerOne;
 				}
 			}
+			// The test that a binomial coefficient is not zero for drops in front of it.
+			if(next==BoundTerm.init&&steps<budget&&primitiveOp(result.output,Op.mask)){
+				auto reading=chosenReading(result.output,depth);
+				if(reading.length){ massReadings~=reading; next=at(current.b); rule=BindingRule.chosenTest; extra=cast(uint)(massReadings.length-1); }
+			}
 			// Two finite sums of real scalars of the index over one range, added:
 			// the finite sum of their terms added, with its body read with its
 			// products expanded, where the scalar rules read the terms so as one
@@ -44231,7 +44299,7 @@ final class Bindings{
 						// written: `a·b-a·b` under `λ(b:ℝ)` in `λ(a:ℝ)`. Opened here,
 						// this variable is a scalar parameter there. The opening is kept
 						// where it changes more than the order of sums and products.
-						auto reads=openable&&!kept?nestedScalarReads(body.id,sort):0;
+						auto reads=openable&&!kept?nestedScalarReads(body.id,sort)+chosenTests(body.id):0;
 						if(kept||reads){
 							next=openedBinder(binder,sort,kept,recursive,false,depth,predicateDomain,extra);
 							if(next!=BoundTerm.init) rule=BindingRule.lambdaOpened;
@@ -50684,6 +50752,7 @@ final class Bindings{
 		}
 		foreach(p;result.proofs) if(p.rule==BindingRule.chooseCorner) stack~=p.extra;
 		foreach(p;result.proofs) if(p.rule==BindingRule.maskSuccessor) stack~=result.massReadings[p.extra][0..4];
+		foreach(p;result.proofs) if(p.rule==BindingRule.chosenTest){ auto reading=result.massReadings[p.extra]; stack~=reading[1]; for(size_t k=3+reading[2];k<reading.length;k+=5) stack~=reading[k+3]; }
 		foreach(p;result.proofs) if(p.rule==BindingRule.rangeColumn) stack~=result.massReadings[p.extra][2..4];
 		// A sum of hypergeometric terms names its polynomials, what its factors read
 		// and the numbers 1 and -1.
@@ -55089,6 +55158,21 @@ final class Bindings{
 				case BindingRule.powerOne:{
 					auto sort=elementSort(types[n.type]); auto one="(Numeric.calculate_sound ξ n"~to!string(nodes[n.a].data)~" 1 rfl)"; if(sort==Sort.real_) one="("~one~".trans (congrArg some Rat.cast_one))";
 					proof=".ofEq (fun ξ ρ => Summation.pow"~(sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":"R")~"_one "~one~" "~one~" ("~name(n.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.chosenTest:{
+					// The terms from the payload of the mask to the coefficient.
+					auto reading=result.massReadings[p.extra],route=reading[3..3+reading[2]],there=reading[3+reading[2]..$]; enum ns="Binding.KeepsZero."; uint[] path=[n.b]; foreach(turn;route) path~=turn==1?nodes[path[$-1]].b:nodes[path[$-1]].a;
+					string of(uint x){ return "("~name(x)~".eval ξ ρ)"; } string keeps=ns~"self"; size_t taken; auto c=nodes[path[$-1]]; auto under=reading[1];
+					foreach_reverse(k,turn;route){
+						auto x=nodes[path[k]]; if(turn==2){ auto f=arena.view(arena.at(x.data)).value; keeps="("~ns~(f==Builtin.castNZ?"castNZ ":f==Builtin.castZQ?"castZQ ":"castQR ")~keeps~")"; continue; }
+						// The factor is there where the arguments that it reads are.
+						auto y=there[5*taken..5*taken+5]; ++taken; auto sound="(Binding.Reduction.sound "~proofName(y[4])~" ξ ρ)"; string shown="fun _ => "~sound; enum Nt="Binding.Env.cons (a := .scalar .natural) ";
+						string value(string env){ return "Binding.definedValue ("~name(y[3])~".eval ξ "~env~")"; } string argument(uint role){ return of(role?under:c.a); }
+						if(y[0]==1) shown="fun p => p."~to!string(y[1]+1)~".elim fun v hv => (congrArg (fun o => "~value("("~Nt~"o ρ)")~") hv).trans (congrFun (Option.some.inj "~sound~") v)";
+						else if(y[0]==2) shown="fun p => p."~to!string(y[1]+1)~".elim fun v hv => p."~to!string(y[2]+1)~".elim fun w hw => ((congrArg (fun o => "~value("("~Nt~argument(y[2])~" ("~Nt~"o ρ))")~") hv).trans (congrArg (fun o => "~value("("~Nt~"o ("~Nt~"(some v) ρ))")~") hw)).trans (congrFun (Option.some.inj (congrFun (Option.some.inj "~sound~") v)) w)";
+						keeps="("~ns~(turn?"right ":"left ")~tensorIdentities(types[x.type])[1]~" "~keeps~" (y := "~of(turn?x.a:x.b)~") ("~shown~"))";
+					}
+					proof=".ofEq (fun ξ ρ => "~ns~(reading[0]?"chosen_below ":"chosen ")~of(c.a)~" "~of(under)~" "~keeps~")"; break;
 				}
 				case BindingRule.powerSplit,BindingRule.powerScale:{ auto e=nodes[n.b]; auto sort=elementSort(types[n.type]); proof=".ofEq (fun ξ ρ => Summation.pow"~(sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":sort==Sort.real_?"R":"C")~(p.rule==BindingRule.powerSplit?"_split (":"_scale (")~name(n.a)~".eval ξ ρ) ("~name(e.a)~".eval ξ ρ) ("~name(e.b)~".eval ξ ρ))"; break; }
 				case BindingRule.sumChoose:{

@@ -9427,7 +9427,7 @@ private void run(string directory){
 		if(c.name.indexOf("Handed")==0) enforce(certificate.indexOf(c.name=="HandedChoice"||c.name=="HandedTwice"?"Recursion.fixed_exit ":c.name=="HandedPoint"||c.name=="HandedPointMass"?"Recursion.function_dirac_partial ":"Distribution.Atomic.functionValue_exit_")>=0,c.name~" missing end of the calls");
 		if(c.name.indexOf("Stepped")==0) enforce(certificate.indexOf("Recursion.fixed_orbit ")>=0,c.name~" missing number of the calls");
 		if(c.name.indexOf("Poisson")==0) enforce(certificate.indexOf("GeometricMoments.Newton.factorial_reads")>=0,c.name~" missing series over factorials");
-		if(c.name.indexOf("Thinned")==0||c.name.indexOf("BinaryBranching")==0) enforce(certificate.indexOf("GeometricMoments.Newton.binomial_reads")>=0,c.name~" missing sum with binomial weights");
+		if(c.name.indexOf("Thinned")==0||c.name.indexOf("BinaryBranching")==0) enforce(certificate.indexOf("GeometricMoments.Newton.binomial_reads")>=0||certificate.indexOf("GeometricMoments.Newton.binomial_series")>=0,c.name~" missing sum with binomial weights");
 		if(c.name=="LoopEndless"||c.name=="LoopEndlessMass"||c.name=="LoopDescending"||c.name=="LoopRefined") enforce(certificate.indexOf(c.name=="LoopRefined"?"Recursion.function_dirac_missing ":"Recursion.function_dirac_partial ")>=0,c.name~" missing loop that ends in part");
 		if(c.name=="PoissonStepsGenerating"||c.name=="PoissonStepsRate") enforce(certificate.indexOf("Recursion.fixed_pickC_linear ")>=0,c.name~" missing multiplied weight");
 		if(c.name.indexOf("DrawTested")==0) enforce(certificate.indexOf("Recursion.PickC.reads_bind trivial (fun a0 => (Recursion.PickC.reads_bind ")<0,c.name~" reads the number drawn as a part without calls");
