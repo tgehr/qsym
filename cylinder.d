@@ -696,9 +696,15 @@ package struct Reading {
                 return true;
         }
     }
-    private static bool open(string data, out Data c) {
-        auto all = Data.read(data);
-        return all.comparison(c);
+    // A blocked value is read again under each side of a comparison.
+    // If that comparison is already in scope, repeating the split cannot
+    // refine the reading. Decline this chart and try the other reports.
+    private bool open(string data, out Data c) {
+        Data test;
+        if (!Data.read(data).comparison(test)) return false;
+        foreach_reverse (k; cases) if (k.condition == test) return false;
+        c = test;
+        return true;
     }
 
     // A weight. Conditions that others depend on stand in front of its cases.
@@ -1356,6 +1362,22 @@ package string grouped(string s) {
         else if ((c == '+' || c == '-' || c == '/') && !open) return "(" ~ s ~ ")";
     }
     return s;
+}
+
+unittest {
+    // A blocked arithmetic term may expose exactly the same comparison
+    // even after the evaluator has received its proof. Neither outcome
+    // should request a second split. Unrelated tests remain available.
+    foreach (holds; [true,false]) {
+        Reading reader;
+        Data test, retry;
+        enum data = "(.le (.add (.atom 0) .one) .zero)";
+        assert(reader.open(data,test));
+        reader.assume(test,holds,"h");
+        assert(!reader.open("(.mask " ~ data ~ " (.term .one))",retry));
+        assert(!retry.known);
+        assert(reader.open("(.lt (.atom 1) .zero)",retry));
+    }
 }
 
 @system unittest {
