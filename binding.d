@@ -61,7 +61,7 @@ private enum BindingRule:ushort{
 	sumTailNonzero,
 	conditionalPoint,
 	symmetricMoment,
-	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,maskSuccessor,chosenTest,seriesParts,descendingWalk,quotientApart,intervalParameter,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,maskSuccessor,chosenTest,seriesParts,descendingWalk,quotientApart,intervalParameter,guardInside,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -45656,6 +45656,21 @@ final class Bindings{
 					}
 				}
 			}
+			// A condition inside a function that the condition around the function implies,
+			// by itself or as one of two.
+			if(next==BoundTerm.init&&steps<budget&&domains&&current.op==BoundOp.guard&&nodes[current.b].op==BoundOp.lambda){
+				uint levels,e=current.b; for(;nodes[e].op==BoundOp.lambda&&levels<8;++levels) e=nodes[e].a;
+				if(nodes[e].op==BoundOp.guard){
+					auto inside=context(at(e)),no=arena.boolean(false),around=raised(at(current.a),inside,levels); auto own=nodes[e].a; BoundTerm functions(BoundTerm x){ auto f=at(current.b); BoundTerm[] of; foreach(_;0..levels){ of~=f; f=at(node(f).a); } foreach_reverse(l;of) x=inheritHint(l,lambda(x)); return x; }
+					auto yes=functions(scalar(inside,arena.boolean(true)));
+					foreach(part;0..primitiveOp(own,Op.and_)?3:1){
+						auto test=functions(primitive(arena.or_(no,no),[primitive(arena.not_(no),[around]),at(part?part==1?nodes[own].a:nodes[own].b:own)])); if(tryForward(test)!=yes.id) continue;
+						auto proved=visit(test,depth+1); if(steps>=budget||proved.output!=yes.id) break;
+						auto rest=at(nodes[e].b); if(part) rest=guard(at(part==1?nodes[own].b:nodes[own].a),rest);
+						next=guard(at(current.a),functions(rest)); rule=BindingRule.guardInside; predicateDomain=proved.proof; extra=part; break;
+					}
+				}
+			}
 			// A component of the state of a function, which is there, times zero.
 			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.lambda){
 				auto state=pool.view(types[contexts[nodes[current.a].context].type]);
@@ -55664,6 +55679,14 @@ final class Bindings{
 					string value(uint fn){ return "(fun x => "~name(nodes[fn].a)~".eval ξ (Binding.Env.cons (a := .scalar .real) (some x) ρ))"; }
 					proof=".ofEq (fun ξ ρ => congrArg some (funext fun t => IntervalParameter."~kind~" (X := "~value(reading[4])~") (Y := "~value(reading[5])~") "~literalProof(Rational(0))~(reading[0]<4?" "~literalProof(Rational(1))~" "~literalProof(Rational(-1)):"")~
 						" "~at_(reading[1],"t")~" (fun s => "~at_(reading[2],"s")~".trans "~at_(reading[3],"s")~".symm)"~(reading[0]==2||reading[0]==3?" (Binding.Reduction.sound "~proofName(reading[6])~" ξ ρ)":"")~"))"; break;
+				}
+				case BindingRule.guardInside:{
+					auto e=n.b; string env="ρ",implied="(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)",close; string head;
+					for(uint level;nodes[e].op==BoundOp.lambda;++level){
+						auto ty=leanType(pool.view(types[nodes[e].type]).fields[0]),v="v"~to!string(level); env="(Binding.Env.cons (a := "~ty~") (some "~v~") "~env~")"; implied="(congrFun (Option.some.inj "~implied~") "~v~")";
+						head~="congrArg some (funext fun ("~v~" : ("~ty~" : Binding.Ty).denote) => "; close~=")"; e=nodes[e].a;
+					}
+					auto inner=nodes[e].b; proof=".ofEq (fun ξ ρ => Binding.guard_active (p := "~name(n.a)~".eval ξ ρ) (u := "~name(n.b)~".eval ξ ρ) (v := "~name(nodes[p.to].b)~".eval ξ ρ) (fun active => "~head~"GuardInside."~["whole","first","second"][p.extra]~" "~implied~" active ("~name(inner)~".eval ξ "~env~")"~close~"))"; break;
 				}
 				case BindingRule.powerSplit,BindingRule.powerScale:{ auto e=nodes[n.b]; auto sort=elementSort(types[n.type]); proof=".ofEq (fun ξ ρ => Summation.pow"~(sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":sort==Sort.real_?"R":"C")~(p.rule==BindingRule.powerSplit?"_split (":"_scale (")~name(n.a)~".eval ξ ρ) ("~name(e.a)~".eval ξ ρ) ("~name(e.b)~".eval ξ ρ))"; break; }
 				case BindingRule.sumChoose:{
