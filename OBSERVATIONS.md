@@ -473,6 +473,17 @@ follows from its mean after one round. A loop without any rounds does not look a
 probabilities. So one whose rounds all fail for some of the parameters still has a
 result for n = 0.
 
+A sum over a range whose weights are `choose(n,i)·a^i·b^(n-i)`, with a factor `c^n` or
+without, is such a loop: it counts how many of n coins fall on one side. A test of the
+parameters can stand in front of a loop, if everything fails without it or if there is
+nothing. It becomes a condition on the law, the mean and the share of the failures.
+[RoundKernels.lean](lean/QSym/RoundKernels.lean) has both.
+
+```sh
+build/qsym observe --markers 'λ(n:ℕ).λ(p:ℝ).if 0≤p∧p≤1 then rangeD(n+1,λ(i:ℕ).scaleD((choose(n,i):ℝ)*p^i*(1-p)^(n sub i),δ(δ(i)))) else δ(zeroD(ℕ))'
+# λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·∑(k:ℕ). [k≤n]·choose(n,k)·p^k·(-p+1)^(n-k)·δ(k)[x]
+```
+
 Real-valued retries with a constant shift give a geometric series of
 point masses. For instance, stopping at 7 with probability 1/2 and adding
 one after each retry gives `∑(i:ℕ). (1/2)^(i+1)·δ(7+i)[r]`. Real lattice

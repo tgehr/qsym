@@ -299,6 +299,11 @@ struct RealTerms {
         auto e = text("(((",i,"+",k,").choose ",k," : ℕ) : ℝ)");
         return named(e,e,text("(Nat.cast_pos.2 (Nat.choose_pos (Nat.le_add_left ",k," ",i,")))"),null,"choose",rationalForm(Rational(k)),i);
     }
+    /// The same for any two numbers as they are written.
+    RealForm binomial(string n, string k) {
+        auto e = "((Nat.choose " ~ n ~ " " ~ k ~ " : ℕ) : ℝ)";
+        return named(e,e,null,"(Nat.cast_nonneg _)","binomial",RealForm.init,k);
+    }
     RealForm rising(string i, Rational r) {
         auto e = "(Distribution.Rising.coeff (" ~ r.toString ~ ") " ~ i ~ ")";
         return named(e,e,null,null,"rising",rationalForm(r),i);
