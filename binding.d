@@ -35537,7 +35537,7 @@ final class Bindings{
 		// that a natural is one of 0, …, t-1 and that it is not below t, with the
 		// point masses at 0, …, t: values that are there at all these, or at none,
 		// are read at the naturals y+t.
-		struct WeightSpan{ BoundTerm[] weights,marks; bool first; }
+		struct WeightSpan{ BoundTerm[] weights,marks; bool first,closure; BoundTerm place; }
 		// The tests that a natural is 0, …, t-1 and that it is at least t.
 		WeightSpan naturalSpan(Scope outer,ulong t){
 			WeightSpan r; r.first=true; auto natural0=arena.natural_(0),yes=arena.boolean(true);
@@ -35549,6 +35549,91 @@ final class Bindings{
 				r.weights~=lambda(primitive(arena.mask(arena.boolean(false),arena.real_(0)),[test,scalar(c,arena.real_(1))]));
 			}
 			return r;
+		}
+		// Whether a weight reads the point in the exponent of a power.
+		bool exponentialWeight(uint id) @safe{
+			auto q=nodes[id]; if(!depends(at(id),0)||bindsVariable(q.op)) return false;
+			if(primitiveOp(id,Op.builtin)){ auto v=arena.view(arena.at(q.data)).value; if(v==Builtin.expR||(v==Builtin.powRN||v==Builtin.powQN||v==Builtin.powNN||v==Builtin.powZN)&&depends(at(q.b),0)) return true; }
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&exponentialWeight(c)) return true; return false;
+		}
+		// The weights that the kernels of a recursion take one into, of numbers that
+		// they draw from: 2^x and 1 for a counter that counts with probability 2^-x.
+		// They are the factors that read the point in the terms of the weight and of
+		// the masses of the kernels under each of them, which read nothing else that
+		// a row binds. Their marks combine points at which they are independent.
+		WeightSpan closureSpan(Scope outer,TypeId element,BoundTerm w,uint[] kernels){
+			WeightSpan none,r; r.closure=true; auto z=arena.real_(0),cw=push(outer,element); auto around=contexts[outer.index].length; uint[] weights; Sort points; TypeId[] fields=pool.scalarSort(element,points)?[element]:stateFields(element); Sort[] sorts;
+			foreach(f;fields){ Sort s; if(!pool.scalarSort(f,s)||s!=Sort.natural&&s!=Sort.integer&&s!=Sort.real_&&s!=Sort.boolean) return none; sorts~=s; } if(!sorts.length||sorts.length>4) return none; bool number=sorts.length==1&&fields[0]==element;
+			BoundTerm times(BoundTerm x,BoundTerm y){ return x==BoundTerm.init?y:primitive(arena.mul(z,z,true),[x,y]); }
+			// The weights in the terms of a normal form whose last variable is the point.
+			bool read(uint form) @safe{
+				form=expandedPolynomials(at(form)).id; auto c=context(at(form)); auto extra=contexts[c.index].length-around-1; BoundTerm[] at_=[variable(cw,0)];
+				foreach(i;1..contexts[c.index].length) at_~=i<=extra?bottom(cw,type(variable(c,cast(uint)i))):variable(cw,cast(uint)(i-extra));
+				// Also those of a sum of naturals, integers or rationals that is embedded.
+				bool made(uint e,Op op,Builtin n,Builtin i,Builtin r_){ if(primitiveOp(e,op)) return true; if(!primitiveOp(e,Op.builtin)) return false; auto v=arena.view(arena.at(nodes[e].data)).value; return v==n||v==i||v==r_; }
+				bool terms(uint e) @safe{
+					while(strictStep(e)==StrictStep.embedding) e=nodes[e].a;
+					auto q=nodes[e]; if(made(e,Op.add,Builtin.addN,Builtin.addZ,Builtin.addQ)) return terms(q.a)&&terms(q.b);
+					BoundTerm weight; bool alone=true;
+					void factors(uint f) @safe{
+						if(!depends(at(f),0)) return; while(strictStep(f)==StrictStep.embedding) f=nodes[f].a; auto v=nodes[f];
+						if(made(f,Op.mul,Builtin.mulN,Builtin.mulZ,Builtin.mulQ)){ factors(v.a); factors(v.b); return; }
+						uint part; if(primitiveOp(f,Op.mask)){ factors(v.b); if(!depends(at(v.a),0)) return; part=primitive(arena.mask(arena.boolean(false),z),[at(v.a),scalar(c,arena.real_(1))]).id; }
+						else part=embedded(at(f),Sort.real_).id;
+						foreach(i;1..extra+1) if(depends(at(part),cast(uint)i)){ alone=false; return; }
+						weight=times(weight,substitute(at(part),cw,at_));
+					}
+					factors(e); if(!alone) return false; auto normal=tryForward(lambda(weight==BoundTerm.init?scalar(cw,arena.real_(1)):weight)); if(normal==uint.max||nodes[normal].op!=BoundOp.lambda) return false;
+					foreach(x;weights) if(x==normal) return true; weights~=normal; return weights.length<=6;
+				}
+				return terms(form);
+			}
+			auto own=tryForward(w); if(own==uint.max||nodes[own].op!=BoundOp.lambda||!read(nodes[own].a)) return none;
+			for(size_t i;i<weights.length;++i) foreach(k;kernels){
+				auto c=context(at(k)),cx=push(c,element); uint[] here,lower; auto extra=contexts[c.index].length-around;
+				foreach(j;0..contexts[c.index].length) here~=cast(uint)j+1; foreach(j;0..around) lower~=cast(uint)(j+extra+1);
+				auto form=distribution(cx,BoundOp.distributionMass,[distribution(cx,BoundOp.distributionWeight,[rename(at(weights[i]),cx,lower),apply(rename(at(k),cx,here),variable(cx,0))])]);
+				foreach(_;0..extra+1) form=lambda(form); auto normal=tryForward(form); if(normal==uint.max) return none;
+				foreach(_;0..extra+1){ if(nodes[normal].op!=BoundOp.lambda) return none; normal=nodes[normal].a; }
+				if(!read(normal)) return none;
+			}
+			// One that the kernels only multiply is read beside the mass.
+			auto unit=lambda(scalar(cw,arena.real_(1))).id; if(weights.length==1&&weights[0]!=unit) weights~=unit;
+			// Points at which the weights are independent, and the inverse of their values there.
+			auto count=weights.length; BoundTerm[] places; Rational[][] rows,reduced;
+			long[] of(Sort s){ return s==Sort.boolean?[0,1]:s==Sort.natural?[0,1,2,3,4,5,6,7]:[0,1,-1,2,-2,3,-3,4]; }
+			BoundTerm[] tried; auto chosen=new long[sorts.length];
+			void choose(size_t i,size_t left) @safe{
+				if(i==sorts.length){
+					if(left||tried.length>=40) return; BoundTerm[] parts; foreach(j,s;sorts) parts~=scalar(outer,s==Sort.boolean?arena.boolean(chosen[j]!=0):arena.number(Number(chosen[j]),s)); tried~=number?parts[0]:tuple(outer,parts,element); return;
+				}
+				foreach(k,x;of(sorts[i])) if(k<=left){ chosen[i]=x; choose(i+1,left-k); }
+			}
+			foreach(total;0..number?8:5) choose(0,total);
+			foreach(place;tried){
+				if(places.length==count) break; Rational[] row;
+				foreach(x;weights){ auto value=tryForward(apply(at(x),place)); Number v; if(value==uint.max||nodes[value].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[value].data),v)||!v.im.zero||v.re.words>4) break; row~=v.re; }
+				if(row.length!=count) continue; auto rest=row.dup;
+				foreach(old;reduced){ size_t lead; while(old[lead].zero) ++lead; auto f=rest[lead]/old[lead]; if(!f.zero) foreach(j;0..count) rest[j]=rest[j]-f*old[j]; }
+				bool independent; foreach(x;rest) independent|=!x.zero; if(independent){ reduced~=rest; rows~=row; places~=place; }
+			}
+			if(places.length!=count) return none;
+			auto inverse=new Rational[][count]; foreach(i,ref x;inverse){ x=new Rational[count]; foreach(j,ref y;x) y=Rational(i==j); }
+			foreach(i;0..count){
+				size_t pivot=i; while(rows[pivot][i].zero) ++pivot; if(pivot!=i){ auto a=rows[i],b=inverse[i]; rows[i]=rows[pivot]; inverse[i]=inverse[pivot]; rows[pivot]=a; inverse[pivot]=b; }
+				auto f=rows[i][i]; foreach(j;0..count){ rows[i][j]=rows[i][j]/f; inverse[i][j]=inverse[i][j]/f; }
+				foreach(k;0..count) if(k!=i&&!rows[k][i].zero){ auto g=rows[k][i]; foreach(j;0..count){ rows[k][j]=rows[k][j]-g*rows[i][j]; inverse[k][j]=inverse[k][j]-g*inverse[i][j]; } }
+			}
+			foreach(j,x;weights){
+				BoundTerm mark;
+				foreach(i,place;places){
+					auto factor=inverse[j][i]; if(factor.zero) continue; auto part=distribution(outer,BoundOp.distributionDirac,[place]);
+					if(!factor.one) part=distribution(outer,BoundOp.distributionScale,[scalar(outer,arena.real_(factor)),part]);
+					mark=mark==BoundTerm.init?part:distribution(outer,BoundOp.distributionAdd,[mark,part]);
+				}
+				r.weights~=at(x); r.marks~=mark;
+			}
+			r.place=places[0]; return r;
 		}
 		// The polynomials up to a degree in a number or in the components of a
 		// tuple of numbers and Booleans, these as 0 and 1: the products of the
@@ -35632,7 +35717,10 @@ final class Bindings{
 				if(!candidates.length&&(!scalarPoint||polynomialOf(nodes[w.id].a))) foreach(degree;scalarPoint?3:1..scalarPoint?7:4){
 					auto span=polynomialSpan(outer,element,degree); if(span.weights.length) candidates~=span;
 				}
-				if(!candidates.length||pickRecursion(fn.id)||closedMomentFixed(fn.id)||!drawShaped(node(fn).a,1,0,false,true)) return miss;
+				// Those that the kernels take it into: for a tuple before all polynomials,
+				// of which these are few, and for a number where it reads a power.
+				bool closes=nodes[w.id].op==BoundOp.lambda&&(!scalarPoint||!candidates.length&&exponentialWeight(nodes[w.id].a));
+				if(!candidates.length&&!closes||pickRecursion(fn.id)||closedMomentFixed(fn.id)||!drawShaped(node(fn).a,1,0,false,true)) return miss;
 				// The kernels of the compositions that draw from calls.
 				uint[] kernels;
 				void collect(uint id,uint index) @safe{
@@ -35659,6 +35747,10 @@ final class Bindings{
 					auto trial=searched(t,forwardSearch,domains);
 					forwardSearch=trial.steps>=forwardSearch?0:forwardSearch-trial.steps-1;
 					if(!trial.exhausted&&!containsOpen(trial.output)) return miss;
+				}
+				if(closes){
+					auto search=forwardSearch,span=closureSpan(outer,element,w,kernels); forwardSearch=search;
+					if(span.weights.length>1) candidates=span~candidates; if(!candidates.length) return miss;
 				}
 				BoundTerm add(BoundTerm x,BoundTerm y){ return primitive(arena.add(z,z,true),[x,y]); }
 				BoundTerm mul(BoundTerm x,BoundTerm y){ return primitive(arena.mul(z,z,true),[x,y]); }
@@ -35694,7 +35786,10 @@ final class Bindings{
 				// Whether two terms agree, read with the embeddings of their sums as
 				// they are, or else expanded, as is recorded then.
 				bool[ulong] expandedPairs;
+				// Each test for the weights that the kernels take one into has the whole search.
+				bool closing;
 				bool same(BoundTerm x,BoundTerm y){
+					auto search=forwardSearch; scope(exit) if(closing) forwardSearch=search;
 					foreach(expanded;[false,true]) if(agree(trialOf(x,expanded),trialOf(y,expanded))){ expandedPairs[cast(ulong)x.id<<32|y.id]=expanded; return true; }
 					return false;
 				}
@@ -35703,7 +35798,7 @@ final class Bindings{
 				// degree does not.
 				bool settled;
 				Result readSpan(ref WeightSpan span){
-					auto count=span.weights.length,beforehand=forwardSearch; uint[] components; if(!scalarPoint) components=tupleParts(node(span.marks[0]).a);
+					auto count=span.weights.length,beforehand=forwardSearch; closing=span.closure; uint[] components; if(!scalarPoint) components=tupleParts(span.closure?span.place.id:node(span.marks[0]).a);
 					TypeId[] fields; foreach(i;0..count) fields~=reals;
 					auto tupleType=pool.tuple(fields),tablesType=pool.function_(arg,tupleType);
 					BoundTerm momentOf(Scope c,size_t i,BoundTerm d){ return distribution(c,BoundOp.distributionMass,[distribution(c,BoundOp.distributionWeight,[lifted(span.weights[i],c),d])]); }
@@ -35750,7 +35845,7 @@ final class Bindings{
 						auto value=combined?combination(c,x,values):apply(lifted(w,c),x);
 						return closedOver(value,binders);
 					}
-					if(scalarPoint&&!span.first){
+					if(scalarPoint&&!span.first&&!span.closure){
 						auto last=tryForward(atMark(outer,span.marks[$-1])); Number v; if(last==uint.max) return miss;
 						if(nodes[last].op==BoundOp.scalar&&literalNumber(arena.at(nodes[last].data),v)&&v.re.zero&&v.im.zero){ settled=true; return miss; }
 					}
@@ -57684,7 +57779,8 @@ final class Bindings{
 					// That two values agree at any point.
 					string atTuples(const(uint)[] pair,string[] variables){
 						string[] numbers; uint which,flags;
-						auto shape=nodes[marked[0]].a; if(nodes[shape].op==BoundOp.scalar) return "(fun a => "~at_(agree(pair[0],pair[1]),variables~"a")~")";
+						auto shape=marked[0]; while(nodes[shape].op!=BoundOp.distributionDirac) shape=nodes[shape].op==BoundOp.distributionAdd?nodes[shape].a:nodes[shape].b;
+						shape=nodes[shape].a; if(nodes[shape].op==BoundOp.scalar) return "(fun a => "~at_(agree(pair[0],pair[1]),variables~"a")~")";
 						string all(uint id){
 							auto q=nodes[id]; bool vector=q.op==BoundOp.vectorCons;
 							if(q.op!=BoundOp.pair&&!vector) return "(Recursion."~(q.op==BoundOp.unit?"unit":"vector")~"_none "~at_(agree(pair[2*which],pair[2*which+1]),variables~numbers)~")";
