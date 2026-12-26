@@ -584,8 +584,10 @@ struct Syntax{
 					else if(code=="powerR"||code=="powerC"||code.length==5&&code[0..3]=="pow"){
 						auto base=arg(n.a,91),power=render(exponent(n.b),91);
 						bool selects(string expression){
+							import std.string : replace;
 							auto names=variables.dup;
-							try{ return Parser(expression).parseExpression(names).name==code; }catch(Exception){ return false; }
+							// The place of an axis is for the name of a real variable.
+							try{ return Parser(expression.replace("@axis@","axis__")).parseExpression(names).name==code; }catch(Exception){ return false; }
 						}
 						p=Piece(base~"^"~power,90);
 						if(!selects(p.text)){

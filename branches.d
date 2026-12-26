@@ -74,14 +74,19 @@ package final class Branches {
     }
     private bool power(ref Branch[] bs, int m) {
         if (m == 1) return true;
-        uint halves;
-        for (auto k = m; k > 1; k /= 2) { if (k%2) return fail("a root of degree " ~ text(m)); ++halves; }
+        uint halves, odd = m;
+        for (; odd%2 == 0; odd /= 2) ++halves;
+        if (odd > 32) return fail("a root of degree " ~ text(m));
         if (!sided(bs)) return false;
-        Sum root(Sum z) { foreach (_; 0 .. halves) z = a.sqrt(z); return z; }
-        End move(End e) { return e.infinite ? infinite(1) : end(a.pow(e.at,m)); }
+        Sum root(Sum z) {
+            foreach (_; 0 .. halves) z = a.sqrt(z);
+            return odd == 1 ? z : a.exp(a.scale(a.log(z),Q(1)/Q(odd)));
+        }
+        End move(End e) { return e.infinite ? infinite(halves || e.value > 0 ? 1 : -1) : end(a.pow(e.at,m)); }
         foreach (ref b; bs) if (!b.flat) {
             auto positive = b.to.value > 0;
-            then(b,move(b.from),move(b.to),positive,positive ? (Sum z) => root(z) : (Sum z) => a.negated(root(z)));
+            then(b,move(b.from),move(b.to),!halves || positive,positive ? (Sum z) => root(z) :
+                (Sum z) => a.negated(root(halves ? z : a.negated(z))));
         }
         return true;
     }
@@ -123,9 +128,13 @@ package final class Branches {
         bool middle;
         foreach (d; c[1 .. m]) if (!d.zero) middle = true;
         if (!middle) return power(bs,cast(int)m) && linear(bs,c[m],c[0]);
-        if (m != 2) return fail("a polynomial of degree " ~ text(m));
-        auto h = a.over(c[1],a.scale(c[2],Q(2)));
-        return linear(bs,Sums.number(1),h) && power(bs,2) && linear(bs,c[2],a.minus(c[0],a.mul(c[2],a.mul(h,h))));
+        // A power of a line, and a number.
+        auto h = a.over(c[m-1],a.scale(c[m],Q(cast(long)m))), k = c[m];
+        foreach_reverse (i; 0 .. m) {
+            k = a.scale(a.mul(k,h),Q(cast(long)i+1)/Q(cast(long)(m-i)));
+            if (i && i+1 < m && !Sums.same(k,c[i])) return fail("a polynomial of degree " ~ text(m));
+        }
+        return linear(bs,Sums.number(1),h) && power(bs,cast(int)m) && linear(bs,c[m],a.minus(c[0],k));
     }
     /// The parts of the line on which the sum has an inverse.
     bool of(Sum s, out Branch[] bs) {
@@ -170,11 +179,20 @@ package final class Branches {
         auto c = a.over(p,r);
         return solve(below[0],bs) && inverse(bs) && linear(bs,a.minus(q,a.mul(c,u)),c);
     }
+    // Something over a product that depends on the variable.
+    private bool reciprocal(Sum s, out Branch[] bs) {
+        Sum[] below, c;
+        auto top = a.numerator(s,below);
+        if (!top.known || below.length < 2 || a.has(top,n)) return false;
+        auto product = Sums.number(1);
+        foreach (x; below) product = a.mul(product,x);
+        return product.known && a.polynomial(product,n,c) && solve(product,bs) && inverse(bs) && linear(bs,top,Sum.init);
+    }
     private bool solve(Sum s, out Branch[] bs) {
         Sum[] c;
         auto base = Branch(infinite(-1),infinite(1),infinite(-1),infinite(1),true,false,(Sum z) => z);
         if (a.polynomial(s,n,c) && c.length > 1) { bs = [base]; return polynomial(bs,c); }
-        if (quotient(s,bs)) return true;
+        if (quotient(s,bs) || reciprocal(s,bs)) return true;
         // Several logarithms as one.
         Sum logs, others, above, below;
         Q least;
@@ -304,4 +322,9 @@ unittest {
     check("(.sub .one (.div (.nat 2) (.add .one (.fn .exp (.neg " ~ x ~ ")))))",1,[0]);
     check("(.fn .exp (.neg (.pow (.sub " ~ x ~ " " ~ y ~ ") 2)))",2,null);
     check("(.div " ~ y ~ " (.pow " ~ x ~ " 4))",2,null);
+    // Odd powers, and a number over a product.
+    check("(.sub (.pow " ~ x ~ " 3) " ~ y ~ ")",2,[0.887904001742600689L]);
+    check("(.add (.pow (.add " ~ x ~ " .one) 6) " ~ y ~ ")",2,null);
+    check("(.inv (.mul " ~ x ~ " (.add " ~ x ~ " .one)))",4,null);
+    check("(.sub (.pow (.sub (.mul (.nat 2) " ~ x ~ ") .one) 3) " ~ y ~ ")",2,[0.94395200087130034L]);
 }

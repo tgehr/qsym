@@ -167,6 +167,12 @@ package final class Primitive {
             return done(a.unknown(i,v));
         }
         if (a.has(p.exponent,v)) {
+            Sum base, c, d;
+            if (logarithm(p.exponent,base,c,d)) {
+                rest.exponent = p.exponent;
+                auto s = power(k,fs,base,c);
+                return s.known ? done(a.mul(a.exp(d),s)) : missing;
+            }
             // The zero of what is below becomes that of the variable.
             foreach (ref y; p.exponent) foreach (g; y.powers) {
                 Sum m, r;
@@ -299,6 +305,68 @@ package final class Primitive {
             return done(quotient(k,n,w,c));
         }
         return Sum.none;
+    }
+
+    // `e = c·log(w) + d` for a line w, where c and d do not depend on the variable.
+    private bool logarithm(Part[] e, out Sum w, out Sum c, out Sum d) {
+        size_t atom = size_t.max;
+        foreach (ref p; e) {
+            Power[] others;
+            bool some;
+            foreach (f; p.powers) {
+                if (!a.has(f.atom,v)) { others ~= f; continue; }
+                auto t = a.atoms[f.atom];
+                Sum m, r;
+                if (some || f.n != 1 || t.name != ".log" || atom != size_t.max && atom != f.atom || !line(t.argument,m,r)) return false;
+                atom = f.atom;
+                w = t.argument;
+                some = true;
+            }
+            if (a.has(p.exponent,v)) return false;
+            auto s = Sum([Part(others,p.factor,p.exponent)]);
+            if (some) c = a.add(c,s); else d = a.add(d,s);
+        }
+        return atom != size_t.max;
+    }
+    // Of xᵏ·wᶜ with other powers of w and of its logarithm, for w = m·x + r
+    private Sum power(int k, Power[] fs, Sum w, Sum c) {
+        Sum m, r;
+        line(w,m,r);
+        auto front = a.inverse(m), log = a.log(w);
+        int n;
+        foreach (g; fs) {
+            auto t = a.atoms[g.atom];
+            Q q;
+            if (t.kind == Atom.Kind.inverse && Sums.multiple(t.argument,w,q)) {
+                foreach (_; 0 .. g.n) front = a.scale(front,q.inverse);
+                c = a.minus(c,a.number(g.n));
+            } else if (t.name == ".log" && Sums.same(t.argument,w) && g.n > 0) n = g.n;
+            else return Sum.none;
+        }
+        if (k < 0) {
+            if (!r.zero) return Sum.none;
+            front = a.mul(front,a.pow(m,-k));
+            c = a.add(c,a.number(k));
+            k = 0;
+        }
+        front = a.mul(front,a.pow(a.inverse(m),k));
+        // x = (w - r)/m
+        auto all = Sum.init, choose = Q(1);
+        foreach (i; 0 .. k+1) {
+            auto e = a.add(c,a.number(i+1)), part = Sum.init;
+            if (e.zero) part = a.scale(a.pow(log,n+1),Q(1)/Q(n+1));
+            else {
+                // By parts, for the powers of the logarithm.
+                auto t = a.over(a.exp(a.mul(e,log)),e);
+                foreach_reverse (l; 0 .. n+1) {
+                    part = a.add(part,a.mul(t,a.pow(log,l)));
+                    t = a.negated(a.scale(a.over(t,e),Q(l)));
+                }
+            }
+            all = a.add(all,a.scale(a.mul(a.pow(a.negated(r),k-i),part),choose));
+            choose = choose*Q(k-i)/Q(i+1);
+        }
+        return a.mul(front,all);
     }
 
     // Of xᵏ/wⁿ for w = c₀ + c₁·x + c₂·x²
@@ -503,6 +571,12 @@ unittest {
     check("(.div (.pow (.fn .log " ~ x ~ ") 2) " ~ x ~ ")");
     check("(.mul " ~ x ~ " (.pow (.fn .log " ~ x ~ ") 2))");
     check("(.fn .sqrt (.sub " ~ y ~ " " ~ x ~ "))");
+    foreach (c; ["(.div .one (.nat 3))","(.div (.neg (.nat 4)) (.nat 5))",y,"(.neg .one)"]) foreach (w; [x,"(.sub (.nat 2) (.mul " ~ y ~ " " ~ x ~ "))"]) {
+        enum power = (string c, string w) => "(.fn .exp (.add (.mul " ~ c ~ " (.fn .log " ~ w ~ ")) " ~ y ~ "))";
+        check(power(c,w));
+        check("(.mul (.pow " ~ x ~ " 2) " ~ power(c,w) ~ ")");
+        check("(.mul (.div " ~ x ~ " (.pow " ~ w ~ " 2)) (.mul (.pow (.fn .log " ~ w ~ ") 2) " ~ power(c,w) ~ "))");
+    }
     check("(.mul (.pow " ~ x ~ " 2) (.fn .sqrt (.add " ~ y ~ " (.mul (.nat 3) " ~ x ~ "))))");
     check("(.div (.add .one " ~ x ~ ") (.fn .sqrt " ~ x ~ "))");
     foreach (w; ["(.sub " ~ y ~ " (.pow " ~ x ~ " 2))","(.add (.pow " ~ x ~ " 2) (.sub " ~ x ~ " (.div " ~ y ~ " (.nat 4))))","(.sub (.add .one " ~ x ~ ") (.mul (.nat 3) (.pow " ~ x ~ " 2)))"]) {

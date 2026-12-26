@@ -307,6 +307,16 @@ build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:�
 # ([1≤x]·(x^2)⁻¹)·λ[x]
 ```
 
+Powers with any exponents, cube roots and logarithms to other bases are read as
+exponential functions and logarithms. The exponent can be a parameter:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).δ((x-1/2)^3))'
+# ([0<x∧x≤1/8]·(1/3·x^(-2/3))+[-1/8≤x∧x<0]·(1/3·(-x)^(-2/3)))·λ[x]
+build/qsym observe 'λ(a:ℝ).guard(0<a,bindD(weightD(λ(t:ℝ).[0<t∧t<1],lebesgueD()),λ(x:ℝ).if 0<x then δ(x^(-1/a)) else δ(0:ℝ)))'
+# λ(a:ℝ). guard(0<a,([1≤x]·(a·x^(-a-1)))·λ[x])
+```
+
 A result must be defined everywhere, so the reciprocal needs the condition
 although x=0 has the probability zero. The certificate has both directions for
 every range. Lean checks that they are inverse to each other and differentiates
@@ -426,6 +436,8 @@ build/qsym observe 'λ(a:ℝ).λ(b:ℝ).weightD(λ(t:ℝ).[a≤t∧t≤b]/(b-a),
 # λ(a:ℝ). λ(b:ℝ). guard(a≠b,[a<b]·([a≤x∧x≤b]·(-a+b)⁻¹)·λ[x])
 build/qsym observe 'λ(l:ℝ).weightD(λ(t:ℝ).[0≤t]*exp(-l*t),lebesgueD())'
 # λ(l:{l:ℝ | 0<l}). ([0≤x]·(l·exp(-l·x)))·λ[x]
+build/qsym observe --expectation 'λ(a:ℝ).guard(0<a,bindD(weightD(λ(t:ℝ).[0<t∧t<1],lebesgueD()),λ(x:ℝ).if 0<x then δ(x^(-1/a)) else δ(0:ℝ)))'
+# λ(a:{a:ℝ | 1<a}). a·(a-1)⁻¹
 ```
 
 An integral has a value only if its integrand has one for all numbers. This is why

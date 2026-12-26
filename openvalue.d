@@ -398,9 +398,13 @@ struct OpenEvaluation {
     /// positive, or is not zero.
     private string surely(Bound g, RealForm x) {
         if (!functions) return null;
-        // With the functions that the atoms are.
+        // With the functions that the atoms are, or for any numbers in their place.
+        auto proof = surely(g,x,false);
+        return proof.length || !given.length ? proof : surely(g,x,true);
+    }
+    private string surely(Bound g, RealForm x, bool any) {
         Data place(size_t i) @safe {
-            auto y = spelled(reals.atoms[i]);
+            auto y = any ? Data.init : spelled(reals.atoms[i]);
             return y.known ? y.put(&place) : Data.atom(i);
         }
         Data written(string s) { return Data.read(s).put(&place); }
@@ -594,10 +598,14 @@ struct OpenEvaluation {
             case Builtin.nonzeroN: return vanishes("nonzeroN","zeroN","apartN");
             case Builtin.nonzeroZ: return vanishes("nonzeroZ","zeroZ","apartZ");
             case Builtin.nonzeroQ: return vanishes("nonzeroQ","zeroQ","apartQ");
-            case Builtin.expR, Builtin.sqrtR, Builtin.logR, Builtin.powerR:
+            case Builtin.powerR, Builtin.cbrtR, Builtin.signR, Builtin.exp2R, Builtin.log2R, Builtin.log10R, Builtin.hypotR:
+                if (!plain) return OpenValue.init;
+                auto power = f == Builtin.powerR ? closed(op,value,sort,x) : OpenValue.init;
+                return power.known || !functions ? power : composed(f,x);
+            case Builtin.expR, Builtin.sqrtR, Builtin.logR:
                 if (!plain) return OpenValue.init;
                 auto z = closed(op,value,sort,x);
-                if (z.known || !functions || f == Builtin.powerR) return z;
+                if (z.known || !functions) return z;
                 auto atom = r.apply_(f == Builtin.logR ? "Real.log" : "Real.sqrt",x[0].form), y = r.argument(atom), domain = surely(f == Builtin.logR ? Bound.above : Bound.least,y);
                 auto name = " Functions." ~ builtinInfo(f).code ~ " ";
                 if (domain.length) return OpenValue.number(Kind.real_,atom,"(Known.apply" ~ name ~ shown(x[0],y) ~ " " ~ domain ~ ")");
@@ -633,6 +641,73 @@ struct OpenEvaluation {
             case Builtin.gammaR: return gamma(x[0]);
             default: return OpenValue.init;
         }
+    }
+
+    // Functions that exponential functions, logarithms and roots give (`KnownPower.lean`).
+    private OpenValue composed(Builtin f, OpenValue[] x) {
+        OpenValue of(Builtin g, OpenValue y) { return y.known ? operation(Op.builtin,g,Sort.real_,[y]) : y; }
+        OpenValue both(Op op, OpenValue y, OpenValue z) { return y.known && z.known ? operation(op,0,Sort.real_,[y,z]) : OpenValue.init; }
+        static OpenValue number(Rational q) { return OpenValue.number(Kind.real_,rationalForm(q),"rfl"); }
+        OpenValue by(string lemma, OpenValue y) {
+            y.proof = "(" ~ lemma ~ ".trans " ~ y.proof ~ ")";
+            return y;
+        }
+        auto t = x[0].form;
+        // That a number has a sign, or that this is assumed.
+        string known(Bound g, RealForm s) {
+            auto p = surely(g,s);
+            bool holds;
+            string h;
+            if (!p.length && g == Bound.above && assumed !is null && assumed("(.lt .zero " ~ s.term ~ ")",holds,h) && holds) p = "(of_decide_eq_true " ~ h ~ ")";
+            return p;
+        }
+        switch (f) {
+            case Builtin.powerR:
+                auto positive = known(Bound.above,t), q = x[1].form;
+                if (!positive.length && q.number && q.positive) {
+                    auto none = nothing(t), least = none.length ? null : surely(Bound.least,t);
+                    if (none.length) return OpenValue.number(Kind.real_,rationalForm(Rational(0)),
+                        "(Known.power_zero " ~ x[0].proof ~ " " ~ none ~ " " ~ x[1].proof ~ " " ~ reals.above(q) ~ ")");
+                    if (signs && least.length) return OpenValue.pieces(Kind.real_,"(.mask (.lt .zero " ~ t.term ~ ") (.term (.fn .exp (.mul " ~ q.term ~ " (.fn .log " ~ t.term ~ ")))))",
+                        "(Known.power_least " ~ x[0].proof ~ " " ~ least ~ " " ~ x[1].proof ~ " " ~ reals.above(q) ~ ")");
+                }
+                if (!positive.length) { need(Bound.above,t); return OpenValue.init; }
+                return by("(Known.power_above " ~ x[0].proof ~ " " ~ positive ~ ")",of(Builtin.expR,both(Op.mul,x[1],of(Builtin.logR,x[0]))));
+            case Builtin.exp2R: return by("Known.exp2",of(Builtin.expR,both(Op.mul,x[0],of(Builtin.logR,number(Rational(2))))));
+            case Builtin.log2R, Builtin.log10R:
+                auto base = of(Builtin.logR,number(Rational(f == Builtin.log2R ? 2 : 10)));
+                return by(f == Builtin.log2R ? "Known.log2" : "Known.log10",both(Op.mul,of(Builtin.logR,x[0]),base.known ? operation(Op.inv,0,Sort.real_,[base]) : base));
+            case Builtin.hypotR: return by("Known.hypot",of(Builtin.sqrtR,both(Op.add,both(Op.mul,x[0],x[0]),both(Op.mul,x[1],x[1]))));
+            default: break;
+        }
+        // The cube root, and the sign.
+        auto root_ = f == Builtin.cbrtR, third = number(Rational(1)/Rational(3)), minus = number(Rational(-1)), s = t.term;
+        auto above = "(.lt .zero " ~ s ~ ")", under = "(.lt " ~ s ~ " .zero)";
+        string no(string c) {
+            bool holds;
+            string h;
+            return assumed !is null && assumed(c,holds,h) && !holds ? h : null;
+        }
+        auto positive = known(Bound.above,t), negative = positive.length ? null : surely(Bound.above,reals.negated(t));
+        if (negative.length) negative = "(neg_pos.1 " ~ negative ~ ")";
+        else if (!positive.length && assumed !is null) {
+            bool holds;
+            string h;
+            if (assumed(under,holds,h) && holds) negative = "(of_decide_eq_true " ~ h ~ ")";
+        }
+        OpenValue whole(int k, string rule, string because) { return OpenValue.number(Kind.exact,rationalForm(Rational(k)),"(Known.sign_" ~ rule ~ " " ~ x[0].proof ~ " " ~ because ~ ")"); }
+        if (positive.length) return !root_ ? whole(1,"above",positive) : by("(Known.cbrt_above " ~ x[0].proof ~ " " ~ positive ~ ")",of(Builtin.expR,both(Op.mul,of(Builtin.logR,x[0]),third)));
+        if (negative.length) return !root_ ? whole(-1,"below",negative) : by("(Known.cbrt_below " ~ x[0].proof ~ " " ~ negative ~ ")",
+            both(Op.mul,minus,of(Builtin.expR,both(Op.mul,of(Builtin.logR,both(Op.mul,minus,x[0])),third))));
+        auto none = nothing(t), h = no(above), h_ = no(under);
+        if (none.length) return !root_ ? whole(0,"zero",none) : OpenValue.number(Kind.real_,rationalForm(Rational(0)),"(Known.cbrt_zero " ~ x[0].proof ~ " " ~ none ~ ")");
+        if (h.length && h_.length) return !root_ ? whole(0,"none",h ~ " " ~ h_) : OpenValue.number(Kind.real_,rationalForm(Rational(0)),"(Known.cbrt_none " ~ x[0].proof ~ " " ~ h ~ " " ~ h_ ~ ")");
+        if (!signs) { need(Bound.apart,t); return OpenValue.init; }
+        string part(string s) { return root_ ? "(.fn .exp (.div (.fn .log " ~ s ~ ") (.nat 3)))" : ".one"; }
+        auto below_ = "(.mask " ~ under ~ " (.term (.neg " ~ part("(.neg " ~ s ~ ")") ~ ")))", kind = root_ ? Kind.real_ : Kind.exact;
+        auto rule = root_ ? "(Known.cbrt_" : "(Known.sign_";
+        return h.length ? OpenValue.pieces(kind,below_,rule ~ "least " ~ x[0].proof ~ " " ~ h ~ ")") :
+            OpenValue.pieces(kind,"(.add (.mask " ~ above ~ " (.term " ~ part(s) ~ ")) " ~ below_ ~ ")",rule ~ "pieces " ~ x[0].proof ~ ")");
     }
 
     /// A quotient of natural numbers is another number.

@@ -348,9 +348,9 @@ package struct Cases {
         }
         // The mass can be zero, or there can be no successes. Then the law is
         // empty, or it stays the same and the mean is zero.
-        auto empty = here.massive.length != 0;
-        if (here.report.available && !(mean && !here.report.law.mean.length && e.successes.known)) return here;
-        if (here.report.available || empty) {
+        auto empty = here.massive.length != 0, meanless = mean && here.report.available && !here.report.law.mean.length;
+        if (here.report.available && !(meanless && (e.successes.known || e.a.open.length))) return here;
+        if (here.report.available && e.successes.known || empty) {
             auto M = empty ? e.undecided : e.successes;
             if (M.head == ".zero") return here;
             definitions = before;
@@ -393,7 +393,10 @@ package struct Cases {
             if (c.mentions((f) => !isParameter(f) && f != ".pi" && f != ".sqrt")) n += 1000;
             if (!open.known || n < length) { open = c; length = n; }
         }
-        return open.known ? split(here,known,open) : nothing;
+        // A law without a mean can have one for some of the parameters.
+        if (!open.known) return meanless ? here : nothing;
+        here.report = Report.init;
+        return split(here,known,open);
     }
     // That a number is positive, or not negative, as a condition. A product has
     // the sign of its only factor with an unknown one. The parts of a sum are on
@@ -401,6 +404,10 @@ package struct Cases {
     // stands alone.
     private static Data positive(ref Certificate e, Sum s, bool strict = true) {
         auto a = e.a;
+        // Denominators that are positive do not matter.
+        Sum[] denominators;
+        auto top = a.numerator(s,denominators);
+        if (denominators.length && top.known && denominators.all!(d => e.closed.tries(Bound.above,a.data(d,0)))) s = top;
         // For a difference of two exponential functions it is that of the arguments.
         auto known(Power[] all) {
             foreach (x; all) if (!e.closed.tries(Bound.above,a.data(Sum([Part([x],Q(1))]),0))) return false;
@@ -584,6 +591,11 @@ package struct Cases {
         Report r;
         auto all = paths(root,(c) => false);
         if (!all.canFind!(x => x.case_.report.available)) return r;
+        if (mean && all.canFind!(x => x.case_.report.available && x.case_.report.law.mean.length)) {
+            // The other cases are left out.
+            foreach (x; all) if (x.case_.report.available && !x.case_.report.law.mean.length) { x.case_.unknown = true; ++lost; }
+            all = paths(root,(c) => false);
+        }
         auto valid = Region.init;
         if (lost) {
             // They are left out, too, where there is no value.

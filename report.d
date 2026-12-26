@@ -641,6 +641,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (!markers && normalize) {
             auto filtered = restrictedDensity(a,*syntax,result,axis,true);
             if (filtered.available) return filtered;
+            import qsym.densityreport : densityReport;
+            auto plain = whole(densityReport(a,result,false,true,variables(syntax),false,true));
+            if (plain.available) return plain;
         }
     }
     auto r = statistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw,mean && !errorOnly);

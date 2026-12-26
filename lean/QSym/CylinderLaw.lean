@@ -434,6 +434,13 @@ theorem either [Values] {v : Option ℝ} {xs : List ℝ} {f g : Piece} (c : Cond
   cases hc : c.holds xs with
   | true => rw [h hc]; simp [Piece.denote, Cond.holds, hc]
   | false => rw [h' hc]; simp [Piece.denote, Cond.holds, hc]
+open RealTerm (Cond Piece Values) in
+/-- A number where a condition holds is one that is masked by this. -/
+theorem held [Values] {v : Option ℝ} {xs : List ℝ} {f : Piece} (c : Cond) (h : c.holds xs = true) (hv : v = some (f.denote xs)) : v = some ((Piece.mask c f).denote xs) :=
+  hv.trans (congrArg some (if_pos h).symm)
+open RealTerm (Cond Piece Values) in
+theorem held_not [Values] {v : Option ℝ} {xs : List ℝ} {f : Piece} (c : Cond) (h : c.holds xs = false) (hv : v = some (f.denote xs)) : v = some ((Piece.mask (.not c) f).denote xs) :=
+  held (.not c) (congrArg not h) hv
 /-- An absolute value, by the sign of the number: as the data of a piece, or
 in the case at hand. -/
 theorem abs_pieces {x : Option ℝ} {a : ℝ} (hx : x = some a) :

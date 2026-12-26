@@ -446,8 +446,24 @@ package final class Integral : Cutting {
         a.at = old;
         return side;
     }
+    // There is a limit if this is positive, which can be a condition on parameters.
+    private bool falls(Sum s) {
+        if (a.sign(s) > 0) { a.signs ~= s; return true; }
+        if (a.parametric(s)) a.open ~= s;
+        return false;
+    }
     // The limit of an antiderivative at an end.
     private Sum limit(Sum f, size_t v, End e, real inside) {
+        // Powers with any exponents.
+        Sums.Tail[] ts;
+        Sum ordinary;
+        if (a.tails(f,v,ts,ordinary) && ts.length) {
+            foreach (t; ts) {
+                if (!e.infinite && !a.put(t.w,v,e.at).zero) { ordinary = a.add(ordinary,a.whole(t)); continue; }
+                if (!falls(e.infinite ? a.negated(t.e) : t.e)) return Sum.none;
+            }
+            f = ordinary;
+        }
         if (e.infinite) {
             auto all = Sum.init;
             foreach (p; f.parts) {
@@ -457,8 +473,7 @@ package final class Integral : Cutting {
                 if (a.has(p.exponent,v)) {
                     if (!a.polynomial(Sum(p.exponent),v,c)) return Sum.none;
                     auto top = c.length%2 ? c[$-1] : a.scale(c[$-1],Q(e.value > 0 ? 1 : -1));
-                    if (a.sign(top) >= 0) return Sum.none;
-                    a.signs ~= a.negated(top);
+                    if (!falls(a.negated(top))) return Sum.none;
                     continue;
                 }
                 auto rest = Sum([Part(null,p.factor,p.exponent)]);

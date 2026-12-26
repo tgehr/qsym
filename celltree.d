@@ -120,6 +120,9 @@ private Data[] breaks(Data t) {
         default: return null;
     }
 }
+// A product `a·log(a)`, which is continuous, and its value.
+private bool beside(Data t) { return t.args[1] == fn(".log",t.args[0]); }
+private Data logarithmic(Data a) { return a.times(applied(".log",a)); }
 private bool tempered(Data t) {
     if (still(t)) return true;
     switch (t.head) {
@@ -171,6 +174,20 @@ package final class Writer {
 
     /* The function, where its conditions are decided. */
 
+    // One of several reasons is enough: the first one with evidence, or the last one.
+    private bool attempt(Reasons n, bool last, scope void delegate() @safe f) {
+        auto hs = n.hs.dup;
+        auto notes = n.notes.dup;
+        auto before = n.failure, mine = failure;
+        f();
+        if (last || n.failure.length == before.length && failure.length == mine.length) return true;
+        n.hs = hs;
+        n.notes = notes;
+        n.failure = before;
+        failure = mine;
+        return false;
+    }
+
     // The choices for `Cond.tells`.
     private string[] decided(Reasons n, Data c, bool holds) {
         Data low(Data t) { return t.put((i) => Data.atom(i-(total-n.depth))); }
@@ -183,7 +200,9 @@ package final class Writer {
             case ".not": return decided(n,c.args[0],!holds);
             default:
                 if ((c.head == ".and") == holds) return decided(n,c.args[0],holds) ~ decided(n,c.args[1],holds);
-                foreach (i, x; c.args) if (truth(x,n.depth) == holds) return [i ? "false" : "true"] ~ decided(n,x,holds);
+                string[] way;
+                foreach (i, x; c.args) if (truth(x,n.depth) == holds &&
+                    attempt(n,i || truth(c.args[1],n.depth) != holds,() { way = [i ? "false" : "true"] ~ decided(n,x,holds); })) return way;
                 fail("an open condition");
                 return null;
         }
@@ -232,8 +251,9 @@ package final class Writer {
         switch (w.head) {
             case ".mask":
                 auto k = truth(w.args[0],n.depth);
-                if (k == 0) { way = "(.fails " ~ choices(decided(n,w.args[0],false)) ~ ")"; return zero; }
-                if (dead(w.args[1],n.depth)) {
+                auto inner = dead(w.args[1],n.depth);
+                if (k == 0 && attempt(n,!inner,() { way = "(.fails " ~ choices(decided(n,w.args[0],false)) ~ ")"; })) return zero;
+                if (inner) {
                     part(n,w.args[1],y);
                     way = "(.inside " ~ y ~ ")";
                     return zero;
@@ -244,8 +264,7 @@ package final class Writer {
                 way = "(.holds " ~ c ~ " " ~ y ~ ")";
                 return value;
             case ".mul":
-                foreach (i, x; w.args) if (dead(x,n.depth)) {
-                    part(n,x,y);
+                foreach (i, x; w.args) if (dead(x,n.depth) && attempt(n,i || !dead(w.args[1],n.depth),() { part(n,x,y); })) {
                     way = (i ? "(.second " : "(.first ") ~ y ~ ")";
                     return zero;
                 }
@@ -311,6 +330,7 @@ package final class Writer {
                     if (fine(x(1))) return bursts(x(0),zs);
                     return fine(x(0)) ? (t.head == ".add" ? 1 : -1)*bursts(x(1),zs) : 0;
                 case ".mul": return fine(x(0)) ? signed(x(0))*bursts(x(1),zs) : fine(x(1)) ? signed(x(1))*bursts(x(0),zs) : 0;
+                case ".fn": return t.args[0].head == ".log" && side(t.args[1],zs) ? -1 : 0;
                 case ".div":
                     if (fine(x(1)) && sign(at(x(1),e))) { n.need(Bound.apart,at(x(1),e)); return signed(x(1))*bursts(x(0),zs); }
                     return fine(x(0)) ? signed(x(0))*side(x(1),zs) : 0;
@@ -324,7 +344,7 @@ package final class Writer {
                 case ".neg": return x(0).negated;
                 case ".add": return x(0).plus(x(1));
                 case ".sub": return x(0).minus(x(1));
-                case ".mul": return x(0).times(x(1));
+                case ".mul": return beside(t) ? logarithmic(x(0)) : x(0).times(x(1));
                 case ".div":
                     if (!fine(t.args[1]) || !sign(at(t.args[1],e))) break;
                     n.need(Bound.apart,at(t.args[1],e));
@@ -390,6 +410,28 @@ package final class Writer {
             default: return false;
         }
     }
+    // The same for an expression that is not between any bounds, perhaps only like a logarithm.
+    private int escapes(Reasons n, bool upwards, Data t) {
+        if (auto k = steep(n,upwards,t)) return k;
+        int factor(Data k, Data x) {
+            auto s = escapes(n,upwards,x);
+            if (!s) return 0;
+            k = at(k,zero);
+            auto sign = a.sign(a.read(k,n.depth));
+            if (sign) n.need(Bound.above,sign > 0 ? k : k.negated);
+            return sign*s;
+        }
+        switch (t.head) {
+            case ".fn": return t.args[0].head == ".log" && steep(n,upwards,t.args[1]) ? 1 : 0;
+            case ".neg": return -escapes(n,upwards,t.args[0]);
+            case ".add", ".sub":
+                if (still(t.args[1])) return escapes(n,upwards,t.args[0]);
+                return still(t.args[0]) ? (t.head == ".sub" ? -1 : 1)*escapes(n,upwards,t.args[1]) : 0;
+            case ".mul": return still(t.args[0]) ? factor(t.args[0],t.args[1]) : still(t.args[1]) ? factor(t.args[1],t.args[0]) : 0;
+            case ".div": return still(t.args[1]) ? factor(t.args[1],t.args[0]) : 0;
+            default: return 0;
+        }
+    }
     private Data limit(Reasons n, Data t, bool upwards) {
         if (still(t)) return at(t,zero);
         if (fades(n,upwards,t)) return zero;
@@ -398,12 +440,12 @@ package final class Writer {
             case ".neg": return x(0).negated;
             case ".add": return x(0).plus(x(1));
             case ".sub": return x(0).minus(x(1));
-            case ".mul": return x(0).times(x(1));
+            case ".mul": return beside(t) ? logarithmic(x(0)) : x(0).times(x(1));
             case ".div": if (still(t.args[1])) return x(0).over(at(t.args[1],zero)); if (steep(n,upwards,t.args[1])) { x(0); return zero; } break;
             case ".inv": if (steep(n,upwards,t.args[0])) return zero; break;
             case ".pow": return Data.of(".pow",x(0),t.args[1]);
             case ".fn":
-                auto y = far(t.args[0].head,steep(n,upwards,t.args[1]));
+                auto y = far(t.args[0].head,escapes(n,upwards,t.args[1]));
                 if (y.known) return y;
                 break;
             default: break;
@@ -415,11 +457,28 @@ package final class Writer {
 
     // An antiderivative with a logarithm beside its argument, where this is zero at an end.
     private Data primitive(ref Tree.Cell c, size_t depth) {
-        auto f = c.primitive;
+        auto f = c.primitive, powers = zero;
+        Sums.Tail[] ts;
+        Sum left;
+        bool sharp(Sum w) { foreach (e; [c.range.lo,c.range.hi]) if (e.infinite || a.put(w,depth,e.at).zero) return true; return false; }
+        if (a.tails(f,depth,ts,left)) {
+            // With one exponent for all powers of an argument, and these beside their logarithms.
+            foreach (t; ts) {
+                if (!sharp(t.w)) { left = a.add(left,a.whole(t)); continue; }
+                Data data(Sum s) { return a.data(s,depth+1); }
+                auto n = t.n, log = fn(".log",data(t.w)), r = data(t.r);
+                if (!n) powers = powers.plus(data(t.c).times(fn(".exp",data(t.e).times(log).plus(r))));
+                else {
+                    auto w = fn(".exp",data(a.scale(t.e,Q(1)/Q(n))).times(log));
+                    powers = powers.plus(data(a.mul(a.mul(t.c,a.pow(a.over(a.number(n),t.e),n)),a.exp(t.r))).times(pow(Data.of(".mul",w,fn(".log",w)),n)));
+                }
+            }
+            f = left;
+        }
         size_t[] logs;
         foreach (i, t; a.atoms) if (t.kind == Atom.Kind.function_ && t.name == ".log" && a.has(i,depth))
             foreach (e; [c.range.lo,c.range.hi]) if (!e.infinite && a.put(t.argument,depth,e.at).zero && !logs.canFind(i)) logs ~= i;
-        auto all = zero;
+        auto all = powers;
         foreach (i; logs) {
             auto k = Sum.init, rest = Sum.init;
             foreach (p; f.parts) {
