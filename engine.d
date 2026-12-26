@@ -64,6 +64,9 @@ package final class Engine{
 	// Whether the floors of polynomials stay, for a term that is to be read back
 	// in a lesser sort.
 	bool keptFloors;
+	// Whether multiples of the inverse of a sum are read as their quotients and
+	// the rests over that sum.
+	void splitQuotients(){ field.splitQuotients=true; }
 	private ulong key(Term t,uint ctx,bool probe=false){ return (cast(ulong)ctx<<35)|(cast(ulong)keptFloors<<34)|(cast(ulong)field.expandPowers<<33)|(cast(ulong)probe<<32)|t.id; }
 	private Proof normalize(Term t,uint ctx){ return go(t,ctx); }
 	// A completed pass may have skipped a rewrite while its target was active.

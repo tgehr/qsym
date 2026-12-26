@@ -64,6 +64,9 @@ package final class Field{
 	private Proof delegate(Term,uint) @safe norm;
 	private uint divisions;
 	bool expandPowers;
+	// Read a multiple of the inverse of a sum as its quotient by that sum and the
+	// rest over it, n·(n+1)⁻¹ as 1-(n+1)⁻¹.
+	bool splitQuotients;
 	this(Arena a,Derivation d,Budget budget,Proof delegate(Term,uint) @safe norm){
 		this.a=a; this.d=d; this.budget=budget; this.norm=norm;
 	}
@@ -441,7 +444,10 @@ package final class Field{
 		if(!divisions){ auto q=divide(t,ctx); if(q.after==t) q=divideFactor(t,ctx); if(q.after!=t) return then(p,q,ctx); }
 		auto fs=leaves(t,Op.mul); size_t at=fs.length;
 		foreach(i,f;fs) if(a.view(f).op==Op.add){ at=i; break; }
-		if(at==fs.length) return expandPowers?product(t,ctx):p;
+		if(at==fs.length){
+			if(splitQuotients){ auto q=splitQuotient(t,ctx); if(q.after!=t) return then(p,q,ctx); }
+			return expandPowers?product(t,ctx):p;
+		}
 		Term[] rest;
 		foreach(i,f;fs) if(i!=at){
 			if(!expandPowers&&!a.isNumber(f)) return then(p,clearCoefficients(t,fs,ctx),ctx);
@@ -639,6 +645,18 @@ package final class Field{
 		++divisions; scope(exit) --divisions;
 		auto previous=expandPowers; expandPowers=true; scope(exit) expandPowers=previous;
 		return then(result,norm(result.after,ctx),ctx);
+	}
+	private Proof splitQuotient(Term t,uint ctx){
+		auto fs=leaves(t,Op.mul),s=a.sort(t); if(fs.length<2) return d.refl(t,ctx);
+		foreach(i,f;fs) if(a.view(f).op==Op.inv&&a.view(a.viewChild(f,0)).op==Op.add){
+			auto denominator=a.viewChild(f,0),p=balanced(fs[0..i]~fs[i+1..$],Op.mul,s); auto den=divisionPolynomial(denominator); if(!den.length||!den[0].factors.length) continue;
+			auto m=mono(p); m.coefficient=budget.calc!"/"(m.coefficient,den[0].coefficient); bool divides=true;
+			foreach(g;den[0].factors){ bool there; foreach(h;m.factors) there|=h.atom==g.atom&&h.exponent>=g.exponent; divides&=there&&g.exponent>0; } if(!divides) continue;
+			auto negative=den[0].factors.dup; foreach(ref g;negative) g.exponent=-g.exponent; m.factors=factors(m.factors,negative);
+			auto q=emit(m,s),grouped=a.mul(p,f); if(!d.domain(grouped,q).found) continue;
+			auto result=then(d.ac(t,grouped,Op.mul,ctx),law!"divide_step"(s,[p,denominator,q],ctx),ctx); return then(result,norm(result.after,ctx),ctx);
+		}
+		return d.refl(t,ctx);
 	}
 	// A product of more than two factors with the inverse of a sum that divides
 	// one of the other factors, as (x-1)⁻¹·y·(x/2-1/2): the quotient with the rest.

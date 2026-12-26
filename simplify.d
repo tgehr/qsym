@@ -477,6 +477,49 @@ private Result search(Arena a,Term input,Term[] facts,Options options){
 			}
 		}catch(Limit e){}
 	}
+	// The multiples of the inverse of one sum in several places of a term, as in
+	// (s-(n+1)⁻¹)·(2·n+4)+(n+1)⁻¹·(-4·n²-6·n): with the products spread, each is
+	// read as its quotient by that sum and the rest over it, so that these cancel
+	// where they add up to a multiple of the sum, 2·s·n+4·s-4·n-4. Taken where it
+	// has fewer nodes and fewer inverses or summands, in terms of at most 160
+	// nodes and with little of the work that is left. The two sides of a test so
+	// cancel too. One that it decides as it came, before its sides were taken to a
+	// lesser sort, is decided also where the inverse stands once in it, as in the
+	// equation n·a+a+1=(n+1)·(a+(n+1)⁻¹).
+	foreach(whole;[false,true]) if(!options.expandPowers&&!options.expandScalarEmbeddings&&!budget.exhausted&&!context&&(!whole&&numeric(a.sort(root))||a.sort(root)==Sort.boolean&&a.view(result.output).op!=Op.boolLit)&&
+		sharedInverse(a,result.output,whole)&&nodes(a,result.output)<=160){
+		auto remaining=budget.remaining; enum size_t allowed=1<<15; auto work=remaining<allowed?remaining:allowed; budget.remaining=work;
+		scope(exit){ budget.exhausted=false; budget.remaining=remaining-(work-budget.remaining); }
+		try{
+			auto s=a.sort(root),field_=s==Sort.complex?Sort.complex:Sort.real_; bool test=s==Sort.boolean;
+			auto embeddings=new Embeddings(a,d,budget);
+			auto x=test?result.output:a.castTo(result.output,s),start=whole?initial.after:test?x:a.castTo(x,field_);
+			auto lifted=embeddings.expand(start,context);
+			auto spread=new Engine(a,d,budget,options.maxRewrites,true,options.distributeLogic); spread.splitQuotients;
+			auto wide=spread.go(lifted.after,context);
+			auto normalized=engine.go(wide.after,context);
+			auto step=d.trans(d.trans(lifted,wide,context),normalized,context),output=normalized.after;
+			if(whole){
+				if(!budget.exhausted&&a.view(output).op==Op.boolLit){ result.certificate=d.trans(initial,step,context); result.output=output; }
+				continue;
+			}
+			while(!test&&numeric(a.sort(output))){
+				auto narrowed=embeddings.narrow(output,context),lower=embeddings.source(narrowed.after);
+				if(a.sort(lower)==a.sort(output)) break;
+				auto q=engine.go(lower,context);
+				auto down=d.trans(narrowed,embeddings.lift(q,a.sort(output),context),context);
+				step=d.trans(step,embeddings.lift(down,field_,context),context);
+				output=q.after;
+			}
+			if(!test&&!promotes(a.sort(output),s)) throw new Limit;
+			auto y=test?output:a.castTo(output,s);
+			if(!budget.exhausted&&step.after==(test?y:a.castTo(y,field_))&&nodes(a,y)<nodes(a,x)&&inverses(a,y)<=inverses(a,x)&&occurrences(a,y)<=occurrences(a,x)&&
+				(inverses(a,y)<inverses(a,x)||allSummands(a,y)<allSummands(a,x))){
+				result.certificate=d.trans(result.certificate,test||s==field_?step:d.unembed(step,x,y,context),context);
+				result.output=output;
+			}
+		}catch(Limit e){}
+	}
 	// A test that the embedding of a sum keeps open, as a test that a sum
 	// of fractions with one denominator is nonzero is, may be decided once
 	// the embeddings are spread over the summands: that decision is taken.
@@ -652,6 +695,19 @@ private size_t occurrences(Arena a,Term t) @safe{
 		memo[u.id]=k; return k;
 	}
 	return count(t);
+}
+// Whether the inverse of one sum stands in several places of a term, or in one.
+private bool sharedInverse(Arena a,Term t,bool once) @safe{
+	size_t[uint] uses; uses[t.id]=1; bool shared_;
+	Term inner(Term v){ while(Embeddings.conversion(a.view(v))) v=a.viewChild(v,0); return v; }
+	foreach_reverse(id;a.viewPostorder(t)){
+		auto n=a.view(a.at(id)); auto k=uses.get(id,0);
+		if((k>1||once&&k)&&(n.op==Op.inv||n.op==Op.builtin&&n.value==Builtin.invQ)){
+			auto v=a.view(inner(a.viewChild(a.at(id),0))); if(v.op==Op.add||v.op==Op.builtin&&(v.value==Builtin.addN||v.value==Builtin.addZ||v.value==Builtin.addQ)) shared_=true;
+		}
+		foreach(i;0..n.arity){ auto c=a.viewChild(a.at(id),i).id,now=uses.get(c,0)+k; uses[c]=now<1024?now:1024; }
+	}
+	return shared_;
 }
 // The distinct nodes of a term.
 private size_t nodes(Arena a,Term t) @safe{
