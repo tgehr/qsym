@@ -420,7 +420,7 @@ private Case[] cases(){
 		Case("SteppedQuotient","λ(m:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<m then 0 else f(n sub m)+1","λ(m:ℕ). λ(n:{n:ℕ | m≠0}). divN(n,m)"),
 		Case("SteppedDown","λ(d:ℕ→ℕ).λ(m:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n≤m then d(n) else f(n sub 1)","λ(d:ℕ→ℕ). λ(m:ℕ). λ(n:ℕ). [n≤m]·d(n)+[m<n]·d(m)"),
 		Case("SteppedDownPower","λ(m:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n≤m then n else 2*f(n sub 1)","λ(m:ℕ). λ(n:ℕ). [n≤m]·n+[m<n]·(m·2^(n sub m))"),
-		Case("SteppedDownSum","λ(m:ℕ).λ(x:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n≤m then x(n) else f(n sub 1)+x(n)","λ(m:ℕ). λ(x:ℕ→ℝ). λ(n:ℕ). [m<n]·(∑(x1:ℕ). [x1<(n sub m)+1]·(x(m+x1)))+[n≤m]·x(n)"),
+		Case("SteppedDownSum","λ(m:ℕ).λ(x:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n≤m then x(n) else f(n sub 1)+x(n)","λ(m:ℕ). λ(x:ℕ→ℝ). λ(n:ℕ). x(n)+[m<n]·(∑(x1:ℕ). [x1<n sub m]·(x(m+x1)))"),
 		Case("SteppedStride","λ(d:ℕ→ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then d(n) else f(n sub 3)+1","λ(d:ℕ→ℕ). λ(n:ℕ). d(n sub 3·divN(n,3))+divN(n,3)"),
 		Case("SteppedKept","μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else f(x-1)+f(x-2)","μ(f:ℝ→ℝ). λ(x:ℝ). [1<x]·(f(x-1)+f(x-2))+[x≤1]·x"),
 		// Recursions with an affine step and a parameter beside the call.

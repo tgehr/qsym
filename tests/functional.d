@@ -1020,6 +1020,13 @@ private Case[] cases(){
 		Case("PolynomialOrderKept","λ(x:ℕ).[2*x≤x^2]","λ(x:ℕ). [2·x≤x^2]"),
 		Case("PolynomialIdentityNaturals","λ(s:ℕ).λ(n:ℕ).[s*n+s=s*(n+1)]","λ(s:ℕ). λ(n:ℕ). (1:ℝ)"),
 		Case("PolynomialIdentityRationals","λ(s:ℚ).λ(n:ℚ).[(s+n)^2=s^2+2*s*n+n^2]","λ(s:ℚ). λ(n:ℚ). (1:ℝ)"),
+		// Finite sums beside others of the same terms up to a lesser bound.
+		Case("LongerSumsNext","λ(f:ℕ→ℝ).λ(n:ℕ).(∑(x:ℕ).[x<n+1]*f(x))-(∑(x:ℕ).[x<n]*f(x))","λ(f:ℕ→ℝ). λ(n:{n:ℕ | defined(∑(x:ℕ). [x<n]·(f(x)))}). f(n)"),
+		Case("LongerSumsHarmonic","λ(n:ℕ).(∑(x:ℕ).[x<n+2]*(1/(x+1):ℝ))/2-(∑(x:ℕ).[x<n]*(1/(x+1):ℝ))/2","λ(n:ℕ). (1/2·((n+2)⁻¹+(n+1)⁻¹):ℝ)"),
+		Case("LongerSumsIntegers","λ(f:ℕ→ℤ).λ(m:ℤ).λ(n:ℕ).m*(∑(x:ℕ).[x<n+3]*f(x))-m*(∑(x:ℕ).[x<n+1]*f(x))","λ(f:ℕ→ℤ). λ(m:ℤ). λ(n:{n:ℕ | defined(∑(x:ℕ). [x<n+1]·(f(x)))}). m·(f(n+2)+f(n+1))"),
+		Case("LongerSumsTogether","λ(f:ℕ→ℚ).λ(n:ℕ).2*(∑(x:ℕ).[x<n+1]*f(x))-(∑(x:ℕ).[x<n]*f(x))","λ(f:ℕ→ℚ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(f(x)))+2·f(n)"),
+		Case("LongerSumsKept","λ(f:ℕ→ℝ).λ(n:ℕ).n*(∑(x:ℕ).[x<n+2]*f(x))-(∑(x:ℕ).[x<n]*f(x))/2","λ(f:ℕ→ℝ). λ(n:ℕ). (∑(x:ℕ). [x<n+2]·(f(x)))·n-(∑(x:ℕ). [x<n]·(f(x)))·(1/2)"),
+		Case("LongerSumsLess","λ(f:ℕ→ℝ).λ(n:ℕ).(∑(x:ℕ).[x<n+1]*(1/(x+1):ℝ))-1/(n+1)","λ(f:ℕ→ℝ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
