@@ -550,6 +550,7 @@ import QSym.CountData
 import QSym.NormalRow
 import QSym.PolyVariables
 import QSym.NormalData
+import QSym.NormalFold
 import QSym.CylinderData
 import QSym.CylinderLaw
 import QSym.CylinderRow

@@ -7,7 +7,7 @@ module qsym.normalreport;
 import qsym.binding : Bindings, BoundNode, BoundOp;
 import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
-import qsym.ir : Arena, Builtin, Rational, Sort, Term;
+import qsym.ir : Arena, Builtin, Op, Rational, Sort, Term;
 import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.radicals : Radicals;
 import qsym.realterm : Polynomial, RealForm, RealTerms, rationalForm;
@@ -331,6 +331,7 @@ private struct Reading {
     bool marked;
     uint width;          // of a row, unless numbers are returned
     uint draws, budget = 1024;
+    bool folded, bare;   // all scalar successes must have the same readout
     bool factors;        // there are some beside the draws
 
     this(Arena a, Bindings b, bool marked, uint width) {
@@ -419,6 +420,36 @@ private struct Reading {
         return x.p.known;
     }
 
+    /// Read an absolute value with positive factors on either side. The
+    /// program sees the signed affine quantity, the output embedding sees
+    /// its absolute value. No operation is moved across a draw.
+    private OpenValue unfold(uint id) {
+        if (!budget) return OpenValue.init;
+        --budget;
+        auto n = node(id);
+        if (n.op != BoundOp.primitive) return OpenValue.init;
+        auto op = e.a.view(e.a.at(n.data)).op;
+        if (op == Op.abs) {
+            auto x = e.term(n.a);
+            if (x.kind != OpenValue.Kind.real_ || !x.plain) return OpenValue.init;
+            x.proof = "(Known.abs " ~ x.proof ~ ")";
+            return x;
+        }
+        if (op != Op.mul) return OpenValue.init;
+        foreach (left; [false,true]) {
+            auto x = unfold(left ? n.b : n.a);
+            if (!x.known) continue;
+            auto k = e.term(left ? n.a : n.b);
+            if (k.kind != OpenValue.Kind.real_ || !k.plain) continue;
+            auto sign = e.reals.above(k.form);
+            if (!sign.length) continue;
+            auto a = left ? k : x, z = left ? x : k;
+            return OpenValue.number(OpenValue.Kind.real_,RealTerms.multiplied(a.form,z.form),
+                "(Known.abs_mul_" ~ (left ? "left " : "right ") ~ a.proof ~ " " ~ z.proof ~ " " ~ sign ~ ")");
+        }
+        return OpenValue.init;
+    }
+
     private bool failure(BoundNode n) { return n.op == BoundOp.distributionDirac && node(n.a).op == BoundOp.distributionZero; }
 
     /// With `tail` its results are those of the whole program.
@@ -431,6 +462,7 @@ private struct Reading {
         switch (n.op) {
             case BoundOp.distributionWeight:
                 if (inside || node(n.a).op != BoundOp.lambda || node(n.b).op != BoundOp.distributionLebesgue) return x;
+                if (tail) bare = true;
                 auto y = open;
                 bool found = weight(node(n.a).a,x);
                 close;
@@ -449,7 +481,14 @@ private struct Reading {
                 }
                 string[] terms, proofs;
                 bool number(uint id) {
-                    auto y = e.term(id);
+                    OpenValue y;
+                    if (tail && !width) {
+                        y = unfold(id);
+                        if (y.known) folded = true;
+                        else bare = true;
+                        if (bare && folded) return false;
+                    }
+                    if (!y.known) y = e.term(id);
                     if (y.kind != OpenValue.Kind.real_ || !y.plain) return false;
                     auto z = at.over(y.form.expression);
                     terms ~= z.term;
@@ -1160,7 +1199,7 @@ private Report found(Arena a, FunctionResult result, bool markers, bool normaliz
     auto width = row ? cast(uint)t.length : 0, size = row ? width : 1;
     auto r = Reading(a,b,markers,width);
     auto p = r.read(result.reduction.output.id);
-    if (!p.known || !r.draws) return Report.init;
+    if (!p.known || !r.draws || (r.folded && r.bare)) return Report.init;
 
     // One law whose relation holds for all tests, or a sum of laws.
     auto numbers = Numbers(r.at,r.closed);
@@ -1178,7 +1217,7 @@ private Report found(Arena a, FunctionResult result, bool markers, bool normaliz
         shown ~= x;
         return true;
     }
-    bool exact = p.positive.length && p.only(single);
+    bool exact = !r.folded && p.positive.length && p.only(single);
     if (exact) {
         Amount w;
         string key;
@@ -1210,18 +1249,22 @@ private Report found(Arena a, FunctionResult result, bool markers, bool normaliz
         }
     }
     auto embed = row ? "id" : ns ~ "number", bad = markers ? "(some .zero)" : "none";
+    if (r.folded) embed = "(abs ∘ " ~ embed ~ ")";
     if (markers) embed = "(Distribution.Presentation.dirac ∘ " ~ embed ~ ")";
     auto terms = new ObservedTerms;
     terms.definitions = "noncomputable def program : " ~ ns ~ "Program :=\n  " ~ p.term ~ "\n";
-    auto rule = "(" ~ ns ~ "Program." ~ (exact ? "drawn" : "mixed") ~ (markers || row ? "_into " ~ embed ~ " " ~ bad : "") ~ " " ~ listed(r.at.constants) ~ " program ";
-    auto target = " " ~ embed ~ " " ~ bad ~ " @answer@ ";
+    bool scalarImage = r.folded && !markers;
+    auto readout = " " ~ embed ~ (scalarImage ? "" : " " ~ bad);
+    auto rule = "(" ~ ns ~ "Program." ~ (exact ? "drawn" : "mixed") ~
+        (scalarImage ? "_real" ~ readout : markers || row ? "_into" ~ readout : "") ~ " " ~ listed(r.at.constants) ~ " program ";
+    auto target = readout ~ " @answer@ ";
     if (exact) {
         terms.claim = ns ~ "Drawn" ~ target ~ weights[0].lean ~ " " ~ lean(draws);
         terms.evaluation = rule ~ keys[0] ~ "\n    " ~ p.proof ~ "\n    rfl " ~ p.positive ~ " rfl " ~ equations[0] ~ " " ~ spots[0] ~ ")";
     } else {
         string[] parts;
         foreach (i, w; weights) parts ~= part(w.lean,places[i]);
-        terms.claim = ns ~ "Mixed" ~ target ~ listed(parts);
+        terms.claim = ns ~ (scalarImage ? "MixedReal" : "Mixed") ~ target ~ listed(parts);
         string all = "trivial";
         foreach_reverse (i, x; equations) all = "(And.intro " ~ x ~ " (And.intro " ~ spots[i] ~ " " ~ all ~ "))";
         terms.evaluation = rule ~ listed(keys) ~ "\n    " ~ p.proof ~ "\n    rfl " ~ all ~ ")";
@@ -1315,6 +1358,24 @@ private Report found(Arena a, FunctionResult result, bool markers, bool normaliz
     bool unit = evidence.isOne;
     string relation;
     auto marks = markers ? "Marked" : "", bounded = row ? "Image" : "Bounded";
+    if (r.folded) {
+        // Collect the signed laws first. Any one centred Gaussian of unit
+        // mass has the same fold rule, regardless of how it was obtained.
+        if (!unit || !alone || kinds[0].mean[0].parts.length) return Report.init;
+        auto v = kinds[0].spread[0][0];
+        if (!v.rational || !v.parts.length) return Report.init;
+        auto pos = positive(v.lean);
+        terms.law = "(" ~ ns ~ "Mixed." ~ (markers ? "marked_" : "") ~ "folded " ~ pos ~ " " ~ proved ~ " " ~ agreeing(left,right) ~ ")";
+        terms.unit = "(Distribution.Gaussian.Fold.mass " ~ pos ~ ")";
+        if (markers) terms.unit = "(Distribution.Marks.mass.trans " ~ terms.unit ~ ")";
+        auto output = Collected(null,"ℝ","Distribution.Convolution.law (Distribution.Gaussian.Fold.density " ~ v.lean ~ ")","1",null,null,"0","1");
+        import qsym.gaussianreport : bell = density;
+        output.density = "([0≤@axis@]·" ~ bell(Rational(0),v.value,"@axis@","2") ~ ")";
+        output.display = output.density ~ "·λ[@axis@]";
+        auto report = Report(output,marks ~ "BoundedEq",null,null,true);
+        report.terms = terms;
+        return report;
+    }
     if (exact) {
         relation = normalize ? "Normalized" : "TotalEq";
         terms.law = "(" ~ ns ~ "Drawn." ~ (normalize ? "normalized " : "total ") ~ proved ~ " " ~ law ~ ")";

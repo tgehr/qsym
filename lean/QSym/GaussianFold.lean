@@ -17,7 +17,7 @@ private theorem both {h : ℝ → ℝ} (hi : Integrable h) :
     (∫ y, h y + h (-y)) = 2 * ∫ y, h y := by
   rw [integral_add hi hi.comp_neg, integral_neg_eq_self, two_mul]
 
-private theorem folded {v : ℝ} (hv : 0 < v) (f : ℝ → ℝ) (hf : Measurable f)
+theorem folded {v : ℝ} (hv : 0 < v) (f : ℝ → ℝ) (hf : Measurable f)
     (hb : ∃ C, ∀ x, ‖f x‖ ≤ C) :
     expect 0 v (fun x => some (f |x|)) =
       ((law (density v)).bind fun a => integrate a (fun x => some (f x))) := by
