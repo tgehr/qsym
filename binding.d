@@ -44301,6 +44301,12 @@ final class Bindings{
 			if(again.output==cleaned.id) break;
 			result.proof=emit(BindingRule.trans,term.id,again.output,result.proof,again.proof); result.output=again.output;
 		}
+		if(full && normalizeNesting==1 && !exhausted && integrateContinuous() &&
+			nodes[result.output].op==BoundOp.distributionBind){
+			import qsym.parametricmoment : preservesMoment;
+			import qsym.randomwalkchecked : Walk;
+			if(preservesMoment(Walk(arena,this),result.output)) full=false;
+		}
 		if(full) result=finished(result,term.id,0,normalizeNesting==1);
 		if(prefix.output!=BoundTerm.init){
 			enforce(prefix.output==term,"normalization prefix must end at the current input");

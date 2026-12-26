@@ -493,6 +493,7 @@ import QSym.CellStep
 import QSym.Parametric
 import QSym.StrictDraw
 import QSym.ParametricMoment
+import QSym.ParametricReadout
 import QSym.Symmetric
 import QSym.CommonWeight
 import QSym.CommonAtoms
