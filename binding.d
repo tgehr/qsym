@@ -36138,10 +36138,38 @@ final class Bindings{
 		}
 		// Read below, where a normal form that a search found can be reached.
 		Result delegate(BoundTerm,uint) @safe movedMassLater,walkMassLater,stateMassLater;
+		// Whether a mass is one that the recursion of the masses under the powers of
+		// all numbers is asked for first: under a power of a number, or the test that
+		// the value is 0, of a recursion that draws from the value before by a sum or by
+		// another recursion that read this, as where it keeps each of so many items. The
+		// others read ever new weights there. It waits until the numbers are opened that
+		// functions around this bind.
+		bool movesFirst(BoundTerm t,out bool waits){
+			auto weighted=nodes[node(t).a]; if(node(t).op!=BoundOp.distributionMass||weighted.op!=BoundOp.distributionWeight||nodes[weighted.a].op!=BoundOp.lambda) return false;
+			auto call=nodes[weighted.b]; if(call.op!=BoundOp.apply||nodes[call.a].op!=BoundOp.fixed||nodes[nodes[call.a].a].op!=BoundOp.lambda||pool.view(types[nodes[weighted.a].type]).fields[0]!=scalarType(Sort.natural)) return false;
+			auto e=nodes[weighted.a].a; while(strictStep(e)==StrictStep.embedding) e=nodes[e].a; bool power=primitiveOp(e,Op.mask)&&zeroIndexN(nodes[e].a);
+			if(!power&&primitiveOp(e,Op.builtin)){ auto v=arena.view(arena.at(nodes[e].data)).value; power=(v==Builtin.powRN||v==Builtin.powQN||v==Builtin.powNN||v==Builtin.powZN)&&!depends(at(nodes[e].a),0); } if(!power) return false;
+			// Whether a sum weighs its points by the value, or tests them against it. One
+			// that only moves them by it, as a step of a walk, has the same weight.
+			bool reads(uint id,uint k,bool summed=false) @safe{
+				auto q=nodes[id]; if(!depends(at(id),k)) return false; bool sums=q.op==BoundOp.distributionSum,ranges=q.op==BoundOp.distributionRange;
+				if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.fixed&&depends(at(q.b),k)||ranges&&depends(at(q.a),k)||summed&&(q.op==BoundOp.distributionScale||q.op==BoundOp.conditional||q.op==BoundOp.guard)&&depends(at(q.a),k)) return true;
+				if(sums||ranges){ auto row=sums?q.a:q.b; return nodes[row].op!=BoundOp.lambda||reads(nodes[row].a,k+1,true); }
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&reads(c,bindsVariable(q.op)?k+1:k,summed)) return true; return false;
+			}
+			bool summing(uint id) @safe{
+				auto q=nodes[id]; if(q.op==BoundOp.distributionBind) return nodes[q.b].op==BoundOp.lambda?reads(nodes[q.b].a,0):nodes[q.b].op==BoundOp.fixed;
+				if(q.op==BoundOp.lambda||q.op==BoundOp.fixed) return false; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&summing(c)) return true; return false;
+			}
+			if(!summing(nodes[nodes[call.a].a].a)) return false;
+			foreach(i;0..contexts[context(t).index].length){ Sort s; if(pool.scalarSort(type(variable(context(t),cast(uint)i)),s)&&(depends(at(call.a),cast(uint)i)||depends(at(weighted.a),cast(uint)i))) waits=true; }
+			return true;
+		}
 		Result recursiveMass(BoundTerm t,uint depth){
 			auto observed=Result(uint.max,uint.max);
 			if(standardMasses) return observed;
 			++observing; scope(exit) --observing;
+			bool waits; if(movesFirst(t,waits)){ if(!waits) observed=movedMassLater(t,depth); if(waits||observed.output!=uint.max) return observed; }
 			observed=fixedMassAt(t,depth);
 			if(observed.output==uint.max) observed=fixedMassAt(t,depth,true);
 			if(observed.output==uint.max) observed=fixedMomentAt(t,depth);
@@ -38451,9 +38479,11 @@ final class Bindings{
 					// The test that the point is 0 is 0^x.
 					auto z=f; while(strictStep(z)==StrictStep.embedding) z=nodes[z].a;
 					if(power&&primitiveOp(z,Op.mask)&&zeroIndexN(nodes[z].a)){ long k; if(!literal(at(nodes[z].b),k)||k!=1) return false; parameter=number(lower,0); return true; }
-					if(!primitiveOp(f,Op.builtin)) return false; auto b=arena.view(arena.at(w.data)).value; long k;
-					if(b==Builtin.powRN&&power&&!depends(at(w.a),0)){
-						auto base=dropIndex(at(w.a)),first=atPoint(w.b,0),step=clean(primitive(arena.call(Builtin.subN,[arena.natural_(0),arena.natural_(0)]),[atPoint(w.b,1),first]));
+					if(!primitiveOp(f,Op.builtin)) return false; auto b=arena.view(arena.at(w.data)).value; long k; uint below=w.a,exponent=b==Builtin.powRN?w.b:uint.max;
+					// So is a power of a rational, a natural or an integer.
+					if(z!=f&&primitiveOp(z,Op.builtin)){ auto v=arena.view(arena.at(nodes[z].data)).value; if(v==Builtin.powQN||v==Builtin.powNN||v==Builtin.powZN){ below=nodes[z].a; exponent=nodes[z].b; } }
+					if(exponent!=uint.max&&power&&!depends(at(below),0)){
+						auto base=embedded(dropIndex(at(below)),Sort.real_),first=atPoint(exponent,0),step=clean(primitive(arena.call(Builtin.subN,[arena.natural_(0),arena.natural_(0)]),[atPoint(exponent,1),first]));
 						if(!literal(step,k)||k<1||k>8) return false; first=clean(first); long f0;
 						parameter=product(parameter,k==1?base:powered(base,scalar(lower,arena.natural_(k)))); if(!literal(first,f0)||f0) factor=product(factor,powered(base,first)); return true;
 					}
@@ -38473,7 +38503,9 @@ final class Bindings{
 			bool wasObserving=observing>0; auto kept=observing; observing=0; scope(exit) observing=kept;
 			auto known=movedReadings.get(recursion.id,uint.max-1); if(known==uint.max) return miss;
 			if(known==uint.max-1){
-				movedReadings.set(recursion.id,uint.max);
+				// The other readings can have used up the search, as that of the test that
+				// the value is 0, whose weights at the calls are powers of ever new numbers.
+				movedReadings.set(recursion.id,uint.max); auto search=forwardSearch; if(forwardSearch<budget) forwardSearch=budget; scope(exit) forwardSearch=search;
 				auto whole=lambda(lambda(lambda(massUnder(variable(cb,0),raisedTo(at(node(fn).a),cb))))),form=tryForward(whole); if(form==uint.max) return miss;
 				auto inner=form; foreach(_;0..3){ if(nodes[inner].op!=BoundOp.lambda) return miss; inner=nodes[inner].a; }
 				// The form with the masses at the calls read off the recursion of these.
