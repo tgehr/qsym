@@ -477,6 +477,7 @@ import QSym.RealFill
 
 import QSym.CellStep
 import QSym.Parametric
+import QSym.StrictDraw
 import QSym.ParametricMoment
 import QSym.Symmetric
 import QSym.EventLaw

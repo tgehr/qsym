@@ -142,8 +142,12 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
     // The failure share can depend on parameters of the program.
     bool symbolic = report.leanError.length != 0;
     auto failure = symbolic ? "(errorProbability ξ)" : "errorProbability";
+    // Parametric observations state the failure share inside the
+    // relation and take the successful law itself as the last argument.
+    import std.algorithm.searching : startsWith;
+    auto parametric = report.relation.startsWith("Parametric.Observed ");
     auto shown = empty ? "Distribution.zeroValue" :
-        checked ? "(Distribution.withFailure " ~ displayed ~ " " ~ failure ~ ")" : displayed;
+        checked && !parametric ? "(Distribution.withFailure " ~ displayed ~ " " ~ failure ~ ")" : displayed;
     auto code = evaluated ? finite.declarations : report.terms.definitions;
     if (!evaluated && report.terms.evaluation.length) {
         enum answer = "((answer γ).evalDirect ξ ρ)";

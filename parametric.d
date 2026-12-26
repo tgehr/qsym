@@ -147,7 +147,13 @@ Report parametric(Arena a, ref FunctionSyntax syntax, FunctionResult r, string a
     if (b is null || r.exhausted || r.lowered || r.scalarOnly || !b.integrateContinuous() ||
         outcomeType(r,true) != b.scalarType(Sort.real_)) return Report.init;
     auto k = CheckedDraw(Walk(a,b));
-    if (!k.read(r.reduction.output.id)) return Report.init;
+    import qsym.strictdraw : strictDraw;
+    auto direct = strictDraw(k.w,r.reduction.output.id);
+    if (direct.proof.length) {
+        k.left = k.atom = direct.lower;
+        k.right = direct.upper;
+        k.strict = true;
+    } else if (!k.read(r.reduction.output.id)) return Report.init;
     auto variables = syntax.scalar.variables;
     bool valid = true;
     string render(Term t, bool lean) {
@@ -157,6 +163,10 @@ Report parametric(Arena a, ref FunctionSyntax syntax, FunctionResult r, string a
             return "(" ~ q.toString ~ ")";
         }
         auto n = a.view(t);
+        if (direct.proof.length && n.op != Op.variable) {
+            auto rendered = lean ? (t == k.left ? direct.lo : direct.hi) : syntax.scalar.format(a,t);
+            return "(" ~ rendered ~ ")";
+        }
         if (n.op == Op.inv) return "(" ~ render(a.at(n.a),lean) ~ "⁻¹)";
         if (n.op != Op.variable || n.value < 0 || n.value >= variables.length ||
             variables[n.value].sort != Sort.real_) {
@@ -220,5 +230,12 @@ Report parametric(Arena a, ref FunctionSyntax syntax, FunctionResult r, string a
     report.leanError = live ~ "0 else 1";
     report.lowerRay = LatticeCDF(active ~ cumulative ~ " else 0",cdf,
         "have h := (reported γ ξ ρ).1.2.2.2 t\n  rw [sourceSound γ ξ ρ] at h\n  exact h",false);
+    if (direct.proof.length) {
+        import qsym.report : ObservedTerms;
+        report.tactic = report.meanTactic = report.lowerRay.tactic = null;
+        report.terms = new ObservedTerms(direct.proof,
+            "(reported γ ξ ρ).1.2.2.1", "(reported γ ξ ρ).2.2");
+        report.lowerRay.proof = "(reported γ ξ ρ).1.2.2.2 t";
+    }
     return report;
 }
