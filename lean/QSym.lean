@@ -202,6 +202,7 @@ import QSym.GuardInside
 import QSym.IntervalParameter
 import QSym.QuotientsApart
 import QSym.DistributionDescendingWalk
+import QSym.DistributionRuinWalk
 import QSym.SeriesParts
 import QSym.ChosenTests
 import QSym.SeveralTests
