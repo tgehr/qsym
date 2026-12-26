@@ -456,7 +456,7 @@ private ACCode acEvidence(Arena a,Deduction e){
 // and value nodes. Each proof records the names it exports; the binding
 // certificate emits their union after selecting its live scalar goals.
 package final class ScalarReplayNodes{
-	private enum batchSize=32;
+	private enum batchSize=32,batchBytes=8192;
 	private struct Use{ uint id; bool syntax,bag,value,evaluated; }
 	private Use[] uses;
 	private void add(uint id,bool syntax,bool bag,bool value,bool evaluated){
@@ -477,7 +477,8 @@ package final class ScalarReplayNodes{
 	// Binding groups scalar certificates to limit the top-level command chain.
 	// A single refinement can itself contain thousands of theorems. Split
 	// those blocks at unindented theorem boundaries, keeping their namespace,
-	// local attributes, proof order and final axiom checks intact.
+	// local attributes, proof order and final axiom checks intact. The time to
+	// parse a block grows with the square of its length.
 	static string grouped(string part){
 		import std.algorithm : splitter,startsWith;
 		import std.string : replace;
@@ -485,16 +486,20 @@ package final class ScalarReplayNodes{
 			return "qsym_declarations\n  "~text[0..$-1].replace("\n","\n  ")~"\n";
 		}
 		size_t[] cuts;
-		size_t offset,proofs;
+		size_t offset,proofs,last;
 		foreach(line;part.splitter('\n')){
 			if(line.startsWith("theorem ")){
-				if(proofs && proofs%batchSize==0) cuts~=offset;
+				if(proofs==batchSize || proofs && offset-last>=batchBytes){
+					cuts~=offset;
+					last=offset;
+					proofs=0;
+				}
 				++proofs;
 			}
 			offset+=line.length+1;
 		}
 		// Keep short certificates together, including a single trailing batch.
-		if(cuts.length<2) return group(part);
+		if(cuts.length<2 && part.length<2*batchBytes) return group(part);
 		string code;
 		size_t start;
 		foreach(end;cuts){
@@ -512,11 +517,12 @@ package final class ScalarReplayNodes{
 		}
 		string code="namespace QSym.BindingScalarTerms\n"~scalarAttributes;
 		uint count;
+		size_t start;
 		void append(string declaration){
 			import std.string : replace;
-			if(!count) code~="qsym_declarations\n";
+			if(!count){ code~="qsym_declarations\n"; start=code.length; }
 			code~="  "~declaration[0..$-1].replace("\n","\n  ")~"\n";
-			count=(count+1)%batchSize;
+			count=code.length-start<batchBytes?(count+1)%batchSize:0;
 		}
 		foreach(i,n;used){
 			auto id=cast(uint)i,t=a.at(id);

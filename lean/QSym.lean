@@ -544,6 +544,7 @@ import QSym.CellGrid
 import QSym.CellMean
 import QSym.CellCases
 import QSym.CellChoice
+import QSym.LoopBody
 import QSym.Rounds
 import QSym.RoundLaws
 import QSym.KnownRow

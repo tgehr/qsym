@@ -2,6 +2,7 @@ module qsym.observationproof;
 
 import qsym.functional : FunctionSyntax, FunctionResult;
 import qsym.ir : Arena;
+import qsym.longterm : inParts;
 import qsym.readable : readableLean;
 import qsym.report : ObservedTerms, Report;
 import qsym.productmean : averageDefinition, meanCertificate;
@@ -1062,5 +1063,5 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         import std.string : replace;
         code = code.replace(readableMark ~ name ~ "\n",code.canFind(name ~ ".answer") ? definition : "");
     }
-    return code;
+    return inParts(code);
 }

@@ -14,6 +14,7 @@ import qsym.evidence : one, zero;
 import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena, Builtin, Op, Rational, Sort, Term;
+import qsym.loopbody : keeps;
 import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.parameters : Cases;
 import qsym.randomwalkchecked : Walk;
@@ -21,7 +22,6 @@ import qsym.realdata : Bound, Data;
 import qsym.realterm : RealForm, RealTerms, rationalForm;
 import qsym.report : ObservedTerms, Report;
 import qsym.rowproduct : lengthNames;
-import qsym.samecalls : SameCalls;
 import qsym.sharedproof : withNames;
 import qsym.shownterm : Shown;
 import qsym.types : TypeId, TypeKind;
@@ -102,7 +102,7 @@ private struct Loop {
     OpenValue start, last;  // the first number, and what is returned for `y`
     OpenValue[] steps;      // the numbers that can follow `y`
     string[] parameters;    // the real numbers that the weights depend on
-    string starts, ends, same;  // proofs
+    string starts, ends, kept;  // proofs
     string rows;                // for a sum over a range
     Node round;
     private uint test = uint.max; // on the parameters, in front of the loop
@@ -212,13 +212,12 @@ private struct Loop {
         e.lengths = lengths;
         return e;
     }
-    private Reading* reading(string rules = null) {
+    private Reading* reading() {
         auto r = new Reading(a,b);
         r.withFunctions;
         r.withNumbers = true;
         r.parameters = parameters;
         r.e.lengths = lengths;
-        if (rules.length) r.rules = rules;
         return r;
     }
 
@@ -569,17 +568,6 @@ private struct Loop {
     }
     private string inner; // the program behind the only call
 
-    // That a law in the body is the same for another function with the same
-    // values for the calls, of which the second one is `h`.
-    private string unchanged(Reading* q, OpenValue[] now, uint id) {
-        return SameCalls(b,q,0,(uint call, ref Data c) {
-            OpenValue[] xs;
-            string proof;
-            if (!calls(q,node(call).b,now,xs,proof,c)) return null;
-            return proof ~ " " ~ (tail ? "(hs " ~ argument(next_(q.e,xs).value) ~ ")" : "hs");
-        }).of(id);
-    }
-
     /* Sums over a range with binomial weights are loops that count. */
 
     private bool kernels;
@@ -741,11 +729,8 @@ private struct Loop {
         if (openRange(root)) { if (!all) return false; }
         else {
             if (!open(root) || !explore || !chosen) return false;
-            auto q = reading(ns ~ "All.");
-            auto xs = values(q);
-            enter(q,At.next,xs);
-            same = unchanged(q,xs,inside);
-            if (!same.length) return false;
+            kept = keeps(b,inside,1);
+            if (!kept.length) return false;
             plan.rounds(n,N);
         }
         auto R = leanType(tail ? number : result), A = leanType(result);
@@ -755,8 +740,8 @@ private struct Loop {
         auto y = "(" ~ (tail ? last.value : "y") ~ " : " ~ A ~ ")", claim = ns ~ "Repeats @answer@ (fun y : " ~ R ~ " => " ~ (markers ? "Distribution.Presentation.dirac " : "") ~ y ~ ") " ~
             (markers ? "(some Distribution.Presentation.zero)" : "none") ~ " " ~ N ~ " (" ~ start.value ~ " : " ~ R ~ ") " ~ next ~ " @program@";
         auto proof = rows;
-        if (!kernels) proof = "(" ~ ns ~ "Repeats." ~ (tail ? "tail " : "head ") ~ (kernel ? "(.inl rfl) rfl " : "(.inr rfl) rfl ") ~ plan.term ~ " " ~ sigma ~ " " ~ starts ~ " rfl\n      " ~ ends ~
-            "\n      (fun j g h" ~ (tail ? " y" : "") ~ " hs =>\n        " ~ withNames(same) ~ ")\n      (fun j g " ~ (tail ? "y T f u hF hT h hu" : "T f u I hF total ht hu h") ~ " =>\n        " ~ withNames(round.proof) ~ "))";
+        if (!kernels) proof = "(" ~ ns ~ "Repeats." ~ (tail ? "tail " : "head ") ~ (kernel ? "(.inl rfl) rfl " : "(.inr rfl) rfl ") ~ kept ~ " " ~ plan.term ~ " " ~ sigma ~ " " ~ starts ~ " rfl\n      " ~ ends ~
+            "\n      (fun j g " ~ (tail ? "y T f u hF hT h hu" : "T f u I hF total ht hu h") ~ " =>\n        " ~ withNames(round.proof) ~ "))";
         if (gate.known) {
             claim = ns ~ "Gated " ~ gate.toString ~ " (" ~ claim ~ ") (@answer@ = " ~ (empty ? "Distribution.zeroValue" : "Distribution.diracValue Distribution.zeroValue") ~ ")";
             proof = gated ~ " (fun _ => " ~ proof ~ ") rfl)";

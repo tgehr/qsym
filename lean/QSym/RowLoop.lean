@@ -159,40 +159,18 @@ variable [Nonempty β] {Γ : List Binding.Ty} {A C : Binding.Ty} {ξ : Env} {ρ 
 
 /-- A loop that calls itself. The program `e` behind it gets the state `after` for the rows. -/
 theorem Fills.loop {b e : Binding.Expr (A :: .arrow A (.distribution C) :: Γ) (.distribution C)}
-    {G : Option ((A.denote → Option (D C.denote)) → Option (A.denote → Option (D C.denote))) → Option (A.denote → Option (D C.denote))} (hG : Rounds.Recursive G)
-    (hp : p = .app (.unary G (.lam (.lam b))) i) (σ : ℕ → (ℕ → β) → A.denote) (after : γ → A.denote) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω))
-    (F : Fills (fun _ g s => Rounds.body b ξ ρ g s) σ (fun ω => e.evalDirect ξ (Binding.Env.cons (some (after (make (first n ω)))) (Binding.Env.cons none ρ))) fail n E)
-    (same : ∀ j, j < n → ∀ g h ω, (∀ v, g (σ (j+1) (update ω j v)) = h (σ (j+1) (update ω j v))) → Rounds.body b ξ ρ g (σ j ω) = Rounds.body b ξ ρ h (σ j ω)) :
+    {G : Option ((A.denote → Option (D C.denote)) → Option (A.denote → Option (D C.denote))) → Option (A.denote → Option (D C.denote))} (hG : LoopBody.Recursive G)
+    (hp : p = .app (.unary G (.lam (.lam b))) i) (calls : LoopBody.Keeps 1 A C b) (σ : ℕ → (ℕ → β) → A.denote) (after : γ → A.denote) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω))
+    (F : Fills (fun _ g s => LoopBody.body b ξ ρ g s) σ (fun ω => e.evalDirect ξ (Binding.Env.cons (some (after (make (first n ω)))) (Binding.Env.cons none ρ))) fail n E) :
     Draws (p.evalDirect ξ ρ) (fun r => e.evalDirect ξ (Binding.Env.cons (some (after r)) (Binding.Env.cons none ρ))) fail (.fill n E make) := by
   intro T f u ok hT hu
-  let ω : ℕ → β := fun _ => Classical.choice inferInstance
-  subst hp
-  let F' : (A.denote → Option (D C.denote)) → Option (A.denote → Option (D C.denote)) := fun g => some fun s => Rounds.body b ξ ρ g s
-  have stages (m : ℕ) : Recursion.iterate F' m = Rows.stage (fun _ g s => Rounds.body b ξ ρ g s) (fun _ => none) m := by
+  have stages (m : ℕ) : Recursion.iterate (fun g => some fun s => LoopBody.body b ξ ρ g s) m = Rows.stage (fun _ g s => LoopBody.body b ξ ρ g s) (fun _ => none) m := by
     induction m with
     | zero => rfl
-    | succ m ih => exact funext fun x => congrArg (fun g => Rounds.body b ξ ρ g x) ih
-  have settled : ∀ r j, j + r = n → ∀ ω m, r + 1 ≤ m → Recursion.iterate F' m (σ j ω) = Recursion.iterate F' (r+1) (σ j ω) := by
-    intro r
-    induction r with
-    | zero =>
-      intro j e ω m hm
-      obtain rfl : j = n := e
-      obtain ⟨m, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
-      exact (F.stop 0 _ ω).trans (F.stop 0 _ ω).symm
-    | succ r ih =>
-      intro j e ω m hm
-      obtain ⟨m, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
-      exact same j (by omega) _ _ ω fun v => ih (j+1) (by omega) _ m (by omega)
-  have here := F.stage (fun ω => hT (make (first n ω))) hu (fun _ => none) n 0 (Nat.zero_add n) ok (n+1) (Nat.lt_succ_self n) ω
+    | succ m ih => exact funext fun x => congrArg (fun g => LoopBody.body b ξ ρ g x) ih
+  have here := F.stage (fun ω => hT (make (first n ω))) hu (fun _ => none) n 0 (Nat.zero_add n) ok (n+1) (Nat.lt_succ_self n) fun _ => Classical.choice inferInstance
   rw [← stages] at here
-  show Obs ((G (some F')).bind fun f => (i.evalDirect ξ ρ).bind f) T _
-  rw [hs ω]
-  cases hv : Recursion.iterate F' (n+1) (σ 0 ω) with
-  | none => rw [hv] at here; cases here
-  | some v =>
-    rw [Rounds.valued hG hv (settled n 0 (Nat.zero_add n) ω)]
-    rw [hv] at here; exact here
+  exact LoopBody.tested calls hG hp (hs _) here
 
 section
 variable {c : Binding.Expr (.scalar .natural :: .arrow (.scalar .natural) (.arrow A (.distribution C)) :: Γ) (.arrow A (.distribution C))} {N : Binding.Expr Γ (.scalar .natural)}
@@ -306,51 +284,30 @@ structure Grows (B : (ℕ → Option (D α)) → ℕ → Option (D α)) (out : �
   next (j : ℕ) (hj : j < n) (g : ℕ → Option (D α)) (T : α → Option ℝ) (u : ℝ) (U : Option ℝ) (failed : ∀ a ∈ fail, T a = some u)
     (before : ∀ T' : α → Option ℝ, (∀ a ∈ fail, T' a = some u) →
       (∀ (ω : ℕ → β) (f : β → ℝ), (E j).tame f u → (∀ v, T (out (j+1) (update ω j v)) = some (f v)) → T' (out j ω) = (E j).test f u) → Obs (g j) T' U) : Obs (B g (j+1)) T U
-  same (j : ℕ) (hj : j < n) (g h : ℕ → Option (D α)) (hs : g j = h j) : B g (j+1) = B h (j+1)
 
 theorem Grows.stage [Nonempty β] {B : (ℕ → Option (D α)) → ℕ → Option (D α)} {out : ℕ → (ℕ → β) → α} {fail : Option α} {n : ℕ} {E : ℕ → Source β} (G : Grows B out fail n E) (g : ℕ → ℕ → Option (D α))
-    (hg : ∀ l, g (l+1) = B (g l)) : ∀ j, j ≤ n → (∀ l, j < l → g l j = g (j+1) j) ∧
+    (hg : ∀ l, g (l+1) = B (g l)) : ∀ j, j ≤ n →
       ∀ (T : α → Option ℝ) (f : (ℕ → β) → ℝ) (u : ℝ), (∀ ω, T (out j ω) = some (f ω)) → (∀ a ∈ fail, T a = some u) → Valued E u j 0 f → ∀ ω, Obs (g (j+1) j) T (some (value E u j 0 f ω))
-  | 0, _ => by
-    have here (l : ℕ) (ω : ℕ → β) : g (l+1) 0 = some (.dirac (out 0 ω)) := by rw [hg]; exact G.start _ ω
-    refine ⟨fun l hl => ?_, fun T f u hT _ _ ω => ?_⟩
-    · obtain ⟨l, rfl⟩ : ∃ k, l = k + 1 := ⟨l - 1, by omega⟩
-      obtain ⟨ω⟩ : Nonempty (ℕ → β) := inferInstance
-      rw [here l ω, here 0 ω]
-    · rw [here 0 ω]; exact hT ω
-  | j + 1, hj => by
-    obtain ⟨a, b⟩ := Grows.stage G g hg j (by omega)
-    refine ⟨fun l hl => ?_, fun T f u hT hu ok ω => ?_⟩
-    · obtain ⟨l, rfl⟩ : ∃ k, l = k + 1 := ⟨l - 1, by omega⟩
-      rw [hg, hg]
-      exact G.same j (by omega) _ _ ((a l (by omega)).trans (a (j+1) (by omega)).symm)
-    · rw [hg]
-      obtain ⟨c, d⟩ := valued_last j 0 f ok
-      rw [Nat.zero_add] at c d
-      refine G.next j (by omega) _ T u _ hu fun T' hf hr => ?_
-      rw [value_last j 0 f ω, Nat.zero_add]
-      refine b T' _ u (fun ω => ?_) hf c ω
-      obtain ⟨t, z, hz⟩ := d ω
-      rw [hr ω _ t fun v => hT _, hz]; rfl
+  | 0, _, T, f, u, hT, _, _, ω => by rw [hg, G.start _ ω]; exact hT ω
+  | j + 1, hj, T, f, u, hT, hu, ok, ω => by
+    rw [hg]
+    obtain ⟨c, d⟩ := valued_last j 0 f ok
+    rw [Nat.zero_add] at c d
+    refine G.next j (by omega) _ T u _ hu fun T' hf hr => ?_
+    rw [value_last j 0 f ω, Nat.zero_add]
+    refine Grows.stage G g hg j (by omega) T' _ u (fun ω => ?_) hf c ω
+    obtain ⟨t, z, hz⟩ := d ω
+    rw [hr ω _ t fun v => hT _, hz]; rfl
 
 /-- Such a recursion for a number. -/
 theorem Grows.counted [Nonempty β] {Γ : List Binding.Ty} {C : Binding.Ty} {ξ : Env} {ρ : Binding.Env Γ} {rest : γ → Option (D C.denote)} {fail : Option C.denote} {n : ℕ} {E : ℕ → Source β} {make : List β → γ}
     {p : Binding.Expr Γ (.distribution C)} {N : Binding.Expr Γ (.scalar .natural)} {b : Binding.Expr (.scalar .natural :: .arrow (.scalar .natural) (.distribution C) :: Γ) (.distribution C)}
-    {G : Option ((ℕ → Option (D C.denote)) → Option (ℕ → Option (D C.denote))) → Option (ℕ → Option (D C.denote))} (hG : Rounds.Recursive G)
-    (hp : p = .app (.unary G (.lam (.lam b))) N) (hN : N.evalDirect ξ ρ = some n) (out : ℕ → (ℕ → β) → C.denote) (hl : ∀ ω, some (.dirac (out n ω)) = rest (make (first n ω))) (F : Grows (Rounds.body b ξ ρ) out fail n E) :
+    {G : Option ((ℕ → Option (D C.denote)) → Option (ℕ → Option (D C.denote))) → Option (ℕ → Option (D C.denote))} (hG : LoopBody.Recursive G)
+    (hp : p = .app (.unary G (.lam (.lam b))) N) (calls : LoopBody.Keeps 1 (.scalar .natural) C b) (hN : N.evalDirect ξ ρ = some n) (out : ℕ → (ℕ → β) → C.denote) (hl : ∀ ω, some (.dirac (out n ω)) = rest (make (first n ω))) (F : Grows (LoopBody.body b ξ ρ) out fail n E) :
     Draws (p.evalDirect ξ ρ) rest fail (.fill n E make) := by
-  subst hp
-  let F' : (ℕ → Option (D C.denote)) → Option (ℕ → Option (D C.denote)) := fun g => some fun s => Rounds.body b ξ ρ g s
-  obtain ⟨a, f⟩ := F.stage (fun l => Recursion.iterate F' l) (fun _ => rfl) n le_rfl
   intro T t u ok hT hu
-  have here := f T _ u (fun ω => by have h := hT (make (first n ω)); rw [← hl ω] at h; exact h) hu ok fun _ => Classical.choice inferInstance
-  show Obs ((G (some F')).bind fun f => (N.evalDirect ξ ρ).bind f) T _
-  rw [hN]
-  cases hv : Recursion.iterate F' (n+1) n with
-  | none => rw [show Recursion.iterate F' (n+1) n = none from hv] at here; cases here
-  | some v =>
-    rw [Rounds.valued hG hv fun m hm => a m (by omega)]
-    rw [show Recursion.iterate F' (n+1) n = some v from hv] at here; exact here
+  exact LoopBody.tested calls hG hp hN (F.stage (fun l => Recursion.iterate (fun g => some fun s => LoopBody.body b ξ ρ g s) l) (fun _ => rfl) n le_rfl T _ u
+    (fun ω => by have h := hT (make (first n ω)); rw [← hl ω] at h; exact h) hu ok fun _ => Classical.choice inferInstance)
 
 /-- A row without draws. Its entries are programs that return one value. -/
 theorem certain [Nonempty β] {d : Option (D α)} {out : (Fin 1 → ℕ → Option β) → α} {fail : Option α} {n : ℕ} {E : ℕ → Source β} {g : ℕ → Option β} (v : ℕ → β) (hd : d = some (.dirac (out ![g])))

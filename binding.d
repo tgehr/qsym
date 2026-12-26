@@ -16,6 +16,7 @@ import qsym.domain:simplifyDomain;
 import qsym.simplify:Result,ScalarResult=Result,Options,DensityMode,simplify;
 import std.string:replace,join;
 import qsym.spec:leanSort;
+import qsym.longterm:commands;
 import std.exception:enforce;
 import std.conv:to;
 @safe:
@@ -48963,11 +48964,15 @@ final class Bindings{
 		// the individual kernel checks on each syntax node and proof.
 		auto sharedSyntax=new SharedBindingSyntax(used);
 		uint inGroup;
+		size_t groupAt;
 		void appendDeclaration(string decl){
 			if(!grouped){ code~=decl; return; }
-			if(!inGroup) code~="qsym_declarations\n";
-			code~="  "~decl[0..$-1].replace("\n","\n  ")~"\n";
-			inGroup=(inGroup+1)%32;
+			foreach(command;commands(decl)){
+				if(!inGroup){ code~="qsym_declarations\n"; groupAt=code.length; }
+				code~="  "~command[0..$-1].replace("\n","\n  ")~"\n";
+				// The time to parse a group grows with the square of its length.
+				inGroup=code.length-groupAt<8192?(inGroup+1)%32:0;
+			}
 		}
 		// Insert syntax declarations here once the proof has selected its roots.
 		auto reifiedAt=code.length;
