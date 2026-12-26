@@ -59,6 +59,7 @@ private enum BindingRule:ushort{
 	distributionMassMaskProduct,
 	sumTailNonzero,
 	conditionalPoint,
+	symmetricMoment,
 	turningCases,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
@@ -42348,6 +42349,14 @@ final class Bindings{
 					}
 				}
 			}
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.primitive&&integrateContinuous()&&
+					arena.view(arena.at(current.data)).op==Op.mul&&
+					(nodes[current.a].op==BoundOp.distributionMass||nodes[current.b].op==BoundOp.distributionMass)){
+				import qsym.symmetricmoment : symmetricMoment;
+				string certificate;
+				next=symmetricMoment(this,arena,at(result.output),certificate);
+				if(next!=BoundTerm.init) rule=BindingRule.symmetricMoment;
+			}
 			// A literal zero summand or unit factor next to a term the scalar
 			// simplifier cannot take, in ℝ and in ℂ.
 			if(next==BoundTerm.init&&current.op==BoundOp.primitive&&(type(at(result.output))==scalarType(Sort.real_)||type(at(result.output))==scalarType(Sort.complex))){
@@ -58034,6 +58043,12 @@ final class Bindings{
 					auto product=nodes[n.a],left=p.extra!=0,unit=left?product.a:product.b;
 					proof=".absNeg "~(left?"true ":"false ")~name(unit)~" "~name(left?product.b:product.a)~
 						" (fun ξ _ => Numeric.calculate_real_neg_one ξ n"~to!string(nodes[unit].data)~" rfl)"; break;
+				}
+				case BindingRule.symmetricMoment:{
+					import qsym.symmetricmoment : symmetricMoment;
+					string certificate;
+					enforce(symmetricMoment(this,arena,at(p.from),certificate)==at(p.to),"symmetric moment changed");
+					proof=".ofEq (fun _ _ => "~certificate~")"; break;
 				}
 				case BindingRule.scalarNeutral:{
 					auto kind=arena.view(arena.at(n.data));
