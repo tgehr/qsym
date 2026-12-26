@@ -37536,15 +37536,16 @@ final class Bindings{
 			}
 			// A residual sum can use the whole search budget without eliminating
 			// any index. Only replay a successful trial in the binding proof.
-			bool replay=true;
+			bool replay=true; uint form=uint.max;
 			if(!keptObservations(body.id,sort==Sort.real_,false)){
 				auto trial=this.normalize(source,budget-steps,domains);
-				replay=!trial.exhausted&&improved(trial.output.id)!=BoundTerm.init;
+				replay=!trial.exhausted&&improved(trial.output.id)!=BoundTerm.init; form=trial.output.id;
 			}
 			if(replay){
 				if(sort==Sort.real_) ++openReals;
 				scope(exit) if(sort==Sort.real_) --openReals;
 				auto inside=visit(source,depth+1),closed=improved(inside.output);
+				if(closed==BoundTerm.init&&form!=uint.max){ inside=formReplay(source,form,depth+1); closed=improved(inside.output); }
 				// Not back to a function under normalization, as where another
 				// rule wrote its body anew and the opening reads it as it was:
 				// the two would cycle.
@@ -37568,7 +37569,7 @@ final class Bindings{
 			auto source=substitute(apart,ctx,values); if(alike) source=projectComponents(source,arguments);
 			BoundTerm improved(uint id){ if(id==source.id) return BoundTerm.init; auto closed=closeOverComponents(at(id),context(body),arguments); return keptRecursions(closed.id)<recursions?closed:BoundTerm.init; }
 			auto trial=this.normalize(source,budget-steps,domains); if(trial.exhausted||improved(trial.output.id)==BoundTerm.init) return BoundTerm.init;
-			auto inside=visit(source,depth+1),closed=improved(inside.output); if(closed==BoundTerm.init) return closed;
+			auto inside=visit(source,depth+1),closed=improved(inside.output); if(closed==BoundTerm.init){ inside=formReplay(source,trial.output.id,depth+1); closed=improved(inside.output); } if(closed==BoundTerm.init) return closed;
 			auto from=inheritHint(binder,lambda(apart)),next=inheritHint(binder,lambda(closed));
 			written=emit(BindingRule.congr,binder.id,from.id,apartProof); opening=emit(BindingRule.lambdaOpenedTuple,from.id,next.id,inside.proof,uint.max,index); return next;
 		}
@@ -44406,7 +44407,7 @@ final class Bindings{
 								}
 								auto trial=this.normalize(source,budget-steps,domains);
 								if(!trial.exhausted&&improved(trial.output.id)!=BoundTerm.init){
-									auto inside=visit(source,depth+1),closed=improved(inside.output);
+									auto inside=visit(source,depth+1),closed=improved(inside.output); if(closed==BoundTerm.init){ inside=formReplay(source,trial.output.id,depth+1); closed=improved(inside.output); }
 									if(closed!=BoundTerm.init){
 										next=inheritHint(binder,lambda(closed)); rule=BindingRule.lambdaOpenedTuple; predicateDomain=inside.proof; extra=index;
 									}
@@ -44435,7 +44436,7 @@ final class Bindings{
 								}
 								auto trial=this.normalize(source,budget-steps,domains);
 								if(!trial.exhausted&&improved(trial.output.id)!=BoundTerm.init){
-									auto inside=visit(source,depth+1),closed=improved(inside.output);
+									auto inside=visit(source,depth+1),closed=improved(inside.output); if(closed==BoundTerm.init){ inside=formReplay(source,trial.output.id,depth+1); closed=improved(inside.output); }
 									if(closed!=BoundTerm.init){
 										next=inheritHint(binder,lambda(closed)); rule=BindingRule.lambdaOpenedTuple; predicateDomain=inside.proof; extra=index;
 									}

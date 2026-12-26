@@ -844,6 +844,8 @@ private Case[] cases(){
 		// The mean of loops that start at a parameter, and of n of these one after the other.
 		Case("SeriesPartsLoop","λ(p:ℝ). λ(b:ℕ). massD(weightD(λ(x:ℕ).(x:ℝ),μ(d:Distribution(ℕ)).addD(scaleD(p,δ(b)),scaleD(1-p,bindD(d,λ(a:ℕ).δ(a+1))))))","λ(p:ℝ). λ(b:{b:ℕ | 0≤p∧p≤1}). [p≠0]·(b+(-p+1)·p⁻¹)"),
 		Case("SeriesPartsLoops","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD(f(k sub 1),λ(b:ℕ).(μ(d:Distribution(ℕ)).addD(scaleD((k+1)⁻¹,δ(b+1)),scaleD(1-((k+1)⁻¹:ℝ),bindD(d,λ(a:ℕ).δ(a+1)))))))(k)))","λ(k:ℕ). (1/2·k^2+3/2·k:ℝ)"),
+		// A loop whose step runs an inner loop, with a point mass as its result.
+		Case("NestedAscendingDrawn","λ(n:ℕ).(μ(f:ℕ×ℝ→Distribution(ℝ)).λ(p:ℕ×ℝ).if get(p,0)≥n then δ(get(p,1)) else f((get(p,0)+1,get(p,1)+(μ(g:ℕ×ℝ→ℝ).λ(q:ℕ×ℝ).if get(q,0)≥get(p,0) then get(q,1) else g((get(q,0)+1,get(q,1)+1)))((0,0)))))((0,0))","λ(n:ℕ). δ(n·(1/2·n-1/2):ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
