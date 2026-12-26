@@ -693,6 +693,11 @@ private Case[] cases(){
 		Case("WholeDraws","μ(f:ℕ→Distribution(ℕ×ℕ)).λ(n:ℕ).if n=0 then δ((0,0)) else bindD(f(n sub 1),λ(p:ℕ×ℕ).δ((get(p,0)+n,get(p,1)+get(p,0))))","λ(n:ℕ). δ(floorN(n·(1/2·n+1/2)),floorN(n·(1/6·n^2-1/6)))"),
 		Case("WholeProduct","λ(k:ℕ).λ(n:ℕ).∑(x:ℕ).[x<n]*(k*x*divN(x*(x+1),2))","λ(k:ℕ). λ(n:ℕ). floorN(n·(((1/8·k·n-1/12·k)·n-1/8·k)·n+1/12·k))"),
 		Case("TruthSumsMaximum","λ(n:ℕ).λ(k:ℕ).massD(weightD(λ(x:ℕ).[x≤k],(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(x:ℕ).Λ(y:ℕ).∑(k:ℕ).(1/2)^(k+1)*δ(if x≤k then k else x)[y]))(n)))","λ(n:ℕ). λ(k:ℕ). ((-(1/2)^(k+1)+1)^n:ℝ)"),
+		// Summands that multiply the same sum.
+		Case("SharedSum","λ(n:ℕ).2*n*(∑(x:ℕ).[x<n]*(1/(x+1):ℝ))-4*n+2*(∑(x:ℕ).[x<n]*(1/(x+1):ℝ))","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(2·n+2)-4·n"),
+		Case("SharedSeries","λ(s:ℝ).λ(f:ℕ→ℝ).s*(∑(x:ℕ).f(x)*(1/2)^x)+(∑(x:ℕ).f(x)*(1/2)^x)*s^2","λ(s:ℝ). λ(f:ℕ→ℝ). (∑(x:ℕ). f(x)·(1/2)^x)·(s^2+s)"),
+		Case("SharedSumNaturals","λ(f:ℕ→ℕ).λ(n:ℕ).(∑(x:ℕ).[x<n]*f(x))*n+(∑(x:ℕ).[x<n]*f(x))","λ(f:ℕ→ℕ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(f(x)))·(n+1)"),
+		Case("SharedKept","λ(f:ℕ→ℝ).λ(n:ℕ).f(n)*n+f(n)","λ(f:ℕ→ℝ). λ(n:ℕ). f(n)·n+f(n)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),

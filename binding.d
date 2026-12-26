@@ -44224,6 +44224,40 @@ final class Bindings{
 				auto next=guard(at(condition),primitive(arena.at(m.data),[at(m.a),inside])); auto kept=emit(BindingRule.refl,factor.id,factor.id);
 				step=emit(BindingRule.trans,t.id,next.id,emit(BindingRule.congr,t.id,product.id,left?apart.proof:kept,left?kept:apart.proof),emit(BindingRule.maskFactorGuarded,product.id,next.id,checked.proof,uint.max,left)); return next;
 			}
+			// Summands that multiply the same sum, series or integral as one product
+			// of it with the sum of their other factors, as 2·S·n+2·S reads S·(2·n+2).
+			Sort number;
+			if(current.op==BoundOp.primitive&&current.b!=uint.max&&!massRows&&pool.scalarSort(types[current.type],number)&&number!=Sort.boolean&&added(t.id)){
+				auto plus=arena.at(current.data),times=scalarOperator(types[current.type],TensorOp.mul);
+				bool multiplied(uint id){ if(primitiveOp(id,Op.mul)) return true; if(!primitiveOp(id,Op.builtin)) return false; auto f=arena.view(arena.at(nodes[id].data)).value; return f==Builtin.mulN||f==Builtin.mulZ||f==Builtin.mulQ; }
+				uint[] spread(uint id,bool sum) @safe{ return (sum?added(id):multiplied(id))?spread(nodes[id].a,sum)~spread(nodes[id].b,sum):[id]; }
+				bool large(uint id){ auto op=nodes[id].op; return op==BoundOp.summation||op==BoundOp.finiteSum||op!=BoundOp.scalar&&op!=BoundOp.variable&&op!=BoundOp.primitive&&op!=BoundOp.guard&&boundNodes(id)>6; }
+				auto parts=spread(t.id,true); uint[][] factors; foreach(p;parts) factors~=spread(p,false);
+				bool once(uint[] fs,uint f){ size_t k; foreach(g;fs) k+=g==f; return k==1; }
+				uint common=uint.max; size_t saved;
+				if(parts.length<=16) foreach(fs;factors) foreach(f;fs) if(f!=common&&large(f)){
+					size_t k; foreach(gs;factors) k+=once(gs,f); if(k<2) continue;
+					auto less=(k-1)*boundNodes(f); if(less>saved){ saved=less; common=f; }
+				}
+				if(common!=uint.max){
+					BoundTerm rest,others; bool any,more;
+					foreach(i,fs;factors){
+						if(!once(fs,common)){ others=more?primitive(plus,[others,at(parts[i])]):at(parts[i]); more=true; continue; }
+						BoundTerm by; bool has; foreach(g;fs) if(g!=common){ by=has?primitive(times,[by,at(g)]):at(g); has=true; }
+						if(!has) by=scalar(ctx,arena.number(Number(1),number)); rest=any?primitive(plus,[rest,by]):by; any=true;
+					}
+					auto next=primitive(times,[at(common),rest]); if(more) next=primitive(plus,[next,others]);
+					auto leaves=scalarLeaves(t.id); bool read_=leaves.length>0&&leaves.length<=8; Sort s;
+					foreach(x;leaves){ bool[] path; read_&=pool.scalarSort(types[nodes[x].type],s)&&strictPath(next.id,x,path); }
+					if(read_&&steps<budget){
+						auto form=ofLeaves(next.id,leaves); auto shown=agreeingLater(ofLeaves(t.id,leaves),form,1);
+						if(shown!=uint.max){
+							auto within=form; foreach(_;leaves) within=at(node(within).a);
+							massReadings~=[within.id,0]~leaves; step=emit(BindingRule.scalarCalls,t.id,next.id,shown,uint.max,cast(uint)massReadings.length-1); return next;
+						}
+					}
+				}
+			}
 			// A scalar expression around calls as the normal form of the function
 			// that it is of these, where that is smaller, under guards that the
 			// calls are there that it reads no more: x·f(x)-f(x)·x is zero there.
