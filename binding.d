@@ -31163,6 +31163,44 @@ final class Bindings{
 			auto op=arena.view(arena.at(x.data));
 			return op.op==Op.mul||op.op==Op.builtin&&(op.value==Builtin.mulN||op.value==Builtin.mulZ||op.value==Builtin.mulQ);
 		}
+		// For a sum of numbers that reads several finite sums up to the same bound of
+		// multiples of the same terms, as those of -f(x) and of 2·f(x): the number with
+		// multiples of one of them for these, and the proof. The factors are numbers and
+		// variables.
+		Result alikeSums(BoundTerm t){
+			import std.algorithm:canFind; import std.array:split;
+			auto miss=Result(uint.max,uint.max); if(!additive(node(t))) return miss; uint[] sums;
+			void find(uint x){ auto n=nodes[x]; if(n.op==BoundOp.finiteSum){ if(nodes[n.a].op==BoundOp.lambda&&sums.length<32&&!sums.canFind(x)) sums~=x; return; } if(strictStep(x)!=StrictStep.none) foreach(c;[n.a,n.b]) if(c!=uint.max) find(c); }
+			find(t.id); if(sums.length<2) return miss;
+			// The terms of a sum as a factor and the rest, or no rest.
+			static struct Terms { Rational count; uint[] front,rest; Sort sort; }
+			Terms[] terms; foreach(x;sums){
+				Terms r; StrictPolynomial f; auto n=nodes[x];
+				if(pool.scalarSort(types[n.type],r.sort)&&r.sort!=Sort.complex&&strictPolynomial(nodes[n.a].a,f,true,false,true)&&!f.conditions.length&&f.terms.length==1) foreach(k,c;f.terms){
+					r.count=c; if(k.length) foreach(part;k.split(",")){ auto id=to!uint(part); if(id&strictScalar){ auto v=arena.view(arena.at(id&~strictScalar)); if(v.op==Op.variable&&v.sort==r.sort){ r.front~=id; continue; } } r.rest~=id; }
+				}
+				terms~=r;
+			}
+			auto whole=t; auto proof=uint.max; bool[] done; done.length=sums.length;
+			foreach(i,x;sums) if(!done[i]&&terms[i].rest.length){
+				auto own=nodes[x],r=terms[i]; size_t[] same; foreach(j,y;sums) if(j>=i&&nodes[y].b==own.b&&nodes[y].type==own.type&&terms[j].rest==r.rest) same~=j; if(same.length<2) continue;
+				auto times=scalarOperator(types[own.type],TensorOp.mul); auto inner=context(at(nodes[own.a].a)); BoundTerm core;
+				foreach(j;same) if(core==BoundTerm.init&&terms[j].count.one&&!terms[j].front.length) core=at(nodes[nodes[sums[j]].a].a);
+				if(core==BoundTerm.init) foreach(id;r.rest){ auto part=embedded(id&strictScalar?scalar(inner,arena.at(id&~strictScalar)):at(id),r.sort); core=core==BoundTerm.init?part:primitive(times,[core,part]); }
+				auto one=finiteSum(inheritHint(at(own.a),lambda(core)),at(own.b));
+				foreach(j;same){
+					done[j]=true; auto old=nodes[sums[j]],body=at(nodes[old.a].a); if(body==core) continue;
+					Term factor; bool any; void put(Term f){ factor=any?arena.mul(factor,f,true):f; any=true; }
+					if(!terms[j].count.one||!terms[j].front.length) put(arena.number(Number(terms[j].count),r.sort)); foreach(id;terms[j].front) put(arena.at(id&~strictScalar));
+					auto product=primitive(times,[scalar(inner,factor),core]),next=primitive(times,[scalar(context(t),factor),one]); 
+					auto alike=strictPolynomialsAgree(body.id,product.id)?emit(BindingRule.strictSame,body.id,product.id):termReordering(body.id,product.id,"ρ").length?emit(BindingRule.reordered,body.id,product.id):uint.max; if(alike==uint.max) return miss;
+					auto rows=inheritHint(at(old.a),lambda(product)),apart=finiteSum(rows,at(old.b));
+					auto step=emit(BindingRule.trans,sums[j],next.id,emit(BindingRule.congr,sums[j],apart.id,emit(BindingRule.congr,old.a,rows.id,alike),emit(BindingRule.refl,old.b,old.b)),emit(BindingRule.rangeFactor,apart.id,next.id));
+					uint lifted; auto changed=replacedWithin(whole.id,sums[j],next,step,lifted); proof=proof==uint.max?lifted:emit(BindingRule.trans,t.id,changed.id,proof,lifted); whole=changed;
+				}
+			}
+			return whole==t?miss:Result(whole.id,proof);
+		}
 		// Expose finite masks across numeric embeddings, but commit this direction
 		// only when the resulting sum can immediately become a finite sum.
 		Result exposeSumMasks(BoundTerm t){
@@ -43870,6 +43908,12 @@ final class Bindings{
 					}
 				}
 			}
+			// So are finite sums whose terms read more than the index and are
+			// multiples of the same.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.primitive){
+				auto one=alikeSums(at(result.output));
+				if(one.output!=uint.max){ next=at(one.output); rule=BindingRule.trans; predicateDomain=one.proof; excludedZero=emit(BindingRule.refl,next.id,next.id); }
+			}
 			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.primitive&&integrateContinuous()&&
 					arena.view(arena.at(current.data)).op==Op.mul&&
 					(nodes[current.a].op==BoundOp.distributionMass||nodes[current.b].op==BoundOp.distributionMass)){
@@ -54947,7 +54991,7 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => (SummationAlgebra.range_add "~add~" "~ha~" "~fn(nodes[l.a].a)~" "~fn(nodes[r.a].a)~" ("~name(l.b)~".eval ξ ρ)).symm)";break;
 				}
 				case BindingRule.rangeFactor,BindingRule.rangeBefore:{
-					auto sort=elementSort(types[n.type]); bool rational=sort==Sort.rational; auto add=tensorOperation(types[n.type],TensorOp.add),mul=tensorOperation(types[n.type],TensorOp.mul),ha=rational?"Summation.addQ":"Summation.add",hm=rational?"AffineRecurrence.mulQ":"rfl";
+					auto sort=elementSort(types[n.type]); bool rational=sort==Sort.rational; auto add=tensorOperation(types[n.type],TensorOp.add),mul=tensorOperation(types[n.type],TensorOp.mul),ha=rational?"Summation.addQ":"Summation.add",hm=tensorIdentities(types[n.type])[1];
 					string fn(uint id){ return "(fun (i : ℕ) => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ))"; } enum ns="SummationElementary.range_"; auto bound=nodes[n.b];
 					if(p.rule==BindingRule.rangeFactor) proof=".ofEq (fun ξ ρ => "~ns~"factor (mul := "~mul~") "~hm~" (c := "~name(nodes[p.to].a)~".eval ξ ρ) ⟨_, rfl⟩ "~fn(nodes[nodes[n.a].a].b)~" ("~name(n.b)~".eval ξ ρ))";
 					else{
