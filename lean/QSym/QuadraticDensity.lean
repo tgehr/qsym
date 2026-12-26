@@ -47,6 +47,15 @@ theorem inverse (m s a x : ℝ) (hs : 0 < s) (ha : a ≠ 0) {t : Option ℝ}
   have nz : a*((x-m)^2+s^2) ≠ 0 := mul_ne_zero ha (by positivity)
   simp [Value.inv, nz]
 
+/-- Expose the scale of an inverse only after checking the completed
+square. Both factors are nonzero, including at the location itself. -/
+theorem factored (m s a x : ℝ) (hs : 0 < s) (ha : 0 < a) {t : Option ℝ}
+    (ht : t = some (a*((x-m)^2+s^2))) :
+    Value.inv t = some (a⁻¹ * ((x-m)^2+s^2)⁻¹) := by
+  rw [inverse m s a x hs ha.ne' ht, mul_inv]
+
+#qsym_check_axioms factored
+
 theorem inv_pi : Value.inv (some Functions.pi) = some Real.pi⁻¹ := by
   simp [Value.inv, Functions.pi, Real.pi_ne_zero]
 

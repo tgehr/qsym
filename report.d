@@ -1543,11 +1543,11 @@ private Report mixtureReport(Arena a, ref FunctionSyntax syntax, FunctionResult 
     return output;
 }
 
-private struct NullCut { string side; uint id; }
+package struct NullCut { string side; uint id; }
 
 // Only terminal tests can discard a zero-weight point. Check the
 // complete finite summand, including the domain of every atom.
-private BoundTerm stripNullSummands(Arena a, FunctionResult result, bool markers, out NullCut[] cuts) {
+package BoundTerm stripNullSummands(Arena a, FunctionResult result, bool markers, out NullCut[] cuts) @safe {
     auto b = result.bindings;
     auto live = result.reduction.output;
     bool empty(uint id) {
@@ -1567,6 +1567,23 @@ private BoundTerm stripNullSummands(Arena a, FunctionResult result, bool markers
         else break;
     }
     return live;
+}
+
+// Restore the erased branches on total tests, checking the value and the
+// mass of each summand before applying either side of add_null.
+package string restoreNullSummands(Arena a, FunctionResult result, bool markers,
+                                   NullCut[] cuts, string proof) @safe {
+    auto b = result.bindings;
+    foreach_reverse (cut; cuts) {
+        import qsym.finiteproof : vanishes;
+        auto part = result;
+        part.reduction.output = b.at(cut.id);
+        auto empty = vanishes(a,part,Collected(null,"ℝ"),markers);
+        if (!empty.length) return null;
+        proof = "(Distribution.add_null_" ~ cut.side ~ " " ~
+            (cut.side == "left" ? empty ~ " " ~ proof : proof ~ " " ~ empty) ~ ")";
+    }
+    return proof;
 }
 
 // A unit density may be returned directly or mapped into success
@@ -1590,16 +1607,8 @@ private Report directDensity(Arena a, ref FunctionSyntax syntax, FunctionResult 
     result.outputAxis = axis;
     auto shown = syntax.format(a,result);
     if (!shown.length) return Report.init;
-    string proof = "(fun _ => rfl)";
-    foreach_reverse (cut; cuts) {
-        import qsym.finiteproof : vanishes;
-        auto part = result;
-        part.reduction.output = b.at(cut.id);
-        auto empty = vanishes(a,part,Collected(null,"ℝ"),markers);
-        if (!empty.length) return Report.init;
-        proof = "(Distribution.add_null_" ~ cut.side ~ " " ~
-            (cut.side == "left" ? empty ~ " " ~ proof : proof ~ " " ~ empty) ~ ")";
-    }
+    auto proof = restoreNullSummands(a,result,markers,cuts,"(fun _ => rfl)");
+    if (!proof.length) return Report.init;
     auto report = Report(Collected(shown,"ℝ",null,"1",null,null,"0","1"),"UnitDensity",proof,null,true);
     report.density = result.reduction.output;
     return report;
@@ -1936,6 +1945,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (counts.available) return counts;
     auto layered = nestedReport(a,result,markers,true,syntax,nestedMarkers);
     if (layered.available) return layered;
+    import qsym.quadraticdensity : quadraticDensity;
+    auto quadraticLaw = quadraticDensity(a,result,markers);
+    if (quadraticLaw.available) return quadraticLaw;
     auto remainder = zeroDensityReport(a,result,markers,true);
     if (remainder.law.literal.length) return remainder;
     import qsym.factorreport : factorReport;
@@ -2402,6 +2414,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
         if (counts.available) return counts;
         auto layered = nestedReport(a,result,markers,false,syntax,nestedMarkers);
         if (layered.available) return layered;
+        import qsym.quadraticdensity : quadraticDensity;
+        auto quadraticLaw = quadraticDensity(a,result,markers);
+        if (quadraticLaw.available) return quadraticLaw;
         auto remainder = zeroDensityReport(a,result,markers,false);
         if (remainder.law.literal.length) return remainder;
         // A transport preserves mass, including off-support failure

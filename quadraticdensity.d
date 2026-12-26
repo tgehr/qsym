@@ -1,10 +1,10 @@
 module qsym.quadraticdensity;
 
 import qsym.binding : Bindings, BoundNode, BoundOp;
-import qsym.collected : Collected, checkedCollected, collected, outcomeType;
+import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, BigInt, Builtin, Number, Op, Rational, Sort;
-import qsym.report : Report;
+import qsym.report : NullCut, ObservedTerms, Report, restoreNullSummands, stripNullSummands;
 
 @safe:
 
@@ -104,24 +104,8 @@ Report quadraticDensity(Arena a, FunctionResult result, bool markers) {
         !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_))
         return Report.init;
     BoundNode node(uint i) { return b.node(b.at(i)); }
-    auto source = result.reduction.output;
-    string proof = "qsym_gauss_eval\n  ";
-    bool empty(uint i) {
-        auto part = result;
-        part.reduction.output = b.at(i);
-        auto law = markers ? checkedCollected(a,part,false) : collected(a,part,false);
-        return law.literal.length && law.mass == "0";
-    }
-    auto n = b.node(source);
-    while (n.op == BoundOp.distributionAdd) {
-        if (empty(n.a)) {
-            proof ~= "refine Distribution.add_null_left (by qsym_collect) ?_\n  ";
-            n = node(n.b);
-        } else if (empty(n.b)) {
-            proof ~= "refine Distribution.add_null_right ?_ (by qsym_collect)\n  ";
-            n = node(n.a);
-        } else return Report.init;
-    }
+    NullCut[] cuts;
+    auto n = b.node(stripNullSummands(a,result,markers,cuts));
     if (markers) {
         if (n.op != BoundOp.distributionBind || node(n.b).op != BoundOp.lambda) return Report.init;
         auto body = node(node(n.b).a);
@@ -137,12 +121,14 @@ Report quadraticDensity(Arena a, FunctionResult result, bool markers) {
     auto reader = Reader(a,b);
     Poly num, den;
     num.coeff[0] = Rational(1);
+    BoundNode[] products;
     n = node(node(n.a).a);
     while (n.op == BoundOp.primitive && a.view(a.at(n.data)).op == Op.mul) {
         bool left = node(n.a).op == BoundOp.scalar;
         Poly factor;
         if (!reader.read(left ? n.a : n.b,factor) || !factor.constant ||
             !num.combine(Op.mul,factor)) return Report.init;
+        products ~= n;
         n = node(left ? n.b : n.a);
     }
     if (n.op != BoundOp.primitive || a.view(a.at(n.data)).op != Op.inv ||
@@ -160,12 +146,47 @@ Report quadraticDensity(Arena a, FunctionResult result, bool markers) {
     auto literal = "Distribution.Convolution.law (Distribution.Cauchy.pdf" ~ args ~ ")";
     auto law = Collected(pdf ~ "·λ[@axis@]","ℝ",literal,"1",null,null,"0","1");
     law.density = pdf;
-    auto pi = den.power == 0 ? "" : den.power == 1 ? " * Real.pi" :
-        text(" * Real.pi ^ (",den.power," : ℤ)");
-    proof ~= text("qsym_quadratic",args," (",lead,pi,")");
-    auto mass = (markers ? "unfold errorProbability\n  rw [Distribution.Marks.mass]\n  " : "") ~
-        "apply Distribution.Cauchy.mass_one <;> norm_num";
-    return Report(law,"TotalEq",proof,null,true,mass);
+    // Check the exact denominator, with the inverse still partial.
+    // The factor may originally be distributed over all three coefficients.
+    import qsym.evaluation : Evaluated, Evaluation;
+    import qsym.realterm : Closed, RealTerms, rationalForm;
+    auto r = new RealTerms;
+    auto e = Evaluation(a,b,r);
+    auto axis = r.read("x");
+    e.variable = (uint i) => i ? Evaluated.init : Evaluated(axis,"(rfl : some x = some (x : ℝ))");
+    auto value = e.term(n.a);
+    if (!value.isReal || lead <= Rational(0)) return Report.init;
+    auto m = rationalForm(location), s = rationalForm(scale);
+    auto square = r.added(r.raised(r.subtracted(axis,m),2),r.raised(s,2));
+    auto pi = r.read("Real.pi"), leading = rationalForm(lead);
+    if (den.power == 1) leading = r.multiplied(leading,pi);
+    else if (den.power != 0) return Report.init;
+    auto goal = r.multiplied(leading,square);
+    if (!goal.poly.plus(value.real_.poly,Rational(-1)).zero) return Report.init;
+    auto positive = Closed.positive(s.expression);
+    auto inverse = r.inverted(square);
+    auto proof = "(Distribution.Cauchy.factored" ~ args ~ " " ~ leading.expression ~ " x " ~
+        positive ~ " " ~ r.positive(leading) ~ " " ~ e.convert(value,goal) ~ ")";
+    auto w = Evaluated(r.multiplied(r.inverted(leading),inverse),proof);
+    foreach_reverse (product; products) {
+        bool left = node(product.a).op == BoundOp.scalar;
+        auto c = e.term(left ? product.a : product.b);
+        if (!c.isReal) return Report.init;
+        w = e.apply(Op.mul,0,Sort.real_,left ? [c,w] : [w,c]);
+    }
+    auto displayed = r.multiplied(r.multiplied(s,inverse),r.inverted(pi));
+    if (!displayed.poly.plus(w.real_.poly,Rational(-1)).zero) return Report.init;
+    auto total = "(Distribution.Cauchy." ~ (markers ? "marked" : "direct") ~
+        " (p := Distribution.Cauchy.pdf" ~ args ~ ") (fun x => " ~ e.convert(w,displayed) ~ "))";
+    auto term = restoreNullSummands(a,result,markers,cuts,total);
+    if (!term.length) return Report.init;
+    auto report = Report(law,"TotalEq");
+    report.indexed = true;
+    report.terms = new ObservedTerms(term);
+    report.terms.program = true;
+    auto unit = "(Distribution.Cauchy.mass_one " ~ m.expression ~ " " ~ positive ~ ")";
+    report.terms.unit = markers ? "(Distribution.Marks.mass.trans " ~ unit ~ ")" : unit;
+    return report;
 }
 
 unittest {
@@ -179,9 +200,15 @@ unittest {
     auto standard = readDensity("⅟(π*(1+x^2))");
     assert(standard.law.density == "((@axis@^2+1)⁻¹·π⁻¹)");
     assert(!standard.law.mean.length);
+    assert(standard.terms !is null && standard.terms.unit.length && !standard.tactic.length);
     auto shifted = readDensity("2*⅟(π*(x^2+2*x+5))");
     assert(shifted.law.density == "(2·((@axis@+1)^2+4)⁻¹·π⁻¹)");
+    auto distributed = readDensity("4*⅟(2*π*x^2-6*π*x+(25/2)*π)");
+    assert(distributed.law.density == "(2·((@axis@-3/2)^2+4)⁻¹·π⁻¹)");
+    assert(readDensity("⅟(1+x^2)*⅟π").law.density == standard.law.density);
     assert(!readDensity("2*⅟(π*(1+x^2))").law.literal.length);
+    assert(!readDensity("⅟(π*(x-3)^2)").law.literal.length);
+    assert(!readDensity("-⅟(π*(1+x^2))").law.literal.length);
     assert(!readDensity("⅟(π*(x^2-1))").law.literal.length);
     assert(!readDensity("⅟(1+x^2)").law.literal.length);
 }
