@@ -4871,11 +4871,11 @@ private Case[] cases(){
 	// A waiting time whose success probability 1/(k+1) reads the argument: its
 	// series converges as its ratio is below one at every natural.
 	Case("RandomGeometricVaryingMass","λ(k:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD(sumD(λ(t:ℕ).scaleD((1/((k:ℝ)+1))*(1-1/((k:ℝ)+1))^t,δ(t+1))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k))","ℕ→ℝ","λ(k:ℕ). (1:ℝ)"),
-	Case("RandomGeometricVaryingMean","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD(sumD(λ(t:ℕ).scaleD((1/((k:ℝ)+1))*(1-1/((k:ℝ)+1))^t,δ(t+1))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k)))","ℕ→ℝ","λ(k:ℕ). (1/2·k^2+3/2·k:ℝ)"),
+	Case("RandomGeometricVaryingMean","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD(sumD(λ(t:ℕ).scaleD((1/((k:ℝ)+1))*(1-1/((k:ℝ)+1))^t,δ(t+1))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k)))","ℕ→ℝ","λ(k:ℕ). (k·(1/2·k+3/2):ℝ)"),
 	Case("RandomGeometricVaryingSecond","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ)*(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD(sumD(λ(t:ℕ).scaleD((1/((k:ℝ)+1))*(1-1/((k:ℝ)+1))^t,δ(t+1))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k)))","ℕ→ℝ","λ(k:ℕ). (1/4·k^4+11/6·k^3+13/4·k^2+2/3·k:ℝ)"),
 	// The waiting time written as a fixed point: the rows of its mean test the
 	// product of its rate and the mass of the call, whose rate drops from the test.
-	Case("RandomGeometricFixedVaryingMean","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD((μ(g:Distribution(ℕ)).addD(scaleD(1/((k:ℝ)+1),δ(1)),scaleD(1-1/((k:ℝ)+1),bindD(g,λ(x:ℕ).δ(x+1))))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k)))","ℕ→ℝ","λ(k:ℕ). (1/2·k^2+3/2·k:ℝ)"),
+	Case("RandomGeometricFixedVaryingMean","λ(k:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(k:ℕ).if k=0 then δ(0) else bindD((μ(g:Distribution(ℕ)).addD(scaleD(1/((k:ℝ)+1),δ(1)),scaleD(1-1/((k:ℝ)+1),bindD(g,λ(x:ℕ).δ(x+1))))),λ(t:ℕ).bindD(f(k sub 1),λ(a:ℕ).δ(a+t))))(k)))","ℕ→ℝ","λ(k:ℕ). (k·(1/2·k+3/2):ℝ)"),
 	// Walks on the reals whose steps draw a coin: the kernel tests read the
 	// compositions through the charts of the real line, at three point masses.
 	Case("RandomRealCoinWalkSecond","λ(n:ℕ).massD(weightD(λ(x:ℝ).x*x,(μ(f:ℕ→Distribution(ℝ)).λ(n:ℕ).if n=0 then δ((0:ℝ)) else bindD(f(n sub 1),λ(x:ℝ).bindD(addD(scaleD(1/2,δ((0:ℝ))),scaleD(1/2,δ((1:ℝ)))),λ(c:ℝ).δ(x+c))))(n)))","ℕ→ℝ","λ(n:ℕ). (n·(1/4·n+1/4):ℝ)"),
