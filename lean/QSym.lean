@@ -487,6 +487,7 @@ import QSym.ShiftedMoment
 import QSym.SummationExtend
 import QSym.RangeOffset
 import QSym.SummationChoose
+import QSym.PowerOffsets
 import QSym.SummationOffset
 import QSym.StateProjection
 import QSym.PathSummary

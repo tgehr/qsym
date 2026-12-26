@@ -996,6 +996,12 @@ private Case[] cases(){
 		Case("TruthSumsEither","λ(a:ℕ).λ(k:ℕ).∑(b:ℕ).[b≤k∨a≤k]*((1/2)^(b+1):ℝ)","λ(a:ℕ). λ(k:ℕ). [a≤k]+[k<a]·(-(1/2)^(k+1)+1)"),
 		Case("TruthSumsFinite","λ(a:ℕ).λ(n:ℕ).∑(b:ℕ).[b<n]*[a=2∨b=1]*(b+1:ℝ)","λ(a:ℕ). λ(n:ℕ). ([a=2]·((1/2·n+1/2)·n)+[a≠2∧2≤n]·2:ℝ)"),
 		Case("TruthSumsKept","λ(f:ℕ→ℝ).λ(a:ℕ).∑(b:ℕ).[b=a∨a≤2]*f(b)","λ(f:ℕ→ℝ). λ(a:ℕ). ∑(b:ℕ). [b=a∨a≤2]·f(b)"),
+		// Sums with powers at the index and more.
+		Case("OffsetPowersBinomial","λ(n:ℕ).λ(a:ℕ).∑(x:ℕ).[x<n+1]*(choose(n,x)*2^(a+x))","λ(n:ℕ). λ(a:ℕ). 2^a·3^n"),
+		Case("OffsetPowersReal","λ(z:ℝ).λ(p:ℝ).λ(n:ℕ).λ(a:ℕ).∑(x:ℕ).[x<n+1]*(z^(a+x)*choose(n,x)*p^x:ℝ)","λ(z:ℝ). λ(p:ℝ). λ(n:ℕ). λ(a:ℕ). z^a·(z·p+1)^n"),
+		Case("OffsetPowersMultiple","λ(n:ℕ).∑(x:ℕ).[x<n+1]*(choose(n,x)*2^(2*x+1):ℝ)","λ(n:ℕ). (2·5^n:ℝ)"),
+		Case("OffsetPowersDistance","λ(n:ℕ).λ(a:ℕ).∑(x:ℕ).[x<n+1]*(2^(a+(n sub x))*choose(n,x):ℝ)","λ(n:ℕ). λ(a:ℕ). (2^a·3^n:ℝ)"),
+		Case("OffsetPowersKept","λ(f:ℕ→ℝ).λ(n:ℕ).λ(a:ℕ).∑(x:ℕ).[x<n]*(f(x)*2^(a+x))","λ(f:ℕ→ℝ). λ(n:ℕ). λ(a:ℕ). ∑(x:ℕ). [x<n]·(f(x)·(2:ℝ)^(x+a))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

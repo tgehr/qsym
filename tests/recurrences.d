@@ -377,7 +377,7 @@ private Case[] cases(){
 		// Orders of a natural and a quotient, by the dividend.
 		Case("SkippedForced","μ(f:ℕ→ℝ).λ(n:ℕ).if n<2 then 1 else 2*f(n sub 2)+n","λ(n:ℕ). (-n+2^divN(n,2)·(n-2·divN(n,2)+5)-4:ℝ)"),
 		// Powers of -1 by the parity of the exponent.
-		Case("SkippedSigns","μ(f:ℕ→ℤ).λ(n:ℕ).if n<4 then 1 else f(n sub 4)+(-1)^n","λ(n:ℕ). (-1)^n·divN(n,4)+1"),
+		Case("SkippedSigns","μ(f:ℕ→ℤ).λ(n:ℕ).if n<4 then 1 else f(n sub 4)+(-1)^n","λ(n:ℕ). divN(n,4)·(-1)^n+1"),
 		// The scalars in the rows of recursions that stay.
 		Case("UnsolvedRowsTest","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)^2+n+n","μ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(f(n sub 1)^2+2·n)+[n=0]"),
 		Case("UnsolvedRowsTwo","μ(f:ℕ→ℕ).λ(n:ℕ).if n<2 then 1 else f(n sub 1)*f(n sub 2)+1","μ(f:ℕ→ℕ). λ(n:ℕ). [n≤1]+[2≤n]·(f(n sub 1)·f(n sub 2)+1)"),

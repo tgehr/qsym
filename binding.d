@@ -60,7 +60,7 @@ private enum BindingRule:ushort{
 	sumTailNonzero,
 	conditionalPoint,
 	symmetricMoment,
-	turningCases,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	turningCases,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -712,6 +712,8 @@ final class Bindings{
 	// And those that are split by a test of their terms, by the sum as one of
 	// the truth value of the test.
 	private Table!(uint,ubyte) decidedSums;
+	// And those with powers at the index and more as products of powers.
+	private Table!(uint,ubyte) powerSums;
 	private bool checkingMassDomain;
 	// Inside the reading of rows whose variables are values but free, as the
 	// rows of a sum below the argument at the plain sum: a guard of the
@@ -8319,7 +8321,10 @@ final class Bindings{
 				foreach(side;[nodes[inner].a,nodes[inner].b]){ auto part=at(side); foreach_reverse(e;casts) part=primitive(e,[part]); factor(part.id); }
 				return;
 			}
-			BoundTerm[] p; if(!indexPolynomial(x,p)||p.length+polynomial.length>10){ read=false; return; }
+			// So is that of a product of powers, which is no polynomial in the index.
+			BoundTerm[] p; bool polynomial_=indexPolynomial(x,p);
+			if(!polynomial_&&casts.length&&product(inner)){ foreach(side;[nodes[inner].a,nodes[inner].b]){ auto part=at(side); foreach_reverse(e;casts) part=primitive(e,[part]); factor(part.id); } return; }
+			if(!polynomial_||p.length+polynomial.length>10){ read=false; return; }
 			polynomial=indexProduct(p,polynomial);
 		}
 		factor(body); if(!read||choice==BoundTerm.init) return false;
@@ -36907,6 +36912,29 @@ final class Bindings{
 			plainSequences.set(t.id,false);
 			return Result(rest.id,emit(BindingRule.trans,t.id,rest.id,emit(BindingRule.converse,t.id,redex.id,emit(BindingRule.beta,redex.id,t.id)),proof));
 		}
+		// Whether the terms of a sum have, among their factors, a power of what does not
+		// read the index whose exponent is a sum of parts that do and do not, or that
+		// does twice, or a multiple by a number of one that does.
+		bool offsetPower(uint id,uint fuel=32){
+			auto q=nodes[id]; if(!fuel||q.op!=BoundOp.primitive||!depends(at(id),0)) return false; auto v=arena.view(arena.at(q.data)); auto f=v.op==Op.builtin?v.value:Builtin.invalid; ulong c;
+			if(f>=Builtin.powQN&&f<=Builtin.powCN||f==Builtin.powNN||f==Builtin.powZN){
+				if(depends(at(q.a),0)||!primitiveOp(q.b,Op.builtin)) return false; auto e=nodes[q.b]; auto g=arena.view(arena.at(e.data)).value; return g==Builtin.addN||g==Builtin.mulN&&naturalLiteral(e.a,c);
+			}
+			if(v.op!=Op.mul&&v.op!=Op.mask&&f!=Builtin.mulN&&f!=Builtin.mulZ&&f!=Builtin.mulQ&&!(f>=Builtin.castNZ&&f<=Builtin.castRC)) return false;
+			return v.op!=Op.mask&&offsetPower(q.a,fuel-1)||q.b!=uint.max&&offsetPower(q.b,fuel-1);
+		}
+		// The terms with these as products of powers and as powers of powers:
+		// b^(k+e) as b^k·b^e and b^(c·k) as (b^c)^k.
+		BoundTerm splitPowers(uint id,out uint proof,uint fuel=32){
+			auto q=nodes[id]; proof=emit(BindingRule.refl,id,id); if(!fuel||!offsetPower(id)) return at(id); auto v=arena.view(arena.at(q.data)); auto f=v.op==Op.builtin?v.value:Builtin.invalid;
+			if(f>=Builtin.powQN&&f<=Builtin.powCN||f==Builtin.powNN||f==Builtin.powZN){
+				auto e=nodes[q.b]; bool sum=arena.view(arena.at(e.data)).value==Builtin.addN; BoundTerm raised_(BoundTerm x,uint k){ return primitive(arena.at(q.data),[x,at(k)]); }
+				auto next=sum?primitive(scalarOperator(types[q.type],TensorOp.mul),[raised_(at(q.a),e.a),raised_(at(q.a),e.b)]):raised_(raised_(at(q.a),e.a),e.b);
+				uint more; auto last=splitPowers(next.id,more,fuel-1); proof=emit(BindingRule.trans,id,last.id,emit(sum?BindingRule.powerSplit:BindingRule.powerScale,id,next.id),more); return last;
+			}
+			uint[2] parts=[uint.max,uint.max]; BoundTerm[] children; foreach(i,c;[q.a,q.b]) if(c!=uint.max) children~=splitPowers(c,parts[i],fuel-1);
+			auto next=rebuild(at(id),context(at(id)),children); proof=emit(BindingRule.congr,id,next.id,parts[0],parts[1]); return next;
+		}
 		// The series of a binomial coefficient of the index k and a number z that
 		// does not read it, of k+z over k or over z, times a power of a literal r
 		// between -1 and 1 at k or at k plus such a number, and factors that do not
@@ -43096,6 +43124,13 @@ final class Bindings{
 						}
 					}
 				}
+			}
+			// A sum whose terms have powers at the index and more is that with these as
+			// products of powers, where it is taken so.
+			if(next==BoundTerm.init&&steps<budget&&(current.op==BoundOp.summation||current.op==BoundOp.finiteSum)&&nodes[current.a].op==BoundOp.lambda&&type(variable(context(at(nodes[current.a].a)),0))==scalarType(Sort.natural)&&offsetPower(nodes[current.a].a)){
+				uint split; auto fn=inheritHint(at(current.a),lambda(splitPowers(nodes[current.a].a,split))),sum=current.op==BoundOp.summation?summation(fn):finiteSum(fn,at(current.b));
+				if(!powerSums.get(sum.id,0)){ powerSums.set(sum.id,1); auto taken=tryForward(sum); if(taken!=uint.max&&!holdsSum(taken)) powerSums.set(sum.id,2); }
+				if(powerSums.get(sum.id,0)==2){ next=sum; rule=BindingRule.congr; predicateDomain=emit(BindingRule.congr,current.a,fn.id,split); excludedZero=current.op==BoundOp.finiteSum?emit(BindingRule.refl,current.b,current.b):uint.max; }
 			}
 			// A sum whose terms test something that does not read the index, beside a
 			// test of the index or below one, is that of either outcome of the test,
@@ -53255,7 +53290,7 @@ final class Bindings{
 					string first(uint x){ auto q=nodes[x]; return q.a==k?"rfl":q.b==k?"(Summation.front_swapped _ _)":depends(at(q.a),0)?"(Summation.front_left "~first(q.a)~")":"(Summation.front_right "~first(q.b)~")"; }
 					proof=".ofEq (fun ξ ρ => "~first(p.from)~")"; break;
 				}
-				case BindingRule.powerSplit:{ auto e=nodes[n.b]; proof=".ofEq (fun ξ ρ => Summation.pow"~(elementSort(types[n.type])==Sort.real_?"R":"Q")~"_split ("~name(n.a)~".eval ξ ρ) ("~name(e.a)~".eval ξ ρ) ("~name(e.b)~".eval ξ ρ))"; break; }
+				case BindingRule.powerSplit,BindingRule.powerScale:{ auto e=nodes[n.b]; auto sort=elementSort(types[n.type]); proof=".ofEq (fun ξ ρ => Summation.pow"~(sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":sort==Sort.real_?"R":"C")~(p.rule==BindingRule.powerSplit?"_split (":"_scale (")~name(n.a)~".eval ξ ρ) ("~name(e.a)~".eval ξ ρ) ("~name(e.b)~".eval ξ ρ))"; break; }
 				case BindingRule.sumChoose:{
 					auto body=nodes[nodes[n.a].a],out_=nodes[p.to]; bool real_=elementSort(types[n.type])==Sort.real_,cast_=arena.view(arena.at(body.data)).op==Op.builtin&&arena.view(arena.at(body.data)).value==Builtin.castQR;
 					if(cast_){ body=nodes[body.a]; out_=nodes[out_.a]; } auto power=nodes[nodes[body.b].b],value=nodes[out_.b]; Number r,q; enforce(literalNumber(arena.at(nodes[power.a].data),r)&&literalNumber(arena.at(nodes[value.a].data),q));
