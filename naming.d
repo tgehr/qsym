@@ -8,7 +8,7 @@ import qsym.formalsum : Atom, Part, Power, Sum, Sums;
 import qsym.ir : Rational;
 import qsym.realdata : Bound, Data;
 import std.algorithm : all, canFind, countUntil, map, sort;
-import std.array : join;
+import std.array : array, join;
 import std.conv : text, to;
 import std.range : retro;
 
@@ -109,6 +109,13 @@ private Sum[] generators(Sums a, Sum[] es) {
     return found;
 }
 private Q magnitude(Q q) { return q < Q(0) ? -q : q; }
+// `log x / n` instead of `m·log x / n`, as this is the logarithm of a root of x.
+private Sum rooted(Sums a, Sum e) {
+    if (e.parts.length != 1 || e.parts[0].exponent.length || e.parts[0].powers.length != 1 || e.parts[0].powers[0].n != 1) return e;
+    auto x = a.atoms[e.parts[0].powers[0].atom];
+    if (x.kind != Atom.Kind.function_ || x.name != ".log") return e;
+    return Sum([Part(e.parts[0].powers,Q(1)/Q(e.parts[0].factor.denominator.to!string))]);
+}
 // A whole number at a distance that is less than one.
 private Q nearest(Q q) {
     import std.bigint : BigInt;
@@ -189,7 +196,7 @@ package final class Naming {
                 if (!s.known) return fail("the function " ~ f.toString);
                 exponents(s);
             }
-            powers = together ? generators(a,es) : different(es);
+            powers = together ? generators(a,es).map!(e => rooted(a,e)).array : different(es);
             right = null;
             others = null;
             auto n = all_.length;
@@ -361,7 +368,17 @@ package final class Naming {
         return true;
     }
 
-    /* Squares of roots. */
+    /* Powers of roots. */
+
+    // The number below a root, with its degree: `√x`, or `exp (log x / n)`.
+    private static uint degree(Data f, out Data x) {
+        x = f.args[1];
+        if (f.args[0].head == ".sqrt") return 2;
+        if (f.args[0].head != ".exp" || x.head != ".div" || x.args[1].head != ".nat" || x.args[0].head != ".fn" || x.args[0].args[0].head != ".log") return 0;
+        auto n = x.args[1].args[0].head.to!uint;
+        x = x.args[0].args[1];
+        return n;
+    }
 
     // An expression with the variables in front of the others.
     private Data named(Data t) {
@@ -374,12 +391,18 @@ package final class Naming {
     }
     private Data original(Data t) { return t.put((i) => i < base.length ? base[i] : Data.atom(i-base.length)); }
 
-    // Whether the difference is zero, where roots are squared.
+    // Whether the difference is zero, where roots are raised to their degree.
     private bool settle(Data d, out Data[2][] roots) {
         return settled(d,roots) && (size(named(balanced(d,roots))).fits || fail("too large numbers"));
     }
+    // `balanced` in `NamedTerm.lean`: a square root is given by the number below it, any other one by itself.
     private static Data balanced(Data d, Data[2][] roots) {
-        foreach (x; roots) d = d.plus(x[1].times(Data.of(".sub",pow(fn(".sqrt",x[0]),2),x[0])));
+        foreach (x; roots) {
+            Data y;
+            auto n = x[0].head == ".fn" ? degree(x[0],y) : 0;
+            if (n && x[0].args[0].head == ".exp") d = d.plus(x[1].times(Data.of(".sub",pow(x[0],n),y)));
+            else d = d.plus(x[1].times(Data.of(".sub",pow(fn(".sqrt",x[0]),2),x[0])));
+        }
         return d;
     }
     // Put functions in front of which every product has one at most, and count
@@ -410,9 +433,10 @@ package final class Naming {
         auto b = new Sums;
         Sum[] below;
         if (b.numerator(b.read(named(d),depth+base.length),below).zero) return true;
-        foreach (f; base.dup) if (f.args[0].head == ".sqrt") {
+        Data below_;
+        foreach (f; base.dup) if (degree(f,below_)) {
             Data[] gs;
-            functions(f.args[1],gs);
+            functions(below_,gs);
             if (!close(gs)) return false;
             foreach (g; gs) if (!visit(g)) return false;
         }
@@ -432,23 +456,26 @@ package final class Naming {
             }
             return all.known ? Data.of(".div",x,all) : x;
         }
-        foreach (_; 0 .. 3) foreach (i, f; base) if (f.args[0].head == ".sqrt") {
+        foreach (_; 0 .. 3) foreach (i, f; base) if (auto k = degree(f,below_)) {
             Sum[] c;
-            auto v = n-1-i;
+            auto v = n-1-i, x = below_;
             if (top.zero) return true;
-            if (!top.known || !b.polynomial(top,v,c)) return fail("squares of roots");
-            if (c.length < 3) continue;
-            auto square = b.read(named(f.args[1]),n), quotient = Sum.init, y = b.variable(v);
-            foreach_reverse (j; 2 .. c.length) {
-                quotient = b.add(quotient,b.mul(c[j],b.pow(y,cast(int)j-2)));
-                c[j-2] = b.add(c[j-2],b.mul(c[j],square));
+            if (!top.known || !b.polynomial(top,v,c)) return fail("powers of roots");
+            if (c.length <= k) continue;
+            auto power = b.read(named(x),n), quotient = Sum.init, y = b.variable(v);
+            foreach_reverse (j; k .. c.length) {
+                quotient = b.add(quotient,b.mul(c[j],b.pow(y,cast(int)(j-k))));
+                c[j-k] = b.add(c[j-k],b.mul(c[j],power));
             }
-            if (!quotient.known) return fail("squares of roots");
-            auto x = original(over(b.data(b.negated(quotient),n)));
-            if (!r.need(Bound.least,f.args[1]) || !r.divides(x) || !r.divides(f.args[1])) return false;
-            roots ~= [f.args[1],x];
+            if (!quotient.known) return fail("powers of roots");
+            auto square = f.args[0].head == ".sqrt";
+            auto z = original(over(b.data(b.negated(quotient),n)));
+            if (!r.need(square ? Bound.least : Bound.above,x) || !r.divides(z) || !r.divides(x)) return false;
+            roots ~= [square ? x : f,z];
+            auto left = Sum.init;
+            foreach (j; 0 .. k) left = b.add(left,b.mul(c[j],b.pow(y,cast(int)j)));
             Sum[] more;
-            top = b.numerator(b.add(c[0],b.mul(c[1],y)),more);
+            top = b.numerator(left,more);
             ds ~= more;
         }
         if (top.zero) return true;

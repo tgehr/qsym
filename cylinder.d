@@ -12,7 +12,7 @@ import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
 import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.partitionreport : FiniteDraw;
-import qsym.realdata : Data, isParameter, parameter, spelled;
+import qsym.realdata : Data, isParameter, nonnegative, parameter, spelled;
 import qsym.realterm : Polynomial, RealForm, RealTerms, rationalForm;
 import qsym.report : ObservedTerms, Report;
 import qsym.types : TypeId, TypeKind;
@@ -778,7 +778,35 @@ package struct Reading {
         }
         proof = x.proof;
         if (x.absent) { w.data = Data(".undefined"); return true; }
-        return x.kind == OpenValue.Kind.real_ && factor(overDraws(x.piece),w);
+        return x.kind == OpenValue.Kind.real_ && factor(functions ? held(overDraws(x.piece),proof) : overDraws(x.piece),w);
+    }
+    // A weight that is not negative because of conditions in front of it has
+    // these for a mask.
+    private Data held(Data w, ref string proof) {
+        if (!w.known || nonnegative(null,w)) return w;
+        static struct Held { Data c; string proof; }
+        Held[] all;
+        foreach (k; e.given) {
+            auto c = overDraws(Data.read(k.condition));
+            if (!c.known || c.reads((i) => false)) continue;
+            all ~= Held(k.holds ? c : Data.of(".not",c),"(Known.held" ~ (k.holds ? " " : "_not ") ~ c.toString ~ " " ~ k.proof ~ " ");
+        }
+        static Data masked(Data w, Held[] ks) {
+            foreach (k; ks) w = Data.of(".mask",k.c,w);
+            return w;
+        }
+        Held[] some;
+        foreach_reverse (k; all) if (nonnegative(null,masked(w,[k]))) { some = [k]; break; }
+        if (!some.length) {
+            if (!nonnegative(null,masked(w,all))) return w;
+            some = all;
+            for (size_t i; i < some.length;) {
+                auto less = some[0 .. i] ~ some[i+1 .. $];
+                if (nonnegative(null,masked(w,less))) some = less; else ++i;
+            }
+        }
+        foreach (k; some) proof = k.proof ~ proof ~ ")";
+        return masked(w,some);
     }
     private static bool missing(ref const Leaf.Factor w) { return w.data.head == ".undefined"; }
     // It is a polynomial on every piece, unless there are functions.

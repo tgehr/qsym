@@ -229,15 +229,36 @@ private auto copied(R)(R xs) {
     return all;
 }
 
+// Whether the sign of a number is in it: the normal form writes the densities
+// of odd powers with these. There are clearer ones, piece by piece.
+private bool signed(Arena a, Bindings b, uint id) {
+    import qsym.ir : Builtin, Op;
+    uint[] pending = [id];
+    bool[uint] seen;
+    while (pending.length) {
+        id = pending[$-1];
+        pending.length--;
+        if (id in seen) continue;
+        seen[id] = true;
+        auto n = b.node(b.at(id));
+        if (n.op == BoundOp.primitive) {
+            auto f = a.view(a.at(n.data));
+            if (f.op == Op.builtin && f.value == Builtin.signR) return true;
+        }
+        foreach (child; [n.a,n.b,n.c]) if (child != uint.max) pending ~= child;
+    }
+    return false;
+}
+
 /// The report on a program whose results are numbers, or successes that are
-/// marked.
-Report densityReport(Arena a, FunctionResult result, bool markers, bool normalize, const(Parameter)[] variables = null, bool mean = false) {
+/// marked. Functions that are integrated as they are have reports without
+/// integrals, unless their mass is not known (`plain`).
+Report densityReport(Arena a, FunctionResult result, bool markers, bool normalize, const(Parameter)[] variables = null, bool mean = false, bool plain = false) {
     NumberProgram p;
     if (!NumberProgram.of(a,result,markers,p)) return Report.init;
     auto b = result.bindings;
     if (!p.parameters.length) {
-        // A function that is integrated as it is has a report without integrals.
-        if (b.node(result.reduction.output).op == BoundOp.distributionWeight) return Report.init;
+        if (!plain && b.node(result.reduction.output).op == BoundOp.distributionWeight && !signed(a,b,result.reduction.output.id)) return Report.init;
         // No result moves with a draw, so that there are finitely many of them.
         import qsym.choicereport : choiceReport;
         if (p.leaves.all!(l => p.fails(l) || l.results[0].closed)) return choiceReport(a,result,markers,normalize,null,false,true);

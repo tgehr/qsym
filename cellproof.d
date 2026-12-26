@@ -312,7 +312,18 @@ package struct NumberProgram {
         if (positive(e.a.known)) return true;
         void visit(Data w) {
             if (w.head != ".term") { foreach (x; w.args[w.head == ".mask" .. $]) visit(x); return; }
-            foreach (c; e.a.coefficients(e.a.read(w.args[0],16))) if (e.a.parametric(c) && !e.closed.tries(Bound.least,e.a.data(c,0))) e.least ~= c;
+            // Logarithms are read for some values of the draws.
+            import std.math : isNaN;
+            Sum s;
+            auto at = e.a.at;
+            foreach (x; [real.nan,0.3141L,1.7320L,-0.6180L,-1.7320L]) {
+                e.a.at = null;
+                if (!isNaN(x)) foreach (i; 0 .. 16) e.a.at ~= x*(1+0.01L*i);
+                s = e.a.read(w.args[0],16);
+                if (s.known) break;
+            }
+            e.a.at = at;
+            foreach (c; e.a.coefficients(s)) if (e.a.parametric(c) && !e.closed.tries(Bound.least,e.a.data(c,0))) e.least ~= c;
         }
         foreach (w; weights) if (!nonnegative(e.a.known,w)) visit(w);
         return e.fail("a weight can be negative");
@@ -889,7 +900,14 @@ package struct Certificate {
             }
             a.at = at.dup;
             auto n = new Reasons(a,new Range[k],known);
-            foreach (s; signs) if (!n.tries(Bound.above,a.data(s,k))) { e = a.data(s,k); break; }
+            // Rather one that can be negative than one that can only be zero.
+            Data weak;
+            foreach (s; signs) {
+                auto y = a.data(s,k);
+                if (n.tries(Bound.above,y)) continue;
+                if (n.tries(Bound.least,y)) { if (!weak.known) weak = y; } else { e = y; break; }
+            }
+            if (!e.known) e = weak;
             if (e.known) break;
         }
         a.at = null;

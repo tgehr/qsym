@@ -14,7 +14,8 @@ variable [Values] [Knowledge] [Sound]
 
 /-- A function in terms of others. The numbers in the list have roots that are
 squared in the comparison of the arguments: to the difference that is zero,
-the square minus the number is added with the factor behind it. -/
+the square minus the number is added with the factor behind it. A function
+`exp (log x / n)` in the list is raised to the power `n` in the same way. -/
 structure Rule where
   g : Term
   r : Term
@@ -345,14 +346,23 @@ def isDerived (bs : List Term) (rs : List Rule) (g : Term) : Bool := match seek 
   | some i => Nat.blt i 64
   | none => (replaced g rs).isSome
 
-/-- A difference to which products are added that are zero, as a root is squared in them. -/
+/-- The square of the root of a number minus the number, or the same for a root of another degree. -/
+def rootPower : Term → Term
+  | .fn .exp (.div (.fn .log x) (.nat n)) => .sub (.pow (.fn .exp (.div (.fn .log x) (.nat n))) n) x
+  | x => .sub (.pow (.fn .sqrt x) 2) x
+/-- That this is zero. -/
+def isRoot (hs : List Fact) : Term → Bool
+  | .fn .exp (.div (.fn .log x) (.nat n)) => Nat.blt 0 n && x.evident hs .above
+  | x => x.evident hs .least
+
+/-- A difference to which products are added that are zero, as a root is raised to its degree in them. -/
 def balanced (t : Term) : List (Term × Term) → Term
   | [] => t
-  | r :: rs => balanced (.add t (.mul r.2 (.sub (.pow (.fn .sqrt r.1) 2) r.1))) rs
+  | r :: rs => balanced (.add t (.mul r.2 (rootPower r.1))) rs
 
 /-- Comparison with these functions, of which the first `l` are a group. -/
 def Term.equals (hs : List Fact) (bs : List Term) (rs : List Rule) (q : List (Term × Term)) (s t : Term) (l : ℕ := 0) : Bool :=
-  (q.all fun r => r.1.evident hs .least) && (balanced (.sub s t) q).regular hs (isDerived bs rs) bs.length && ((balanced (.sub s t) q).named (derived bs rs) bs.length).here.nil l
+  (q.all fun r => isRoot hs r.1) && (balanced (.sub s t) q).regular hs (isDerived bs rs) bs.length && ((balanced (.sub s t) q).named (derived bs rs) bs.length).here.nil l
 
 /-- The tangent of a part of pi. -/
 def tangent : ℕ → Term
@@ -485,13 +495,25 @@ theorem zero_named {bs : List Term} {rs : List Rule} (k : Right hs bs rs xs) {t 
   obtain ⟨p, e⟩ := (Term.named_value h (values_inverse bs xs) (values_atom bs xs) (fun g => derived_value h k) t r).here
   rw [← e]; exact Shape.nil_value (values_inverse bs xs) p z
 
-theorem balanced_value : ∀ {rs : List (Term × Term)} (t : Term), (rs.all fun r => r.1.evident hs .least) = true → (balanced t rs).denote xs = t.denote xs
+theorem rootPower_value {x : Term} (e : isRoot hs x = true) : (rootPower x).denote xs = 0 := by
+  unfold isRoot at e
+  unfold rootPower
+  split at e
+  · rename_i x n
+    obtain ⟨n0, e⟩ := Bool.and_eq_true_iff.1 e
+    have n0 : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.2 (Nat.pos_iff_ne_zero.1 (Nat.le_of_ble_eq_true n0))
+    show Real.exp (Real.log (x.denote xs) / (n : ℝ)) ^ n - x.denote xs = 0
+    rw [← Real.exp_nat_mul, mul_div_cancel₀ _ n0, Real.exp_log (Term.evident_spec (g := .above) h e), sub_self]
+  · show Real.sqrt (x.denote xs) ^ 2 - x.denote xs = 0
+    rw [Real.sq_sqrt (Term.evident_spec (g := .least) h e), sub_self]
+
+theorem balanced_value : ∀ {rs : List (Term × Term)} (t : Term), (rs.all fun r => isRoot hs r.1) = true → (balanced t rs).denote xs = t.denote xs
   | [], _, _ => rfl
   | r :: rs, t, e => by
     rw [List.all_cons, Bool.and_eq_true] at e
     rw [balanced, balanced_value _ e.2]
-    show t.denote xs + r.2.denote xs * (Real.sqrt (r.1.denote xs) ^ 2 - r.1.denote xs) = _
-    rw [Real.sq_sqrt (Term.evident_spec (g := .least) h e.1), sub_self, mul_zero, add_zero]
+    show t.denote xs + r.2.denote xs * (rootPower r.1).denote xs = _
+    rw [rootPower_value h e.1, mul_zero, add_zero]
 
 theorem Term.equals_value {bs : List Term} {rs : List Rule} (k : Right hs bs rs xs) {q : List (Term × Term)} {s t : Term} {l : ℕ} (e : s.equals hs bs rs q t l = true) : s.denote xs = t.denote xs := by
   obtain ⟨e, z⟩ := Bool.and_eq_true_iff.1 e

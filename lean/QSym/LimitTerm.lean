@@ -553,17 +553,140 @@ theorem Fun.end_value {f : Fun} {b : Bool} {v : Term} (h : f.end b = some v) (us
   · exact Special.expint_tendsto
   · exact Special.besselK_tendsto _
 
-/-- The limit of an expression at infinity, as far as it is found. -/
+/-- Whether an expression grows (`true`) or falls (`false`) beyond all bounds, perhaps only like a logarithm. -/
+def Term.escapes (up : Bool) (hs : List Fact) (t : Term) : Option Bool := if (t.steep up hs).isSome then t.steep up hs else match t with
+  | .fn .log a => (a.steep up hs).map fun _ => true
+  | .neg a => (a.escapes up hs).map (! ·)
+  | .add a b => if b.still then a.escapes up hs else if a.still then b.escapes up hs else none
+  | .sub a b => if b.still then a.escapes up hs else if a.still then (b.escapes up hs).map (! ·) else none
+  | .mul a b =>
+    if a.still then (if (a.at .zero).evident hs .above then b.escapes up hs else if (a.at .zero).negate.evident hs .above then (b.escapes up hs).map (! ·) else none)
+    else if b.still then (if (b.at .zero).evident hs .above then a.escapes up hs else if (b.at .zero).negate.evident hs .above then (a.escapes up hs).map (! ·) else none)
+    else none
+  | .div a b => if b.still then (if (b.at .zero).evident hs .above then a.escapes up hs else if (b.at .zero).negate.evident hs .above then (a.escapes up hs).map (! ·) else none) else none
+  | _ => none
+
+/-- What this means for a function. -/
+def Leaves (l : Filter ℝ) (b : Bool) (f : ℝ → ℝ) : Prop := Tendsto f l (if b then atTop else atBot)
+
+private theorem leaves_not {l : Filter ℝ} {b : Bool} {f : ℝ → ℝ} (h : Leaves l b f) : Leaves l (!b) fun x => -f x := by
+  cases b
+  · exact tendsto_neg_atBot_atTop.comp h
+  · exact tendsto_neg_atTop_atBot.comp h
+private theorem leaves_const {l : Filter ℝ} {b : Bool} {f : ℝ → ℝ} (h : Leaves l b f) (k : ℝ) : Leaves l b fun x => f x + k := by
+  cases b
+  · exact tendsto_atBot_add_const_right l k h
+  · exact tendsto_atTop_add_const_right l k h
+private theorem leaves_scale {l : Filter ℝ} {b : Bool} {f : ℝ → ℝ} (h : Leaves l b f) {k : ℝ} (hk : 0 < k) : Leaves l b fun x => k * f x := by
+  cases b
+  · exact Tendsto.const_mul_atBot hk h
+  · exact Tendsto.const_mul_atTop hk h
+private theorem leaves_times {l : Filter ℝ} {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) {k : Term} {o : Option Bool} {f : ℝ → ℝ} {r : Bool}
+    (ho : ∀ b, o = some b → Leaves l b f)
+    (e : (if k.evident hs .above then o else if k.negate.evident hs .above then o.map (! ·) else none) = some r) : Leaves l r fun x => k.denote us * f x := by
+  split_ifs at e with p q
+  · exact leaves_scale (ho r e) (Term.evident_spec h p)
+  · obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.1 e
+    have n : 0 < -k.denote us := by have := Term.evident_spec (g := .above) h q; rwa [show Bound.above.says (k.negate.denote us) = (0 < k.negate.denote us) from rfl, Term.negate_value] at this
+    have s := leaves_not (leaves_scale (ho b hb) n)
+    simpa only [neg_mul, neg_neg] using s
+
+theorem Steep.leaves {up b : Bool} {f : ℝ → ℝ} (s : Steep (far up) b f) : Leaves (far up) b f := by
+  have := Rises.tendsto s (far_abs up)
+  cases b
+  · exact (tendsto_neg_atTop_atBot.comp this).congr fun x => neg_neg _
+  · exact this
+
+theorem Term.escapes_value {up : Bool} {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) : ∀ {t : Term} {b : Bool}, t.escapes up hs = some b →
+    Leaves (far up) b fun x => t.denote (x :: us) := by
+  have fixed : ∀ {t : Term}, t.still = true → (fun x => t.denote (x :: us)) = fun _ => (t.at .zero).denote us := fun s => funext fun x => Term.at_still s _ _ _
+  have quick : ∀ {t : Term} {b : Bool}, t.steep up hs = some b → Leaves (far up) b fun x => t.denote (x :: us) := fun k => (Term.steep_value h k).leaves
+  intro t
+  induction t with
+  | zero | one | nat | int | rat | inv | pow | atom =>
+    intro b e; unfold escapes at e
+    split at e
+    · exact quick e
+    · cases e
+  | neg a ih =>
+    intro b e; unfold escapes at e
+    split at e
+    · exact quick e
+    · obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 e
+      exact leaves_not (ih hc)
+  | add a b iha ihb =>
+    intro r e; unfold escapes at e
+    split at e
+    · exact quick e
+    · dsimp only at e
+      show Leaves _ _ fun x => a.denote (x :: us) + b.denote (x :: us)
+      split_ifs at e with s1 s2
+      · simpa only [congrFun (fixed s1)] using leaves_const (iha e) ((b.at .zero).denote us)
+      · simpa only [congrFun (fixed s2), add_comm] using leaves_const (ihb e) ((a.at .zero).denote us)
+  | sub a b iha ihb =>
+    intro r e; unfold escapes at e
+    split at e
+    · exact quick e
+    · dsimp only at e
+      show Leaves _ _ fun x => a.denote (x :: us) - b.denote (x :: us)
+      split_ifs at e with s1 s2
+      · simpa only [congrFun (fixed s1), sub_eq_add_neg] using leaves_const (iha e) (-(b.at .zero).denote us)
+      · obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 e
+        simpa only [congrFun (fixed s2), sub_eq_add_neg, add_comm] using leaves_const (leaves_not (ihb hc)) ((a.at .zero).denote us)
+  | mul a b iha ihb =>
+    intro r e; unfold escapes at e
+    split at e
+    · exact quick e
+    · dsimp only at e
+      show Leaves _ _ fun x => a.denote (x :: us) * b.denote (x :: us)
+      split at e
+      · rename_i s; simpa only [congrFun (fixed s)] using leaves_times h (fun _ => ihb) e
+      · split at e
+        · rename_i s; simpa only [congrFun (fixed s), mul_comm] using leaves_times h (fun _ => iha) e
+        · cases e
+  | div a b iha _ =>
+    intro r e; unfold escapes at e
+    split at e
+    · exact quick e
+    · dsimp only at e
+      show Leaves _ _ fun x => a.denote (x :: us) / b.denote (x :: us)
+      split at e
+      · rename_i s
+        simp only [congrFun (fixed s), div_eq_mul_inv, mul_comm (a.denote _)]
+        split_ifs at e with p q
+        · exact leaves_scale (iha e) (inv_pos.2 (Term.evident_spec h p))
+        · obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 e
+          have n : 0 < -(b.at .zero).denote us := by
+            have := Term.evident_spec (g := .above) h q
+            rwa [show Bound.above.says ((b.at .zero).negate.denote us) = (0 < (b.at .zero).negate.denote us) from rfl, Term.negate_value] at this
+          have t := leaves_not (leaves_scale (iha hc) (inv_pos.2 n))
+          simpa only [inv_neg, neg_mul, neg_neg] using t
+      · cases e
+  | fn f a _ =>
+    intro r e; unfold escapes at e
+    split at e
+    · exact quick e
+    · cases f with
+      | log =>
+        obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.1 e
+        have t := (Term.steep_value h hb).leaves
+        cases b
+        · exact (Real.tendsto_log_atTop.comp (tendsto_neg_atBot_atTop.comp t)).congr fun x => Real.log_neg_eq_log _
+        · exact Real.tendsto_log_atTop.comp t
+      | _ => cases e
+#qsym_check_axioms Term.escapes_value
+
+/-- The limit of an expression at infinity, as far as it is found. A product `a·log a` is continuous. -/
 def Term.limit (up : Bool) (hs : List Fact) (t : Term) : Option Term :=
   if t.still then some (t.at .zero) else if t.fades up hs then some .zero else match t with
   | .neg a => (a.limit up hs).map .negate
   | .add a b => (a.limit up hs).bind fun u => (b.limit up hs).map (Term.plus u)
   | .sub a b => (a.limit up hs).bind fun u => (b.limit up hs).map (Term.minus u)
-  | .mul a b => (a.limit up hs).bind fun u => (b.limit up hs).map (Term.times u)
+  | .mul a b => if b = .fn .log a then (a.limit up hs).map fun u => u.times (Fun.log.of u) else (a.limit up hs).bind fun u => (b.limit up hs).map (Term.times u)
   | .div a b => if b.still then (a.limit up hs).map (Term.over · (b.at .zero)) else if (b.steep up hs).isSome then (a.limit up hs).map fun _ => .zero else none
   | .inv a => (a.steep up hs).map fun _ => .zero
   | .pow a n => (a.limit up hs).map (.pow · n)
-  | .fn f a => match (a.steep up hs).bind f.end with
+  | .fn f a => match (a.escapes up hs).bind f.end with
     | some v => some v
     | none => if f.smooth then (a.limit up hs).map (.fn f) else none
   | _ => none
@@ -573,13 +696,8 @@ theorem Term.limit_value {up : Bool} {hs : List Fact} {us : List ℝ} (h : ∀ f
   have hl := far_abs up
   have still : ∀ {t : Term}, t.still = true → Tendsto (fun x => t.denote (x :: us)) (far up) (𝓝 ((t.at .zero).denote us)) := fun {t} s =>
     tendsto_const_nhds.congr fun x => (Term.at_still s .zero us x).symm
-  have wide : ∀ {f : ℝ → ℝ} {b : Bool}, Steep (far up) b f → Tendsto f (far up) (if b then atTop else atBot) := fun {f} {b} s => by
-    have := Rises.tendsto s hl
-    cases b
-    · exact (tendsto_neg_atTop_atBot.comp this).congr fun x => neg_neg _
-    · exact this
   have small : ∀ {f : ℝ → ℝ} {b : Bool}, Steep (far up) b f → Tendsto (fun x => (f x)⁻¹) (far up) (𝓝 0) := fun {f} {b} s => by
-    have := wide s
+    have := s.leaves
     cases b
     · exact tendsto_inv_atBot_zero.comp this
     · exact tendsto_inv_atTop_zero.comp this
@@ -619,6 +737,12 @@ theorem Term.limit_value {up : Bool} {hs : List Fact} {us : List ℝ} (h : ∀ f
     split_ifs at e with s f
     · cases e; exact still s
     · cases e; exact (Term.fades_value h f).tendsto hl
+    dsimp only at e
+    split_ifs at e with s'
+    · subst s'
+      obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.1 e
+      rw [times_value, Fun.of_value]
+      exact (Real.continuous_mul_log.tendsto _).comp (iha hu)
     · obtain ⟨u, hu, e⟩ := Option.bind_eq_some_iff.1 e
       obtain ⟨w, hw, rfl⟩ := Option.map_eq_some_iff.1 e
       rw [times_value]; exact (iha hu).mul (ihb hw)
@@ -661,7 +785,7 @@ theorem Term.limit_value {up : Bool} {hs : List Fact} {us : List ℝ} (h : ∀ f
       · rename_i w hw
         cases e
         obtain ⟨b, hb, he⟩ := Option.bind_eq_some_iff.1 hw
-        exact (Fun.end_value he us).comp (wide (Term.steep_value h hb))
+        exact (Fun.end_value he us).comp (Term.escapes_value h hb)
       · split_ifs at e with m
         obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.1 e
         exact ((Fun.smooth_value m).tendsto _).comp (ih hu)
@@ -679,6 +803,7 @@ def sideOf (b : Term) : List (Term × Bool) → Option Bool
 
 /-- Whether an expression grows beyond all bounds where these denominators are zero, which are positive in front of the number or negative. -/
 def Term.bursts (zs : List (Term × Bool)) (hs : List Fact) (t e : Term) : Option Bool := match t with
+  | .fn .log b => (sideOf b zs).map fun _ => false
   | .neg a => (a.bursts zs hs e).map (! ·)
   | .inv b => sideOf b zs
   | .add a b => bif b.fine hs e then a.bursts zs hs e else bif a.fine hs e then b.bursts zs hs e else none
@@ -695,7 +820,7 @@ def Term.near (zs : List (Term × Bool)) (hs : List Fact) (t e : Term) : Option 
   | .neg a => (a.near zs hs e).map .negate
   | .add a b => (a.near zs hs e).bind fun u => (b.near zs hs e).map (Term.plus u)
   | .sub a b => (a.near zs hs e).bind fun u => (b.near zs hs e).map (Term.minus u)
-  | .mul a b => (a.near zs hs e).bind fun u => (b.near zs hs e).map (Term.times u)
+  | .mul a b => if b = .fn .log a then (a.near zs hs e).map fun u => u.times (Fun.log.of u) else (a.near zs hs e).bind fun u => (b.near zs hs e).map (Term.times u)
   | .div a b => bif b.fine hs e && (b.at e).evident hs .apart then (a.near zs hs e).map (Term.over · (b.at e)) else none
   | .pow a n => (a.near zs hs e).map (.pow · n)
   | .fn f a => match (a.bursts zs hs e).bind f.end with
@@ -730,6 +855,22 @@ private theorem side_value {b : Term} : ∀ {zs : List (Term × Bool)}, (∀ z �
     · exact side_value (fun z hz => w z (List.mem_cons_of_mem _ hz)) k
 
 omit h hl in
+private theorem side_log {b : Term} : ∀ {zs : List (Term × Bool)}, (∀ z ∈ zs, Tendsto (fun x => z.1.denote (x :: us)) l (if z.2 then 𝓝[>] 0 else 𝓝[<] 0)) →
+    ∀ {r : Bool}, sideOf b zs = some r → Tendsto (fun x => Real.log (b.denote (x :: us))) l atBot
+  | [], _, _, k => by cases k
+  | z :: zs, w, r, k => by
+    unfold sideOf at k
+    rw [Bool.cond_eq_ite] at k
+    split_ifs at k with s
+    · have := w z List.mem_cons_self
+      rw [Term.is_spec s] at this
+      refine Real.tendsto_log_nhdsNE_zero.comp (this.mono_right ?_)
+      cases z.2
+      · exact nhdsWithin_mono _ fun x (hx : x < 0) => hx.ne
+      · exact nhdsWithin_mono _ fun x (hx : 0 < x) => hx.ne'
+    · exact side_log (fun z hz => w z (List.mem_cons_of_mem _ hz)) k
+
+omit h hl in
 private theorem not_far {f : ℝ → ℝ} {b : Bool} (k : Tendsto f l (if b then atTop else atBot)) : Tendsto (fun x => -f x) l (if !b then atTop else atBot) := by
   cases b
   · exact tendsto_neg_atBot_atTop.comp k
@@ -761,7 +902,14 @@ theorem Term.bursts_value {zs : List (Term × Bool)} (w : ∀ z ∈ zs, Tendsto 
     · exact k.atTop_add k'
   intro t
   induction t with
-  | zero | one | nat | int | rat | atom | pow | fn => intro b k; cases k
+  | zero | one | nat | int | rat | atom | pow => intro b k; cases k
+  | fn f a _ =>
+    intro b k
+    cases f with
+    | log =>
+      obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 k
+      exact side_log w hc
+    | _ => cases k
   | neg a ih =>
     intro b k
     obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 k
@@ -856,6 +1004,12 @@ theorem Term.near_value {zs : List (Term × Bool)} (w : ∀ z ∈ zs, Tendsto (f
     rw [Bool.cond_eq_ite] at k
     split_ifs at k with s
     · cases k; exact fine s
+    dsimp only at k
+    split_ifs at k with s'
+    · subst s'
+      obtain ⟨u, hu, rfl⟩ := Option.map_eq_some_iff.1 k
+      rw [times_value, Fun.of_value]
+      exact (Real.continuous_mul_log.tendsto _).comp (iha hu)
     · obtain ⟨u, hu, k⟩ := Option.bind_eq_some_iff.1 k
       obtain ⟨u', hu', rfl⟩ := Option.map_eq_some_iff.1 k
       rw [times_value]; exact (iha hu).mul (ihb hu')

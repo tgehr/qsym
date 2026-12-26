@@ -655,7 +655,7 @@ with tempfile.TemporaryDirectory() as directory:
         (f"bindD({unit},λ(x:ℝ).if 0<x∧x<1 then δ(log(x/(1-x))) else δ(0:ℝ))", "(((exp(x)+1)^2)⁻¹·exp(x))·λ[x]"),
         (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ((x-y)^2)))", "([0<x∧x≤1]·(-1+sqrt(x)⁻¹))·λ[x]"),
         (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if x+y=0 then δ(0:ℝ) else δ(x/(x+y))))",
-         "([0≤x∧x<1/2]·(((-x+1)^2)⁻¹·(1/2))+[1/2≤x∧x≤1]·((x^2)⁻¹·(1/2)))·λ[x]"),
+         "([0≤x∧x<1/2]·(((x-1)^2)⁻¹·(1/2))+[1/2≤x∧x≤1]·((x^2)⁻¹·(1/2)))·λ[x]"),
         (f"bindD({rate},λ(x:ℝ).δ(1/(1+exp(-x))))", "([1/2≤x∧x≤1]·(x^2)⁻¹)·λ[x]"),
         # Here the weight is a multiple of the slope of the result.
         (f"bindD({normal},λ(x:ℝ).δ(erf(x/sqrt(2))))", "([-1≤x∧x≤1]·(1/2))·λ[x]"),
@@ -700,6 +700,37 @@ with tempfile.TemporaryDirectory() as directory:
         code = proof.read_text(encoding="utf-8")
         assert "Distribution.Cells.report" in code and not FORBIDDEN.search(code)
     observe(f"bindD({unit},λ(x:ℝ).δ(1/x))", error="terminal observation")
+
+    # Powers with any exponents, and other functions that logarithms give. A
+    # weight can be positive because of a condition in front of it only.
+    open_ = "weightD(λ(t:ℝ).[0<t∧t<1],lebesgueD())"
+    for law, density, mean in (
+        (f"bindD({unit},λ(x:ℝ).if 0≤x then δ(x^(1/3)) else δ(0:ℝ))", "([0≤x∧x≤1]·(3·x^2))·λ[x]", "3/4"),
+        (f"bindD({unit},λ(x:ℝ).δ((x-1/2)^3))", "([0<x∧x≤1/8]·(1/3·x^(-2/3))+[-1/8≤x∧x<0]·(1/3·(-x)^(-2/3)))·λ[x]", "0"),
+        (f"bindD({unit},λ(x:ℝ).δ((x+1)^5))", "([1≤x∧x≤32]·(1/5·x^(-4/5)))·λ[x]", "21/2"),
+        (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(cbrt(x-y))))", "([-1≤x∧x<0]·(3·x^5+3·x^2)+[0≤x∧x≤1]·(-3·x^5+3·x^2))·λ[x]", None),
+        (f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if 0<x+y then δ((x+y)^(1/3)) else δ(0:ℝ)))",
+         "([0≤x∧x<1]·(3·x^5)+[1≤x∧x≤2^(1/3)]·(-3·x^5+6·x^2))·λ[x]", "9/7·2^(1/3)-9/14"),
+        (f"bindD({unit},λ(x:ℝ).δ(exp2(x)))", "([1≤x∧x≤2]·(x·log(2))⁻¹)·λ[x]", "log(2)⁻¹"),
+        (f"bindD({unit},λ(x:ℝ).if 0<x+1 then δ(log10(x+1)) else δ(0:ℝ))", "([0≤x∧x≤log(10)⁻¹·log(2)]·(10^x·log(10)))·λ[x]",
+         "2·log(10)⁻¹·log(2)-log(10)⁻¹"),
+        (f"bindD({unit},λ(x:ℝ).δ(sign(x-1/3)*x))", "([-1/3≤x∧x≤0]+[1/3≤x∧x≤1])·λ[x]", "7/18"),
+        (f"bindD({normal},λ(x:ℝ).δ(x^3))", "([0<x]·(sqrt(2·π)⁻¹·(1/3)·x^(-2/3)·exp(-1/2·x^(2/3)))"
+         "+[x<0]·(sqrt(2·π)⁻¹·(1/3)·(-x)^(-2/3)·exp(-1/2·(-x)^(2/3))))·λ[x]", "0"),
+        (f"bindD({unit},λ(x:ℝ).if 0≤x∧x≤1 then scaleD(x,δ(x^2)) else zeroD(ℝ))", "[0≤x∧x≤1]·λ[x]", "1/2"),
+        # For some of the parameters there is no mean.
+        (f"λ(a:ℝ).guard(0<a,bindD({open_},λ(x:ℝ).if 0<x then δ(x^(-1/a)) else δ(0:ℝ)))",
+         "λ(a:ℝ). guard(0<a,([1≤x]·(a·x^(-a-1)))·λ[x])", "λ(a:{a:ℝ | 1<a}). a·(a-1)⁻¹"),
+        (f"λ(a:ℝ).guard(0<a,bindD({rate},λ(x:ℝ).if 0<x then δ(x^(1/a)) else δ(0:ℝ)))",
+         "λ(a:ℝ). guard(0<a,([0<x]·(a·x^(a-1)·exp(-x^a)))·λ[x])", None),
+        ("λ(a:ℝ).weightD(λ(t:ℝ).if 0<t∧t<1 then t^a else 0,lebesgueD())",
+         "λ(a:{a:ℝ | -1<a}). ([0<x∧x≤1]·((a+1)·x^a))·λ[x]", "λ(a:{a:ℝ | -1<a}). (a+1)·(a+2)⁻¹"),
+    ):
+        assert observe("--lean", proof, law) == density, observe(law)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+        if mean is not None:
+            assert observe("--expectation", "--lean", proof, law) == mean, observe("--expectation", law)
+            assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
 
     triple = f"bindD({unit},λ(a:ℝ).bindD({unit},λ(b:ℝ).bindD({unit},λ(c:ℝ).δ(c+a+b))))"
     assert observe(triple) == ("([0≤x∧x≤3]·(1/2·x^2)+[1≤x∧x≤3]·(-3/2·(x-1)^2)"
@@ -1015,8 +1046,8 @@ with tempfile.TemporaryDirectory() as directory:
     for flags, source, law, average in (
             ((), walk, "λ(n:ℕ). ∑(k:ℕ). choose(n,k)·(1/2)^n·δ(-n+2·k)[x]", "λ(n:ℕ). 0"),
             (("--markers",), staged,
-             "λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·(∑(k:ℕ). [k≤n]·choose(n,k)·(p·(p·(1/2)+1)⁻¹)^k·((-p·(1/2)+1)·(p·(1/2)+1)⁻¹)^(n-k)·δ(5+k)[x])+[p<0∨1<p]·[n=0]·δ(5)[x]",
-             "λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·(5+p·(p·(1/2)+1)⁻¹·n)+[p<0∨1<p]·[n=0]·5"),
+             "λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·(∑(k:ℕ). [k≤n]·choose(n,k)·(2·p·(p+2)⁻¹)^k·((-p+2)·(p+2)⁻¹)^(n-k)·δ(5+k)[x])+[p<0∨1<p]·[n=0]·δ(5)[x]",
+             "λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·(5+2·p·(p+2)⁻¹·n)+[p<0∨1<p]·[n=0]·5"),
             (("--nonormalize",), darts, "λ(n:ℕ). ∑(k:ℕ). [k≤n]·choose(n,k)·(1/4·π)^k·(-1/4·π+1)^(n-k)·δ(k)[x]", "λ(n:ℕ). 1/4·π·n"),
             (("--markers",), coins,
              "λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·(∑(k:ℕ). [k<2^n]·p^popcount(k)·(-p+1)^(n-popcount(k))·δ(2^n+k)[x])+[p<0∨1<p]·[n=0]·δ(1)[x]",
