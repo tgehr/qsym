@@ -114,6 +114,13 @@ private Case[] cases(){
 	Case("ReflectedProbeTwoPairs",reflected("(x-2*y+1)","x-y","y-x","exp(-(x-3)^2)","exp(-(y-3)^2)","*erfc(2*x+y-9)*erfc(9-2*x-y)"),"ℝ","-2"),
 	Case("ReflectedProbeCubicPhase",reflected("(x+2*y)","(x-y)^3","(y-x)^3"),"ℝ","9"),
 	Case("ReflectedProbeInverseFirst",reflected("y","x-y","y-x","exp(-(x-3)^2)","exp(-(y-3)^2)","",true),"ℝ","3"),
+	Case("ReflectedProbeOddCube",reflected("((x-3)^3+7)"),"ℝ","7"),
+	Case("ReflectedProbeOddMixed",reflected("((x-3)^2*(y-3)+x-2*y+7)"),"ℝ","4"),
+	Case("ReflectedProbeOddFifth",reflected("((x-y)^5)"),"ℝ","0"),
+	Case("ReflectedProbeEvenScore",reflected("x","(x-y)^2","1"),"ℝ","3"),
+	Case("ReflectedProbeScoreSum",reflected("x","x-y","y-x","exp(-(x-3)^2)","exp(-(y-3)^2)","*(erfc(x-y+1)+erfc(y-x+1))"),"ℝ","3"),
+	Case("ReflectedProbeRejectSum",reflected("y","x-y","y-x","exp(-(x-3)^2)","exp(-(y-3)^2)","*(erfc(x-y+1)+2*erfc(y-x+1))"),"ℝ",""),
+	Case("ReflectedProbeRejectEven",reflected("((x-y)^4+7)"),"ℝ",""),
 	Case("ReflectedProbeRejectBias",reflected("x","x-y","x-y"),"ℝ",""),
 	Case("ReflectedProbeRejectCenter",reflected("y","x-y","y-x","exp(-(x-4)^2)"),"ℝ",""),
 	Case("ReflectedProbeRejectProduct",reflected("x*y"),"ℝ",""),
@@ -8256,7 +8263,7 @@ private void run(string directory){
 		import std.string:indexOf;
 		auto certificate=s.exportCertificate(a,r);
 		if(c.name.indexOf("ReflectedProbe")==0)
-			enforce((certificate.indexOf("SymmetricIntegral.quotient ")>=0)==(c.name.indexOf("ReflectedProbeReject")!=0),c.name);
+			enforce((certificate.indexOf("SymmetricIntegral.")>=0)==(c.name.indexOf("ReflectedProbeReject")!=0),c.name);
 		if(c.name.indexOf("FibreChart")==0||c.name.indexOf("FibreIntegral")==0)
 			enforce(certificate.indexOf("Distribution.FibreCertificate.real")>=0,c.name);
 		if(c.name.indexOf("Rechart")==0 || c.name=="UnwrapRealMissingScore")
