@@ -492,6 +492,7 @@ import QSym.RowDomain
 import QSym.RowSize
 import QSym.RowTranslated
 import QSym.ConsumingRow
+import QSym.SingleWindow
 import QSym.IndexedRow
 import QSym.IndexedPath
 import QSym.StrideRow

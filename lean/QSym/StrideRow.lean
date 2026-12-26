@@ -89,25 +89,31 @@ theorem drift (n s a b : ℕ) : Reads n s a b (reversed n s a b) := by
       Functions.nonzeroN, Functions.subN, Function1.apply, Function2.apply, walkStep,
       Binding.guardValue, Value.mask] <;> ring_nf
 
-def shared (n s : ℕ) (d : D Row) : Option (D (D ℕ)) :=
+-- Strictly unpacking a pair requires both fields before either
+-- destination can be used. The two projections then retain each
+-- other's domain guard even when the bit is used more than once.
+def sharedStep (packed : Bool) (n s : ℕ) (d : D Row) : Option (D (D ℕ)) :=
   StagedRow.check d (fun ys =>
     (Atomic.functionValue (some fun g => some fun st : ScanState ℕ =>
       let xs := st.2.1
       let f := xs.2 0
       let len := Functions.subN.apply (some xs.1) (some 1)
-      let bit := Value.mask (f 0) (some (1:ℕ))
-      let ok := Binding.definedValue bit
       let valid := Binding.memberValue (Binding.inputDomain (some f)) (some 0)
+      let ok := Binding.definedValue (Value.mask (f 0) (some (1:ℕ)))
+      let head := if packed then Binding.guardValue (Binding.definedValue len) (f 0) else f 0
+      let bit := Value.mask head (some (1:ℕ))
+      let tail := pairValue len (consValue (some fun j =>
+        Binding.guardValue (Functions.ltN.apply (some j) len)
+          ((Functions.addN.apply (some 1) (some j)).bind f)) nilValue)
+      let rest := if packed then Binding.guardValue valid tail else tail
       Binding.conditionalValue (Functions.ltZ.apply (some st.1) (Functions.castNZ.apply (some n)))
         (Binding.conditionalValue (Functions.leN.apply (some 1) (some xs.1))
           (Binding.guardValue (Value.and (Value.and valid (Binding.definedValue len)) ok)
             (Binding.conditionalValue
-              (Value.not (Value.nonzero (Binding.guardValue ok (some ((1:ℤ):ℝ)))))
+              (Value.not (Value.nonzero (Binding.guardValue (Binding.definedValue bit) (some ((1:ℤ):ℝ)))))
               (diracValue zeroValue)
               ((pairValue (Functions.addZ.apply (some st.1) (some 1))
-                (pairValue (pairValue len (consValue (some fun j =>
-                    Binding.guardValue (Functions.ltN.apply (some j) len)
-                      ((Functions.addN.apply (some 1) (some j)).bind f)) nilValue))
+                (pairValue rest
                   (consValue (Functions.addN.apply (some (st.2.2 0)) (Functions.addN.apply bit bit)) nilValue))).bind g)))
           (diracValue zeroValue))
         (Binding.conditionalValue (Value.not (Functions.nonzeroZ.apply (Functions.castNZ.apply (some xs.1))))
@@ -115,9 +121,14 @@ def shared (n s : ℕ) (d : D Row) : Option (D (D ℕ)) :=
       (pairValue (Functions.castNZ.apply (some 0))
         (pairValue (some ys) (consValue (some s) nilValue))).bind g)
 
-theorem twice (n s : ℕ) : Reads n s 0 2 (shared n s) := by
-  unfold Reads shared StagedRow.check diracValue
-  qsym_verify_walk n s 1 0 2 false
+theorem sharedLaw (packed : Bool) (n s : ℕ) : Reads n s 0 2 (sharedStep packed n s) := by
+  unfold Reads sharedStep StagedRow.check diracValue
+  cases packed <;> qsym_verify_walk n s 1 0 2 false
+
+#qsym_check_axioms sharedLaw
+
+abbrev shared := sharedStep false
+theorem twice (n s : ℕ) : Reads n s 0 2 (shared n s) := sharedLaw false n s
 
 #qsym_check_axioms law
 #qsym_check_axioms mean

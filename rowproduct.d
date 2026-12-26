@@ -454,23 +454,38 @@ private BooleanEvent mixture(Walk w, uint root, ref FunctionSyntax syntax, ref T
     return visit(root,0);
 }
 
-private BooleanEvent sampledSearch(Walk w, uint root, ref FunctionSyntax syntax, ref Term[] lengths) {
+private Report sampledSearch(Walk w, uint root, ref FunctionSyntax syntax, ref Term[] lengths,
+                             string axis, bool normalize, bool mean) {
     uint xs, body, ys, loop;
-    if (!w.checkedBind(root,xs,body) || !w.checkedBind(body,ys,loop)) return BooleanEvent.init;
+    if (!w.checkedBind(root,xs,body) || !w.checkedBind(body,ys,loop)) return Report.init;
     auto needle = Product(w), haystack = Product(w);
     if (!needle.source(xs) || needle.materialized || !w.a.isNumber(needle.count) ||
-        !haystack.source(ys) || haystack.materialized) return BooleanEvent.init;
+        !haystack.source(ys) || haystack.materialized) return Report.init;
     auto size = w.a.number(needle.count).re;
     // The certificate branches only on the finite word, never on the
     // input stream. Bound its size even if both rows are very long.
-    if (!size.small || size.integer < 1 || size.integer >= 128) return BooleanEvent.init;
+    if (!size.small || size.integer < 1 || size.integer >= 128) return Report.init;
     auto width = cast(uint)size.integer;
     auto scan = RowSearch(w);
     string m, M, n, N;
-    if (!scan.read(loop,haystack.count,width) || (!scan.single && width > 8) ||
-        !needle.names(syntax,lengths,m,M) ||
-        !haystack.names(syntax,lengths,n,N)) return BooleanEvent.init;
-    return scan.randomEvent(width,M,needle.p,n,N,!w.a.isNumber(haystack.count),haystack.p);
+    if (!needle.names(syntax,lengths,m,M) || !haystack.names(syntax,lengths,n,N)) return Report.init;
+    if (w.node(loop).op == BoundOp.conditional && w.a.isNumber(haystack.count) &&
+        w.a.number(haystack.count).re >= size) {
+        import qsym.rowsearch : SingleWindow;
+        string evidence(ref Product row, uint call, string length) {
+            if (row.left !is null) return null;
+            bool append = row.descending;
+            if (!append && w.node(call).op != BoundOp.distributionBind) return null;
+            return text("(Distribution.IndependentProduct.",append ? "drawAppend " : "StagedRow.draw ",
+                length," (",row.q,") (",row.p,")",append ? "" : " (of_decide_eq_true rfl)",")");
+        }
+        auto window = SingleWindow(w,width);
+        return window.observe(loop,M,N,needle.p,haystack.p,evidence(needle,xs,M),evidence(haystack,ys,N),
+            axis,normalize,mean);
+    }
+    if (!scan.read(loop,haystack.count,width) || (!scan.single && width > 8)) return Report.init;
+    auto event = scan.randomEvent(width,M,needle.p,n,N,!w.a.isNumber(haystack.count),haystack.p);
+    return event.report(axis,normalize);
 }
 
 // A draw may disappear from a terminal observation only once the source
@@ -547,8 +562,8 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
     else if (w.node(root).op == BoundOp.distributionAdd)
         return mixture(w,root,syntax,lengths).report(axis,normalize);
     if (markers && !product.read(root)) {
-        auto search = sampledSearch(w,root,syntax,lengths);
-        return search.proof.length ? search.report(axis,normalize) : discardedProducts(w,r,normalize,syntax,lengths);
+        auto search = sampledSearch(w,root,syntax,lengths,axis,normalize,mean);
+        return search.law.literal.length ? search : discardedProducts(w,r,normalize,syntax,lengths);
     }
     string n, N;
     if (!product.names(syntax,lengths,n,N)) return Report.init;
