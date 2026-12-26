@@ -700,6 +700,14 @@ private Case[] cases(){
 		Case("SharedKept","λ(f:ℕ→ℝ).λ(n:ℕ).f(n)*n+f(n)","λ(f:ℕ→ℝ). λ(n:ℕ). f(n)·n+f(n)"),
 		Case("FractionsRecursion","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)*(n+1)/n+2","λ(n:ℕ). 2·(∑(x:ℕ). [x<n]·(((x+2)⁻¹:ℝ)))·(n+1)"),
 		Case("FractionsQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (n sub 1)+2/n*∑(k:ℕ).[k<n]*f(k)","λ(n:ℕ). 2·(∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(n+1)-4·n"),
+		// Recursions on a counter and several accumulators, as the iterative Fibonacci numbers.
+		Case("IteratedFibonacci","μ(f:ℕ→ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).λ(b:ℕ).if n=0 then a else f(n sub 1)(b)(a+b)","λ(n:ℕ). λ(a:ℕ). λ(b:ℕ). floorN(((1/10·sqrt(5)+1/10)·a-1/5·b)·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+(-(-sqrt(5)+1)·(1/10)·a+1/5·b)·(1/2·sqrt(5)+1/2)^n·sqrt(5))",false),
+		Case("IteratedStart","λ(n:ℕ).(μ(f:ℕ→ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).λ(b:ℕ).if n=0 then a else f(n sub 1)(b)(a+b))(n)(0)(1)","λ(n:ℕ). floorN(-1/5·(-1/2·sqrt(5)+1/2)^n·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^n·sqrt(5))"),
+		Case("IteratedSum","μ(f:ℕ→ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).λ(b:ℕ).if n=0 then b else f(n sub 1)(a+1)(b+a)","λ(n:ℕ). λ(a:ℕ). λ(b:ℕ). floorN(b+n·(a-1/2+1/2·n))"),
+		Case("IteratedReals","μ(f:ℕ→ℝ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).λ(b:ℝ).if n=0 then b else f(n sub 1)(2*a)(b+a)","λ(n:ℕ). λ(a:ℝ). λ(b:ℝ). a·2^n-a+b"),
+		Case("IteratedMixed","μ(f:ℕ→ℝ→ℕ→ℝ).λ(n:ℕ).λ(x:ℝ).λ(k:ℕ).if n=0 then x*k else f(n sub 1)(x/2+k)(k+1)","λ(n:ℕ). λ(x:ℝ). λ(k:ℕ). (x-2·k+4)·(k+n)·(1/2)^n+(k+n)·(2·(k+n)-4)"),
+		Case("IteratedDraws","μ(f:ℕ→ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).λ(b:ℕ).if n=0 then δ(b) else f(n sub 1)(a+1)(b+a)","λ(n:ℕ). λ(a:ℕ). λ(b:ℕ). δ(floorN(b+n·(a-1/2+1/2·n)))"),
+		Case("IteratedKept","μ(f:ℕ→ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).λ(b:ℕ).if n=0 then b else f(n sub 1)(a+n)(b*a)","λ(n:ℕ). λ(a:ℕ). λ(b:ℕ). (μ(f:ℕ^3→ℕ). λ(p:ℕ^3). [(get(p,0))=0]·(get(p,2))+[(get(p,0))≠0]·f((get(p,0)) sub 1,(get(p,1))+(get(p,0)),(get(p,2))·(get(p,1))))(n,a,b)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -715,7 +723,7 @@ private Case[] cases(){
 		// on vectors reaches from them, which the application reads.
 		Case("AccumulatorsFibonacci","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,2),get(p,1)+get(p,2))))((m,0,1))","λ(m:ℕ). -1/5·(-1/2·sqrt(5)+1/2)^m·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^m·sqrt(5)"),
 		Case("AccumulatorsInteger","λ(m:ℕ).(μ(f:ℕ×ℤ×ℤ→ℤ).λ(p:ℕ×ℤ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,2),get(p,1)+get(p,2))))((m,0,1))","λ(m:ℕ). floor(-1/5·(-1/2·sqrt(5)+1/2)^m·sqrt(5)+1/5·(1/2·sqrt(5)+1/2)^m·sqrt(5))"),
-		Case("AccumulatorsSumCount","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+get(p,2),get(p,2)+1)))((m,0,0))","λ(m:ℕ). (1/2·m^2-1/2·m:ℝ)"),
+		Case("AccumulatorsSumCount","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+get(p,2),get(p,2)+1)))((m,0,0))","λ(m:ℕ). (m·(1/2·m-1/2):ℝ)"),
 		Case("AccumulatorsThree","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,2),get(p,3),get(p,1)+get(p,2)+get(p,3))))((m,0,0,1))","λ(m:ℕ). get((((((0:ℝ),(1:ℝ),(0:ℝ)),((0:ℝ),(0:ℝ),(1:ℝ)),((1:ℝ),(1:ℝ),(1:ℝ)))^m)@((0:ℝ),(0:ℝ),(1:ℝ))),0)"),
 		Case("AccumulatorsStepTest","λ(m:ℕ).(μ(f:ℕ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ).if get(p,0)≠0 then f((get(p,0) sub 1,get(p,2),2*get(p,1)+get(p,2))) else get(p,2))((m,1,1))","λ(m:ℕ). (4/3·2^m-1/3·(-1)^m:ℝ)"),
 		Case("AccumulatorsAtPoint","(μ(f:ℕ×ℝ×ℝ→ℝ).λ(p:ℕ×ℝ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,2),get(p,1)+get(p,2))))((10,0,1))","55"),
@@ -1185,8 +1193,8 @@ private void run(string directory=""){
 		if(c.name.indexOf("Let")==0) enforce(proof.indexOf(".beta ")>=0,c.name~" missing reduced application");
 		if(c.name=="LetDouble"||c.name=="LetFibonacci") enforce(proof.indexOf("Ascent.guard_defined ")>=0,c.name~" missing strict test of the argument");
 		if(c.name=="PolynomialConstant"||c.name=="AccumulatorConstantBase"||c.name=="ConstantStates"||c.name=="ConstantThree"||c.name=="ConstantProduct") enforce(proof.indexOf("Recursion.verified_value")>=0,c.name~" missing constant");
-		if(c.name.indexOf("Accumulator")==0&&c.name!="AccumulatorConstantBase"||c.name=="CurriedCount"||c.name=="CurriedDoubling"||c.name=="CurriedBranches") enforce(proof.indexOf("Accumulate.solve")>=0,c.name~" missing accumulator proof");
-		if(c.name.indexOf("Accumulators")==0) enforce(proof.indexOf("Accumulate.call_prod")>=0,c.name~" missing applied accumulators");
+		if(c.name.indexOf("Accumulator")==0&&c.name!="AccumulatorConstantBase"||c.name=="CurriedCount"||c.name=="CurriedDoubling"||c.name=="CurriedBranches") enforce(proof.indexOf("Accumulate.solve")>=0||proof.indexOf("Recursion.Iterated.solution")>=0,c.name~" missing accumulator proof");
+		if(c.name.indexOf("Accumulators")==0) enforce(proof.indexOf("Accumulate.call_prod")>=0||proof.indexOf("Recursion.Iterated.solution")>=0,c.name~" missing applied accumulators");
 		if(c.name.indexOf("Ascending")==0&&c.name!="AscendingAtPoint") enforce(proof.indexOf("Accumulate.climb")>=0,c.name~" missing climb proof");
 		if(c.name.indexOf("Threshold")==0) enforce(proof.indexOf("Accumulate.threshold ")>=0,c.name~" missing threshold proof");
 		if(c.name.indexOf("Descending")==0&&c.name!="DescendingAtPoint") enforce(proof.indexOf("Accumulate.countdown")>=0,c.name~" missing countdown proof");
