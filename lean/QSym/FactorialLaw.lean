@@ -143,6 +143,13 @@ theorem factorial_product :
   | zero => simp
   | succ n ih => rw [Finset.prod_range_succ, Nat.factorial_succ, ih, Nat.mul_comm]
 
+theorem naturalProduct_fold (g : ℕ → Option ℕ) :
+    Recursion.fixedValue (some fun (f : ℕ → Option ℕ) => some fun k =>
+      let pred := Functions.subN.apply (some k) (some 1)
+      Binding.conditionalValue (Functions.nonzeroN.apply (some k))
+        (Functions.mulN.apply (pred.bind f) (pred.bind g)) (some 1)) =
+    naturalProduct g := rfl
+
 theorem factorial_product_rev :
     naturalProduct (fun j => Functions.addN.apply (some j) (some 1)) =
       some (fun n => some n.factorial) := by
@@ -155,6 +162,13 @@ theorem factorial_product_rev :
     natural products. Its coefficient is the usual binomial for integral
     shapes, including the empty product. -/
 def realProduct := strictProduct (Value.mul (α := ℝ))
+
+theorem realProduct_fold (g : ℕ → Option ℝ) :
+    Recursion.fixedValue (some fun (f : ℕ → Option ℝ) => some fun k =>
+      let pred := Functions.subN.apply (some k) (some 1)
+      Binding.conditionalValue (Functions.nonzeroN.apply (some k))
+        (Value.mul (pred.bind f) (pred.bind g)) (some 1)) =
+    realProduct g := rfl
 
 theorem rising_choose (k n : ℕ) :
     (∏ j ∈ Finset.range n, (((k+1 : ℕ) : ℝ) + j) / (j+1 : ℝ)) =
