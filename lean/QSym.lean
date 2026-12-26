@@ -502,6 +502,7 @@ import QSym.CellStep
 import QSym.Parametric
 import QSym.StrictDraw
 import QSym.ParametricMoment
+import QSym.ParametricReadout
 import QSym.EventLaw
 import QSym.CellMarginal
 import QSym.CellEvents

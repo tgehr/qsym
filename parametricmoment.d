@@ -32,17 +32,32 @@ private struct Inferred {
         return t.op == BoundOp.scalar && b.literalNumber(a.at(t.data),v) && v.re == Rational(n);
     }
 
+    // Failure indicators may be formed in the natural numbers before
+    // exact injection, or directly as reals. Keep the encoding for replay.
+    bool injected, swapped, castTest;
     bool readout(uint id) {
         auto test = node(id);
         if (test.op != BoundOp.guard) return false;
         auto error = inside(test.a,BoundOp.defined);
         auto p = statistic(error);
+        injected = builtin(p,Builtin.castQR);
+        if (injected) {
+            foreach (castOp; [Builtin.castQR, Builtin.castZQ, Builtin.castNZ]) {
+                if (!builtin(p,castOp)) return false;
+                p = node(p).a;
+            }
+        }
         if (!literal(node(p).b,1) || !variable(mass(op(op(op(p,Op.mask),Op.not_),Op.nonzero)),0))
             return false;
         auto branch = node(test.b);
         auto t = op(branch.a,Op.nonzero);
-        if (branch.op != BoundOp.conditional || !failure(branch.c) ||
-            op(t,Op.add) != error || !literal(node(t).b,-1)) return false;
+        if (branch.op != BoundOp.conditional || !failure(branch.c) || !primitive(t,Op.add))
+            return false;
+        swapped = node(t).b == error;
+        auto offset = swapped ? node(t).a : node(t).b;
+        if ((!swapped && node(t).a != error) || !literal(offset,-1)) return false;
+        castTest = !realLiteral(offset,-1);
+        if (castTest && a.at(node(offset).data) != a.castTo(a.integer(-1),Sort.real_)) return false;
         auto value = success(branch.b);
         if (!variable(statistic(statistic(op(value,Op.mul))),0)) return false;
         auto d = op(node(value).b,Op.inv), e = node(d).b;
@@ -120,6 +135,12 @@ private struct PowerRay {
     }
     uint powers;
 
+    bool direct() const { return !integral && factor.one && !multiplier; }
+    bool rescaled() const {
+        return integral && multiplier && base.one && factor == rate && !factor.one &&
+            factor.inverse.small;
+    }
+
     bool recognize(uint root) {
         uint valid,density,atom;
         if (!source.read(root,valid,density,atom)) return false;
@@ -157,6 +178,14 @@ private struct PowerRay {
     }
 }
 
+// The last normalization pass may push the error query through the
+// underlying density and duplicate the normalization integral. Preserve
+// the compact binding when one of our checked moment rules applies.
+package bool preservesMoment(Walk w, uint root) {
+    auto p = PowerRay(Inferred(w));
+    return p.recognize(root) && (p.direct || p.rescaled);
+}
+
 Report parametricMoment(Arena a, ref FunctionSyntax syntax, FunctionResult r, string axis) {
     auto b = r.bindings;
     if (b is null || r.exhausted || r.lowered || r.scalarOnly || !b.integrateContinuous() ||
@@ -175,7 +204,9 @@ Report parametricMoment(Arena a, ref FunctionSyntax syntax, FunctionResult r, st
     }
     auto scale = p.factor / p.rate;
     auto point = scale.one ? x : text(x,"·(",scale,")");
-    auto m = scale.one ? v : text("(",v," * (",scale,"))");
+    bool direct = p.direct;
+    auto m = direct ? text("(",v," * ((",scale," : ℚ) : ℝ))") :
+        scale.one ? v : text("(",v," * (",scale,"))");
     auto live = "if " ~ predicate ~ " then ";
     auto literal = live ~ "some (δᵐ " ~ m ~ ") else Distribution.zeroValue";
     auto display = "([" ~ domain ~ "])·δ(" ~ point ~ ")[@axis@]";
@@ -184,10 +215,26 @@ Report parametricMoment(Arena a, ref FunctionSyntax syntax, FunctionResult r, st
     auto mean = live ~ m ~ " else 0";
     auto cdf = "(" ~ live ~ "(fun t => if " ~ m ~ " ≤ t then 1 else 0) else (fun _ => 0))";
     auto relation = "Parametric.Observed (errorProbability ξ) (" ~ mean ~ ") " ~ cdf;
-    auto shape = p.factor.one ? v : text("(",v," * (",p.factor,"))");
-    auto tactic = text("qsym_power_moment ",v," ",shape," (",p.rate,") (",p.base,") ",m," (",predicate,")");
-    auto report = Report(law,relation,tactic,"exact (reported γ ξ ρ).1.2.2.1",true);
+    auto report = Report(law,relation,null,null,true);
     report.meanFromLaw = report.symbolicLaw = true;
+    if (direct || p.rescaled) {
+        import qsym.report : ObservedTerms;
+        import qsym.proof : leanConstructor;
+        auto c = leanConstructor(a,a.node(a.real_(-p.rate)));
+        auto encoding = text(p.injected," ",p.swapped," ",p.castTest," rfl rfl");
+        auto proof = direct ?
+            text("(Distribution.Parametric.Moment.observed ",v," (",p.rate,") (",scale,") ",
+                encoding," _ (Numeric.calculate_sound ξ ",c," (",-p.rate,") rfl))") :
+            text("(Distribution.Parametric.Moment.scaled ",v," (",p.factor.inverse,") (",p.rate,") ",encoding,")");
+        report.terms = new ObservedTerms(proof,"(reported γ ξ ρ).1.2.2.1","(reported γ ξ ρ).2.2");
+    } else {
+        // The legacy rule only covers a real indicator with the
+        // error on the left. Never route new encodings through it.
+        if (p.injected || p.swapped) return Report.init;
+        auto shape = p.factor.one ? v : text("(",v," * (",p.factor,"))");
+        report.tactic = text("qsym_power_moment ",v," ",shape," (",p.rate,") (",p.base,") ",m," (",predicate,")");
+        report.meanTactic = "exact (reported γ ξ ρ).1.2.2.1";
+    }
     report.leanMean = mean;
     report.leanError = live ~ "0 else 1";
     return report;
