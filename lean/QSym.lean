@@ -295,6 +295,7 @@ import QSym.FlooredOffsets
 import QSym.FlooredExtremes
 import QSym.FlooredTests
 import QSym.RecursionIterated
+import QSym.RecursionShifts
 import QSym.RecursionFamily
 import QSym.ZeroProducts
 import QSym.IndexGuards
