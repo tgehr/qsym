@@ -553,6 +553,18 @@ is, what one round does, and what the first and the last states are.
 row, for all tests if the entries have finitely many values, and for bounded measurable
 tests otherwise.
 
+A program can also return one of finitely many rows. Short ones are written out, and they can
+have different lengths. A row whose length depends on parameters, or a long one, can have one
+value at all places, which is drawn before:
+
+```sh
+build/qsym observe 'λ(n:ℕ).bindD(addD(scaleD(1/3,δ((1:ℤ))),scaleD(2/3,δ((4:ℤ)))),λ(k:ℤ).δ((n,λ(i:ℕ).guard(i<n,k))))'
+# λ(n:ℕ). 1/3·δ([1 for i in 0..n])[x]+2/3·δ([4 for i in 0..n])[x]
+```
+
+A row is a pair of its length and a function that is not defined behind the end. If the
+function goes on there, the pair is no row, and there is no such report.
+
 ## Searching an independent row
 
 A Boolean append loop or recursive countdown can describe a product

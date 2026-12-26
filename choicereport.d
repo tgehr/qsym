@@ -18,13 +18,15 @@ import qsym.product : ProductPrinter;
 import qsym.productmean : describeMeans;
 import qsym.realdata : Bound, Data;
 import qsym.report : ObservedTerms, Report;
+import qsym.rowvalue : WrittenRows, carrierOf, hasRows, isRow, numericBits;
 import qsym.shownterm : Shown;
 import qsym.spec : Parameter;
 import qsym.types : TypeId, TypeKind, TypePool;
-import std.algorithm : SwapStrategy, canFind, endsWith, sort;
+import std.algorithm : SwapStrategy, all, canFind, endsWith, sort;
 import std.array : join;
 import std.conv : text;
 import std.range : retro;
+import std.string : indexOf;
 
 @safe:
 
@@ -47,7 +49,9 @@ private struct Point {
 
     static Point of(OpenValue x, Shown formula, const string[] parameters) {
         with (OpenValue.Kind) switch (x.kind) {
-            case truth: return Point(x.value,x.value,[x.holds ? one : zero],["rfl"]);
+            case truth:
+                if (!x.holds && !x.fails) return Point(formula.condition(Data.read(x.data)),x.value,[Data.init],[null]); // It depends on parameters.
+                return Point(x.value,x.value,[x.holds ? one : zero],["rfl"]);
             case real_:
                 auto t = Data.read(x.data);
                 return Point(formula.number(t),t.written(null,parameters),[t],["rfl"]);
@@ -61,13 +65,17 @@ private struct Point {
                 return Point(q,q,[Data.of(natural ? ".nat" : whole ? ".int" : ".rat",Data(q))],["rfl"]);
             default: break;
         }
+        if (x.kind == OpenValue.Kind.spread) {
+            auto p = of(x.parts[0],formula,parameters);
+            return Point("([" ~ numericBits(p.shown) ~ " for i in 0.." ~ x.data ~ "])",x.value,p.scores,p.readings);
+        }
         // The last part of a tuple is a vector.
         string[] shown, pairs, row;
         Data[] scores;
         string[] readings;
         string add(OpenValue y) {
             auto p = of(y,formula,parameters);
-            shown ~= p.shown;
+            shown ~= x.kind == OpenValue.Kind.list ? numericBits(p.shown) : p.shown;
             scores ~= p.scores;
             readings ~= p.readings;
             return p.value;
@@ -76,31 +84,71 @@ private struct Point {
         foreach (y; x.parts) row ~= add(y);
         auto value = "![" ~ row.join(", ") ~ "]";
         foreach_reverse (y; pairs) value = "(" ~ y ~ ", " ~ value ~ ")";
+        if (x.kind == OpenValue.Kind.list) value = x.value;
         return Point("(" ~ shown.join(",") ~ (shown.length == 1 ? ",)" : ")"),value,scores,readings);
     }
 }
 
+/// The parts of a tuple with their names. The tuple stands in this many pairs
+/// with a tag.
+package struct Columns { uint tags; const(string)[] names; }
+
 /// The report on a program with finitely many results, or on one whose
 /// successes and failures are marked. Laws of real numbers have others, too,
 /// that come before this one.
-Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize, const(Parameter)[] variables = null, bool mean = false, bool numbers = false) {
+Report choiceReport(Arena a, FunctionResult result, bool markers, bool normalize, const(Parameter)[] variables = null, bool mean = false, bool numbers = false, Columns columns = Columns.init) {
     NumberProgram p;
     OpenValue[string] values;
     Reading reading;
-    if (!NumberProgram.finite(a,result,markers,p,values,reading)) return Report.init;
-    auto b = result.bindings, type = outcomeType(result,markers);
+    auto b = result.bindings;
+    if (b is null) return Report.init;
+    auto type = outcomeType(result,markers);
+    // Rows have different lengths. So the results are listed.
+    auto rows = type != TypeId.init && hasRows(b,type) ? new WrittenRows(a,b,variables) : null;
+    TypeId entry;
+    if (rows !is null && !isRow(b,type,entry) && !columns.names.length) return Report.init; // The parts have names.
+    if (!NumberProgram.finite(a,result,markers,p,values,reading,rows)) return Report.init;
     if (type == b.scalarType(Sort.real_) && !numbers) return Report.init;
     Definitions definitions;
-    string carrier;
-    if (p.parameters.length) {
+    string carrier, listed;
+    if (rows !is null) {
+        carrier = carrierOf(a,b,type);
+        if (!carrier.length) return Report.init;
+        listed = "\nnoncomputable def making (ξ : Env) : Distribution.Cylinder.Label → " ~ carrier ~ " :=\n  " ~ p.making ~ "\n";
+        p.making = "(making ξ)";
+        p.make = "(fun v _ => (making ξ) v)";
+    } else if (p.parameters.length) {
         foreach (t; reading.constants) if (t.written(null,p.parameters).canFind("ξ")) return Report.init;
         carrier = ProductPrinter(a,b).carrier(type);
         if (!carrier.length) return Report.init;
         p.make = maker(definitions,reading,values,carrier);
     }
-    return Cases.of(a,b,p,variables,normalize,(q,ref e,ref formula) => choiceOf(a,b,q,values,reading,type,normalize,e,formula),carrier,definitions,mean);
+    auto r = Cases.of(a,b,p,variables,normalize,(q,ref e,ref formula) => choiceOf(a,b,q,values,reading,type,normalize,e,formula,false,columns),carrier,definitions,mean);
+    if (rows !is null && r.available) {
+        r.scalarParameters ~= rows.lengths;
+        r.terms.definitions = listed ~ r.terms.definitions;
+    }
+    return r;
 }
 
+// The parts of a tuple as points with their names.
+private string named(OpenValue x, Columns columns, scope string delegate(OpenValue) @safe shown) {
+    foreach (_; 0 .. columns.tags) {
+        if (x.kind != OpenValue.Kind.pair || x.parts[1].kind != OpenValue.Kind.row || !x.parts[1].parts.length) return null;
+        x = x.parts[1].parts[0];
+    }
+    OpenValue[] parts;
+    for (; x.kind == OpenValue.Kind.pair; x = x.parts[1]) parts ~= x.parts[0];
+    if (x.kind != OpenValue.Kind.row) return null;
+    parts ~= x.parts;
+    if (parts.length != columns.names.length) return null;
+    string[] all;
+    foreach (i, y; parts) {
+        auto s = numericBits(shown(y));
+        all ~= "δ" ~ (s.length && s[0] == '(' ? s : "(" ~ s ~ ")") ~ "[" ~ columns.names[i] ~ "]";
+    }
+    return all.join("·");
+}
 // The function that gives the results for their labels.
 private string maker(ref Definitions definitions, ref Reading reading, OpenValue[string] values, string type) {
     uint digit;
@@ -109,7 +157,8 @@ private string maker(ref Definitions definitions, ref Reading reading, OpenValue
 
 /// The same for the parts of a program that are reached in a case of the parameters.
 /// Truth values that are shown as numbers have their order.
-package Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] values, ref Reading reading, TypeId type, bool normalize, ref Certificate e, ref Shown formula, bool numbers = false) {
+package Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] values, ref Reading reading, TypeId type, bool normalize, ref Certificate e, ref Shown formula, bool numbers = false,
+                        Columns columns = Columns.init) {
     auto markers = p.markers;
     auto s = e.a;
     Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("choice: ",e.failure,e.closed.failure); }(); } return Report.init; }
@@ -127,8 +176,7 @@ package Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
         if (i == all.length) all ~= Choice(label);
         all[i].leaves ~= n;
     }
-    auto sign = numbers && b.typePool.view(type).kind == TypeKind.boolean ? -1 : 1;
-    all.sort!((x,y) => y.label.length ? x.label.length && sign*Reading.order(values[x.label],values[y.label],(t) => s.value(s.read(t,0))) < 0 : x.label.length != 0,SwapStrategy.stable);
+    all.sort!((x,y) => y.label.length ? x.label.length && Reading.order(values[x.label],values[y.label],(t) => s.value(s.read(t,0)),numbers) < 0 : x.label.length != 0,SwapStrategy.stable);
     if (markers && (!all.length || all[$-1].label.length)) all ~= Choice.init;
     Certificate.Total lost;
     string lostNames;
@@ -150,9 +198,9 @@ package Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
     Report report;
     report.relation = normalize ? "Normalized" : "TotalEq";
     auto law = &report.law;
-    law.leanType = ProductPrinter(a,b).carrier(type);
+    law.leanType = carrierOf(a,b,type);
     if (!law.leanType.length) return none;
-    auto kind = b.typePool.view(type).kind;
+    auto rows = hasRows(b,type), kind = b.typePool.view(type).kind;
     auto tuple = kind == TypeKind.tuple || kind == TypeKind.vector;
     Point[] points;
     string[] literals, terms_;
@@ -162,21 +210,54 @@ package Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
         points ~= y;
         if (x.weight.head == ".zero") continue;
         auto shown = tuple ? y.shown : "(" ~ y.shown ~ ")";
-        law.values ~= shown;
+        // The brackets of a tuple stay in a test for the value.
+        law.values ~= rows && values[x.label].kind != OpenValue.Kind.spread ? "(" ~ shown ~ ")" : shown;
         law.factors ~= x.factor;
         law.atoms ~= x.factor ~ "δ" ~ shown;
-        if (tuple) law.coordinates ~= PointDisplay(x.factor,reading.literal(type,values[x.label],(t) => formula.simple(t,b.empty(),0)).id);
+        if (tuple && !rows) law.coordinates ~= PointDisplay(x.factor,reading.literal(type,values[x.label],(t) => formula.simple(t,b.empty(),0)).id);
         literals ~= (x.weight == one ? "" : "(" ~ x.weight.written(null,p.parameters) ~ ") •ᵐ ") ~ "δᵐ (" ~ y.value ~ ")";
     }
     law.display = law.atoms.length ? law.atoms.join("+") : "0";
+    if (columns.names.length) {
+        // One factor for every part.
+        string[] terms;
+        foreach (i, x; all) if (x.weight.head != ".zero") {
+            auto parts = named(values[x.label],columns,(OpenValue y) => Point.of(y,formula,p.parameters).shown);
+            if (!parts.length) return none;
+            terms ~= x.factor ~ parts;
+        }
+        law.display = terms.length ? terms.join("+") : "0";
+        report.indexed = true;
+    }
     law.literal = literals.length ? "some (" ~ literals.join(" +ᵐ ") ~ ")" : "some .zero";
+    if (rows && law.literal.canFind("ξ")) report.symbolicLaw = true; // a length
     law.mass = law.successMass = shares.M.written(null,p.parameters);
     law.error = markers ? formula.number(failure.weight) : "0";
     if (markers) law.leanError = failure.weight.written(null,p.parameters);
 
-    // The means of the coordinates.
+    // The means of the coordinates, or of the entry at a place of rows that have the same length.
     TypeKind[] kinds;
-    coordinates(b.typePool,type,kinds);
+    TypeId entry;
+    string size, places;
+    if (!rows) {
+        if (points.all!(x => x.scores.all!(y => y.known))) coordinates(b.typePool,type,kinds);
+    }
+    else if (isRow(b,type,entry) && all.length) {
+        auto first = values[all[0].label];
+        auto item = b.typePool.view(entry).kind;
+        Sort sort;
+        if (all.all!(x => values[x.label].kind == OpenValue.Kind.list && !values[x.label].parts.length)) {
+            // There is no place.
+            report.indexedMean("0","0","i","0","(fun _ : ℕ => 0)");
+            law.mean = "[]";
+        } else if (first.kind == OpenValue.Kind.spread && all.all!(x => values[x.label].kind == first.kind && values[x.label].data == first.data) &&
+            (item == TypeKind.boolean || b.typePool.scalarSort(entry,sort))) {
+            kinds = [item];
+            size = first.data;
+            places = first.value["(Distribution.Rows.spread ".length .. $-1];
+            places = places[0 .. places.canFind(" (fun _ => ") ? places.indexOf(" (fun _ => ") : 0];
+        }
+    }
     Data kept;
     string keptNames;
     auto divisor = shares.all.value;
@@ -204,7 +285,11 @@ package Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
         }
         m.scores = "[" ~ scores.join(", ") ~ "]";
         m.read = "rfl";
-        foreach_reverse (n, x; all) if (points[n].readings[i] != "rfl" || m.read != "rfl") m.read = "(congrArg₂ List.cons " ~ points[n].readings[i] ~ " " ~ m.read ~ ")";
+        foreach_reverse (n, x; all) {
+            auto read = points[n].readings[i];
+            if (size.length) read = "((Distribution.Rows.place_spread _ _ i.isLt).trans " ~ read ~ ")";
+            if (read != "rfl" || m.read != "rfl") m.read = "(congrArg₂ List.cons " ~ read ~ " " ~ m.read ~ ")";
+        }
         m.value = normalize ? quotient(s,sum,divisor) : s.data(sum,0);
         if (kept.known) {
             auto w = quotient(s,sum,shares.all.value);
@@ -236,7 +321,20 @@ package Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
             (kept.known ? " rfl" : "") ~ ")";
     }
     if (p.parameters.length && markers) shares.failures(e,failure.weight,lost,lostNames,unitNames,p,report);
+    if (law.mean == "[]") {
+        terms.meanClaim = "∀ i : Fin 0, Distribution." ~ (normalize ? "ConditionalMean " : "RawIntegral ") ~ (markers ? "(Distribution.bindValue @d@ (some some))" : "@d@") ~ " (fun _ => (0 : ℝ)) (@mean@ i)";
+        terms.mean = "(fun i => i.elim0)";
+    }
     if (!means.length) return report;
+    if (size.length) {
+        auto score = "(fun x => " ~ (kinds[0] == TypeKind.boolean ? "if x then 1 else 0" : "(x : ℝ)") ~ ")";
+        auto place = "Distribution.Rows.place (β := " ~ carrierOf(a,b,entry) ~ ") " ~ score ~ " i.val";
+        report.indexedMean(size,places,"i",formula.number(means[0].value),"(fun _ : ℕ => " ~ means[0].value.written(null,p.parameters) ~ ")");
+        report.meanFromLaw = false;
+        terms.meanClaim = "∀ i : Fin " ~ places ~ ", Distribution." ~ (normalize ? "ConditionalMean " : "RawIntegral ") ~ (markers ? "(Distribution.bindValue @d@ (some some))" : "@d@") ~ " (" ~ place ~ ") (@mean@ i)";
+        terms.mean = "(fun i => " ~ mean(place ~ " x",means[0]) ~ ")";
+        return report;
+    }
     if (kind == TypeKind.tuple || kind == TypeKind.vector) {
         describeMeans(*law,b.typePool,type,(size_t i, out string shown) { shown = formula.number(means[i].value); return means[i].value.written(null,p.parameters); });
         terms.mean = "Known.forall_nil";

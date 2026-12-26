@@ -23,6 +23,7 @@ import qsym.realdata : Data;
 import qsym.realterm : RealForm, RealTerms, rationalForm;
 import qsym.report : ObservedTerms, Report;
 import qsym.rowproduct : lengthNames;
+import qsym.rowvalue : isRow, numericBits;
 import qsym.samecalls : SameCalls;
 import qsym.sharedproof : withNames;
 import qsym.spec : Parameter;
@@ -40,16 +41,6 @@ private enum ns = "Distribution.Rows.", rounds = "Distribution.Rounds.";
 
 private string leanType(Sort s) { return s == Sort.natural ? "ℕ" : s == Sort.integer ? "ℤ" : s == Sort.rational ? "ℚ" : "ℝ"; }
 private bool exact(Sort s) { return s == Sort.natural || s == Sort.integer || s == Sort.rational; }
-/// A row is a pair of its length and a function for what stands at every place.
-private bool isRow(Bindings b, TypeId t, out TypeId entry) {
-    auto v = b.typePool.view(t);
-    if (v.kind != TypeKind.tuple || v.fields.length != 2 || v.fields[0] != b.scalarType(Sort.natural)) return false;
-    auto f = b.typePool.view(v.fields[1]);
-    if (f.kind != TypeKind.function_ || f.fields[0] != b.scalarType(Sort.natural)) return false;
-    entry = f.fields[1];
-    return true;
-}
-
 private bool fail(string why) {
     debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("row: ",why); }(); }
     return false;
@@ -617,7 +608,10 @@ private struct Fill {
     // The numbers in it over the parameters.
     private static bool settled(Reading* r, ref OpenValue x) {
         with (Kind) switch (x.kind) {
-            case truth: return x.value.length != 0;
+            case truth:
+                auto t = r.overDraws(x.data);
+                x.data = t.toString;
+                return x.value.length && t.known && t.closed;
             case real_, exact:
                 if (!x.plain) return false;
                 auto t = r.overDraws(x.form.term);
@@ -770,6 +764,7 @@ private struct Fill {
         auto e = evaluation(new RealTerms);
         auto size = e.evaluates(node(id).a,e.exactly(count));
         auto r = reading, q = reading, s = reading;
+        r.withComparisons = s.withComparisons = true;
         OpenValue x, y, v;
         if (!size.length || !at(q,body,Where.beyond,y) || !y.absent) return false;
         if (!at(r,body,Where.outside,x) || x.absent) return false;
@@ -1170,20 +1165,6 @@ private struct RowProgram {
         }
         return false;
     }
-    // A tuple with 1 and 0 for truth values.
-    private static string numericBits(string s) {
-        string all;
-        size_t from;
-        void add(size_t end) {
-            auto x = s[from .. end];
-            all ~= x == "true" ? "1" : x == "false" ? "0" : x;
-            if (end < s.length) all ~= s[end];
-            from = end+1;
-        }
-        foreach (i, c; s) if (c == '(' || c == ',' || c == ')') add(i);
-        add(s.length);
-        return all;
-    }
     // The only value of an entry, if there is one.
     private string value(ref const Report x) {
         if (x.cases.length != 1 || x.cases[0].condition.length) return null;
@@ -1191,7 +1172,7 @@ private struct RowProgram {
         if (r.law.atoms.length) {
             if (r.law.atoms.length > 1 || r.law.factors[0].length) return null;
             auto kind = b.typePool.view(fill.entry).kind, s = r.law.values[0];
-            if (kind == TypeKind.boolean) return s == "(true)" ? "1" : "0";
+            if (kind == TypeKind.boolean) return s == "(true)" ? "1" : s == "(false)" ? "0" : "[" ~ s[1 .. $-1] ~ "]";
             return kind == TypeKind.tuple || kind == TypeKind.vector ? numericBits(s) : s[1 .. $-1];
         }
         enum end = "[@axis@]";
