@@ -1047,6 +1047,12 @@ private Case[] cases(){
 		Case("QuotientApartNatural","λ(f:ℕ→ℝ).λ(n:ℕ).(f(n)*(n+1)+1)/(n+1)","λ(f:ℕ→ℝ). λ(n:ℕ). f(n)+(n+1)⁻¹"),
 		Case("QuotientApartReal","λ(x:ℝ).λ(f:ℕ→ℝ).λ(n:ℕ).(f(n)*(x+n)+x)/(x+n)","λ(x:ℝ). λ(f:ℕ→ℝ). λ(n:ℕ). f(n)+x·(x+n)⁻¹"),
 		Case("QuotientApartMasked","λ(t:ℕ).λ(f:ℕ→ℝ).λ(n:ℕ).[n≠0]·((f(n sub 1)·(t+n)+1+t)·((t+n)⁻¹:ℝ))","λ(t:ℕ). λ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(f(n sub 1)+(t+1)·(t+n)⁻¹)"),
+		// Products over a range that have a closed form.
+		Case("ProductFactorial","λ(a:ℝ).λ(n:ℕ).∏(x<n).(a*(x+1))","λ(a:ℝ). λ(n:ℕ). a^n·tgamma(n+1)"),
+		Case("ProductTwoFactorials","λ(n:ℕ).∏(x<n).((x+1:ℝ)*(x+2))","λ(n:ℕ). tgamma(n+1)^2·(n+1)"),
+		Case("ProductOfPowers","λ(a:ℝ).λ(n:ℕ).∏(x<n).(exp(a*x))","λ(a:ℝ). λ(n:ℕ). exp((a·(1/2)·n-a·(1/2))·n)"),
+		Case("ProductOfQuotients","λ(s:ℝ).λ(n:ℕ).∏(x<n).((exp(s)+x)*(exp(s)+x)⁻¹)","λ(s:ℝ). λ(n:ℕ). (1:ℝ)"),
+		Case("ProductVanishing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n-2)/(n+1))*f(n sub 1)","λ(n:ℕ). [n≤1]·([n=0]+[n≠0]·(-1/2))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

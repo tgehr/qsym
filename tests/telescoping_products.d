@@ -74,10 +74,8 @@ private Case[] cases(){ return [
  Case("ShiftedFactorialThree","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else f(n sub 1)*(n+3)","ℝ",[3,1],[1],2),
  Case("ShiftedFactorialFive","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (n+5)*f(n sub 1)","ℝ",[5,1],[1],1),
  Case("PoissonWeights","λ(l:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*l/n","ℝ",[1],[0,1],1,[2,1],true,"2"),
- // Unsupported: Gamma functions in other sorts, and a product that
- // vanishes beyond its start, whose candidate has poles.
+ // Unsupported: Gamma functions in other sorts.
  Case("FactorialRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else n*f(n sub 1)","ℚ",[0,1],[1],1,[1,1],false),
- Case("Vanishing","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n-2)/(n+1))*f(n sub 1)","ℝ",[-2,1],[1,1],1,[1,1],false),
 ]; }
 private long at(long[] p,long n){ long r=0; foreach_reverse(c;p) r=r*n+c; return r; }
 // The product as an exact fraction.

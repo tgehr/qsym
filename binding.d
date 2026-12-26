@@ -15510,6 +15510,23 @@ final class Bindings{
 		}
 		return visit(x,y,0,0);
 	}
+	// The products over a range that read this binder: opened as a parameter, it is a
+	// constant of theirs.
+	private size_t readProducts(uint id,uint index=0,uint depth=0){
+		auto q=nodes[id]; if(depth>64||!depends(at(id),index)) return 0; if(q.op==BoundOp.fixed&&writtenProduct(at(id))) return 1;
+		size_t count; auto below=bindsVariable(q.op)?index+1:index; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) count+=readProducts(c,below,depth+1); return count;
+	}
+	private bool openedProduct(BoundTerm t){
+		auto ctx=context(t); foreach(i;0..contexts[ctx.index].length){ Sort s; if(pool.scalarSort(type(variable(ctx,cast(uint)i)),s)&&readProducts(t.id,cast(uint)i)) return true; } return false;
+	}
+	// Whether a gamma function of a fraction is in it, as in the closed form of a product
+	// of j+1/2: such a product is read as it is, by the binomial series for one.
+	private bool fractionalGamma(uint id,ref Table!(uint,bool) seen){
+		if(seen.get(id,false)) return false; seen.set(id,true); auto q=nodes[id]; Number c;
+		if(q.op==BoundOp.scalar) foreach(k;arena.viewPostorder(arena.at(q.data))){ auto v=arena.view(arena.at(k)); if(v.op==Op.builtin&&v.value==Builtin.gammaR&&arena.isNumber(arena.at(v.a))&&!arena.number(arena.at(v.a)).re.integral) return true; }
+		if(primitiveOp(id,Op.builtin)&&arena.view(arena.at(q.data)).value==Builtin.gammaR&&literalValue(q.a,c)&&!c.re.integral) return true;
+		foreach(x;[q.a,q.b,q.c]) if(x!=uint.max&&fractionalGamma(x,seen)) return true; return false;
+	}
 	// Whether a recursion reads the variable of a function of a scalar around it
 	// that is opened as a parameter for it.
 	private bool openedLater(BoundTerm t){
@@ -40124,6 +40141,8 @@ final class Bindings{
 		// the recursion with its rows as a choice by the test, its solution, the
 		// record of that, and the test.
 		Table!(uint,uint) branchReadings;
+		// The products over a range that have no closed form that was found.
+		Table!(uint,bool) openProducts;
 		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
 			if(preservesIterate(t.id)||integration!=IntegrationLevel.full&&deferred(t.id))
 				return Result(t.id,emit(BindingRule.refl,t.id,t.id));
@@ -44642,7 +44661,7 @@ final class Bindings{
 						// written: `a·b-a·b` under `λ(b:ℝ)` in `λ(a:ℝ)`. Opened here,
 						// this variable is a scalar parameter there. The opening is kept
 						// where it changes more than the order of sums and products.
-						auto reads=openable&&!kept?nestedScalarReads(body.id,sort)+chosenTests(body.id):0;
+						auto reads=openable&&!kept?nestedScalarReads(body.id,sort)+readProducts(body.id)+chosenTests(body.id):0;
 						if(kept||reads){
 							next=openedBinder(binder,sort,kept,recursive,false,depth,predicateDomain,extra);
 							if(next!=BoundTerm.init) rule=BindingRule.lambdaOpened;
@@ -45805,6 +45824,18 @@ final class Bindings{
 					chain~=RewriteFrame(t.id,result.output,result.proof,emit(BindingRule.fixedCycle,result.output,table.id,uint.max,uint.max,known));
 					return Result(table.id,uint.max);
 				}
+			}
+			// A product over a range in ℝ, as the recursion that it is where this has a closed form;
+			// not yet where a function around it, whose variable it reads, is to be opened, and
+			// not in a search, whose solutions are compared with products.
+			if(current.op==BoundOp.fixed&&domains&&steps<budget&&!searchDepth&&indexedProduct(current.a)&&writtenProduct(at(result.output))&&!reflecting&&!thresholdNesting&&!normalizedRows&&!withoutProducts&&!openProducts.get(result.output,false)&&!openedLater(at(result.output))&&!openedProduct(at(result.output))&&type(at(nodes[current.a].a))==scalarType(Sort.real_)){
+				auto rows=nodes[current.a]; auto masked=numericConditional(node(at(rows.a)),Sort.real_),lam=inheritHint(at(current.a),lambda(masked)),other=inheritHint(at(result.output),functionFixed(lam,false));
+				uint otherwise; { auto search=forwardSearch; ++withoutProducts; scope(exit){ --withoutProducts; forwardSearch=search; } otherwise=tryForward(other); }
+				Table!(uint,bool) seen; if(otherwise!=uint.max&&!containsFixed(otherwise)&&!fractionalGamma(otherwise,seen)){
+					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,emit(BindingRule.congr,result.output,other.id,emit(BindingRule.congr,current.a,lam.id,emit(BindingRule.conditionalNumeric,rows.a,masked.id))));
+					return Result(other.id,uint.max);
+				}
+				openProducts.set(result.output,true);
 			}
 			// One that nothing else reads, whose value at n+1 is a factor times the
 			// one at n, is the product of the factors; not yet where a function around
