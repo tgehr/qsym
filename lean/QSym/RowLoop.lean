@@ -1,16 +1,15 @@
-import QSym.CellCases
 import QSym.IndependentProduct
 import QSym.KnownRow
 import QSym.Rounds
+import QSym.Sources
 
-/-! Loops that fill a row, one entry in every round. The entry is what a program
-returns that can depend on the number of the round, but not on the entries
-before. So the row has independent entries. -/
+/-! Loops that fill rows, one place in every round. What is drawn for a place can
+depend on the number of the round, but not on the places before. -/
 set_option linter.unusedSectionVars false
 noncomputable section
 namespace QSym.Distribution.Rows
 open RealTerm Cylinder MeasureTheory Function
-variable {α β ι : Type}
+variable {α β γ ι : Type}
 
 /-! What stands in a row. -/
 
@@ -30,6 +29,10 @@ theorem cells_write (before : ∀ i, i < j → g i = some (ω i)) (here : g j = 
   · rw [cells_before (Nat.lt_succ_of_lt h), update_of_ne h.ne, before i h]
   · rw [cells_before (Nat.lt_succ_self i), update_self, here]
   · rw [cells_behind h, behind i h]
+/-- The same if the entries are parts of what is drawn. -/
+theorem cells_write_of (p : γ → β) {ω : ℕ → γ} {v : γ} (before : ∀ i, i < j → g i = some (p (ω i))) (here : g j = some (p v)) (behind : ∀ i, j < i → g i = r i) : g = cells r (j+1) fun i => p (update ω j v i) := by
+  rw [cells_write (ω := fun i => p (ω i)) before here behind]
+  exact congrArg (cells r (j+1)) (funext fun i => (apply_update (fun _ => p) ω j v i).symm)
 end
 
 /-- The first entries. -/
@@ -88,22 +91,36 @@ theorem after_power (b : ℕ) (hs : v s = a) (h : ∀ y, v (f y) = v y ^ b) : �
     rw [h, after_power b hs h j, pow_succ, pow_mul]
 end
 
-/-! Entries. -/
+/-! Rows of independent entries. -/
 
-/-- The entry of a round: a program with these numbers for its parameters, and the entry for each of its results. Labels with more than one part are failures. -/
-structure Entry (β : Type) where
-  values : List ℝ
-  program : Program
-  make : Label → (ℕ → ℝ) → β
+/-- The value of a function of the entries if those behind `j`, of which there are `r`, are still to be drawn. -/
+def value (E : ℕ → Source β) (u : ℝ) : ℕ → ℕ → ((ℕ → β) → ℝ) → (ℕ → β) → ℝ
+  | 0, _, f, ω => f ω
+  | r + 1, j, f, ω => ((E j).test (fun v => value E u r (j+1) f (update ω j v)) u).getD 0
+/-- There is a value at all of them. -/
+def Valued (E : ℕ → Source β) (u : ℝ) : ℕ → ℕ → ((ℕ → β) → ℝ) → Prop
+  | 0, _, _ => True
+  | r + 1, j, f => Valued E u r (j+1) f ∧ ∀ ω, (E j).tame (fun v => value E u r (j+1) f (update ω j v)) u ∧ ∃ z, (E j).test (fun v => value E u r (j+1) f (update ω j v)) u = some z
 
-namespace Entry
-/-- A function of the entry as a test of the program. Failures have the value `u`. -/
-def asked (E : Entry β) (f : β → ℝ) (u : ℝ) : Label → (ℕ → ℝ) → ℝ
-  | [], x => f (E.make [] x)
-  | [a], x => f (E.make [a] x)
-  | _ :: _ :: _, _ => u
-def test (E : Entry β) (f : β → ℝ) (u : ℝ) : Option ℝ := @Program.test (.of E.values) (E.asked f u) E.program []
-end Entry
+/-- What `make` puts together of `n` entries. -/
+def Source.fill [Nonempty β] (n : ℕ) (E : ℕ → Source β) (make : List β → γ) : Source γ where
+  tame f u := Valued E u n 0 fun ω => f (make (first n ω))
+  test f u := some (value E u n 0 (fun ω => f (make (first n ω))) fun _ => Classical.choice inferInstance)
+
+/-- The function of a row with these entries. -/
+def entries (xs : List β) : Fin 1 → ℕ → Option β := ![fun i => xs[i]?]
+/-- Behind the row there is nothing. -/
+theorem cells_done {r : ℕ → Option β} {n : ℕ} (h : ∀ i, n ≤ i → r i = none) (ω : ℕ → β) : ![cells r n ω] = entries (first n ω) := by
+  refine congrArg (fun g => ![g]) (funext fun i => ?_)
+  rw [first_get]
+  unfold cells
+  split_ifs with k
+  · rfl
+  · exact h i (Nat.not_lt.1 k)
+
+theorem cells_done_of (p : γ → β) {r : ℕ → Option β} {n : ℕ} (h : ∀ i, n ≤ i → r i = none) (ω : ℕ → γ) : ![cells r n fun i => p (ω i)] = entries ((first n ω).map p) := by
+  rw [cells_done h]
+  exact congrArg entries List.map_map.symm
 
 /-! Loops. -/
 
@@ -112,29 +129,15 @@ def stage (B : ℕ → (ι → Option (D α)) → ι → Option (D α)) (g : ι 
   | 0 => g
   | m + 1 => B m (stage B g m)
 
-/-- A loop is in the state `σ j ω` after `j` rounds, if the entries are `ω`. It goes `n` rounds and returns `out ω`, or it fails with `fail`. -/
-structure Fills (B : ℕ → (ι → Option (D α)) → ι → Option (D α)) (σ : ℕ → (ℕ → β) → ι) (out : (ℕ → β) → α) (fail : Option α) (n : ℕ) (E : ℕ → Entry β) : Prop where
-  stop (m : ℕ) (g : ι → Option (D α)) (ω : ℕ → β) : B m g (σ n ω) = some (.dirac (out ω))
-  round (j : ℕ) (hj : j < n) (m : ℕ) (g : ι → Option (D α)) (ω : ℕ → β) (T : α → Option ℝ) (f : β → ℝ) (u : ℝ) (tame : Tame ((E j).asked f u))
-    (next : ∀ v, Obs (g (σ (j+1) (update ω j v))) T (some (f v))) (failed : ∀ a ∈ fail, T a = some u) : Obs (B m g (σ j ω)) T ((E j).test f u)
-
-/-- The value of a function of the entries if those behind `j`, of which there are `r`, are still to be drawn. -/
-def value (E : ℕ → Entry β) (u : ℝ) : ℕ → ℕ → ((ℕ → β) → ℝ) → (ℕ → β) → ℝ
-  | 0, _, f, ω => f ω
-  | r + 1, j, f, ω => ((E j).test (fun v => value E u r (j+1) f (update ω j v)) u).getD 0
-/-- There is a value at all of them. -/
-def Valued (E : ℕ → Entry β) (u : ℝ) : ℕ → ℕ → ((ℕ → β) → ℝ) → Prop
-  | 0, _, _ => True
-  | r + 1, j, f => Valued E u r (j+1) f ∧ ∀ ω, Tame ((E j).asked (fun v => value E u r (j+1) f (update ω j v)) u) ∧ ∃ z, (E j).test (fun v => value E u r (j+1) f (update ω j v)) u = some z
-
-/-- A distribution of rows with these entries. -/
-def Filled (d : Option (D α)) (out : (ℕ → β) → α) (fail : Option α) (n : ℕ) (E : ℕ → Entry β) : Prop :=
-  ∀ (T : α → Option ℝ) (f : (ℕ → β) → ℝ) (u : ℝ), (∀ ω, T (out ω) = some (f ω)) → (∀ a ∈ fail, T a = some u) → Valued E u n 0 f → ∀ ω, Obs d T (some (value E u n 0 f ω))
+/-- A loop is in the state `σ j ω` after `j` rounds, if the entries are `ω`. After `n` rounds it goes on with `rest ω`, or it fails with `fail` before. -/
+structure Fills (B : ℕ → (ι → Option (D α)) → ι → Option (D α)) (σ : ℕ → (ℕ → β) → ι) (rest : (ℕ → β) → Option (D α)) (fail : Option α) (n : ℕ) (E : ℕ → Source β) : Prop where
+  stop (m : ℕ) (g : ι → Option (D α)) (ω : ℕ → β) : B m g (σ n ω) = rest ω
+  round (j : ℕ) (hj : j < n) (m : ℕ) (g : ι → Option (D α)) (ω : ℕ → β) : Draws (B m g (σ j ω)) (fun v => g (σ (j+1) (update ω j v))) fail (E j)
 
 section
-variable {B : ℕ → (ι → Option (D α)) → ι → Option (D α)} {σ : ℕ → (ℕ → β) → ι} {out : (ℕ → β) → α} {fail : Option α} {n : ℕ} {E : ℕ → Entry β}
+variable {B : ℕ → (ι → Option (D α)) → ι → Option (D α)} {σ : ℕ → (ℕ → β) → ι} {rest : (ℕ → β) → Option (D α)} {fail : Option α} {n : ℕ} {E : ℕ → Source β}
 
-theorem Fills.stage (F : Fills B σ out fail n E) {T : α → Option ℝ} {f : (ℕ → β) → ℝ} {u : ℝ} (hT : ∀ ω, T (out ω) = some (f ω)) (hu : ∀ a ∈ fail, T a = some u) (g : ι → Option (D α)) :
+theorem Fills.stage (F : Fills B σ rest fail n E) {T : α → Option ℝ} {f : (ℕ → β) → ℝ} {u : ℝ} (hT : ∀ ω, Obs (rest ω) T (some (f ω))) (hu : ∀ a ∈ fail, T a = some u) (g : ι → Option (D α)) :
     ∀ r j, j + r = n → Valued E u r j f → ∀ m, r < m → ∀ ω, Obs (Rows.stage B g m (σ j ω)) T (some (value E u r j f ω))
   | 0, j, e, _, m + 1, _, ω => by
     obtain rfl : j = n := e
@@ -151,16 +154,18 @@ end
 /-! Loops as they are written. -/
 
 section
-variable {Γ : List Binding.Ty} {A C : Binding.Ty} {ξ : Env} {ρ : Binding.Env Γ} {out : (ℕ → β) → C.denote} {fail : Option C.denote} {n : ℕ} {E : ℕ → Entry β}
+variable [Nonempty β] {Γ : List Binding.Ty} {A C : Binding.Ty} {ξ : Env} {ρ : Binding.Env Γ} {fail : Option C.denote} {n : ℕ} {E : ℕ → Source β} {make : List β → γ}
   {p : Binding.Expr Γ (.distribution C)} {i : Binding.Expr Γ A}
 
-/-- A loop that calls itself. -/
-theorem Fills.loop {b : Binding.Expr (A :: .arrow A (.distribution C) :: Γ) (.distribution C)}
+/-- A loop that calls itself. The program `e` behind it gets the state `after` for the rows. -/
+theorem Fills.loop {b e : Binding.Expr (A :: .arrow A (.distribution C) :: Γ) (.distribution C)}
     {G : Option ((A.denote → Option (D C.denote)) → Option (A.denote → Option (D C.denote))) → Option (A.denote → Option (D C.denote))} (hG : Rounds.Recursive G)
-    (hp : p = .app (.unary G (.lam (.lam b))) i) (σ : ℕ → (ℕ → β) → A.denote) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω)) (F : Fills (fun _ g s => Rounds.body b ξ ρ g s) σ out fail n E)
+    (hp : p = .app (.unary G (.lam (.lam b))) i) (σ : ℕ → (ℕ → β) → A.denote) (after : γ → A.denote) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω))
+    (F : Fills (fun _ g s => Rounds.body b ξ ρ g s) σ (fun ω => e.evalDirect ξ (Binding.Env.cons (some (after (make (first n ω)))) (Binding.Env.cons none ρ))) fail n E)
     (same : ∀ j, j < n → ∀ g h ω, (∀ v, g (σ (j+1) (update ω j v)) = h (σ (j+1) (update ω j v))) → Rounds.body b ξ ρ g (σ j ω) = Rounds.body b ξ ρ h (σ j ω)) :
-    Filled (p.evalDirect ξ ρ) out fail n E := by
-  intro T f u hT hu ok ω
+    Draws (p.evalDirect ξ ρ) (fun r => e.evalDirect ξ (Binding.Env.cons (some (after r)) (Binding.Env.cons none ρ))) fail (.fill n E make) := by
+  intro T f u ok hT hu
+  let ω : ℕ → β := fun _ => Classical.choice inferInstance
   subst hp
   let F' : (A.denote → Option (D C.denote)) → Option (A.denote → Option (D C.denote)) := fun g => some fun s => Rounds.body b ξ ρ g s
   have stages (m : ℕ) : Recursion.iterate F' m = Rows.stage (fun _ g s => Rounds.body b ξ ρ g s) (fun _ => none) m := by
@@ -179,7 +184,7 @@ theorem Fills.loop {b : Binding.Expr (A :: .arrow A (.distribution C) :: Γ) (.d
       intro j e ω m hm
       obtain ⟨m, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
       exact same j (by omega) _ _ ω fun v => ih (j+1) (by omega) _ m (by omega)
-  have here := F.stage hT hu (fun _ => none) n 0 (Nat.zero_add n) ok (n+1) (Nat.lt_succ_self n) ω
+  have here := F.stage (fun ω => hT (make (first n ω))) hu (fun _ => none) n 0 (Nat.zero_add n) ok (n+1) (Nat.lt_succ_self n) ω
   rw [← stages] at here
   show Obs ((G (some F')).bind fun f => (i.evalDirect ξ ρ).bind f) T _
   rw [hs ω]
@@ -261,27 +266,30 @@ theorem Counts.defined {p : Binding.Expr Γ (.scalar .bool)} (hp : p = .defined 
   subst hp
   show Binding.definedValue ((Binding.Expr.app (.unary Recursion.fixedValue (.lam (.lam c)) : Binding.Expr Γ (.arrow (.scalar .natural) (.arrow A (.distribution C)))) N).evalDirect ξ ρ) = some true
   rw [Counts.value rfl hN h]; rfl
-theorem Fills.counted {q : Binding.Expr Γ (.arrow A (.distribution C))} (hp : p = .app q i) (hq : q = .app (.unary Recursion.fixedValue (.lam (.lam c))) N) (hN : N.evalDirect ξ ρ = some M)
-    (enough : n < M) (h : Counts c ξ ρ B) (σ : ℕ → (ℕ → β) → A.denote) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω)) (F : Fills B σ out fail n E) : Filled (p.evalDirect ξ ρ) out fail n E := by
-  intro T f u hT hu ok ω
+theorem Fills.counted {q : Binding.Expr Γ (.arrow A (.distribution C))} {e : Binding.Expr (A :: .scalar .natural :: .arrow (.scalar .natural) (.arrow A (.distribution C)) :: Γ) (.distribution C)} (hp : p = .app q i) (hq : q = .app (.unary Recursion.fixedValue (.lam (.lam c))) N) (hN : N.evalDirect ξ ρ = some M)
+    (enough : n < M) (h : Counts c ξ ρ B) (σ : ℕ → (ℕ → β) → A.denote) (after : γ → A.denote) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω))
+    (F : Fills B σ (fun ω => e.evalDirect ξ (Binding.Env.cons (some (after (make (first n ω)))) (Binding.Env.cons none (Binding.Env.cons none ρ)))) fail n E) :
+    Draws (p.evalDirect ξ ρ) (fun r => e.evalDirect ξ (Binding.Env.cons (some (after r)) (Binding.Env.cons none (Binding.Env.cons none ρ)))) fail (.fill n E make) := by
+  intro T f u ok hT hu
+  let ω : ℕ → β := fun _ => Classical.choice inferInstance
   subst hp
-  have e := Counts.value hq hN h
+  have v := Counts.value hq hN h
   show Obs ((q.evalDirect ξ ρ).bind fun f => (i.evalDirect ξ ρ).bind f) T _
-  rw [hs ω, e]
-  exact F.stage hT hu _ n 0 (Nat.zero_add n) ok M enough ω
+  rw [hs ω, v]
+  exact F.stage (fun ω => hT (make (first n ω))) hu _ n 0 (Nat.zero_add n) ok M enough ω
 end
 end
 /-! Recursions that write an entry behind the row that they return for the number below. -/
 
 /-- What the last entry says of the value. -/
-theorem value_last {E : ℕ → Entry β} {u : ℝ} : ∀ r j (f : (ℕ → β) → ℝ) (ω : ℕ → β),
+theorem value_last {E : ℕ → Source β} {u : ℝ} : ∀ r j (f : (ℕ → β) → ℝ) (ω : ℕ → β),
     value E u (r+1) j f ω = value E u r j (fun ω => ((E (j+r)).test (fun v => f (update ω (j+r) v)) u).getD 0) ω
   | 0, _, _, _ => rfl
   | r + 1, j, f, ω => by
     show ((E j).test (fun v => value E u (r+1) (j+1) f (update ω j v)) u).getD 0 = ((E j).test (fun v => value E u r (j+1) _ (update ω j v)) u).getD 0
     simp_rw [value_last r (j+1) f, show j + 1 + r = j + (r + 1) by omega]
-theorem valued_last {E : ℕ → Entry β} {u : ℝ} : ∀ r j (f : (ℕ → β) → ℝ), Valued E u (r+1) j f →
-    Valued E u r j (fun ω => ((E (j+r)).test (fun v => f (update ω (j+r) v)) u).getD 0) ∧ ∀ ω, Tame ((E (j+r)).asked (fun v => f (update ω (j+r) v)) u) ∧ ∃ z, (E (j+r)).test (fun v => f (update ω (j+r) v)) u = some z
+theorem valued_last {E : ℕ → Source β} {u : ℝ} : ∀ r j (f : (ℕ → β) → ℝ), Valued E u (r+1) j f →
+    Valued E u r j (fun ω => ((E (j+r)).test (fun v => f (update ω (j+r) v)) u).getD 0) ∧ ∀ ω, (E (j+r)).tame (fun v => f (update ω (j+r) v)) u ∧ ∃ z, (E (j+r)).test (fun v => f (update ω (j+r) v)) u = some z
   | 0, _, _, h => ⟨trivial, h.2⟩
   | r + 1, j, f, h => by
     obtain ⟨a, b⟩ := valued_last r (j+1) f h.1
@@ -292,19 +300,17 @@ theorem valued_last {E : ℕ → Entry β} {u : ℝ} : ∀ r j (f : (ℕ → β)
     simp_rw [value_last r (j+1) f, e] at c
     exact c
 
-theorem only {a : α} {P : α → Prop} (h : P a) : ∀ b ∈ some a, P b := fun _ hb => by cases hb; exact h
-theorem nothing {P : α → Prop} : ∀ b ∈ (none : Option α), P b := fun _ hb => by cases hb
-
 /-- For zero the function returns `out 0`, and for the next number it draws an entry behind what it returned before. -/
-structure Grows (B : (ℕ → Option (D α)) → ℕ → Option (D α)) (out : ℕ → (ℕ → β) → α) (fail : Option α) (n : ℕ) (E : ℕ → Entry β) : Prop where
+structure Grows (B : (ℕ → Option (D α)) → ℕ → Option (D α)) (out : ℕ → (ℕ → β) → α) (fail : Option α) (n : ℕ) (E : ℕ → Source β) : Prop where
   start (g : ℕ → Option (D α)) (ω : ℕ → β) : B g 0 = some (.dirac (out 0 ω))
   next (j : ℕ) (hj : j < n) (g : ℕ → Option (D α)) (T : α → Option ℝ) (u : ℝ) (U : Option ℝ) (failed : ∀ a ∈ fail, T a = some u)
-    (before : ∀ T' : α → Option ℝ, (∀ a ∈ fail, T' a = @Program.test (.of (E j).values) (fun _ _ => u) (.point [(false, 0), (false, 0)] []) []) →
-      (∀ (ω : ℕ → β) (f : β → ℝ), Tame ((E j).asked f u) → (∀ v, T (out (j+1) (update ω j v)) = some (f v)) → T' (out j ω) = (E j).test f u) → Obs (g j) T' U) : Obs (B g (j+1)) T U
+    (before : ∀ T' : α → Option ℝ, (∀ a ∈ fail, T' a = some u) →
+      (∀ (ω : ℕ → β) (f : β → ℝ), (E j).tame f u → (∀ v, T (out (j+1) (update ω j v)) = some (f v)) → T' (out j ω) = (E j).test f u) → Obs (g j) T' U) : Obs (B g (j+1)) T U
   same (j : ℕ) (hj : j < n) (g h : ℕ → Option (D α)) (hs : g j = h j) : B g (j+1) = B h (j+1)
 
-theorem Grows.stage [Nonempty β] {B : (ℕ → Option (D α)) → ℕ → Option (D α)} {out : ℕ → (ℕ → β) → α} {fail : Option α} {n : ℕ} {E : ℕ → Entry β} (G : Grows B out fail n E) (g : ℕ → ℕ → Option (D α))
-    (hg : ∀ l, g (l+1) = B (g l)) : ∀ j, j ≤ n → (∀ l, j < l → g l j = g (j+1) j) ∧ Filled (g (j+1) j) (out j) fail j E
+theorem Grows.stage [Nonempty β] {B : (ℕ → Option (D α)) → ℕ → Option (D α)} {out : ℕ → (ℕ → β) → α} {fail : Option α} {n : ℕ} {E : ℕ → Source β} (G : Grows B out fail n E) (g : ℕ → ℕ → Option (D α))
+    (hg : ∀ l, g (l+1) = B (g l)) : ∀ j, j ≤ n → (∀ l, j < l → g l j = g (j+1) j) ∧
+      ∀ (T : α → Option ℝ) (f : (ℕ → β) → ℝ) (u : ℝ), (∀ ω, T (out j ω) = some (f ω)) → (∀ a ∈ fail, T a = some u) → Valued E u j 0 f → ∀ ω, Obs (g (j+1) j) T (some (value E u j 0 f ω))
   | 0, _ => by
     have here (l : ℕ) (ω : ℕ → β) : g (l+1) 0 = some (.dirac (out 0 ω)) := by rw [hg]; exact G.start _ ω
     refine ⟨fun l hl => ?_, fun T f u hT _ _ ω => ?_⟩
@@ -328,16 +334,16 @@ theorem Grows.stage [Nonempty β] {B : (ℕ → Option (D α)) → ℕ → Optio
       rw [hr ω _ t fun v => hT _, hz]; rfl
 
 /-- Such a recursion for a number. -/
-theorem Grows.counted [Nonempty β] {Γ : List Binding.Ty} {C : Binding.Ty} {ξ : Env} {ρ : Binding.Env Γ} {last : (ℕ → β) → C.denote} {fail : Option C.denote} {n : ℕ} {E : ℕ → Entry β}
+theorem Grows.counted [Nonempty β] {Γ : List Binding.Ty} {C : Binding.Ty} {ξ : Env} {ρ : Binding.Env Γ} {rest : γ → Option (D C.denote)} {fail : Option C.denote} {n : ℕ} {E : ℕ → Source β} {make : List β → γ}
     {p : Binding.Expr Γ (.distribution C)} {N : Binding.Expr Γ (.scalar .natural)} {b : Binding.Expr (.scalar .natural :: .arrow (.scalar .natural) (.distribution C) :: Γ) (.distribution C)}
     {G : Option ((ℕ → Option (D C.denote)) → Option (ℕ → Option (D C.denote))) → Option (ℕ → Option (D C.denote))} (hG : Rounds.Recursive G)
-    (hp : p = .app (.unary G (.lam (.lam b))) N) (hN : N.evalDirect ξ ρ = some n) (out : ℕ → (ℕ → β) → C.denote) (hl : last = out n) (F : Grows (Rounds.body b ξ ρ) out fail n E) :
-    Filled (p.evalDirect ξ ρ) last fail n E := by
-  subst hp hl
+    (hp : p = .app (.unary G (.lam (.lam b))) N) (hN : N.evalDirect ξ ρ = some n) (out : ℕ → (ℕ → β) → C.denote) (hl : ∀ ω, some (.dirac (out n ω)) = rest (make (first n ω))) (F : Grows (Rounds.body b ξ ρ) out fail n E) :
+    Draws (p.evalDirect ξ ρ) rest fail (.fill n E make) := by
+  subst hp
   let F' : (ℕ → Option (D C.denote)) → Option (ℕ → Option (D C.denote)) := fun g => some fun s => Rounds.body b ξ ρ g s
   obtain ⟨a, f⟩ := F.stage (fun l => Recursion.iterate F' l) (fun _ => rfl) n le_rfl
-  intro T t u hT hu ok ω
-  have here := f T t u hT hu ok ω
+  intro T t u ok hT hu
+  have here := f T _ u (fun ω => by have h := hT (make (first n ω)); rw [← hl ω] at h; exact h) hu ok fun _ => Classical.choice inferInstance
   show Obs ((G (some F')).bind fun f => (N.evalDirect ξ ρ).bind f) T _
   rw [hN]
   cases hv : Recursion.iterate F' (n+1) n with
@@ -345,6 +351,40 @@ theorem Grows.counted [Nonempty β] {Γ : List Binding.Ty} {C : Binding.Ty} {ξ 
   | some v =>
     rw [Rounds.valued hG hv fun m hm => a m (by omega)]
     rw [show Recursion.iterate F' (n+1) n = some v from hv] at here; exact here
+
+/-- A row without draws. Its entries are programs that return one value. -/
+theorem certain [Nonempty β] {d : Option (D α)} {out : (Fin 1 → ℕ → Option β) → α} {fail : Option α} {n : ℕ} {E : ℕ → Source β} {g : ℕ → Option β} (v : ℕ → β) (hd : d = some (.dirac (out ![g])))
+    (hg : ∀ i, g i = if i < n then some (v i) else none) (hE : ∀ j, j < n → ∀ f u, (E j).test f u = some (f (v j))) : Draws d (fun r => some (.dirac (out r))) fail (.fill n E entries) := by
+  intro T f u _ hT _
+  have values : ∀ r j, j + r = n → ∀ (f : (ℕ → β) → ℝ) (ω : ℕ → β), value E u r j f ω = f fun i => if j ≤ i ∧ i < n then v i else ω i := by
+    intro r
+    induction r with
+    | zero =>
+      intro j e f ω
+      refine congrArg f (funext fun i => (if_neg fun h => ?_).symm)
+      omega
+    | succ r ih =>
+      intro j e f ω
+      show ((E j).test _ u).getD 0 = _
+      rw [hE j (by omega)]
+      refine (ih (j+1) (by omega) f _).trans (congrArg f (funext fun i => ?_))
+      by_cases h : i = j
+      · subst h; rw [if_neg (by omega), if_pos (by omega), update_self]
+      · rw [update_of_ne h]
+        by_cases h' : j + 1 ≤ i ∧ i < n
+        · rw [if_pos h', if_pos (by omega)]
+        · rw [if_neg h', if_neg (by omega)]
+  subst hd
+  show T (out ![g]) = some (value E u n 0 _ _)
+  rw [values n 0 (Nat.zero_add n)]
+  refine Eq.trans (congrArg (fun r => T (out r)) ?_) (hT _)
+  refine congrArg (fun g => ![g]) (funext fun i => ?_)
+  rw [hg, first_get]
+  by_cases h : i < n
+  · rw [if_pos h, if_pos h, if_pos ⟨Nat.zero_le i, h⟩]
+  · rw [if_neg h, if_neg h]
+#qsym_check_axioms certain
+#qsym_check_axioms cells_done
 #qsym_check_axioms Grows.counted
 #qsym_check_axioms Fills.loop
 #qsym_check_axioms Fills.counted

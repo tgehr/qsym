@@ -8,7 +8,7 @@ import qsym.productmean : averageDefinition, meanCertificate;
 import qsym.realterm : Closed;
 import std.conv : text;
 import std.exception : enforce;
-import std.string : startsWith;
+import std.string : endsWith, startsWith;
 
 /// A frontend supplies its own semantics as Lean declarations. Its input
 /// must agree definitionally with evaluation of the original binding term.
@@ -399,6 +399,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= endpointFor("Average",checkedLaw.integral.output) ~
             "\nnoncomputable def average" ~ args ~ " : Option ℝ :=\n" ~
             "  if (Test.answer γ).evalDirect ξ ρ = some true then (Average.answer γ).evalDirect ξ ρ else some 0\n";
+    } else if (expectation && report.terms !is null && report.terms.averageType.length) {
+        code ~= "\nnoncomputable def average (ξ : Env) : " ~ report.terms.averageType ~ " :=\n  " ~ report.leanMean ~ "\n";
     } else if (expectation && report.composition !is null) {
         code ~= "\nnoncomputable def average (ξ : Env) : " ~ report.composition.averageType ~ " :=\n  " ~
             report.composition.average ~ "\n";
@@ -727,6 +729,8 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     auto directProof = directQuery is null ? "" : replay("Projection",directQuery.query.reduction);
     auto eval="(answer γ).evalDirect ξ ρ";
     code~="\nnamespace " ~ ns ~ "\n" ~ input.openNames ~ "open scoped Distribution\nset_option maxRecDepth 8192\nset_option maxHeartbeats 8000000\n" ~
+        // There is a measurable space for a tuple of rows.
+        (report.relation.endsWith("ImageEq") || report.relation.endsWith("ImageNormalized") ? "set_option synthInstance.maxSize 2048\n" : "") ~
           "attribute [local semireducible] Rat.add Rat.mul Rat.sub Rat.inv\n" ~ endpoint.witness ~ "\n" ~
           "theorem translation" ~ args ~ " :\n    " ~
           (input.probes ? "ProbeEq " ~ input.run ~ " ((" : input.run ~ " = (") ~ "BindingCertificate.t" ~

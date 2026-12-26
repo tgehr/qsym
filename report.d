@@ -71,6 +71,7 @@ struct ObservedTerms {
     /// What `evaluated` says: the answer is this program, which the terms are
     /// about, or the claim on `@answer@`. The proof, and definitions for it.
     string value, claim, evaluation, definitions;
+    string averageType; // of the mean, if this is a tuple
     enum reported = "(reported γ ξ ρ"; // applied to the environments, and perhaps to a score
 
     /// The law as a statement about the answer itself, for a report on a
@@ -102,7 +103,7 @@ struct ObservedTerms {
 }
 
 // Replace a name of Lean where it stands on its own.
-private string renameWord(string text, string name, string with_) {
+package string renameWord(string text, string name, string with_) @safe {
     import std.string : indexOf;
     static bool part(char c) { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '.' || c == '\'' || c >= 0x80; }
     string result;
@@ -471,9 +472,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (summary.available && (!mean || summary.law.mean.length)) return summary;
     }
     if (syntax !is null) {
-        import qsym.rowloop : rowLoop;
-        auto filled = rowLoop(a,result,markers,normalize,syntax,mean);
-        if (filled.available) return filled;
+        import qsym.drawnreport : drawnReport;
+        auto drawn = drawnReport(a,result,markers,normalize,syntax,axis,mean);
+        if (drawn.available && (!mean || drawn.law.mean.length)) return drawn;
         import qsym.rowproduct : rowProduct;
         auto rows = rowProduct(a,result,axis,normalize,*syntax,markers,mean);
         if (rows.available && (!mean || rows.meanFromLaw) && (!errorOnly || rows.relation != "Factored"))

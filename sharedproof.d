@@ -3,7 +3,7 @@
 /// declaration grows faster than its length.
 module qsym.sharedproof;
 
-import std.algorithm.searching : canFind, startsWith;
+import std.algorithm.searching : canFind, findSplit, startsWith;
 import std.array : appender, split;
 import std.conv : text;
 import std.string : indexOf;
@@ -12,13 +12,14 @@ import std.string : indexOf;
 
 /// The proof with `have` in front for such parts. They are applications of
 /// lemmas whose arguments say what is proved, and they do not depend on
-/// variables of functions inside of the proof.
+/// variables of functions inside of the proof. A lemma about a value that
+/// does not matter, as `mask_false _ h`, does not say which value it is.
 package string withNames(string proof, string name = "e") {
     enum least = 60; // bytes
 
     // The groups in brackets, with numbers for those inside of them, and the
     // variables of functions that are free there.
-    static struct Group { string[] parts; size_t[] inner; string[] free; size_t length, uses, named; }
+    static struct Group { string[] parts; size_t[] inner; string[] free; size_t length, uses, named; bool open; }
     Group[] all;
     size_t[string] known;
     string[] variables = bound(proof);
@@ -37,10 +38,12 @@ package string withNames(string proof, string name = "e") {
         }
         string key;
         string[] own;
+        g.open = g.parts[0].startsWith("Known.") && g.parts[0].findSplit(" ")[2].startsWith("_ ");
         foreach (i, p; g.parts) {
             auto x = i ? &all[g.inner[i-1]] : null;
             key ~= i ? text("(",g.inner[i-1],")",p) : p;
             g.length += p.length+(i ? x.length+2 : 0);
+            if (i && x.open) g.open = true;
             foreach (w; words(p) ~ (i ? x.free : null)) if (variables.canFind(w) && !g.free.canFind(w)) g.free ~= w;
             own ~= bound(p);
         }
@@ -64,7 +67,7 @@ package string withNames(string proof, string name = "e") {
         }
         if (i == root) return s.data;
         auto t = "(" ~ s.data ~ ")";
-        if (g.uses < 2 || g.free.length || g.length < least || !g.parts[0].startsWith("Known.reads_") && !g.parts[0].startsWith("Known.entry ")) return t;
+        if (g.uses < 2 || g.free.length || g.open || g.length < least || !g.parts[0].startsWith("Known.reads_") && !g.parts[0].startsWith("Known.entry ")) return t;
         lines ~= t;
         g.named = lines.length;
         return text(name,lines.length);
@@ -109,6 +112,8 @@ unittest {
     assert(withNames("f (fun y => g " ~ sum ~ " " ~ sum ~ ")") == "f (fun y => g " ~ sum ~ " " ~ sum ~ ")");
     assert(withNames("f (fun x => g " ~ entry ~ " " ~ entry ~ ")") == "have e1 := " ~ entry ~ ";\n        f (fun x => g e1 e1)");
     assert(withNames("f (Known.reads_int x) (Known.reads_int x)") == "f (Known.reads_int x) (Known.reads_int x)");
+    enum open = "(Known.reads_value (Known.mask_false _ (Known.zeroZ entry (RealTerm.equal [] .zero .zero rfl))) Nat.cast_zero)";
+    assert(withNames("f " ~ open ~ " " ~ open) == "f " ~ open ~ " " ~ open);
     enum closed = "(Known.reads_value entry (Nat.cast_add.trans (congrArg₂ (fun p q : ℝ => p + q) rfl rfl)))";
     assert(withNames("f " ~ closed ~ " " ~ closed) == "have e1 := " ~ closed ~ ";\n        f e1 e1");
 }

@@ -11,6 +11,7 @@ import qsym.realdata : Data;
 import qsym.spec : Parameter;
 import qsym.types : TypeId, TypeKind;
 import std.array : join;
+import std.conv : text;
 
 @safe:
 
@@ -36,12 +37,16 @@ package bool hasRows(Bindings b, TypeId t) {
 }
 /// The type as Lean writes it.
 package string carrierOf(Arena a, Bindings b, TypeId t) {
-    TypeId entry;
-    if (isRow(b,t,entry)) {
-        auto x = carrierOf(a,b,entry);
-        return x.length ? "(" ~ ns ~ "Row " ~ x ~ ")" : null;
+    string of(TypeId t) {
+        TypeId entry;
+        string x, y;
+        if (isRow(b,t,entry)) return (x = of(entry)).length ? "(" ~ ns ~ "Row " ~ x ~ ")" : null;
+        auto v = b.typePool.view(t);
+        if (v.kind == TypeKind.vector && v.dimension.constant) return (x = of(v.fields[0])).length ? text("(Fin ",v.length," → ",x,")") : null;
+        if (v.kind == TypeKind.tuple) return (x = of(v.fields[0])).length && (y = of(b.typePool.tuple(v.fields[1 .. $]))).length ? "(" ~ x ~ " × " ~ y ~ ")" : null;
+        return ProductPrinter(a,b).carrier(t);
     }
-    auto x = ProductPrinter(a,b).carrier(t);
+    auto x = of(t);
     return x.length ? x : "((" ~ b.leanType(t) ~ " : Binding.Ty).denote)";
 }
 

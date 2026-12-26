@@ -589,6 +589,8 @@ import QSym.CellChoice
 import QSym.Rounds
 import QSym.RoundLaws
 import QSym.KnownRow
+import QSym.Sources
+import QSym.SourceLaw
 import QSym.RowLoop
 import QSym.RowLaw
 import QSym.RowValue

@@ -4,10 +4,10 @@ module qsym.rowreport;
 
 import qsym.choicereport : Columns, choiceReport;
 import qsym.collected : outcomeType;
+import qsym.drawnreport : drawnReport;
 import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena;
 import qsym.report : Report;
-import qsym.rowloop : rowLoop;
 import qsym.rowvalue : isRow;
 import qsym.types : TypeId;
 import std.algorithm : canFind;
@@ -31,7 +31,7 @@ Report pointRowReport(Arena a, ref FunctionSyntax syntax, FunctionResult result,
     if (!returnsRow(result,markers)) return Report.init;
     auto names = (() @trusted => &syntax)(); // It is not kept.
     foreach (mean; [true,false]) {
-        auto r = rowLoop(a,result,markers,normalize,names,mean);
+        auto r = drawnReport(a,result,markers,normalize,names,axis,mean);
         if (r.available) return r;
     }
     return choiceReport(a,result,markers,normalize,syntax.scalar.variables);
@@ -89,5 +89,5 @@ Report rowTupleReport(Arena a, FunctionSyntax* syntax, FunctionResult result, bo
     assert(rows.measure("x") == "1/3·δ([1 for i in 0..n+1])[x]+2/3·δ([4 for i in 0..n+1])[x]" && rows.law.mean == "[3 for i in 0..n+1]");
     auto certain = open.run(a,"δ((n,λ(i:ℕ).guard(i<n,2*i)))");
     rows = pointRowReport(a,open,certain,"x",false,true);
-    assert(rows.measure("x") == "δ([2·i for i in 0..n])[x]" && rows.law.mean == "[2·i for i in 0..n]");
+    assert(rows.measure("x") == "δ([2·i for i in 0..n])[x]" && rows.law.mean == "[2·i for i in 0..n]",rows.measure("x") ~ rows.law.mean);
 }
