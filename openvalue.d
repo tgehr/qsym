@@ -136,11 +136,25 @@ struct OpenEvaluation {
         auto x = OpenValue.number(Kind.exact,s == Sort.natural ? reals.index(name) : reals.atom(e,e,null),"⟨" ~ name ~ ", rfl, rfl⟩");
         x.value = name;
         x.reading = "rfl";
+        exacts[x.form.expression] = Exact(name,x.reading,s);
         return x;
     }
-    /// A bound tuple, row or function with a given value.
+    // Atoms that are numbers of an exact sort, with their values.
+    private static struct Exact { string value, reading; Sort sort; }
+    private Exact[string] exacts;
+    /// A variable that has a given value.
     static OpenValue bound(OpenValue x) {
-        x.proof = "(rfl : some " ~ x.value ~ " = some " ~ x.value ~ ")";
+        auto v = argument(x.value);
+        return x.at("(rfl : some " ~ v ~ " = some " ~ v ~ ")");
+    }
+    /// The same in brackets, if there are spaces outside of brackets.
+    static string argument(string x) {
+        uint open;
+        foreach (c; x) {
+            if (c == '(' || c == '[') ++open;
+            else if (c == ')' || c == ']') --open;
+            else if (c == ' ' && !open) return "(" ~ x ~ ")";
+        }
         return x;
     }
     static OpenValue functionVariable(string name) {
@@ -207,6 +221,7 @@ struct OpenEvaluation {
         }
         OpenValue atom(string value, string proof) {
             auto e = "((" ~ value ~ " : " ~ typeOf(s) ~ ") : ℝ)";
+            exacts[e] = Exact(value,"rfl",s);
             return known(value,reals.atom(e,e,null,s == Sort.natural ? "(Nat.cast_nonneg _)" : null),proof,"rfl");
         }
         if (b.literalNumber(t,q)) {
@@ -546,6 +561,14 @@ struct OpenEvaluation {
                 if (!least.length) return OpenValue.init;
                 return OpenValue.number(Kind.exact,r.subtracted(x[0].form,x[1].form),
                     "(Known.reads_subN " ~ x[0].proof ~ " " ~ x[1].proof ~ " " ~ least ~ ")");
+            case Builtin.divN:
+                if (!x[0].plain || !x[1].plain || !x[1].form.number || x[1].form.value.zero) return OpenValue.init;
+                auto top = written(x[0].form,Sort.natural), below = numeral(x[1].form.value,Sort.natural);
+                if (!top.known) return OpenValue.init;
+                string exactly(OpenValue y, OpenValue z) { return "(Known.exactly Nat.cast_injective " ~ y.proof ~ " " ~ z.reading ~ " " ~ r.equal(y.form,z.form) ~ ")"; }
+                auto quotient = quotient(x[0].form,x[1].form.value);
+                quotient.proof = "(Known.reads_value (Known.apply₂ Functions.divN " ~ exactly(x[0],top) ~ " " ~ exactly(x[1],below) ~ " (of_decide_eq_true rfl : ¬(" ~ below.value ~ " : ℕ) = 0)) rfl)";
+                return quotient;
             case Builtin.leN, Builtin.leZ, Builtin.leQ: return compared(false,builtinInfo(f).code);
             case Builtin.ltN, Builtin.ltZ, Builtin.ltQ: return compared(true,builtinInfo(f).code);
             case Builtin.nonzeroN: return vanishes("nonzeroN","zeroN","apartN");
@@ -577,6 +600,21 @@ struct OpenEvaluation {
             case Builtin.gammaR: return gamma(x[0]);
             default: return OpenValue.init;
         }
+    }
+
+    /// A quotient of natural numbers is another number.
+    OpenValue quotient(RealForm top, Rational below) {
+        auto x = written(top,Sort.natural);
+        x.value = "((" ~ x.value ~ ") / " ~ below.toString ~ ")";
+        auto e = "((" ~ x.value ~ " : ℕ) : ℝ)";
+        x.form = reals.atom(e,e,null,"(Nat.cast_nonneg _)");
+        auto atom = &reals.at(x.form);
+        atom.name = "quotient";
+        atom.argument = top;
+        atom.exponent = below;
+        x.reading = "rfl";
+        named(x.form,x.value,x.reading,Sort.natural);
+        return x;
     }
 
     // A natural variable, times a natural number, plus another one.
@@ -834,22 +872,58 @@ struct OpenEvaluation {
         }
         if (!exact(s) || s != Sort.rational && !(origin.integral && stride.integral)) return x;
         if (s == Sort.natural && (origin < Rational(0) || stride < Rational(0))) return x;
-        OpenValue whole(Rational q) {
-            auto y = literal(q,s);
-            y.value = q < Rational(0) || !q.integral ? "(" ~ q.toString ~ ")" : q.toString;
-            return y;
+        x = embedding(index,i,"rfl",Sort.natural,s);
+        if (!stride.one) x = combined(false,numeral(stride,s),x,s);
+        return origin.zero ? x : combined(true,numeral(origin,s),x,s);
+    }
+    private OpenValue numeral(Rational q, Sort s) {
+        auto y = literal(q,s);
+        y.value = q < Rational(0) || !q.integral ? "(" ~ q.toString ~ ")" : q.toString;
+        return y;
+    }
+    // A sum or a product of values as they are written.
+    private OpenValue combined(bool sum, OpenValue y, OpenValue z, Sort s) {
+        auto w = OpenValue.number(Kind.exact,sum ? reals.added(y.form,z.form) : reals.multiplied(y.form,z.form),"-");
+        w.value = y.value ~ (sum ? " + " : " * ") ~ z.value;
+        w.reading = "((" ~ castOf(s) ~ (sum ? "_add" : "_mul") ~ " _ _).trans (congrArg₂ (fun p q : ℝ => p " ~ (sum ? "+" : "*") ~ " q) " ~ y.reading ~ " " ~ z.reading ~ "))";
+        return w;
+    }
+    // A number of one exact sort as one of another.
+    private OpenValue embedding(RealForm form, string value, string reading, Sort from, Sort to) {
+        import std.algorithm.searching : canFind;
+        auto x = OpenValue.number(Kind.exact,form,"-");
+        x.value = value;
+        x.reading = reading;
+        if (from == to) return x;
+        auto name = !value.canFind!(c => c == ' ' || c == '(');
+        x.value = "(" ~ (name ? value : "(" ~ value ~ " : " ~ typeOf(from) ~ ")") ~ " : " ~ typeOf(to) ~ ")";
+        x.reading = (to == Sort.integer ? "(Int" : "(Rat") ~ (from == Sort.natural ? ".cast_natCast " : ".cast_intCast ") ~ (name ? value : "_") ~ ")";
+        if (reading != "rfl") x.reading = "(" ~ x.reading ~ ".trans " ~ reading ~ ")";
+        return x;
+    }
+    /// A name for a number of an exact sort, with the proof that it embeds
+    /// into the form.
+    void named(RealForm form, string value, string reading, Sort s) { exacts[form.expression] = Exact(value,reading,s); }
+    /// A number of an exact sort with this form, as it is written: a sum of
+    /// multiples of such numbers, or of products of them. The constant is last.
+    OpenValue written(RealForm form, Sort s) {
+        OpenValue sum, none;
+        if (!exact(s) || !form.poly.known) return none;
+        OpenValue constant = numeral(Rational(0),s);
+        foreach (p; form.poly.parts) {
+            if (s != Sort.rational && !p.factor.integral || s == Sort.natural && p.factor < Rational(0)) return none;
+            auto t = p.factor.one && p.monomial.length ? none : numeral(p.factor,s);
+            foreach (x; p.monomial) {
+                auto y = x.variable & 1 ? null : reals.atoms[x.variable/2].expression in exacts;
+                if (y is null || y.sort > s) return none;
+                auto z = embedding(reals.atomForm(x.variable/2),y.value,y.reading,y.sort,s);
+                foreach (_; 0 .. x.exponent) t = t.known ? combined(false,t,z,s) : z;
+            }
+            if (!p.monomial.length) constant = t;
+            else sum = sum.known ? combined(true,sum,t,s) : t;
         }
-        OpenValue combined(bool sum, OpenValue y, OpenValue z) {
-            auto w = OpenValue.number(Kind.exact,sum ? reals.added(y.form,z.form) : reals.multiplied(y.form,z.form),"-");
-            w.value = y.value ~ (sum ? " + " : " * ") ~ z.value;
-            w.reading = "((" ~ castOf(s) ~ (sum ? "_add" : "_mul") ~ " _ _).trans (congrArg₂ (fun p q : ℝ => p " ~ (sum ? "+" : "*") ~ " q) " ~ y.reading ~ " " ~ z.reading ~ "))";
-            return w;
-        }
-        x = OpenValue.number(Kind.exact,index,"-");
-        x.value = s == Sort.natural ? i : "(" ~ i ~ " : " ~ typeOf(s) ~ ")";
-        x.reading = s == Sort.natural ? "rfl" : (s == Sort.integer ? "(Int" : "(Rat") ~ ".cast_natCast " ~ i ~ ")";
-        if (!stride.one) x = combined(false,whole(stride),x);
-        return origin.zero ? x : combined(true,whole(origin),x);
+        if (!sum.known) return constant;
+        return constant.form.value.zero ? sum : combined(true,sum,constant,s);
     }
 
     /// The proof for another form of a number without conditions.

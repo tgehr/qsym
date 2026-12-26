@@ -34,33 +34,8 @@ theorem moments_one_add (s b n : ℕ) (t : ℕ → ℝ) :
     moments s 1 b 1 n t = t (s+b*n) := by
   simp [certain]
 
-/-- Specialize the finite-walk law to one atom of unit weight. -/
-theorem fixed_point (s m b : ℕ) (p : ℝ) (n : ℕ) {F : Body ℕ ℕ} {v : ℕ}
-    (point : ∀ t, moments s m b p n t = t v)
-    (start : ∀ g, (F g).bind (· 0) = some (.dirac s))
-    (step : ∀ i, Step F id (fun _ x => x) m b p i) :
-    Normalized ((Recursion.fixedValue (some F)).bind (fun f => (some n).bind f))
-      (some (.dirac v)) := by
-  obtain ⟨z, hz, mass, h⟩ := fixed s m b p n (N := 1) (w := fun _ => 1)
-    (v := fun _ => v) (by intro t; simp [point]) start step
-  refine ⟨z, hz, mass, ?_⟩
-  intro t
-  rw [h t, pair_atoms]
-  simp [integrate]
-
 #qsym_check_axioms moments_zero
 #qsym_check_axioms moments_one
 #qsym_check_axioms moments_one_add
-#qsym_check_axioms fixed_point
-
-macro "qsym_point_walk " s:term:max m:term:max b:term:max p:term:max n:term:max point:term:max : tactic =>
-  `(tactic| (
-    qsym_walk_eval
-    refine fixed_point $s $m $b $p $n $point (by qsym_walk_start) ?_
-    qsym_walk_step i
-    intro x T t h
-    norm_num [bindValue, Distribution.bind, Value.add, Value.mul, integrate, h, addValue,
-      scaleValue, one_div] <;> ring_nf <;> simp
-  ))
 
 end QSym.Distribution.BinaryWalk

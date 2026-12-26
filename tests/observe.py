@@ -997,6 +997,36 @@ with tempfile.TemporaryDirectory() as directory:
     code = proof.read_text(encoding="utf-8")
     assert "(.summed (.moments" in code and "⟨true, [" in code
 
+    # Loops with a counted number of rounds: a walk on the integers, coins that
+    # are sums of real draws, and rounds that can fail for some of the parameters.
+    walk = ("λ(n:ℕ).(μ(k:ℕ×ℤ→Distribution(ℤ)).λ(s:ℕ×ℤ).if get(s,0)=0 then δ(get(s,1)) else "
+            "addD(scaleD(1/2,k(get(s,0) sub 1,get(s,1)-1)),scaleD(1/2,k(get(s,0) sub 1,get(s,1)+1))))(n,0)")
+    darts = ("λ(n:ℕ).(μ(k:ℕ×ℕ→Distribution(ℕ)).λ(s:ℕ×ℕ).if get(s,0)=0 then δ(get(s,1)) else "
+             f"bindD({unit},λ(u:ℝ).bindD({unit},λ(v:ℝ).k(get(s,0) sub 1,get(s,1)+[u*u+v*v<1]))))(n,0)")
+    coins = ("λ(n:ℕ).λ(p:ℝ).(μ(k:ℕ×ℕ→Distribution(Distribution(ℕ))).λ(s:ℕ×ℕ).if get(s,0)=0 then δ(δ(get(s,1))) else "
+             "if 0≤p∧p≤1 then addD(scaleD(1-p,k(get(s,0) sub 1,2*get(s,1))),scaleD(p,k(get(s,0) sub 1,2*get(s,1)+1))) else δ(zeroD(ℕ)))(n,1)")
+    # The coin and the new number are drawn by programs of their own, and a round
+    # does not have the mass one.
+    def drawn(source, type_, name, body):
+        return (f"bindD({source},λ(d:Distribution({type_})).if massD(d)=0 then δ(zeroD(ℕ)) else bindD(d,λ({name}:{type_}).{body}))")
+    staged = ("λ(n:ℕ).λ(p:ℝ).(μ(k:ℕ×ℕ→Distribution(Distribution(ℕ))).λ(s:ℕ×ℕ).if get(s,0)=0 then δ(δ(get(s,1))) else " +
+              drawn(drawn("if 0≤p∧p≤1 then addD(scaleD(1-p/2,δ(δ(false))),scaleD(p,δ(δ(true)))) else δ(zeroD(𝔹))",
+                          "𝔹", "h", "δ(δ(get(s,1)+([h]:ℕ)))"), "ℕ", "y", "k(get(s,0) sub 1,y)") + ")(n,5)")
+    for flags, source, law, average in (
+            ((), walk, "λ(n:ℕ). ∑(k:ℕ). choose(n,k)·(1/2)^n·δ(-n+2·k)[x]", "λ(n:ℕ). 0"),
+            (("--markers",), staged,
+             "λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·(∑(k:ℕ). [k≤n]·choose(n,k)·(p·(p·(1/2)+1)⁻¹)^k·((-p·(1/2)+1)·(p·(1/2)+1)⁻¹)^(n-k)·δ(5+k)[x])+[p<0∨1<p]·[n=0]·δ(5)[x]",
+             "λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·(5+p·(p·(1/2)+1)⁻¹·n)+[p<0∨1<p]·[n=0]·5"),
+            (("--nonormalize",), darts, "λ(n:ℕ). ∑(k:ℕ). [k≤n]·choose(n,k)·(1/4·π)^k·(-1/4·π+1)^(n-k)·δ(k)[x]", "λ(n:ℕ). 1/4·π·n"),
+            (("--markers",), coins,
+             "λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·(∑(k:ℕ). [k<2^n]·p^popcount(k)·(-p+1)^(n-popcount(k))·δ(2^n+k)[x])+[p<0∨1<p]·[n=0]·δ(1)[x]",
+             "λ(n:ℕ). λ(p:ℝ). [0≤p∧p≤1]·(2^n+p·(2^n-1))+[p<0∨1<p]·[n=0]")):
+        assert observe(*flags, "--lean", proof, source) == law, observe(*flags, source)
+        assert observe(*flags, "--expectation", "--lean", proof, source) == average, observe(*flags, "--expectation", source)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+    assert observe("--markers", "--error", "--lean", proof, coins) == "λ(n:ℕ). λ(p:ℝ). [p<0∨1<p]·[0<n]"
+    assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
 # Every certificate shall be a term. Those of independent cells are not yet.
 assert len(tactics) <= 1, tactics
 print("Terminal observation checks passed.")

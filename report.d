@@ -190,18 +190,26 @@ struct Report {
 
     // A sum over the cases, or a choice between them.
     package static string inCases(const Case[] cases, scope string delegate(ref const Report) @safe value, bool explicitCases = false) @safe {
+        import std.algorithm.searching : startsWith;
         import std.array : join;
         string text;
-        string[] parts;
+        string[2][] parts;
         foreach (ref x; cases) {
             auto v = value(x.report);
             if (v is null) return null;
             if (!x.condition.length) return text ~ v;
             if (v == "0") continue;
             if (explicitCases) text ~= "if " ~ x.condition ~ " then " ~ v ~ " else ";
-            else parts ~= "[" ~ x.condition ~ "]" ~ (v == "1" ? "" : "·" ~ (factor(v) ? v : "(" ~ v ~ ")"));
+            else parts ~= [x.condition,v];
         }
-        return explicitCases || !parts.length ? text ~ "0" : parts.join("+");
+        if (explicitCases || !parts.length) return text ~ "0";
+        string[] shown;
+        foreach (i, x; parts) {
+            // A sum over all numbers does not end before the next part.
+            auto alone = factor(x[1]) && (i+1 == parts.length || !x[1].startsWith("∑"));
+            shown ~= "[" ~ x[0] ~ "]" ~ (x[1] == "1" ? "" : "·" ~ (alone ? x[1] : "(" ~ x[1] ~ ")"));
+        }
+        return shown.join("+");
     }
     // Where the program has a value.
     package string within(string s) const @safe { return domain.length && s !is null ? "guard(" ~ domain ~ "," ~ s ~ ")" : s; }
@@ -516,6 +524,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.meanreport : meanReport;
         auto direct = meanReport(a,result,markers,normalize);
         if (direct.available) return direct;
+        import qsym.roundreport : roundReport;
+        auto rounds = roundReport(a,result,markers,normalize,syntax,true);
+        if (rounds.available && rounds.law.mean.length && !rounds.limits.length) return rounds;
     }
     if (!mean && !errorOnly && normalize) {
         auto image = rowReport(a,result,true,markers);
@@ -1709,6 +1720,9 @@ Report limitedReport(Arena a, FunctionResult result, bool markers, bool normaliz
     import qsym.choicereport : choiceReport;
     import qsym.densityreport : densityReport;
     if (!syntax.scalar.variables.length || result.bindings is null || result.exhausted) return Report.init;
+    import qsym.roundreport : roundReport;
+    auto rounds = roundReport(a,result,markers,normalize,&syntax,mean);
+    if (rounds.available) return rounds;
     auto choices = choiceReport(a,result,markers,normalize,syntax.scalar.variables,mean);
     return choices.available ? choices : densityReport(a,result,markers,normalize,syntax.scalar.variables,mean);
 }
@@ -1914,9 +1928,12 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
         if (point.available) return point;
     }
     if (syntax !is null) {
-        import qsym.randomwalk : walkReport;
-        auto walk = walkReport(a,result,markers,axis,*syntax);
-        if (walk.available) return walk;
+        import qsym.roundreport : roundReport;
+        auto rounds = whole(roundReport(a,result,markers,true,syntax));
+        if (rounds.available) return rounds;
+        import qsym.randomwalk : binomialReport;
+        auto binomial = markers ? binomialReport(a,result,axis,*syntax) : Report.init;
+        if (binomial.available) return binomial;
     }
     import qsym.seriesreport : orbitReport, seriesReport;
     auto series = seriesReport(a,result,markers,true,axis,syntax);
@@ -2353,6 +2370,11 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.geometricpoint : geometricPoint;
             auto point = geometricPoint(a,result,axis,*syntax,false);
             if (point.available) return point;
+        }
+        if (syntax !is null && result.bindings !is null && result.bindings.integrateDiscrete()) {
+            import qsym.roundreport : roundReport;
+            auto rounds = whole(roundReport(a,result,markers,false,syntax));
+            if (rounds.available) return rounds;
         }
         import qsym.seriesreport : orbitReport, seriesReport;
         auto series = seriesReport(a,result,markers,false,axis);
