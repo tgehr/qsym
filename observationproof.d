@@ -192,7 +192,15 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
             proved("cumulative",(d) => relation ~ (checked ? "(Distribution.bindValue " ~ d ~ " (some some))" : d) ~ " (fun x => if (x:ℝ) ≤ t then 1 else 0) (" ~ ray.lean ~ " t)",
                 "((sourceSound γ ξ ρ).sample some)." ~ (ray.conditioned ? "expect" : "raw"),ray.proof) ~ "\n#qsym_check_axioms cumulative\n";
     }
-    if (expectation) {
+    if (expectation && report.rowLength.length) {
+        auto relation = unnormalized ? "RawIntegral" : "ConditionalMean";
+        string claim(string d) {
+            auto target = checked ? "(Distribution.bindValue " ~ d ~ " (some some))" : d;
+            return "∀ i : Fin " ~ report.rowLength ~ ", Distribution." ~ relation ~ " " ~ target ~
+                " (" ~ law.score ~ " i.val) (average ξ i)";
+        }
+        code ~= theorem("expected",&claim,null,report.terms.mean);
+    } else if (expectation) {
         auto rows = law.componentMeans.length != 0;
         auto success = (string d) => checked ? "(Distribution.bindValue " ~ d ~ " (some some))" : d;
         auto average = report.leanMean.length ? "(average ξ)" : "average";

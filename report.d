@@ -424,6 +424,18 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         auto rows = rowProduct(a,result,axis,normalize,*syntax,markers,mean);
         if (rows.available && (!mean || rows.meanFromLaw) && (!errorOnly || rows.relation != "Factored"))
             return presentMarginals(a,result,rows);
+        // A callback can itself be a deterministic result, while the
+        // function it returns still samples at every invocation. Request
+        // the preserved iterator only for a certified product observation.
+        auto staged = result;
+        if (result.bindings !is null && !result.lowered &&
+            result.bindings.stagedCallbacks(staged.reduction)) {
+            auto read = rowProduct(a,staged,axis,normalize,*syntax,markers,mean);
+            if (read.terms !is null && read.available && (!mean || read.meanFromLaw)) {
+                result.reduction = staged.reduction;
+                return presentMarginals(a,result,read);
+            }
+        }
         // A short draw can be expanded before it joins another row.
         // Switch to the unexpanded proof only when it gives a complete
         // observation. Export must replay the same reduction we observed.

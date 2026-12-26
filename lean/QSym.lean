@@ -474,6 +474,9 @@ import QSym.RowMean
 import QSym.FillExit
 import QSym.RowBind
 import QSym.RealMean
+import QSym.RowInterval
+import QSym.RowWeights
+import QSym.RowDensityMean
 import QSym.NatFill
 import QSym.RealFill
 
