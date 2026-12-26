@@ -132,10 +132,10 @@ struct OpenEvaluation {
         x.reading = "rfl";
         return x;
     }
-    /// A bound tuple, row or function with a given value.
+    /// Reading a bound value has the same evidence as projecting it from
+    /// a tuple. An exact number also needs its embedding into the reals.
     static OpenValue bound(OpenValue x) {
-        x.proof = "(rfl : some " ~ x.value ~ " = some " ~ x.value ~ ")";
-        return x;
+        return x.at("(rfl : some " ~ x.value ~ " = some " ~ x.value ~ ")");
     }
     static OpenValue functionVariable(string name) {
         OpenValue x;
