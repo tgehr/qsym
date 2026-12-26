@@ -30959,6 +30959,16 @@ final class Bindings{
 			}
 			find(body.id); return tests;
 		}
+		// The sums in a term.
+		size_t keptSums(uint root){
+			bool[uint] seen; size_t count;
+			void walk(uint id){
+				if(id in seen) return; seen[id]=true; auto q=nodes[id];
+				count+=q.op==BoundOp.summation||q.op==BoundOp.finiteSum;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) walk(c);
+			}
+			walk(root); return count;
+		}
 		// For a series whose terms vanish unless a·i+c=t for the index i, with
 		// naturals c and t, or i=t for an integer t, or a·i=t for a natural index
 		// and an integer t: the term at the solution
@@ -43841,9 +43851,10 @@ final class Bindings{
 						// way: the parameter is the tuple of them.
 						uint width;
 						if(next==BoundTerm.init&&current.op==BoundOp.lambda&&!opened.get(body.id,false)&&componentBinder(body,sort,width)){
-							// Also where only tests of definedness read them.
-							auto recursions=keptRecursions(body.id),tests=recursions?0:definedTests(body.id);
-							if(recursions||tests){
+							// Also where only tests of definedness read them, or sums are
+							// kept, as one whose bound or terms read them.
+							auto recursions=keptRecursions(body.id),tests=recursions?0:definedTests(body.id),sums=recursions?0:keptSums(body.id);
+							if(recursions||tests||sums){
 								opened.set(body.id,true);
 								auto index=freshScalarIndex(body.id); Term[] arguments; BoundTerm[] cells;
 								foreach(j;0..width){ arguments~=arena.variable(sort,index+j); cells~=scalar(ctx,arguments[$-1]); }
@@ -43852,7 +43863,7 @@ final class Bindings{
 								BoundTerm improved(uint id){
 									if(id==source.id) return BoundTerm.init;
 									auto closed=closeOverComponents(at(id),context(body),arguments);
-									return recursions?(keptRecursions(closed.id)<recursions?closed:BoundTerm.init):definedTests(closed.id)<tests?closed:BoundTerm.init;
+									return (recursions?keptRecursions(closed.id)<recursions:definedTests(closed.id)<tests||keptSums(closed.id)<sums)?closed:BoundTerm.init;
 								}
 								auto trial=this.normalize(source,budget-steps,domains);
 								if(!trial.exhausted&&improved(trial.output.id)!=BoundTerm.init){

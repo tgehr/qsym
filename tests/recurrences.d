@@ -778,6 +778,11 @@ private Case[] cases(){
 		Case("SumColumn","λ(n:ℕ).λ(k:ℕ).∑(j:ℕ).[j≤k]*choose(j,n)","λ(n:ℕ). λ(k:ℕ). choose(k+1,n+1)"),
 		Case("SumDiagonal","λ(n:ℕ).λ(k:ℕ).∑(j:ℕ).[j≤k]*choose(n+j,j)","λ(n:ℕ). λ(k:ℕ). choose(k+1+n,n+1)"),
 		Case("RecursionColumn","λ(m:ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+choose(n,m+1)","λ(m:ℕ). λ(n:ℕ). choose(n+1,m+2)"),
+		// Sums over the pairs of naturals, whose bounds and terms read the components.
+		Case("SumPairPoint","λ(m:ℕ). λ(s:ℕ^2). ∑(j:ℕ). [j<(get(s,1))]·([m=j]·(j+1)⁻¹:ℝ)","λ(m:ℕ). λ(s:ℕ^2). ([m<(get(s,1))]·(m+1)⁻¹:ℝ)"),
+		Case("SumPairBoth","λ(s:ℕ^2). ∑(j:ℕ). [j<(get(s,1))+1]·([j=(get(s,0))]·(j+1)⁻¹:ℝ)","λ(s:ℕ^2). ([(get(s,0))≤(get(s,1))]·((get(s,0))+1)⁻¹:ℝ)"),
+		Case("SumPairNested","λ(s:ℕ^2). λ(m:ℕ). ∑(j:ℕ). [j<(get(s,1))+1]·([j=m]·(j+1)⁻¹:ℝ)","λ(s:ℕ^2). λ(m:ℕ). ([m≤(get(s,1))]·(m+1)⁻¹:ℝ)"),
+		Case("SumPairDiagonal","λ(s:ℕ^2). ∑(j:ℕ). [j<(get(s,1))+1]·choose(j+(get(s,0)),j)","λ(s:ℕ^2). choose((get(s,1))+1+(get(s,0)),(get(s,0))+1)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
