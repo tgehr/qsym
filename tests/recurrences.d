@@ -640,7 +640,7 @@ private Case[] cases(){
 		Case("TurningAbsolute","λ(n:ℕ).∑(x:ℕ).[x<n]*abs((x:ℝ)-3)","λ(n:ℕ). (floorN(n-3)·(1/2·floorN(n-3)-1/2)+floorN(min(n,3))·(-1/2·floorN(min(n,3))+7/2):ℝ)"),
 		// Sums of products with a difference of naturals.
 		Case("SpreadProduct","λ(n:ℕ).∑(x:ℕ).[x<n]*((n sub x)*x:ℝ)","λ(n:ℕ). (n·(1/6·n^2-1/6):ℝ)"),
-		Case("SpreadGreater","λ(n:ℕ).∑(x:ℕ).∑(y:ℕ).[x<n]*[y<n]*max(x,y)","λ(n:ℕ). (n·(-1/2·n-1/6+2/3·n^2):ℝ)"),
+		Case("SpreadGreater","λ(n:ℕ).∑(x:ℕ).∑(y:ℕ).[x<n]*[y<n]*max(x,y)","λ(n:ℕ). (-1/2·n^2+2/3·n^3-1/6·n:ℝ)"),
 		// Ways through a lattice.
 		Case("LatticeWays","μ(f:ℕ→ℕ→ℕ).λ(m:ℕ).λ(n:ℕ).if m=0 then 1 else if n=0 then 1 else f(m sub 1)(n)+f(m)(n sub 1)","λ(m:ℕ). λ(n:ℕ). choose(m+n,n)"),
 		Case("LatticePairs","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then 1 else if get(p,1)=0 then 1 else f((get(p,0) sub 1,get(p,1)))+f((get(p,0),get(p,1) sub 1))","λ(p:ℕ^2). choose((get(p,0))+(get(p,1)),get(p,1))"),
@@ -714,6 +714,7 @@ private Case[] cases(){
 		Case("FamilyProducts","μ(f:ℕ→ℝ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).λ(b:ℝ).if n=0 then a*b else f(n sub 1)(a+1)(b+2)","λ(n:ℕ). λ(a:ℝ). λ(b:ℝ). a·b+2·a·n+b·n+2·n^2"),
 		Case("FamilyTwoCalls","μ(f:ℕ→ℝ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).λ(b:ℝ).if n=0 then b else f(n sub 1)(a+1)(b+a)/2+f(n sub 1)(a)(b)/2","λ(n:ℕ). λ(a:ℝ). λ(b:ℝ). a·(1/2)·n+b+1/8·n^2-1/8·n"),
 		Case("FamilyKept","μ(f:ℕ→ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).λ(b:ℕ).if n=0 then b else f(n sub 1)(a+n)(b*a)","λ(n:ℕ). λ(a:ℕ). λ(b:ℕ). (μ(f:ℕ^3→ℕ). λ(p:ℕ^3). [(get(p,0))=0]·(get(p,2))+[(get(p,0))≠0]·f((get(p,0)) sub 1,(get(p,1))+(get(p,0)),(get(p,2))·(get(p,1))))(n,a,b)"),
+		Case("WholeBelowCountdown","λ(c:ℕ).λ(a:ℕ).λ(b:ℕ).(μ(X:ℕ→ℕ^2).λ(j:ℕ).if j=0 then (a,b) else (get(X(j sub 1),0)+(c sub j)+1,get(X(j sub 1),1)+get(X(j sub 1),0)))(c)","λ(c:ℕ). λ(a:ℕ). λ(b:ℕ). (divN(c+c^2,2)+a,floorN(b+c·(1/3·c^2-1/3)+c·a))",false),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),

@@ -1039,6 +1039,10 @@ private Case[] cases(){
 		Case("IndexGuardDomain","λ(c:ℕ).λ(j:ℕ).∑(y:ℕ).[y<j]*(c sub y)","λ(c:ℕ). λ(j:{j:ℕ | j≤c+1}). floorN(j·(c+1/2-1/2·j))"),
 		Case("IndexGuardStrict","λ(c:ℕ).λ(j:ℕ).∑(y:ℕ).[y<j]*(c sub (y+1))","λ(c:ℕ). λ(j:{j:ℕ | j≤c}). floorN(j·(c-1/2-1/2·j))"),
 		Case("IndexGuardKept","λ(f:ℕ→ℝ).λ(c:ℕ).λ(j:ℕ).∑(y:ℕ).[y<j]*f(c sub y)","λ(f:ℕ→ℝ). λ(c:ℕ). λ(j:ℕ). ∑(y:ℕ). [y<j]·(f(c sub y))"),
+		// Finite sums of floors of polynomials that are whole below the bound.
+		Case("WholeBelowNested","λ(c:ℕ).∑(x:ℕ).[x<c]*(∑(y:ℕ).[y<x]*(c sub y))","λ(c:ℕ). floorN(c·(1/3·c^2-1/3))"),
+		Case("WholeBelowFloors","λ(c:ℕ).∑(x:ℕ).[x<c]*(floorN(x*(c+1/2-x/2)):ℝ)","λ(c:ℕ). (c·(1/3·c^2-1/3):ℝ)"),
+		Case("WholeBelowKept","λ(c:ℕ).∑(x:ℕ).[x<c]*(floorN(x*(c+1/2-x)):ℝ)","λ(c:ℕ). ∑(x:ℕ). [x<c]·((floorN(x·(c+1/2-x)):ℝ))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

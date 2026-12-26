@@ -297,6 +297,7 @@ import QSym.RecursionIterated
 import QSym.RecursionFamily
 import QSym.ZeroProducts
 import QSym.IndexGuards
+import QSym.RangeWithin
 import QSym.LongerSums
 import QSym.HarmonicSums
 import QSym.PositivePoles
