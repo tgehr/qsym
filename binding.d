@@ -34225,7 +34225,7 @@ final class Bindings{
 			BoundTerm[] values; foreach(f;stateFields(t)){ values~=zeroOf(c,f); if(values[$-1]==BoundTerm.init) return BoundTerm.init; }
 			return values.length?tuple(c,values,t):BoundTerm.init;
 		}
-		Result fixedMassAt(BoundTerm t,uint depth,bool closedAsPicks=false){
+		Result fixedMassAt(BoundTerm t,uint depth,bool closedAsPicks=false,bool drawn=false){
 			auto miss=Result(uint.max,uint.max);
 			try{
 				auto n=node(t); if(n.op!=BoundOp.distributionMass) return miss;
@@ -34244,6 +34244,10 @@ final class Bindings{
 				// at any values are those at point masses with their masses.
 				bool closedPicks=draws&&!picks&&closedPickFixed(fn.id);
 				if(closedPicks) draws=false;
+				// With `drawn`, a program as the draw that it is too: its kernels then
+				// have masses that do not read their points, as those of the point masses
+				// scaled by 1-q, whose sign is not known.
+				if(drawn){ if(draws||closedPicks||!drawShaped(node(fn).a,1)) return miss; draws=true; }
 				// Again, one whose kernels call it too, as the two calls of a Fibonacci
 				// recursion behind a geometric waiting time do, as one that draws
 				// naturals below its argument: its masses at any values are those at
@@ -36294,6 +36298,7 @@ final class Bindings{
 			if(observed.output==uint.max) observed=loopMass(t,depth);
 			if(observed.output==uint.max) observed=loopObserved(t,depth);
 			if(observed.output==uint.max) observed=movedMassLater(t,depth);
+			if(observed.output==uint.max) observed=fixedMassAt(t,depth,false,true);
 			if(observed.output==uint.max&&lastReadings) observed=stateMassLater(t,depth);
 			if(observed.output==uint.max&&lastReadings) observed=walkMassLater(t,depth);
 			return observed;

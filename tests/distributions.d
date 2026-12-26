@@ -4708,7 +4708,7 @@ private Case[] cases(){
 	Case("RandomMomentFifth","λ(n:ℕ). massD(weightD(λ(x:ℕ). (x^5:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(i:ℕ). if i=0 then δ(1:ℕ) else addD(scaleD(1/2,δ(0:ℕ)),scaleD(1/2,bindD(f(i sub 1),λ(x:ℕ).δ(2*x)))))(n)))","ℕ→ℝ","λ(n:ℕ). (16^n:ℝ)"),
 	Case("RandomMomentParameter","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). p·n"),
 	Case("RandomMomentParameterSwap","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v)),scaleD(1-p,δ(v+1)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (-p+1)·n"),
-	Case("RandomMomentParameterStride","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+2)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). 2·p·n"),
+	Case("RandomMomentParameterStride","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℕ).addD(scaleD(p,δ(v+2)),scaleD(1-p,δ(v)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). p·(2·n)"),
 	Case("RandomMomentParameterWalk","λ(p:ℝ).λ(n:ℕ).massD(weightD(λ(x:ℤ).(x:ℝ),(μ(f:ℕ→Distribution(ℤ)).λ(n:ℕ).if n=0 then δ(0) else bindD(f(n sub 1),λ(v:ℤ).addD(scaleD(p,δ(v+1)),scaleD(1-p,δ(v-1)))))(n)))","ℝ→ℕ→ℝ","λ(p:ℝ). λ(n:ℕ). (2·p-1)·n"),
 	// Draws: recursions whose kernels call them again, as two independent
 	// results of calls combined, or a random choice of a call.
