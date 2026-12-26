@@ -553,12 +553,15 @@ theorem Fun.end_value {f : Fun} {b : Bool} {v : Term} (h : f.end b = some v) (us
   · exact Special.expint_tendsto
   · exact Special.besselK_tendsto _
 
-/-- Whether an expression grows (`true`) or falls (`false`) beyond all bounds, perhaps only like a logarithm. -/
+/-- Whether an expression grows (`true`) or falls (`false`) beyond all bounds, perhaps only like a root or a logarithm. -/
 def Term.escapes (up : Bool) (hs : List Fact) (t : Term) : Option Bool := if (t.steep up hs).isSome then t.steep up hs else match t with
   | .fn .log a => (a.steep up hs).map fun _ => true
+  | .fn .sqrt a => if a.escapes up hs = some true then some true else none
   | .neg a => (a.escapes up hs).map (! ·)
-  | .add a b => if b.still then a.escapes up hs else if a.still then b.escapes up hs else none
-  | .sub a b => if b.still then a.escapes up hs else if a.still then (b.escapes up hs).map (! ·) else none
+  | .add a b => if b.still then a.escapes up hs else if a.still then b.escapes up hs else
+      if a.escapes up hs = b.escapes up hs then a.escapes up hs else none
+  | .sub a b => if b.still then a.escapes up hs else if a.still then (b.escapes up hs).map (! ·) else
+      if a.escapes up hs = (b.escapes up hs).map (! ·) then a.escapes up hs else none
   | .mul a b =>
     if a.still then (if (a.at .zero).evident hs .above then b.escapes up hs else if (a.at .zero).negate.evident hs .above then (b.escapes up hs).map (! ·) else none)
     else if b.still then (if (b.at .zero).evident hs .above then a.escapes up hs else if (b.at .zero).negate.evident hs .above then (a.escapes up hs).map (! ·) else none)
@@ -581,6 +584,10 @@ private theorem leaves_scale {l : Filter ℝ} {b : Bool} {f : ℝ → ℝ} (h : 
   cases b
   · exact Tendsto.const_mul_atBot hk h
   · exact Tendsto.const_mul_atTop hk h
+private theorem leaves_add {l : Filter ℝ} {b : Bool} {f g : ℝ → ℝ} (h : Leaves l b f) (h' : Leaves l b g) : Leaves l b fun x => f x + g x := by
+  cases b
+  · exact h.atBot_add_atBot h'
+  · exact h.atTop_add_atTop h'
 private theorem leaves_times {l : Filter ℝ} {hs : List Fact} {us : List ℝ} (h : ∀ f ∈ hs, Fact.holds us f) {k : Term} {o : Option Bool} {f : ℝ → ℝ} {r : Bool}
     (ho : ∀ b, o = some b → Leaves l b f)
     (e : (if k.evident hs .above then o else if k.negate.evident hs .above then o.map (! ·) else none) = some r) : Leaves l r fun x => k.denote us * f x := by
@@ -620,19 +627,22 @@ theorem Term.escapes_value {up : Bool} {hs : List Fact} {us : List ℝ} (h : ∀
     · exact quick e
     · dsimp only at e
       show Leaves _ _ fun x => a.denote (x :: us) + b.denote (x :: us)
-      split_ifs at e with s1 s2
+      split_ifs at e with s1 s2 s3
       · simpa only [congrFun (fixed s1)] using leaves_const (iha e) ((b.at .zero).denote us)
       · simpa only [congrFun (fixed s2), add_comm] using leaves_const (ihb e) ((a.at .zero).denote us)
+      · exact leaves_add (iha e) (ihb (s3 ▸ e))
   | sub a b iha ihb =>
     intro r e; unfold escapes at e
     split at e
     · exact quick e
     · dsimp only at e
       show Leaves _ _ fun x => a.denote (x :: us) - b.denote (x :: us)
-      split_ifs at e with s1 s2
+      split_ifs at e with s1 s2 s3
       · simpa only [congrFun (fixed s1), sub_eq_add_neg] using leaves_const (iha e) (-(b.at .zero).denote us)
       · obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 e
         simpa only [congrFun (fixed s2), sub_eq_add_neg, add_comm] using leaves_const (leaves_not (ihb hc)) ((a.at .zero).denote us)
+      · obtain ⟨c, hc, rfl⟩ := Option.map_eq_some_iff.1 (s3 ▸ e)
+        simpa only [sub_eq_add_neg] using leaves_add (iha e) (leaves_not (ihb hc))
   | mul a b iha ihb =>
     intro r e; unfold escapes at e
     split at e
@@ -662,11 +672,16 @@ theorem Term.escapes_value {up : Bool} {hs : List Fact} {us : List ℝ} (h : ∀
           have t := leaves_not (leaves_scale (iha hc) (inv_pos.2 n))
           simpa only [inv_neg, neg_mul, neg_neg] using t
       · cases e
-  | fn f a _ =>
+  | fn f a ih =>
     intro r e; unfold escapes at e
     split at e
     · exact quick e
     · cases f with
+      | sqrt =>
+        dsimp only at e
+        split_ifs at e with s
+        cases e
+        exact (tendsto_atTop.2 fun b => (eventually_ge_atTop (b ^ 2)).mono fun x hx => Real.le_sqrt_of_sq_le hx).comp (ih s)
       | log =>
         obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.1 e
         have t := (Term.steep_value h hb).leaves

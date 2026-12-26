@@ -993,6 +993,40 @@ with tempfile.TemporaryDirectory() as directory:
         assert observe(*flags, "--lean", proof, source) == shown, observe(*flags, source)
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
 
+    # Rows and numbers that are independent have the product of their laws. One
+    # loop can fill several rows. What is not returned is left out.
+    whole = "(ℕ×(ℕ→ℤ))"
+    state = f"ℕ×{row}×{whole}"
+    write = lambda value, old: f"(n,λ(i:ℕ).guard(i<n,if i=get(s,0) then {value} else get({old},1)(i)))"
+    rounds = lambda type, result: (
+        f"(μ₀(k:{state}→Distribution({type})).λ(s:{state}).if get(s,0)<n then "
+        f"bindD(addD(scaleD(1/3,δ((1:ℤ))),scaleD(2/3,δ((0:ℤ)))),λ(b:ℤ).bindD({unit},λ(u:ℝ)."
+        f"k((get(s,0)+1,{write('i+2*u', 'get(s,1)')},{write('b', 'get(s,2)')})))) else δ({result}))"
+        "((0,(n,λ(i:ℕ).undefined(ℝ)),(n,λ(i:ℕ).undefined(ℤ))))")
+    pair = "λ(n:ℕ)." + rounds(f"{row}×{whole}", "(get(s,1),get(s,2))")
+    alone = "λ(n:ℕ)." + rounds(whole, "get(s,2)")
+    beside = f"λ(n:ℕ).bindD({rounds(row, 'get(s,1)')},λ(r:{row}).bindD({unit},λ(p:ℝ).δ((r,p))))"
+    # The rows can be behind numbers that are the same in all results, and
+    # there can be a program behind a loop that does not draw anything.
+    counted = "λ(n:ℕ)." + rounds(f"ℕ×({row}×{whole})", "(get(s,0),(get(s,1),get(s,2)))")
+    behind = f"λ(n:ℕ).bindD({rounds(row, 'get(s,1)')},λ(r:{row}).δ(r))"
+    marked = (f"λ(n:ℕ).bindD({rounds(f'Distribution({row})', 'δ(get(s,1))')},λ(d:Distribution({row}))."
+              f"if massD(d)=0 then δ(zeroD({row})) else bindD(d,λ(r:{row}).δ(δ(r))))")
+    for flags, source, shown in (
+            (("--expectation",), counted, "λ(n:ℕ). ([i+1 for i in 0..n],[1/3 for i in 0..n])"),
+            ((), behind, "λ(n:ℕ). ∏(i<n). (([i≤x[i]∧x[i]≤i+2]·(1/2))·λ[x[i]])"),
+            (("--expectation",), behind, "λ(n:ℕ). [i+1 for i in 0..n]"),
+            (("--markers",), marked, "λ(n:ℕ). ∏(i<n). (([i≤x[i]∧x[i]≤i+2]·(1/2))·λ[x[i]])"),
+            ((), pair, "λ(n:ℕ). ∏(i<n). ((([i≤get(x,0)[i]∧get(x,0)[i]≤i+2]·(1/2))·λ[get(x,0)[i]])"
+                       "·(2/3·δ(0)[get(x,1)[i]]+1/3·δ(1)[get(x,1)[i]]))"),
+            (("--expectation",), pair, "λ(n:ℕ). ([i+1 for i in 0..n],[1/3 for i in 0..n])"),
+            ((), alone, "λ(n:ℕ). ∏(i<n). (2/3·δ(0)[x[i]]+1/3·δ(1)[x[i]])"),
+            ((), beside, "λ(n:ℕ). (∏(i<n). (([i≤get(x,0)[i]∧get(x,0)[i]≤i+2]·(1/2))·λ[get(x,0)[i]]))"
+                         "·([0≤get(x,1)∧get(x,1)≤1]·λ[get(x,1)])"),
+            (("--nonormalize", "--expectation"), beside, "λ(n:ℕ). ([i+1 for i in 0..n],1/2)")):
+        assert observe(*flags, "--lean", proof, source) == shown, observe(*flags, source)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
     # Sums of draws and of programs that test a draw have one step function,
     # beside points and failures.
     low = f"bindD({unit},λ(x:ℝ).if x<1/2 then δ(x) else zeroD(ℝ))"

@@ -20,8 +20,9 @@ import qsym.rowvalue : numericBits;
 import qsym.sharedproof : withNames;
 import qsym.spec : Parameter;
 import qsym.types : TypeId, TypeKind;
-import std.algorithm : canFind, endsWith, startsWith;
+import std.algorithm : all, canFind, endsWith, startsWith;
 import std.array : join, replace;
+import std.ascii : isAlphaNum, isDigit;
 import std.conv : text, to;
 
 @safe:
@@ -257,6 +258,20 @@ package struct Several {
             default: return -1;
         }
     }
+    // A value where the draws from this one on have the numbers from 0 on.
+    private static string counted(string value, size_t from) {
+        string x;
+        for (size_t i; i < value.length;) {
+            auto k = i;
+            while (k < value.length && (isAlphaNum(value[k]) || value[k] == '_' || value[k] == '.' || value[k] >= 0x80)) ++k;
+            auto word = value[i .. k];
+            if (word.length > 1 && word[0] == 'x' && word[1 .. $].all!isDigit && word[1 .. $].to!size_t >= from) word = text("#",word[1 .. $].to!size_t-from);
+            x ~= word;
+            if (k < value.length) x ~= value[k++];
+            i = k;
+        }
+        return x;
+    }
     // Where a value is known, and does not depend on what follows. There are the
     // same programs everywhere for the values that are left.
     private size_t[][] cuts(size_t value, const size_t[] left, const size_t[] regions) {
@@ -289,7 +304,7 @@ package struct Several {
             auto t = visits[k].term;
             foreach (l; visits[k].leaves) if (l.label.length == 1) {
                 string[] vs;
-                foreach (i; left) vs ~= found[l.label[0].to!size_t].values[i];
+                foreach (i; left) vs ~= counted(found[l.label[0].to!size_t].values[i],visits[k].depth);
                 t = t.replace("#" ~ l.label[0] ~ "#",vs.join(" "));
             }
             return t;
@@ -322,7 +337,6 @@ package struct Several {
     }
     /// Reads a program with values of these types. It is run with a new reading every time.
     bool read(TypeId[] types, scope Enter enter, scope Run run) {
-        import std.algorithm : all;
         auto n = types.length;
         order.length = n;
         foreach (i, ref o; order) o = i;
@@ -347,6 +361,7 @@ package struct Several {
             found ~= f;
             return Node("#" ~ l.label[0] ~ "#","-",[l]);
         });
+        debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("several: ",x.known," ",found); foreach (i, v; visits) stderr.writeln("  visit ",i," count ",v.count," depth ",v.depth," leaves ",v.leaves.length," ",v.term.length > 300 ? v.term[0 .. 300] : v.term); }(); }
         if (!x.known || !found.length) return false;
         foreach (i; 0 .. n) still ~= found.all!(f => f.deepest[i] < 0);
         // Those that are known first are drawn first.
@@ -415,6 +430,7 @@ package struct Several {
             return parts[$-1].result(r,vs[order[$-1]],proof(argument(v)));
         });
         whole = programs[0];
+        debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("within ",cut,": ",whole.known); foreach (p; programs) stderr.writeln("  program ",p.term); }(); }
         if (!whole.known) return false;
         proof = Drawn.over(r,"(" ~ tested(withNames(whole.proof)) ~ ")");
         foreach (i, ref p; parts) if (!programs[i].known || !p.read(r,programs[i])) return false;

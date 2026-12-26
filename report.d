@@ -174,6 +174,9 @@ struct Report {
         meanFromLaw = true;
     }
 
+    /// Whether the proofs of this report are found by tactics.
+    bool tactics() const @safe { return tactic.length || meanTactic.length || massTactic.length; }
+
     /// There is a proof of the mean, beside that of the law.
     bool provesMean() const @safe {
         return meanTactic.length || finite !is null && finite.mean.length || terms !is null && terms.mean.length;
@@ -407,35 +410,25 @@ Report observeFinite(ref FunctionResult input, scope Report delegate(ref Functio
                      bool allowPaths = true) {
     auto alternative = input;
     auto report = observe(input);
-    if (report.available || alternative.bindings is null || alternative.lowered || alternative.exhausted)
+    if (report.available && !report.tactics || alternative.bindings is null || alternative.lowered || alternative.exhausted)
         return report;
-    auto choices = alternative;
-    if (alternative.bindings.expandFiniteChoices(alternative.reduction)) {
-        auto expanded = observe(alternative);
-        if (expanded.available) {
-            input = alternative;
-            return expanded;
-        }
+    // The first report is kept if it has tactics, and the others have some, too.
+    bool found(ref FunctionResult candidate) {
+        auto expanded = observe(candidate);
+        if (!expanded.available || report.available && expanded.tactics) return false;
+        report = expanded;
+        input = candidate;
+        return true;
     }
+    auto choices = alternative;
+    if (alternative.bindings.expandFiniteChoices(alternative.reduction) && found(alternative)) return report;
     // Changing a bind over a mixture can expose the outcomes needed
     // by this observation. Only commit the new trace with its report.
-    if (choices.bindings.exposeChoices(choices.reduction)) {
-        auto expanded = observe(choices);
-        if (expanded.available) {
-            input = choices;
-            return expanded;
-        }
-    }
+    if (choices.bindings.exposeChoices(choices.reduction) && found(choices)) return report;
     // A finite counter can determine the path even with open state.
     // Keep compact symbolic answers ahead of speculative expansion.
     auto paths = choices;
-    if (allowPaths && paths.bindings.expandShortPaths(paths.reduction)) {
-        auto expanded = observe(paths);
-        if (expanded.available) {
-            input = paths;
-            return expanded;
-        }
-    }
+    if (allowPaths && paths.bindings.expandShortPaths(paths.reduction) && found(paths)) return report;
     return report;
 }
 
@@ -443,6 +436,7 @@ Report observeFinite(ref FunctionResult input, scope Report delegate(ref Functio
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
+    debug(cells) if (syntax !is null) { import std.stdio : stderr; () @trusted { try stderr.writeln("query: ",(*syntax).format(a,result)); catch (Exception e) stderr.writeln("query"); }(); }
     if (!markers && !errorOnly) {
         import qsym.continuousorder : countedOrder;
         auto candidate = result;
@@ -491,11 +485,6 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
                 return presentMarginals(a,result,rows);
             }
         }
-    }
-    if (markers && normalize && !mean) {
-        import qsym.gaussiantrial : gaussianTrial;
-        auto trial = gaussianTrial(a,result);
-        if (trial.available) return trial;
     }
     if (!errorOnly) {
         import qsym.partitionreport : spellChoices;
@@ -552,10 +541,20 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             }
         }
     }
+    if (!errorOnly && !report.available && syntax !is null) {
+        import qsym.drawnreport : drawnReport;
+        auto drawn = drawnReport(a,result,markers,normalize,syntax,axis,mean,false);
+        if (drawn.available && (!mean || drawn.law.mean.length)) return drawn;
+    }
     if (!mean && !errorOnly && !markers && !report.available && syntax !is null) {
         import qsym.retainedrows : retainedRows;
         auto rows = retainedRows(a,result,*syntax,axis,normalize);
         if (rows.available) return rows;
+    }
+    if (markers && normalize && !mean && !report.available) {
+        import qsym.gaussiantrial : gaussianTrial;
+        auto trial = gaussianTrial(a,result);
+        if (trial.available) return trial;
     }
     if (!mean && !errorOnly && !report.available) {
         import qsym.jointfactors : jointFactors;
