@@ -74,9 +74,9 @@ private Case[] cases(){
 		Case("NestedComplement","λ(a:ℝ). λ(b:ℝ). [a<b]+[¬(a<b)]","λ(a:ℝ). λ(b:ℝ). (1:ℝ)"),
 		// Sums up to a bound whose summands are sums that stay together: their
 		// parts are not taken apart, so the summand is not gathered again.
-		Case("RangeSumReciprocalConstant","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹+1:ℝ))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹+1:ℝ))"),
-		Case("RangeSumReciprocalLinear","λ(n:ℕ). ∑(x:ℕ). [x<n]·(x+1+(x+1)⁻¹)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(x+1+(x+1)⁻¹)"),
-		Case("RangeSumReciprocalDifference","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹-(x+2)⁻¹:ℝ))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹·(x+2)⁻¹:ℝ))"),
+		Case("RangeSumReciprocalConstant","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹+1:ℝ))","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))+n"),
+		Case("RangeSumReciprocalLinear","λ(n:ℕ). ∑(x:ℕ). [x<n]·(x+1+(x+1)⁻¹)","λ(n:ℕ). (∑(x:ℕ). [x<n]·((x+1)⁻¹))+(1/2·n+1/2)·n"),
+		Case("RangeSumReciprocalDifference","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹-(x+2)⁻¹:ℝ))","λ(n:ℕ). (-(n+1)⁻¹+1:ℝ)"),
 		Case("NestedRangeSum","λ(c:ℝ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(c·x)","λ(c:ℝ). λ(n:ℕ). (c·(1/2)·n-c·(1/2))·n"),
 		Case("NestedDeep","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). a·c-c·a+b","λ(a:ℝ). λ(b:ℝ). λ(c:ℝ). b"),
 		Case("LimitAscii","lim[x->inf] exp(-x)","0"),
@@ -1027,6 +1027,14 @@ private Case[] cases(){
 		Case("LongerSumsTogether","λ(f:ℕ→ℚ).λ(n:ℕ).2*(∑(x:ℕ).[x<n+1]*f(x))-(∑(x:ℕ).[x<n]*f(x))","λ(f:ℕ→ℚ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(f(x)))+2·f(n)"),
 		Case("LongerSumsKept","λ(f:ℕ→ℝ).λ(n:ℕ).n*(∑(x:ℕ).[x<n+2]*f(x))-(∑(x:ℕ).[x<n]*f(x))/2","λ(f:ℕ→ℝ). λ(n:ℕ). (∑(x:ℕ). [x<n+2]·(f(x)))·n-(∑(x:ℕ). [x<n]·(f(x)))·(1/2)"),
 		Case("LongerSumsLess","λ(f:ℕ→ℝ).λ(n:ℕ).(∑(x:ℕ).[x<n+1]*(1/(x+1):ℝ))-1/(n+1)","λ(f:ℕ→ℝ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
+		// Finite sums of rational functions of the index.
+		Case("FractionsTelescope","λ(n:ℕ).∑(x:ℕ).[x<n]*(1/((x+1)*(x+2)):ℝ)","λ(n:ℕ). (-(n+1)⁻¹+1:ℝ)"),
+		Case("FractionsApart","λ(n:ℕ).∑(x:ℕ).[x<n]*(1/((x+1)*(x+3)):ℝ)","λ(n:ℕ). (-1/2·((n+1)⁻¹+(n+2)⁻¹)+3/4:ℝ)"),
+		Case("FractionsHarmonic","λ(n:ℕ).∑(x:ℕ).[x<n]*(2*x/((x+2)*(x+3)):ℝ)","λ(n:ℕ). 2·(∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))+2·(n+1)⁻¹+6·(n+2)⁻¹-5"),
+		Case("FractionsWhole","λ(n:ℕ).∑(x:ℕ).[x<n]*((x+1)/(x+2):ℝ)","λ(n:ℕ). -(∑(x:ℕ). [x<n]·(((x+2)⁻¹:ℝ)))+n"),
+		Case("FractionsHalves","λ(n:ℕ).∑(x:ℕ).[x<n]*(1/((2*x+1)*(2*x+3)):ℝ)","λ(n:ℕ). (-1/4·(n+1/2)⁻¹+1/2:ℝ)"),
+		Case("FractionsSquares","λ(n:ℕ).∑(x:ℕ).[x<n]*((2*x+3)/((x+1)^2*(x+2)^2):ℝ)","λ(n:ℕ). (-((n+1)^2)⁻¹+1:ℝ)"),
+		Case("FractionsKept","λ(n:ℕ).∑(x:ℕ).[x<n]*(1/(x+1):ℝ)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

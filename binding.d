@@ -5,6 +5,7 @@ import qsym.algebra_proof:totalScalarParameter,scalarDefinedStep;
 import qsym.integration:IntegralBounds,integralBounds,integralCutPoints,integralAffine,removeIntegralNullGuards;
 import qsym.summation:sumAntidifference,sumAbelAntidifference,SumPrimitive;
 import qsym.rational_identity:rationalIdentityZero,gammaShiftAtom,literalRootAtom,nonzeroRootAtom;
+import qsym.fractionsum:fractionPrimitive,Reciprocal,reciprocalPower;
 import qsym.polynomial:polynomialAntidifference,polynomialZero,rationalAffineSquare,rationalQuadraticInverse;
 import qsym.types:TypeId,TypeKind,TypePool,Dimension;
 import qsym.absorption:absorptionLimit,AbsorptionRow,AbsorptionSolution,solveAbsorption,absorptionStalls;
@@ -53,7 +54,7 @@ private enum BindingRule:ushort{
 	distributionWeightDirac,distributionWeightAdd,distributionWeightScale,distributionWeightZero,distributionBindDirac,distributionBindAdd,distributionBindScale,distributionBindZero,distributionStrict,
 	distributionCoverRadius,distributionCoverAffine,distributionMassSum,distributionWeightSum,distributionBindSum,distributionMassPointPartial,distributionMassGuardPart,guardRepeated,
 	distributionCoverSinh,distributionCoverAsinh,distributionRadiusPairing,distributionSquarePartPairing,distributionSquarePartMass,distributionSquarePartDensity,distributionCoordinateSquare,distributionWeightWeightLebesgue,distributionCoordinateRayPower,distributionCoordinateRayLinear,distributionCoordinateTwoJumps,distributionCoordinateGrid,distributionSmoothCoordinate,distributionUniformCoordinate,distributionMissingOutput,distributionOutsideGraph,distributionInactiveGraph,distributionOutputGuard,distributionOutputFilter,distributionCriticalGraph,distributionPolynomialFibre,distributionPointSupport,distributionPointMass,distributionParameterPointMass,distributionParameterCoverMass,distributionQuadraticPointMass,distributionCornerPairing,distributionDensityAddWeight,distributionWeightWeightChart,
-	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,functionAtTerm,distributionMassCombine,maskMerged,observationGiven,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,distributionMassSloped,distributionMassGiven,distributionMassFactor,pointwiseRaised,boolSelf,boolEquality,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,definedCallByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,maskFactorWithin,guardReciprocalConjunct,rangeGuardInside,rangeAfter,rangeMerge,distributionTransportSwap,distributionKernelRows,
+	limitTerms,distributionMassStrictGuard,distributionMassSpread,scalarNeutral,conditionalUndefined,scalarMaskContext,distributionProductCountdown,distributionObserveGuard,distributionIndexedFibre,rangeDefinedProduct,sumSelectedRow,distributionMassBounds,distributionMassSolve,distributionMassOrigin,distributionMassPoint,lambdaOpened,lambdaPresent,functionAtTerm,distributionMassCombine,maskMerged,observationGiven,maskRepeated,maskActiveGuard,maskGuardImplication,maskOpenBoundary,distributionKernelPointwise,distributionKernelShift,distributionBinaryBranch,distributionAbsorptionMass,distributionProbeEta,distributionKernelNoEmission,distributionForwardTotal,distributionForwardConstant,distributionForwardSub,distributionForwardLast,distributionForwardLastOffset,distributionForwardBounded,distributionForwardReturn,distributionForwardReturnAll,distributionForwardCut,distributionForwardCutTail,distributionForwardComparison,distributionForwardStrideComparison,distributionForwardPoint,distributionForwardPointHole,distributionForwardEquality,distributionForwardRetract,projectPair,projectionDefined,distributionForwardAt,distributionForwardCycle,distributionDescendingEquality,distributionUniformAffine,distributionUniformPaths,distributionInvariantPaths,distributionForwardLive,distributionMovingMass,distributionAffineOrder,distributionMovingEmissionMass,distributionEmissionFailure,distributionPartialMass,distributionOrbitPair,distributionOrbitPairUnbounded,distributionPhaseRates,distributionUnboundedPhaseRates,distributionSampledPair,distributionKernelDensity,distributionForwardQuotient,distributionReverseQuotient,distributionEnumeratedKernel,distributionRayDensity,distributionRayDensityParameter,distributionEnumeratedParameter,distributionAffineDomain,distributionForwardUniformDomain,distributionForwardRank,distributionForwardHalfLine,distributionForwardPuncture,distributionForwardIntersection,distributionForwardUpdate,distributionRateFailure,sumDefinedProduct,positiveNonzero,distributionKernelReturnAt,distributionRetryEmissionDomain,distributionTerminalObservation,distributionTerminalUnits,distributionTerminalRetry,distributionCountdownRetry,distributionCountdownObservation,distributionStrideRetry,distributionThresholdShift,distributionOffsetShift,distributionSharedScale,distributionSharedAffine,distributionClassifiedCalls,distributionKernelTwoRounds,distributionClosedCalls,commonReduction,rationalUnitLeft,sumNaturalParameterPair,sumPartialParameterPair,sumParameterPair,sumReciprocalShift,sumRationalPair,sumReciprocalPair,distributionTerminalTransitions,distributionKernelIterations,distributionSampledClass,scalarCalculation,guardConditional,scalarAbsAbs,scalarAbsNeg,scalarPredicateOperand,distributionRankedMass,tensorExactProduct,distributionRankedDensity,distributionRankedScale,distributionDensityNonzeroScale,fixedRankedConstant,distributionRankedKernel,fixedNowhere,fixedOutsideDomain,fixedClosedFirst,fixedEscape,fixedSettled,fixedShift,fixedGuard,fixedPeel,zeroTestCanonical,lambdaOpenedTuple,zeroBase,rangeMaskLe,rangeMaskGt,distributionMassDomain,distributionMassMoved,rangeGuardDistance,distributionMassReceding,distributionMassLevels,distributionMassGuardedPoint,distributionMassSloped,distributionMassGiven,distributionMassFactor,pointwiseRaised,boolSelf,boolEquality,guardStrict,guardOperand,fixedDirac,diracSeq,diracGuard,diracConditional,diracCall,diracStrictSeq,kernelDiracAt,kernelDirac,diracMaskedSeq,conditionalGuardImplication,diracMaskedPathSeq,diracMassesCall,fixedMassAt,fixedDrawMass,guardAbsorbed,fixedDrawMoment,fixedDrawAffine,guardBoth,diracSplitSeq,fixedSeqTotal,fixedDrawSecond,fixedDrawQuadratic,rangeDefined,distributionMassNonzeroWeight,maskWeightImplication,guardReciprocal,applyGuard,fixedPrefix,maskChoiceZero,definedMask,sumPresent,rangeGuardHolds,fixedLowerBase,distributionSumPick,distributionBindAssoc,distributionUnwrapChart,distributionDefinedRows,distributionAcceptedRayDensity,conditionalInnerImplication,fixedThreshold,fixedStrictPoint,fixedWeightDraw,naturalOffset,maskGuardPath,sumPowerShift,kernelDiracRanked,kernelRankedFunction,definedByMass,definedCallByMass,kernelCounted,distributionForwardSilent,maskAbsorbed,guardReciprocalAbsorbed,maskFactorWithin,guardReciprocalConjunct,rangeGuardInside,rangeAfter,rangeFactor,rangeBefore,rangeMerge,distributionTransportSwap,distributionKernelRows,
 	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice,
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
@@ -31344,6 +31345,72 @@ final class Bindings{
 			if(sort==Sort.real_) boundary=indexBuiltin(Builtin.castQR,boundary);
 			return finiteSum(inheritHint(at(fn),lambda(boundary)),scalar(context(t),arena.number(Number(gap),Sort.natural)));
 		}
+		// The terms of a finite sum of a rational function of the index with poles a
+		// whole number apart: multiples of the reciprocals at one place for these,
+		// and the rest, whose sum telescopes. The first place there is where asked to.
+		bool reciprocalTerms(BoundTerm fn,out BoundTerm kept,out BoundTerm rest,bool first){
+			auto n=node(fn); Sort sort; if(n.op!=BoundOp.lambda||!pool.scalarSort(types[nodes[n.a].type],sort)||sort!=Sort.rational&&sort!=Sort.real_||pool.view(type(fn)).fields[0]!=scalarType(Sort.natural)) return false;
+			auto x=arena.variable(Sort.natural,arena.freshVariable),body=scalarBody(at(n.a),x); Term telescoped; Reciprocal[] those;
+			if(body==Term.init||!fractionPrimitive(arena,body,x,telescoped,those,first)||!those.length||arena.isNumber(telescoped)) return false;
+			Term number(long v){ return arena.number(Number(v),sort); } auto sum=Term.init;
+			foreach(r;those){
+				auto place=arena.add(arena.mul(number(r.slope),arena.castTo(x,sort),true),number(r.offset),true),t=arena.mul(r.coefficient,arena.pow(arena.inv(place),r.order),true);
+				sum=sum==Term.init?t:arena.add(sum,t,true);
+			}
+			auto inner=context(at(n.a)); kept=restoreBody(sum,inner,x); rest=restoreBody(arena.add(body,arena.mul(number(-1),sum,true),true),inner,x); return true;
+		}
+		// The proof that two terms agree, by what follows, or uint.max.
+		uint delegate(BoundTerm,BoundTerm,uint) @safe agreeingLater;
+		// A finite sum as that of the reciprocals and that of the rest, and the proofs
+		// that its terms are the two added and that it is the two sums, or none.
+		uint[] reciprocalsApart(BoundTerm t,uint depth,bool first=false){
+			uint[] none; auto q=node(t); BoundTerm kept,rest; if(!reciprocalTerms(at(q.a),kept,rest,first)) return none; auto g=inheritHint(at(q.a),lambda(rest)),telescoping=finiteSum(g,at(q.b));
+			auto taken=tryForward(telescoping); if(taken==uint.max||holdsSum(taken)) return none; auto plus=scalarOperator(types[q.type],TensorOp.add);
+			auto terms=inheritHint(at(q.a),lambda(primitive(plus,[kept,rest]))),sum=finiteSum(terms,at(q.b)); auto same=agreeingLater(at(q.a),terms,depth+1); if(same==uint.max) return none;
+			auto next=primitive(plus,[finiteSum(inheritHint(at(q.a),lambda(kept)),at(q.b)),telescoping]); return [next.id,emit(BindingRule.congr,t.id,sum.id,same,emit(BindingRule.refl,q.b,q.b)),emit(BindingRule.rangeAdd,sum.id,next.id)];
+		}
+		// A sum of rational or real numbers, and a number times a term.
+		bool addsScalars(uint id){ auto v=arena.view(arena.at(nodes[id].data)); return nodes[id].op==BoundOp.primitive&&(v.op==Op.add||v.op==Op.builtin&&v.value==Builtin.addQ); }
+		bool scalesTerm(uint id){
+			auto q=nodes[id]; if(q.op!=BoundOp.primitive) return false; auto v=arena.view(arena.at(q.data));
+			return (v.op==Op.mul||v.op==Op.builtin&&v.value==Builtin.mulQ)&&nodes[q.a].op==BoundOp.scalar&&arena.isNumber(arena.at(nodes[q.a].data));
+		}
+		// Whether terms are the reciprocal of the index at a place, a power of it, a
+		// number times that, or such terms at the same place added.
+		bool harmonicTerms(uint terms){
+			Rational place; bool any;
+			bool within(uint id){
+				auto q=nodes[id]; Sort sort; if(!pool.scalarSort(types[q.type],sort)||sort!=Sort.rational&&sort!=Sort.real_) return false;
+				if(primitiveOp(id,Op.builtin)&&arena.view(arena.at(q.data)).value==Builtin.castQR) return within(q.a); if(addsScalars(id)) return within(q.a)&&within(q.b); if(scalesTerm(id)) id=q.b;
+				auto x=arena.variable(Sort.natural,arena.freshVariable),t=scalarBody(at(id),x); Rational pole; if(t==Term.init||!reciprocalPower(arena,t,x,pole)||any&&!(pole-place).zero) return false;
+				any=true; place=pole; return true;
+			}
+			return within(terms);
+		}
+		// The sum of such terms with more than one of them, or with numbers in front, as
+		// these numbers times the sums of the reciprocals: the proofs that the terms
+		// are those of a sum with these numbers in the sort of its value and that this
+		// is what is made of it, and that.
+		uint[] harmonicSums(BoundTerm fn,BoundTerm count,uint depth){
+			uint[] none; auto ctx=context(fn),value=pool.view(type(fn)).fields[1],plus=scalarOperator(value,TensorOp.add),times=scalarOperator(value,TensorOp.mul); auto sort=elementSort(value); BoundTerm[] parts; bool scaled;
+			void gather(uint id){
+				auto q=nodes[id]; if(primitiveOp(id,Op.builtin)&&arena.view(arena.at(q.data)).value==Builtin.castQR){ gather(q.a); return; } if(addsScalars(id)){ gather(q.a); gather(q.b); return; }
+				if(!scalesTerm(id)){ parts~=embedded(at(id),sort); return; } scaled=true;
+				parts~=primitive(times,[scalar(context(at(id)),arena.number(arena.number(arena.at(nodes[q.a].data)),sort)),embedded(at(q.b),sort)]);
+			}
+			gather(node(fn).a); if(parts.length==1&&!scaled||parts.length>8) return none;
+			auto body=parts[$-1]; foreach_reverse(p;parts[0..$-1]) body=primitive(plus,[p,body]); auto shown=inheritHint(fn,lambda(body)); auto same=agreeingLater(fn,shown,depth+1); if(same==uint.max) return none;
+			Result made(uint id,size_t left){
+				auto terms=inheritHint(fn,lambda(at(id))),sum=finiteSum(terms,count); auto q=nodes[id];
+				if(left>1){
+					auto next=primitive(plus,[finiteSum(inheritHint(fn,lambda(at(q.a))),count),finiteSum(inheritHint(fn,lambda(at(q.b))),count)]),x=made(q.a,1),y=made(q.b,left-1),target=primitive(plus,[at(x.output),at(y.output)]);
+					return Result(target.id,emit(BindingRule.trans,sum.id,target.id,emit(BindingRule.rangeAdd,sum.id,next.id),emit(BindingRule.congr,next.id,target.id,x.proof,y.proof)));
+				}
+				if(!scalesTerm(id)) return Result(sum.id,emit(BindingRule.refl,sum.id,sum.id));
+				auto next=primitive(times,[dropIndex(at(q.a)),finiteSum(inheritHint(fn,lambda(at(q.b))),count)]); return Result(next.id,emit(BindingRule.rangeFactor,sum.id,next.id));
+			}
+			auto result=made(body.id,parts.length); return [emit(BindingRule.congr,finiteSum(fn,count).id,finiteSum(shown,count).id,same,emit(BindingRule.refl,count.id,count.id)),result.proof,result.output];
+		}
 		BoundTerm solveFinite(BoundTerm t,out uint extra,bool infinite=false,bool retry=false){
 			auto n=node(t),fn=nodes[n.a]; if(fn.op!=BoundOp.lambda||pool.view(type(at(n.a))).fields[0]!=scalarType(Sort.natural)) return BoundTerm.init;
 			auto sort=elementSort(types[n.type]); if(sort!=Sort.rational&&sort!=Sort.real_&&sort!=Sort.complex) return BoundTerm.init;
@@ -31396,6 +31463,9 @@ final class Bindings{
 				candidate=polynomialAntidifference(arena,body,variable,true);
 				exactPolynomial=candidate!=Term.init;
 			}
+			// A rational summand whose sum telescopes.
+			bool fractional;
+			if(candidate==Term.init&&!infinite){ Reciprocal[] rest; fractional=fractionPrimitive(arena,body,variable,candidate,rest)&&!rest.length; if(!fractional) candidate=Term.init; }
 			bool usedAbel;
 			if(candidate==Term.init&&!infinite){ candidate=sumAbelAntidifference(arena,body,variable); usedAbel=true; }
 			if(candidate==Term.init)return BoundTerm.init;
@@ -31436,7 +31506,7 @@ final class Bindings{
 					auto check=ScalarDomain.init;check.input=input;check.variable=index;check.sort=Sort.natural;check.polynomial=true;
 					checks~=check;continue;
 				}
-				if(!infinite&&symbolicRatio&&checkRational(rawInput))continue;
+				if(!infinite&&(symbolicRatio||fractional)&&checkRational(rawInput))continue;
 				auto domain=simplifyDomain(arena,input,[],opts),value=simplify(arena,input,[],opts);
 				if(domain.exhausted||value.exhausted||domain.output!=arena.boolean(true)||!arena.isNumber(value.output)||!arena.number(value.output).zero){
 					// For q ≠ 1, a polynomial in j times q^j can have a
@@ -34674,8 +34744,6 @@ final class Bindings{
 		// their kernels have masses that do not depend on their points and
 		// moments that are affine in them, at two point masses with any masses
 		// and moments.
-		// The proof that two terms agree, by what follows, or uint.max.
-		uint delegate(BoundTerm,BoundTerm,uint) @safe agreeingLater;
 		// A term with the masks of literals written as these multiples of the masks
 		// of one, and the proof, or uint.max where it has none: a polynomial in the
 		// masks by the tests that it reads, as such terms are compared.
@@ -42050,6 +42118,12 @@ final class Bindings{
 						}
 					}
 				}
+				// Sums of reciprocals at one place, as `(x+1)⁻¹`, or of their powers have
+				// no closed form. A number in front of these is in front of the sum, and the
+				// sum of two such terms is that of their sums.
+				if(next==BoundTerm.init&&(sort==Sort.rational||sort==Sort.real_)&&harmonicTerms(nodes[current.a].a)){
+					auto parts=harmonicSums(at(current.a),at(current.b),depth); if(parts.length){ next=at(parts[2]); rule=BindingRule.trans; predicateDomain=parts[0]; excludedZero=parts[1]; }
+				}
 				if(next==BoundTerm.init&&!elementaryGeometric&&(sort==Sort.rational||sort==Sort.real_||sort==Sort.complex)){ next=solveFinite(at(result.output),extra); rule=BindingRule.rangeSolution; }
 				if(next==BoundTerm.init&&(sort==Sort.rational||sort==Sort.real_||sort==Sort.complex)){
 					auto body=nodes[nodes[current.a].a];
@@ -43161,6 +43235,12 @@ final class Bindings{
 					next=at(to.output); rule=BindingRule.trans; excludedZero=to.proof;
 					predicateDomain=emit(BindingRule.trans,whole.id,after.id,emit(BindingRule.converse,whole.id,before.id,from.proof),emit(BindingRule.congr,before.id,after.id,split.proof,emit(BindingRule.refl,yes.id,yes.id))); break;
 				}
+			}
+			// A finite sum of a rational function of the index with poles a whole number
+			// apart is a multiple of the sum of the reciprocals at one place, and what
+			// telescopes: `2·x·((x+2)·(x+3))⁻¹` sums as 2·(x+1)⁻¹ and such a rest.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.finiteSum&&nodes[current.a].op==BoundOp.lambda){
+				auto apart=reciprocalsApart(at(result.output),depth); if(apart.length){ next=at(apart[0]); rule=BindingRule.trans; predicateDomain=apart[1]; excludedZero=apart[2]; }
 			}
 			// A sum whose terms take the lesser or the greater of two values or an
 			// absolute value is that of the two sides of the order at which these
@@ -44308,9 +44388,20 @@ final class Bindings{
 			return leaves.length>0;
 		}
 		// The readings of a finite sum to try, with their proofs: up to n+k as the sum
-		// up to n+j and the terms between.
+		// up to n+j and the terms between. That of reciprocals also by those at the first
+		// place, and up to n-1 as the sum up to n less a term.
 		uint[2][] sumReadings(BoundTerm t){
-			uint[2][] r; auto q=node(t),bound=nodes[q.b]; Sort kind; if(!pool.scalarSort(types[q.type],kind)||bound.op!=BoundOp.primitive||bound.b==uint.max||nodes[bound.b].op!=BoundOp.scalar) return r;
+			uint[2][] r; auto q=node(t),bound=nodes[q.b]; Sort kind;
+			if(nodes[q.a].op==BoundOp.lambda&&harmonicTerms(nodes[q.a].a)){
+				auto plus_=scalarOperator(types[q.type],TensorOp.add); auto forms=[t],proofs_=[uint.max];
+				auto apart=reciprocalsApart(t,1,true); if(apart.length){ auto next=at(apart[0]); auto proof=emit(BindingRule.trans,t.id,next.id,apart[1],apart[2]); r~=[next.id,proof]; forms~=next; proofs_~=proof; }
+				if(bound.op==BoundOp.primitive&&arena.view(arena.at(bound.data)).op==Op.builtin&&arena.view(arena.at(bound.data)).value==Builtin.subN&&nodes[bound.b].op==BoundOp.scalar&&arena.at(nodes[bound.b].data)==arena.natural_(1)) foreach(i,form;forms){
+					auto sum=i?at(node(form).a):form,terms=at(node(sum).a),there=checkedScalarPredicate(lambda(defined(at(node(terms).a))),lambda(scalar(context(at(node(terms).a)),arena.boolean(true))),1); if(there.output==uint.max) continue;
+					auto next=primitive(plus_,[finiteSum(terms,at(bound.a)),primitive(scalarOperator(types[q.type],TensorOp.mul),[scalar(context(t),arena.number(Number(-1),elementSort(types[q.type]))),apply(terms,at(q.b))])]);
+					auto step=emit(BindingRule.rangeBefore,sum.id,next.id,there.proof); if(!i){ r~=[next.id,step]; continue; }
+					uint lifted; auto whole=replacedWithin(form.id,sum.id,next,step,lifted); r~=[whole.id,emit(BindingRule.trans,t.id,whole.id,proofs_[i],lifted)];
+				}
+			} if(!pool.scalarSort(types[q.type],kind)||bound.op!=BoundOp.primitive||bound.b==uint.max||nodes[bound.b].op!=BoundOp.scalar) return r;
 			auto v=arena.view(arena.at(bound.data)); auto k=arena.at(nodes[bound.b].data); if(v.op!=Op.builtin||v.value!=Builtin.addN||!arena.isNumber(k)||!arena.number(k).re.small||arena.number(k).re.integer>8) return r;
 			auto by=cast(uint)arena.number(k).re.integer; auto plus=scalarOperator(types[q.type],TensorOp.add); auto whole=t,sum=t; auto proof=uint.max;
 			foreach(step;1..by+1){
@@ -53353,6 +53444,16 @@ final class Bindings{
 					auto add=tensorOperation(types[n.type],TensorOp.add),ha=sort==Sort.natural?"Summation.addN":sort==Sort.integer?"Summation.addZ":sort==Sort.rational?"Summation.addQ":"Summation.add";
 					string fn(uint id){return "(fun (i : ℕ) => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ))";}
 					proof=".ofEq (fun ξ ρ => (SummationAlgebra.range_add "~add~" "~ha~" "~fn(nodes[l.a].a)~" "~fn(nodes[r.a].a)~" ("~name(l.b)~".eval ξ ρ)).symm)";break;
+				}
+				case BindingRule.rangeFactor,BindingRule.rangeBefore:{
+					auto sort=elementSort(types[n.type]); bool rational=sort==Sort.rational; auto add=tensorOperation(types[n.type],TensorOp.add),mul=tensorOperation(types[n.type],TensorOp.mul),ha=rational?"Summation.addQ":"Summation.add",hm=rational?"AffineRecurrence.mulQ":"rfl";
+					string fn(uint id){ return "(fun (i : ℕ) => "~name(id)~".eval ξ (Binding.Env.cons (a := .scalar .natural) (some i) ρ))"; } enum ns="SummationElementary.range_"; auto bound=nodes[n.b];
+					if(p.rule==BindingRule.rangeFactor) proof=".ofEq (fun ξ ρ => "~ns~"factor (mul := "~mul~") "~hm~" (c := "~name(nodes[p.to].a)~".eval ξ ρ) ⟨_, rfl⟩ "~fn(nodes[nodes[n.a].a].b)~" ("~name(n.b)~".eval ξ ρ))";
+					else{
+						auto minus="(n"~to!string(arena.number(Number(-1),sort).id)~".eval ξ)";
+						proof=".ofEq (fun ξ ρ => "~ns~"before (add := "~add~") (mul := "~mul~") "~ha~" "~hm~" (f := "~fn(nodes[n.a].a)~") (fun i => congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)) i) ("~name(bound.a)~".eval ξ ρ) rfl (less := "~minus~") "~(rational?"(congrArg some (div_one (-1 : ℚ)))":"Spectral.minusR")~")";
+					}
+					break;
 				}
 				case BindingRule.rangeAfter:{
 					auto sort=elementSort(types[n.type]),bound=nodes[n.b]; auto by=arena.number(arena.at(nodes[bound.b].data)).re.integer; auto ha=sort==Sort.natural?"Summation.addN":sort==Sort.integer?"Summation.addZ":sort==Sort.rational?"Summation.addQ":"Summation.add";

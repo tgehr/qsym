@@ -255,6 +255,15 @@ private class Branch {
    auto he=equal(p,multiple),calc=calculate("multiplyTerm [] "~output.coefficient(c)~" "~poly(q),multiple);
    return save(val(p)~" ≠ 0","(nonzero_multiple "~valuation~" (c := "~output.coefficient(c)~") "~he~" "~calc~" (of_decide_eq_true rfl) "~condition(i)~")");
   }
+  uint[] variables;auto q=checker.monic(r);
+  if(checker.positive(q,variables)){
+   sort(variables);string counts="(RationalCertificate.counts_none "~valuation~")",ids;
+   foreach_reverse(v;variables){counts="(RationalCertificate.counts_more ⟨ρ.natural "~to!string(a.view(a.at(v)).value)~", rfl⟩ "~counts~")";ids=to!string(v)~(ids.length?", ":"")~ids;}
+   auto positive="(RationalCertificate.positive_nonzero "~valuation~" (p := "~poly(q)~") ["~ids~"] "~counts~" rfl rfl)";
+   if(checker.same(p,q))return save(val(p)~" ≠ 0",positive);
+   auto c=r[checker.lead(r)],multiple=checker.scale(q,c),he=equal(p,multiple),calc=calculate("multiplyTerm [] "~output.coefficient(c)~" "~poly(q),multiple);
+   return save(val(p)~" ≠ 0","(nonzero_multiple "~valuation~" (c := "~output.coefficient(c)~") "~he~" "~calc~" (of_decide_eq_true rfl) "~positive~")");
+  }
   throw new Exception("unproved rational denominator");
  }
  string denominator(Fraction f){

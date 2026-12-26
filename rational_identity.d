@@ -63,11 +63,23 @@ package class Checker {
    }
   }return p;
  }
+ // A polynomial with a positive constant and no negative coefficient, in
+ // natural variables: not zero at any of their values.
+ bool positive(Polynomial p,out uint[] variables){
+  bool grounded;
+  foreach(k,c;p){
+   if(!c.im.zero||c.re<Rational(0))return false;if(!k.length)grounded=true;
+   for(size_t j;j<k.length;j+=2){
+    if(k[j]>=a.length)return false;auto v=a.view(a.at(k[j]));if(v.op!=Op.variable||v.sort!=Sort.natural)return false;
+    bool known;foreach(x;variables)known|=x==k[j];if(!known)variables~=k[j];
+   }
+  }return grounded;
+ }
  bool nonzero(Polynomial p){
   p=reduce(p);if(!p.length)return false;
   if(p.length==1&&p.keys[0].length==0)return true;
   p=monic(p);foreach(q;nonzeros)if(same(p,monic(reduce(q))))return true;
-  return false;
+  uint[] variables;return positive(p,variables);
  }
  Fraction constant(Number n){return Fraction(ring.constant(n));}
  Fraction clean(Fraction f){f.numerator=reduce(f.numerator);if(!f.numerator.length)f.denominator=null;return f;}

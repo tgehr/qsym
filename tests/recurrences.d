@@ -106,9 +106,9 @@ private Case[] cases(){
 		// Two terms added after the call are summed together: the sum is
 		// associative, and commutative where a term stands before the call.
 		Case("PrefixRegrouped","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+log(n+1)-log(n)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(-log(x+1)+log(x+2))"),
-		Case("PrefixRegroupedLeft","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1/n+f(n sub 1)+1","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹+1:ℝ))"),
+		Case("PrefixRegroupedLeft","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 1/n+f(n sub 1)+1","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))+n"),
 		Case("PrefixRegroupedComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n+ⅈ","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1)⁻¹+ⅈ)"),
-		Case("PrefixRegroupedRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n+1/(n+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1)⁻¹+(x+2)⁻¹)"),
+		Case("PrefixRegroupedRational","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+1/n+1/(n+1)","λ(n:ℕ). 2·(∑(x:ℕ). [x<n]·((x+1)⁻¹))+(n+1)⁻¹-1"),
 		Case("PrefixRegroupedPolynomial","μ(f:ℕ→ℕ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n+n*n","λ(n:ℕ). floorN(n·(n·(1/3·n+1)+2/3))"),
 		Case("PrefixRegroupedInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)+n-2*n*n","λ(n:ℕ). floor(n·(n·(-2/3·n-1/2)+1/6))"),
 		// More summands around the call, bracketed otherwise, as a+(f(n-1)+b)
@@ -158,17 +158,17 @@ private Case[] cases(){
 		Case("LinearCallFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*n+1/n","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1)⁻¹))+1)·tgamma(n+1)"),
 		Case("LinearForcingFirst","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else 1/n+n*f(n sub 1)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+1)⁻¹))+1)·tgamma(n+1)"),
 		Case("LinearGeometric","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹·(1/2)^(x+1):ℝ)))·2^n"),
-		Case("LinearRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n/(n+1)*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹·(x+2):ℝ)))·(n+1)⁻¹"),
+		Case("LinearRational","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n/(n+1)*f(n sub 1)+1/n","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))+n)·(n+1)⁻¹"),
 		Case("LinearExponential","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else (n+2)*f(n sub 1)+exp(n)","λ(n:ℕ). ((∑(x:ℕ). [x<n]·(tgamma(x+2)⁻¹·(x+3)⁻¹·(1/2·(x+1)+1/2)⁻¹·e^(x+1)))+2)·(1/2)·(n+1)·(n+2)·tgamma(n+1)"),
 		Case("LinearComplex","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else ⅈ*f(n sub 1)+1/n","λ(n:ℕ). (∑(x:ℕ). [x<n]·((x+1)⁻¹·(-ⅈ)^(x+1)))·ⅈ^n"),
 		// In ℚ as well, where the product is a rational function times a
 		// power, without Gamma factors.
 		Case("RationalLinearGeometric","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+1/n","λ(n:ℕ). 2^n·(∑(x:ℕ). [x<n]·((x+1)⁻¹·(1/2)^(x+1)))"),
-		Case("RationalLinearFraction","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else n/(n+1)*f(n sub 1)+1/n","λ(n:ℕ). (n+1)⁻¹·(∑(x:ℕ). [x<n]·((x+1)⁻¹·(x+2)))"),
+		Case("RationalLinearFraction","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else n/(n+1)*f(n sub 1)+1/n","λ(n:ℕ). (n+1)⁻¹·((∑(x:ℕ). [x<n]·((x+1)⁻¹))+n)"),
 		Case("RationalLinearCallFirst","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 1 else f(n sub 1)*(1/2)+1/(n*n)","λ(n:ℕ). (1/2)^n·(1+(∑(x:ℕ). [x<n]·(((x+1)^2)⁻¹·2^(x+1))))"),
 		Case("RationalLinearForcingFirst","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 3 else n/(n+5)+(2/3)*f(n sub 1)","λ(n:ℕ). (2/3)^n·(3+(∑(x:ℕ). [x<n]·((x+1)·(x+6)⁻¹·(3/2)^(x+1))))"),
 		Case("RationalLinearParameter","λ(c:ℚ).μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then c else 2*f(n sub 1)+c/n","λ(c:ℚ). λ(n:ℕ). 2^n·(c+(∑(x:ℕ). [x<n]·(c·(x+1)⁻¹·(1/2)^(x+1))))"),
-		Case("RationalLinearTriangular","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else ((n+2)/n)*f(n sub 1)+n","λ(n:ℕ). 1/2·(n+2)·(n+1)·(∑(x:ℕ). [x<n]·(2·(x+2)⁻¹·(x+3)⁻¹·(x+1)))"),
+		Case("RationalLinearTriangular","μ(f:ℕ→ℚ).λ(n:ℕ).if n=0 then 0 else ((n+2)/n)*f(n sub 1)+n","λ(n:ℕ). 1/2·(n+2)·(n+1)·(2·(∑(x:ℕ). [x<n]·((x+1)⁻¹))+2·(n+1)⁻¹+4·(n+2)⁻¹-4)",false),
 		// A step that reads the call through several products, with casts of
 		// natural sums in their scales: the scales collected.
 		Case("RealLinearCollected","μ(m:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else m(n sub 1)*((n:ℝ)/((n+1):ℝ)) + m(n sub 1)*(1/((n+1):ℝ)) + 1/((n+1):ℝ)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+2)⁻¹:ℝ))"),
@@ -178,7 +178,7 @@ private Case[] cases(){
 		// stays open, and a rate that grows with the index.
 		Case("RealLinearCollectedHarmonic","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else ((n+1)/n)*f(n sub 1)+1","λ(n:ℕ). (∑(x:ℕ). [x<n+1]·(((x+1)⁻¹:ℝ)))·(n+1)"),
 		// A product of several linear factors, which the open sum divides by.
-		Case("RealLinearTriangular","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else ((n+2)/n)*f(n sub 1)+n","λ(n:ℕ). (∑(x:ℕ). [x<n]·((2·(x+2)⁻¹·(x+3)⁻¹·(x+1):ℝ)))·(1/2·(n+1)·(n+2))",false),
+		Case("RealLinearTriangular","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else ((n+2)/n)*f(n sub 1)+n","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·((n+2)·(n+1))-2·n^2-3·n",false),
 		// A forcing that is not a closed scalar, a call of another function or
 		// a sum that stays open, is read as written: its sum over the product
 		// stays open.
@@ -424,7 +424,7 @@ private Case[] cases(){
 		Case("SteppedStride","λ(d:ℕ→ℕ).μ(f:ℕ→ℕ).λ(n:ℕ).if n<3 then d(n) else f(n sub 3)+1","λ(d:ℕ→ℕ). λ(n:ℕ). d(n sub 3·divN(n,3))+divN(n,3)"),
 		Case("SteppedKept","μ(f:ℝ→ℝ).λ(x:ℝ).if x≤1 then x else f(x-1)+f(x-2)","μ(f:ℝ→ℝ). λ(x:ℝ). [1<x]·(f(x-1)+f(x-2))+[x≤1]·x"),
 		// Recursions with an affine step and a parameter beside the call.
-		Case("ParameterBeside","λ(y:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(y+n)","λ(y:ℝ). λ(n:ℕ). (y+2)·2^n-y-2-n"),
+		Case("ParameterBeside","λ(y:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else 2*f(n sub 1)+(y+n)","λ(y:ℝ). λ(n:ℕ). (y+2)·2^n-y-n-2"),
 		Case("ParameterBesideSquare","λ(y:ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then y else 3*f(n sub 1)+(y+n)^2","λ(y:ℝ). λ(n:ℕ). (1/2·y^2+y·(5/2)+3/2)·3^n-1/2·y^2-y·(3/2)-y·n-1/2·n^2-3/2-3/2·n"),
 		// Finite products whose factors are sums of multiples of the value before.
 		Case("ProductOfSums","λ(h:ℕ→ℝ).μ(p:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else p(n sub 1)+h(n)*p(n sub 1)","λ(h:ℕ→ℝ). λ(n:ℕ). ∏(x<n). h(x+1)+1"),
@@ -440,8 +440,8 @@ private Case[] cases(){
 		Case("RunningSumFromFirst","λ(x:ℕ→ℝ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then x(0) else f(n sub 1)+x(n)","λ(x:ℕ→ℝ). λ(n:ℕ). ∑(x1:ℕ). [x1<n+1]·(x(x1))"),
 		// Random recursions whose rows choose among finitely many calls with
 		// rangeD, also as a draw written with it that is composed with them.
-		Case("RangeChoiceQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1)))))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
-		Case("RangeChoiceQuicksortDrawn","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),δ(k))),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
+		Case("RangeChoiceQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1)))))))(n)))","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(2·n+2)-4·n",false),
+		Case("RangeChoiceQuicksortDrawn","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),δ(k))),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(2·n+2)-4·n",false),
 		Case("RangeChoiceBelowMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).δ(a+1)))))(n))","λ(n:ℕ). (1:ℝ)"),
 		Case("RangeChoiceBelowMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).δ(a+1)))))(n)))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
 		Case("RangeChoiceBelowDrawn","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),δ(k))),λ(k:ℕ).bindD(f(k),λ(a:ℕ).δ(a+1))))(n)))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
@@ -482,7 +482,7 @@ private Case[] cases(){
 		// Calls at the values below from the other end, however these are written.
 		Case("ArgumentOrderSum","μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (∑(k:ℕ).[k<n]*(E(k)+E((n sub k) sub 1)+1))/(n:ℝ)","λ(n:ℕ). (n:ℝ)"),
 		Case("ArgumentOrderSuccessor","μ(E:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (∑(k:ℕ).[k<n]*(E(k)+E(n sub (k+1))+1))/(n:ℝ)","λ(n:ℕ). (n:ℝ)"),
-		Case("ArgumentOrderQuicksort","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).bindD(f((n sub k) sub 1),λ(b:ℕ).δ(a+b+(n sub 1)))))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)"),
+		Case("ArgumentOrderQuicksort","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).bindD(f((n sub k) sub 1),λ(b:ℕ).δ(a+b+(n sub 1)))))))(n)))","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(2·n+2)-4·n"),
 		Case("ArgumentOrderNodes","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else rangeD(n,λ(k:ℕ).scaleD(1/(n:ℝ),bindD(f(k),λ(a:ℕ).bindD(f(n sub (k+1)),λ(b:ℕ).δ(a+b+1))))))(n)))","λ(n:ℕ). (n:ℝ)"),
 		// Rows that are zero unless a test holds, and sums with parts beside the ones
 		// that the test masks.
@@ -698,6 +698,8 @@ private Case[] cases(){
 		Case("SharedSeries","λ(s:ℝ).λ(f:ℕ→ℝ).s*(∑(x:ℕ).f(x)*(1/2)^x)+(∑(x:ℕ).f(x)*(1/2)^x)*s^2","λ(s:ℝ). λ(f:ℕ→ℝ). (∑(x:ℕ). f(x)·(1/2)^x)·(s^2+s)"),
 		Case("SharedSumNaturals","λ(f:ℕ→ℕ).λ(n:ℕ).(∑(x:ℕ).[x<n]*f(x))*n+(∑(x:ℕ).[x<n]*f(x))","λ(f:ℕ→ℕ). λ(n:ℕ). (∑(x:ℕ). [x<n]·(f(x)))·(n+1)"),
 		Case("SharedKept","λ(f:ℕ→ℝ).λ(n:ℕ).f(n)*n+f(n)","λ(f:ℕ→ℝ). λ(n:ℕ). f(n)·n+f(n)"),
+		Case("FractionsRecursion","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else f(n sub 1)*(n+1)/n+2","λ(n:ℕ). 2·(∑(x:ℕ). [x<n]·(((x+2)⁻¹:ℝ)))·(n+1)"),
+		Case("FractionsQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (n sub 1)+2/n*∑(k:ℕ).[k<n]*f(k)","λ(n:ℕ). 2·(∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(n+1)-4·n"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -1077,7 +1079,7 @@ private Case[] cases(){
 		Case("HistoryHalved","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 1 else (∑(k:ℕ). [k<n]·(f(k)))/2","λ(n:ℕ). [n=0]+[n≠0]·(1/2·(3/2)^(n sub 1))"),
 		// The comparisons of quicksort on average, whose sums up to the
 		// argument scale by (m+2)/m.
-		Case("HistoryQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n-1+2/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
+		Case("HistoryQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else n-1+2/(n:ℝ)*∑(k:ℕ). [k<n]·(f(k))","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(2·n+2)-4·n",false),
 		// Sums that weigh the values below the argument, by weights that do not
 		// read the index, with a rest that does not read the recursion, and with
 		// the values also read in the reverse order: the rows at the plain sum,
@@ -1093,7 +1095,7 @@ private Case[] cases(){
 		Case("HistoryWeightedRestReflected","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+1)","λ(n:ℕ). [n=0]+[n≠0]·(7/2·3^(n sub 1)-1/2)"),
 		// With the weight outside the sum, as the cost of quicksort inside it.
 		Case("HistoryWeightedRestAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+1)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
-		Case("HistoryWeightedRestQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+n-1)","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
+		Case("HistoryWeightedRestQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else (1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k)+n-1)","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(2·n+2)-4·n",false),
 		Case("HistoryWeightedReflected","μ(f:ℕ→ℝ).λ(n:ℕ). 1+∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (3^n:ℝ)",false),
 		Case("HistoryWeightedAverage","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else 1+∑(k:ℕ). [k<n]·(f(k)/n)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
 		// Base cases n≤c whose step reads the argument less a literal, as a
@@ -1121,20 +1123,20 @@ private Case[] cases(){
 		Case("HistoryReversedRest","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else ∑(k:ℕ). [k<n]·((1/(n:ℝ))·(f(n sub 1 sub k)+1))","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))",false),
 		Case("HistoryReversedMass","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 1 else ∑(k:ℕ). [k<n]·((1/(n:ℝ))·f(n sub 1 sub k))","λ(n:ℕ). (1:ℝ)"),
 		// Quicksort as written, its pivot at k and the calls on both sides.
-		Case("HistoryWeightedQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
+		Case("HistoryWeightedQuicksort","μ(f:ℕ→ℝ).λ(n:ℕ). if n=0 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(2·n+2)-4·n",false),
 		// With the base cases n≤1, as quicksort is written, which its step gives
 		// at one from zero: the recursion with the base case at zero alone.
-		Case("HistoryWeightedQuicksortBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n≤1 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
-		Case("HistoryWeightedQuicksortBelow","μ(f:ℕ→ℝ).λ(n:ℕ). if n<2 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
+		Case("HistoryWeightedQuicksortBase","μ(f:ℕ→ℝ).λ(n:ℕ). if n≤1 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(2·n+2)-4·n",false),
+		Case("HistoryWeightedQuicksortBelow","μ(f:ℕ→ℝ).λ(n:ℕ). if n<2 then 0 else n-1+(1/(n:ℝ))*∑(k:ℕ). [k<n]·(f(k)+f(n sub 1 sub k))","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(2·n+2)-4·n",false),
 		// Quicksort with a pivot drawn uniformly: its mean number of comparisons,
 		// with the guards of the sums of its rows on means dropped where they
 		// hold below their bounds, and with the base cases n≤1 as written.
-		Case("RandomQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
-		Case("RandomQuicksortMeanBase","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((2·x·(x+2)⁻¹·(x+3)⁻¹:ℝ)))·(n+1)+n-1)",false),
+		Case("RandomQuicksortMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(2·n+2)-4·n",false),
+		Case("RandomQuicksortMeanBase","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n≤1 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(a:ℕ).bindD(f(n sub 1 sub k),λ(b:ℕ).δ(a+b+(n sub 1))))))(n)))","λ(n:ℕ). (∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))·(2·n+2)-4·n",false),
 		// Random descent that pays a cost reading the argument at each step, as
 		// quickselect for the minimum does: its masses one, its mean.
 		Case("RandomDescentCostMass","λ(n:ℕ).massD((μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+n))))(n))","λ(n:ℕ). (1:ℝ)"),
-		Case("RandomDescentCostMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+(n sub 1)))))(n)))","λ(n:ℕ). [n≠0]·((∑(x:ℕ). [x<n sub 1]·((x·(x+2)⁻¹:ℝ)))+n-1)",false),
+		Case("RandomDescentCostMean","λ(n:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→Distribution(ℕ)).λ(n:ℕ).if n=0 then δ(0) else bindD(sumD(λ(k:ℕ). if k<n then scaleD(1/(n:ℝ),δ(k)) else zeroD(ℕ)),λ(k:ℕ).bindD(f(k),λ(v:ℕ).δ(v+(n sub 1)))))(n)))","λ(n:ℕ). -2·(∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ)))+2·n",false),
 	];
 }
 private void run(string directory=""){
@@ -1202,7 +1204,7 @@ private void run(string directory=""){
 			proof.indexOf("Binding.fixed_prefix_body_expr")>=0||proof.indexOf("Binding.fixed_prefix_upto_body_expr")>=0,c.name~" missing sums below the argument");
 		if(c.name.indexOf("HistoryWeighted")==0) enforce(proof.indexOf("Binding.weighted_body")>=0,c.name~" missing weighed rows");
 		if(c.name.indexOf("HistoryWeightedRest")==0&&c.name!="HistoryWeightedRest") enforce(proof.indexOf("Ascent.guard_defined ")>=0,c.name~" missing strict guards of the argument");
-		if(c.name=="HistoryWeightedRestQuicksort") enforce(proof.indexOf("=> (SummationAlgebra.range_add ")>=0,c.name~" missing merged sums");
+		if(c.name=="HistoryWeightedRestQuicksort") enforce(proof.indexOf("SummationAlgebra.range_add ")>=0,c.name~" missing sums of the parts of their terms");
 		if(c.name=="HistoryWeightedReflected"||c.name=="HistoryWeightedQuicksort") enforce(proof.indexOf("Binding.reflected_")>=0,c.name~" missing reverse order");
 		if(c.name.indexOf("RandomQuicksortMean")==0) enforce(proof.indexOf("Recursion.fixed_pick_moment ")>=0,c.name~" missing moments of a draw below the argument");
 		if(c.name=="RandomQuicksortMean") enforce(proof.indexOf("Summation.range_guard ")>=0,c.name~" missing guards of the sums dropped");
