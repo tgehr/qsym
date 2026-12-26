@@ -520,6 +520,7 @@ import QSym.NormalData
 import QSym.CylinderData
 import QSym.CylinderLaw
 import QSym.CylinderRow
+import QSym.CylinderCDF
 import QSym.FactTerm
 import QSym.DensityData
 import QSym.DensityLeaf
