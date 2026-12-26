@@ -25,6 +25,7 @@ import std.array : join;
 import std.conv : text, to;
 import std.math : isFinite;
 import std.range : retro;
+import std.string : replace;
 
 @safe:
 
@@ -633,7 +634,12 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
             raws ~= x.raw;
         }
         foreach (x; raws.retro) t.raw = x.plus(t.raw);
-        t.value = s.mul(s.read(c,0),t.value);
+        // Normalize before distributing over a sum. A total supported
+        // on one point can itself be a nontrivial sum of integrals.
+        // The nonzero premise was established above, and the same
+        // equality with the raw integral is still checked in Lean.
+        t.value = normalize && Sums.same(t.value,all_.value) ? Sums.number(1) :
+            s.mul(s.read(c,0),t.value);
         return true;
     }
     Density density;
@@ -714,6 +720,11 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     }
     report.relation = (markers ? "Marked" : "") ~ (normalize ? "BoundedNormalized" : "BoundedEq");
     report.indexed = true;
+    // An atomic or mixed law has a measure view even when it has no
+    // density. Keep the certified outcome instead of reprinting the
+    // unreduced integral from the source program.
+    if (!markers && !normalize && literal.length)
+        report.successView = "Λ(x:ℝ). " ~ law.display.replace("@axis@","x");
     report.terms = terms;
     return report;
 }

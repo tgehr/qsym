@@ -8047,7 +8047,10 @@ final class Bindings{
 					!reader.local(v.b)&&(!reader.constant(v.b,j)||j!=k)) return BoundTerm.init;
 				d.shape=k+Rational(1); d.pascal=rising=true;
 			}else if(v.op==BoundOp.apply){
-				if(rising||!reader.risingProduct(id,d.shape)) return BoundTerm.init;
+				Reader.RisingFactors factors;
+				MomentPolynomial witness;
+				if(rising||!reader.risingProduct(id,d.shape,factors)||
+					!momentPolynomial(factors.top,witness,false)||!momentPolynomial(factors.bottom,witness,false)) return BoundTerm.init;
 				rising=true;
 			}else{
 				bool lifted;
@@ -8088,10 +8091,13 @@ final class Bindings{
 				(nodes[v.b].op==BoundOp.variable?"":" rfl")~")";
 		}
 		if(v.op==BoundOp.apply){
-			auto choice=nodes[nodes[nodes[v.a].a].a],factor=nodes[nodes[nodes[nodes[choice.b].b].a].a];
-			bool swapped=primitiveOp(factor.a,Op.inv); auto top=swapped?factor.b:factor.a,bottom=nodes[swapped?factor.a:factor.b].a;
-			return "("~ns~"product"~(swapped?"_swap ":" ")~polynomial(top)~" "~polynomial(bottom)~" rfl (Numeric.calculate_real_one ξ n"~
-				to!string(nodes[choice.c].data)~" rfl))";
+			import qsym.orbit:Reader;
+			auto reader=Reader(arena,this),choice=nodes[nodes[nodes[v.a].a].a];
+			Reader.RisingFactors factors; Rational shape;
+			enforce(reader.risingProduct(id,shape,factors)&&shape==d.shape);
+			auto lemma=factors.exact?"productQ":"product";
+			return "("~ns~lemma~(factors.swapped?"_swap ":" ")~polynomial(factors.top)~" "~polynomial(factors.bottom)~
+				" rfl (Numeric.calculate_real_one ξ n"~to!string(nodes[choice.c].data)~" rfl))";
 		}
 		bool lifted; if(geometricRatio(id,lifted)!=BoundTerm.init)
 			return "("~ns~"power"~(exact?"Q ":"R ")~literal(v.a,d.rate)~")";
@@ -21960,25 +21966,14 @@ final class Bindings{
 		}
 		return false;
 	}
-	// The deterministic reading of a Dirac-valued recursion replaces an
-	// iterator of callbacks by a guarded recursion on functions. Keep an
-	// independent reduction with the original callback bind when the
-	// observer needs to inspect a single transition under the binder.
+	// A deterministic factory can return a stochastic function. Preserve
+	// the callback bind so a consumer can inspect its transition before
+	// the fixed point is converted into recursion on function values.
 	private bool callbackFactory(uint i){
 		auto fn=pool.view(type(at(i)));
 		if(fn.kind!=TypeKind.function_) return false;
 		auto outTy=pool.view(fn.fields[1]);
 		return outTy.kind==TypeKind.distribution&&pool.view(outTy.fields[0]).kind==TypeKind.function_;
-	}
-	package bool stagedCallbacks(ref BindingResult result){
-		foreach(ref step;result.proofs)
-			if(step.rule==BindingRule.fixedDirac&&callbackFactory(step.from)){
-				auto kept=normalizeImpl(result.input,inputBudget(),true,32768,true);
-				if(kept.exhausted||!result.exhausted&&kept.output==result.output) return false;
-				result=kept;
-				return true;
-			}
-		return false;
 	}
 	package bool compactFiniteRows(ref BindingResult result,uint budget=0,bool allowExpanded=false){
 		if(!result.exhausted&&!result.finiteReturns.length) return false;
@@ -22108,7 +22103,7 @@ final class Bindings{
 	package BindingResult normalizeInput(BoundTerm term){
 		auto budget=inputBudget();
 		auto result=normalizeImpl(term,budget,true,32768);
-		if(result.exhausted&&!compactFiniteRows(result,budget)) stagedCallbacks(result);
+		if(result.exhausted) compactFiniteRows(result,budget);
 		finishScalarChoice(result,budget);
 		return result;
 	}
@@ -36527,7 +36522,7 @@ final class Bindings{
 			return next;
 		}
 		bool pointMassBody(uint fixed){
-			if(compactRows&&callbackFactory(fixed)) return false;
+			if(callbackFactory(fixed)) return false;
 			auto body=at(nodes[fixed].a),v=pool.view(type(body));
 			return v.kind==TypeKind.function_&&pool.view(v.fields[1]).kind==TypeKind.distribution&&diracShaped(node(body).a,1);
 		}
@@ -49045,7 +49040,17 @@ final class Bindings{
 				case BoundOp.global:expr=".constant (some (γ "~leanType(types[n.type])~" "~to!string(n.data)~"))"; break;
 				case BoundOp.typeValue:expr=".constant (some "~leanType(types[n.data])~")"; break;
 				case BoundOp.bottom:expr=".constant none"; break;
-				case BoundOp.fixed:expr=".unary Recursion.fixedValue (.lam "~syntax.reference(n.a,true)~")"; break;
+				case BoundOp.fixed:
+					// Specializing a shared body to a concrete context leaves
+					// its new binder implicit. Ty.denote is not injective, so
+					// fixedValue alone cannot reconstruct that arrow index.
+					string index;
+					if(!syntax.generic(i) && syntax.generic(n.a)){
+						auto ty=leanType(types[n.type]);
+						index="(a := .arrow "~ty~" "~ty~") ";
+					}
+					expr=".unary "~index~"Recursion.fixedValue (.lam "~syntax.reference(n.a,true)~")";
+					break;
 				case BoundOp.apply:expr=".app "~syntax.reference(n.a,true)~" "~syntax.reference(n.b,true); break;
 				case BoundOp.sequence:expr=".seq "~syntax.reference(n.a,true)~" "~syntax.reference(n.b,true); break;
 			}

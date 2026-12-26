@@ -424,18 +424,6 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         auto rows = rowProduct(a,result,axis,normalize,*syntax,markers,mean);
         if (rows.available && (!mean || rows.meanFromLaw) && (!errorOnly || rows.relation != "Factored"))
             return presentMarginals(a,result,rows);
-        // A callback can itself be a deterministic result, while the
-        // function it returns still samples at every invocation. Request
-        // the preserved iterator only for a certified product observation.
-        auto staged = result;
-        if (result.bindings !is null && !result.lowered &&
-            result.bindings.stagedCallbacks(staged.reduction)) {
-            auto read = rowProduct(a,staged,axis,normalize,*syntax,markers,mean);
-            if (read.terms !is null && read.available && (!mean || read.meanFromLaw)) {
-                result.reduction = staged.reduction;
-                return presentMarginals(a,result,read);
-            }
-        }
         // A short draw can be expanded before it joins another row.
         // Switch to the unexpanded proof only when it gives a complete
         // observation. Export must replay the same reduction we observed.
@@ -1859,7 +1847,19 @@ private Report nestedDensity(Arena a, FunctionResult result, bool normalize) {
             if (leaf.terms !is null) {
                 auto t = leaf.terms.renamed(text("_",leaves++));
                 if (!t.value.length && !t.claim.length) return false;
-                // A claim is about the part itself.
+                // In a nested proof the result alone need not determine
+                // the continuation used under a bind. Supply the leaf
+                // to the claim before elaborating its evaluation.
+                import std.algorithm.searching : canFind;
+                if (!t.value.length && t.claim.canFind("@answer@")) {
+                    import qsym.readable : readableLeaf;
+                    auto name = text("leaf",leaves-1);
+                    auto declaration = readableLeaf(a,b,id,name);
+                    if (declaration.length) {
+                        t.definitions ~= "\n" ~ declaration;
+                        t.claim = t.claim.replace("@answer@","((" ~ name ~ " γ).evalDirect ξ ρ)");
+                    }
+                }
                 terms = t.value.length ? Terms("(" ~ t.value ~ ")","(" ~ t.evaluation ~ ")",t.law) : Terms("_","rfl",t.claimed(t.law));
                 if (all) terms.law = "(Distribution.TotalEq.markedBounded " ~ terms.law ~ ")";
                 definitions ~= t.definitions;

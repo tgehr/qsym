@@ -197,8 +197,32 @@ private struct Indices {
         finishStage(r,stage,proof,normalize,ip ~ "indicatorAt",ip ~ "coordinate " ~ N ~ " " ~ p ~ " i",source);
     }
 
-    // A checked let can bind the probability before the two weights are
-    // exposed. Preserve the domain checks and prove the guard at every i.
+    // Keep the original partial application of the length in the fuel,
+    // buffer, loop condition and every cell. A divisor must be positive.
+    string sizeProof(Term t) {
+        if (!fuel || t == Term.init || a.sort(t) != Sort.natural) return null;
+        --fuel;
+        auto op = a.view(t);
+        if (op.op == Op.variable) return text("(",ns,"knownSize (ξ.natural ",op.value,"))");
+        if (a.isNumber(t)) return text("(",ns,"knownSize ",a.number(t).re,")");
+        if (op.op != Op.builtin || op.arity != 2) return null;
+        auto l = sizeProof(a.at(op.a)), d = a.at(op.b);
+        if (!l.length) return null;
+        if (op.value == Builtin.divN) {
+            if (!a.isNumber(d) || a.number(d).re <= Rational(0)) return null;
+            return text("(",ns,"divide ",l," ",a.number(d).re," (of_decide_eq_true rfl))");
+        }
+        auto r = sizeProof(d);
+        if (!r.length) return null;
+        string name;
+        if (op.value == Builtin.addN) name = "addSize";
+        else if (op.value == Builtin.mulN) name = "mulSize";
+        else if (op.value == Builtin.powNN) name = "powSize";
+        else return null;
+        return text("(",ns,name," ",l," ",r,")");
+    }
+
+    // Preserve checks on the source probability and on the bound value.
     bool chance(ref Report r, uint draw, Term[] locals, string N, bool normalize, string stage) {
         uint rhs, body;
         auto bound = checkedBind(draw,rhs,body);
@@ -207,11 +231,15 @@ private struct Indices {
         if (!conditions.length) return false;
         uint q, p;
         Term t;
+        auto computed = stage.length ? null : sizeProof(count);
+        if (!stage.length && (!bound || conditions != "(.assert (.nonzero .size) .done)" ||
+            locals[0] != index || !computed.length)) return false;
         if (bound) {
             if (success(rhs) == absent) return false;
             t = read(success(rhs),locals);
             if (t == Term.init || !continuation(body,a.sort(t) == Sort.real_)) return false;
             if (a.sort(t) == Sort.real_) {
+                if (!stage.length) return false;
                 auto m = a.view(t);
                 if (m.op != Op.mul) return false;
                 auto l = natQ(arg(a.at(m.a),Builtin.castQR));
@@ -274,6 +302,11 @@ private struct Indices {
         }
         if (!x.length || !y.length || !bound && !complement(q,p) || !ratioOK(l,arg(h,Builtin.invQ))) return false;
         auto ratio = text("⟨",x,", ",y,", ",reverse,"⟩");
+        if (!stage.length) {
+            auto read = text(ns,"computedEvidence ",computed," ",ns,"boolExtends (",ns,"ratioAt ",ratio,")");
+            weights(r,N,normalize,read,text("sizeFactors ",N," ",ratio," rfl"),"Ratio.real " ~ ratio ~ " " ~ N);
+            return true;
+        }
         if (locals[0] != index) {
             if (!bound || conditions != "(.assert (.nonzero .size) .done)" ||
                 x != naturalAt(locals[0]) || y != ".size") return false;
@@ -286,16 +319,148 @@ private struct Indices {
         return true;
     }
 
+    string rationalAt(Term t) {
+        if (!fuel || t == Term.init || a.sort(t) != Sort.rational) return null;
+        --fuel;
+        if (a.isNumber(t)) return text("(.lit (",a.number(t).re,"))");
+        auto v = natQ(t);
+        if (v.length) return "(.natural " ~ v ~ ")";
+        auto u = a.view(t);
+        if (u.op != Op.builtin || u.arity != 2) return null;
+        auto l = a.at(u.a), h = a.at(u.b);
+        auto x = rationalAt(l), y = rationalAt(h);
+        if (!x.length || !y.length) return null;
+        if (u.value == Builtin.addQ) return text("(.plus ",x," ",y,")");
+        if (u.value == Builtin.mulQ) {
+            if (a.isNumber(l)) return text("(.left (",a.number(l).re,") ",y,")");
+            if (a.isNumber(h)) return text("(.right ",x," (",a.number(h).re,"))");
+        }
+        return null;
+    }
+
+    // Compare the checked endpoints with the bounds in the actual mask.
+    // The guard and the reciprocal may be evaluated at rational precision.
+    bool rationalInterval(ref Report r, uint source, Term[] locals, string N, bool normalize, string stage) {
+        auto t = node(source);
+        if (t.op != BoundOp.conditional || !failure(t.c) || !builtin(t.a,Builtin.leQ)) return false;
+        auto lo = read(node(t.a).a,locals), hi = read(node(t.a).b,locals);
+        auto l = rationalAt(lo), h = rationalAt(hi);
+        if (!l.length || !h.length) return false;
+        auto bind = node(t.b);
+        if (bind.op != BoundOp.distributionBind || !variable(success(inside(bind.b,BoundOp.lambda)),0)) return false;
+        auto law = node(bind.a);
+        if (law.op != BoundOp.distributionWeight) return false;
+        auto body = inside(law.a,BoundOp.lambda);
+        if (!builtin(body,Builtin.castQR) || !primitive(node(body).a,Op.mask)) return false;
+        auto mask = node(node(body).a), bounds = node(mask.a);
+        auto env = [Term.init] ~ locals;
+        if (!variable(node(bounds.a).b,0) || !variable(node(bounds.b).a,0) ||
+            arg(read(node(bounds.a).a,env),Builtin.castQR) != lo ||
+            arg(read(node(bounds.b).b,env),Builtin.castQR) != hi) return false;
+        auto width = arg(read(mask.b,env),Builtin.invQ);
+        auto k = rationalAt(width);
+        if (!k.length) return false;
+        Fraction x,y,w,d;
+        if (!number(lo,x) || !number(hi,y) || !number(width,w) || !y.difference(x,d) ||
+            !d.bottom.unit || !w.bottom.unit || d.top != w.top || !w.top.nonnegative(Rational(0),true)) return false;
+        auto args = text(N," ",l," ",h," ",k," rfl");
+        enum q = ns ~ "RationalIndex.";
+        string at(string e) { return "(" ~ q ~ "value " ~ e ~ " " ~ N ~ " i)"; }
+        r.law.literal = text(ip,"independent ",N," (",q,"law ",l," ",h," ",N,") ",ip,"realRow");
+        r.leanMean = "(fun i : ℕ => (" ~ at(l) ~ " + " ~ at(h) ~ ") / 2)";
+        finishStage(r,stage,"RationalIndex.guardedFactors " ~ args,normalize,ip ~ "realAt",
+            q ~ "moment " ~ args ~ " i");
+        return true;
+    }
+
+    // Peel an optional constant translation from a checked endpoint.
+    Term displacement(Term t, out string offset, out Rational value) {
+        if (t == Term.init || a.sort(t) != Sort.rational) return Term.init;
+        offset = "none";
+        if (arg(t,Builtin.addQ) == Term.init) return t;
+        auto v = a.view(t);
+        if (!a.isNumber(a.at(v.b))) return Term.init;
+        value = a.number(a.at(v.b)).re;
+        offset = text("(some (",value,"))");
+        return a.at(v.a);
+    }
+
+    bool translated(ref Report r, uint draw, Term[] locals, string N, bool normalize, string stage) {
+        uint lo, rest, hi, body;
+        if (!checkedBind(draw,lo,rest) || !checkedBind(rest,hi,body)) return false;
+        auto left = checks(lo,locals);
+        auto outer = [Term.init, Term.init] ~ locals;
+        auto right = checks(hi,outer);
+        if (!left.length || !right.length || success(lo) == absent || success(hi) == absent) return false;
+        string l, h;
+        Rational a0, b0;
+        auto base = displacement(read(success(lo),locals),l,a0);
+        if (arg(base,Builtin.mulQ) == Term.init ||
+            displacement(read(success(hi),outer),h,b0) != base || a0 >= b0) return false;
+        auto u = a.view(base);
+        auto den = arg(a.at(u.b),Builtin.invQ);
+        auto x = natQ(a.at(u.a)), y = natQ(den);
+        Fraction d;
+        if (!x.length || !y.length || !number(den,d) || !d.top.nonnegative(Rational(0),true)) return false;
+
+        // Keep the endpoint order and the zero-width alternative. The
+        // interval decoder has already checked mass and positivity.
+        auto t = node(body);
+        bool endpoint(uint id, uint slot) {
+            return builtin(id,Builtin.castQR) && variable(node(id).a,slot);
+        }
+        if (t.op != BoundOp.conditional || !failure(t.c) || !primitive(t.a,Op.le) ||
+            !endpoint(node(t.a).a,2) || !endpoint(node(t.a).b,0)) return false;
+        auto bind = node(t.b);
+        if (bind.op != BoundOp.distributionBind || !variable(success(inside(bind.b,BoundOp.lambda)),0)) return false;
+        auto law = node(bind.a);
+        if (law.op != BoundOp.conditional || !primitive(law.a,Op.not_) ||
+            !endpoint(inside(law.b,BoundOp.distributionDirac),2)) return false;
+        auto weight = node(law.c);
+        if (weight.op != BoundOp.distributionWeight) return false;
+        auto mask = node(inside(weight.a,BoundOp.lambda)), bounds = node(mask.a);
+        if (!endpoint(node(bounds.a).a,3) || !endpoint(node(bounds.b).b,1) ||
+            !variable(node(bounds.a).b,0) || !variable(node(bounds.b).a,0) || !primitive(mask.b,Op.inv)) return false;
+
+        enum q = ns ~ "Slide.";
+        auto span = text("⟨",x,", ",y,", ",l,", ",h,"⟩");
+        r.law.literal = text(ip,"independent ",N," (",q,"law ",span," ",N,") ",ip,"realRow");
+        r.leanMean = text("(",q,"mean ",span," ",N,")");
+        finishStage(r,stage,text("Slide.factors ",N," ",span," ",left," ",right," rfl"),normalize,
+            ip ~ "realAt", text(q,"moment ",N," ",span," rfl i"));
+        return true;
+    }
+
     bool uniform(ref Report r, uint draw, Term[] locals, string N, bool marked, bool normalize, string stage) {
         if (marked) {
             if (node(draw).op != BoundOp.distributionBind) return false;
             draw = node(draw).a;
         }
         auto density = node(draw);
-        if (density.op != BoundOp.distributionWeight) return false;
         auto env = [Term.init] ~ locals;
+        Term positive;
+        string domain;
+        if (density.op == BoundOp.conditional) {
+            auto condition = read(density.a,locals);
+            if (condition == Term.init || a.view(condition).op != Op.not_) return false;
+            auto bad = inside(density.b,BoundOp.distributionDirac);
+            auto zero = natQ(arg(read(bad,locals),Builtin.castQR));
+            positive = arg(a.at(a.view(condition).a),Builtin.nonzeroN);
+            domain = naturalAt(positive);
+            if (!domain.length || zero != "(.constant 0)") return false;
+            density = node(density.c);
+        }
+        if (density.op != BoundOp.distributionWeight) return false;
+        auto body = inside(density.a,BoundOp.lambda);
+        if (domain.length) {
+            if (node(body).op != BoundOp.guard) return false;
+            auto disj = node(node(body).a);
+            if (arg(read(disj.b,env),Builtin.nonzeroN) != positive ||
+                !guard(disj.b,env)) return false;
+            body = node(body).b;
+        }
         uint mask;
-        auto height = width(inside(density.a,BoundOp.lambda),env,mask);
+        auto height = width(body,env,mask);
         if (!height.length) return false;
         auto limits = node(node(mask).a);
         if (!variable(node(limits.a).b,0) || !variable(node(limits.b).a,0)) return false;
@@ -304,7 +469,9 @@ private struct Indices {
         if (!lo.length || !hi.length) return false;
         string fn(string e) { return "(" ~ ns ~ "Endpt.value " ~ e ~ " " ~ N ~ " i)"; }
         auto args = text(N," ",lo," ",hi," ",height," rfl");
-        auto kernel = "uniformFactors " ~ args;
+        auto kernel = domain.length
+            ? text("domainFactors ",N," ",lo," ",hi," ",height," ",domain," rfl rfl")
+            : "uniformFactors " ~ args;
         if (marked) kernel = "Factors.marked (" ~ ns ~ kernel ~ ")";
         r.law.literal = text(ip,"independent ",N," (fun i : ℕ => ",ip,
             "realFactor (Distribution.Uniform.pdf ",fn(lo)," ",fn(hi),")) ",ip,"realRow");
@@ -319,7 +486,7 @@ package void stagedKernel(ref Report r, Coordinate c, uint draw, Term[] locals,
     auto w = c.w;
     auto continuous = r.law.leanType == ip ~ "RealRow";
     auto stage = stageProof(w,c.count,N,checked,continuous);
-    if (!stage.length || locals.length != 1) return;
+    if (locals.length != 1 || !stage.length && (continuous || !checked)) return;
     auto read = Indices(c);
     // The reflected checks prove their inequalities for every length.
     // Do not use a tighter, literal-only bound when selecting a proof.
@@ -336,6 +503,8 @@ package void stagedKernel(ref Report r, Coordinate c, uint draw, Term[] locals,
             finishStage(r,stage,rd.proof,normalize,ip ~ "realAt",rd.integral);
         }
     } else if (continuous && r.rowLength.length) {
+        if (checked && read.translated(r,draw,locals,N,normalize,stage)) return;
+        if (checked && read.rationalInterval(r,draw,locals,N,normalize,stage)) return;
         read.uniform(r,draw,locals,N,checked,normalize,stage);
     }
 }

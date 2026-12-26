@@ -440,6 +440,7 @@ import QSym.DistributionGraphTranslation
 import QSym.StrideToll
 import QSym.StrideField
 import QSym.RisingMoment
+import QSym.RisingExact
 import QSym.CountedSpline
 import QSym.SplineTree
 import QSym.TerminalSpline
@@ -477,6 +478,14 @@ import QSym.RealMean
 import QSym.RowInterval
 import QSym.RowWeights
 import QSym.RowDensityMean
+import QSym.RowRational
+import QSym.RowDomain
+import QSym.RowSize
+import QSym.RowTranslated
+import QSym.ConsumingRow
+import QSym.IndexedRow
+import QSym.IndexedPath
+import QSym.StrideRow
 import QSym.NatFill
 import QSym.RealFill
 

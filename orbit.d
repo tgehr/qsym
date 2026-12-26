@@ -410,19 +410,41 @@ package struct Reader{
 	// ∏(j<i). (r+j)/(1+j). The test of the entire denominator
 	// establishes strict totality before using a Pascal coefficient.
 	bool risingProduct(uint id,out Rational shape){
+		RisingFactors factors;
+		return risingProduct(id,shape,factors)&&!factors.exact;
+	}
+	// The product itself is real, but its quotient can be formed before
+	// the cast. Keep both factors and their order for the row certificate.
+	struct RisingFactors {
+		uint top, bottom;
+		bool exact, swapped;
+	}
+	bool risingProduct(uint id,out Rational shape,out RisingFactors factors){
 		BoundNode body;
-		if(!productBody(id,body)||body.op!=BoundOp.primitive||a.view(a.at(body.data)).op!=Op.mul)
-			return false;
+		if(!productBody(id,body)||body.op!=BoundOp.primitive) return false;
+		bool call(BoundNode n,Builtin code){
+			if(n.op!=BoundOp.primitive) return false;
+			auto op=a.view(a.at(n.data));
+			return op.op==Op.builtin&&op.value==code;
+		}
+		factors.exact=call(body,Builtin.castQR);
+		if(factors.exact){
+			body=node(body.a);
+			if(!call(body,Builtin.mulQ)) return false;
+		}else if(a.view(a.at(body.data)).op!=Op.mul) return false;
 		bool inverse(uint i){
 			auto n=node(i);
+			if(factors.exact) return call(n,Builtin.invQ);
 			return n.op==BoundOp.primitive&&a.view(a.at(n.data)).op==Op.inv;
 		}
-		auto top=body.a,bottom=body.b;
-		if(inverse(top)){ top=body.b; bottom=body.a; }
+		factors.swapped=inverse(body.a);
+		factors.top=factors.swapped?body.b:body.a;
+		auto inverseId=factors.swapped?body.a:body.b;
+		if(!inverse(inverseId)) return false;
+		factors.bottom=node(inverseId).a;
 		Affine numerator, divisor;
-		if(!inverse(bottom)||!affine(node(bottom).a,1,divisor,true)||
-			!divisor.offset.one||!divisor.slope[0].one||
-			!affine(top,1,numerator,true)||!numerator.slope[0].one||
+		if(!affine(factors.bottom,1,divisor,true)||!divisor.offset.one||!divisor.slope[0].one||
+			!affine(factors.top,1,numerator,true)||!numerator.slope[0].one||
 			numerator.offset<=Rational(0)) return false;
 		shape=numerator.offset;
 		return true;

@@ -113,6 +113,15 @@ theorem splitExhausted :
     Option.map not (Functions.nonzeroZ.apply (some ((0 : ℕ) : ℤ))) = some true := by
   simp [Functions.nonzeroZ, Function1.apply]
 
+theorem splitExhaustedNat :
+    Option.map not (Functions.nonzeroN.apply (some 0)) = some true := by
+  simp [Functions.nonzeroN, Function1.apply]
+
+theorem splitNonzero (xs : List Bool) (i : ℕ) (hi : i < xs.length) :
+    Functions.nonzeroN.apply (some (xs.drop i).length) = some true := by
+  simp [Functions.nonzeroN, Function1.apply]
+  omega
+
 theorem splitHead (xs : List Bool) (i : ℕ) :
     (xs.drop i)[0]? = xs[i]? := by simp
 
@@ -175,7 +184,7 @@ macro "qsym_loop_exit " _xs:term:max : tactic => `(tactic| (
     simp (disch := omega) only [mulLength, castInt, addLength, false_ltZ, false_leZ]
   conv_lhs =>
     try simp only [Option.some_bind, Bool.false_eq_true, if_false, List.drop_length,
-      List.length_nil, splitExhausted, if_true, Fin.cases_zero]
+      List.length_nil, splitExhausted, splitExhaustedNat, if_true, Fin.cases_zero]
 ))
 
 macro "qsym_loop_advance " xs:term:max i:term:max b:term:max hi:term:max hb:term:max : tactic =>
@@ -184,7 +193,7 @@ macro "qsym_loop_advance " xs:term:max i:term:max b:term:max hi:term:max hb:term
       splitState, splitStateRev, row, Matrix.cons_val_zero, Matrix.cons_val_one]
     simp (disch := omega) only [true_ltZ, true_leZ, castInt, addLength, mulLength, ltNatScan,
       indexNumber, indexDomain $xs $i $hi, addInt, consSome, ($hb : _ = some $b), if_true, Option.some_bind,
-      Fin.cases_zero, splitLength $xs $i $hi, splitHead, splitPred $xs $i $hi, guardPartial, splitLookup]
+      Fin.cases_zero, splitLength $xs $i $hi, splitNonzero $xs $i $hi, splitHead, splitPred $xs $i $hi, guardPartial, splitLookup]
   ))
 
 end QSym.Distribution.Automaton

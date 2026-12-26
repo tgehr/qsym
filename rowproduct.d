@@ -362,6 +362,9 @@ private struct Product {
             if (search.read(body,count)) return true;
             search = RowSearch.init;
             scan = RunScan(w);
+            if (descending) scan.source = RunScan.Draw.append;
+            else if (left is null && node(call).op == BoundOp.distributionBind)
+                scan.source = RunScan.Draw.staged;
             return scan.read(body,count);
         }
         auto xs = head.op == BoundOp.vectorCons ?
@@ -555,7 +558,7 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
     if (product.scan.numeric) return product.scan.distribution(axis,n,N,product.p,normalize);
     auto observation = product.event(n,N,mean && normalize);
     if (observation.proof.length) {
-        if (mean && normalize && product.scan.available) return observation.expectation(axis);
+        if (product.scan.available) return product.scan.observed(observation,axis,N,product.p,normalize,mean);
         return observation.report(axis,normalize);
     }
     if (product.scan.available || product.search.word.length) return Report.init;

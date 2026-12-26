@@ -16,7 +16,10 @@ import std.string : join;
 /// An early return is absorbing. Only continuing states need a counter
 /// value, so even an unbounded counter type can have a finite table.
 package struct RunScan {
+    // A producer evidence term can be reused by multiple observations.
+    enum Draw { other, staged, append }
     Walk w;
+    Draw source;
     alias w this;
     Automaton machine;
     private struct State {
@@ -27,8 +30,11 @@ package struct RunScan {
     private Sort counterSort;
     // A consuming scan carries the unread suffix as a third register.
     // The two payload registers can occur in either order.
-    private bool split, suffixLast;
+    private bool split, suffixLast, stagedConsumer;
 
+    private enum Indexed { none, direct, bound }
+    private Indexed indexed;
+    private bool indexedPath;
     private bool path, flipped, survive, unreachable;
     private long barrier;
     private uint seed, multiplier, offset, jump;
@@ -126,8 +132,9 @@ package struct RunScan {
         auto n = node(id);
         if (n.op != BoundOp.conditional) return success(id);
         auto nz = node(n.a).a, arg = node(nz).a;
-        if (!failure(n.c) || !primitive(n.a,Op.not_) || !builtin(nz,Builtin.nonzeroZ) ||
-            !builtin(arg,Builtin.castNZ) || !length(node(arg).a,0)) return absent;
+        if (!failure(n.c) || !primitive(n.a,Op.not_) ||
+            !(builtin(nz,Builtin.nonzeroN) && length(arg,0) ||
+              builtin(nz,Builtin.nonzeroZ) && builtin(arg,Builtin.castNZ) && length(node(arg).a,0))) return absent;
         return success(n.b);
     }
 
@@ -179,6 +186,7 @@ package struct RunScan {
                 auto arg = inside(i,BoundOp.defined);
                 // Before the next step i < count, so drop(i,xs) is nonempty.
                 if (variable(arg,0) || shorter(arg,0) || hasHead(i,0) || hasHead(inside(i,BoundOp.holds),0) ||
+                    builtin(i,Builtin.nonzeroN) && length(node(i).a,0) ||
                     builtin(i,Builtin.leN) && literal(node(i).a,a.natural_(1)) && length(node(i).b,0))
                     return b.scalar(b.context(b.at(i)),a.boolean(true)).id;
             }
@@ -434,7 +442,55 @@ package struct RunScan {
         return level.small && height(level.integer,finalHeight);
     }
 
+    // Read the shape of the checked subscript separately from solving
+    // the walk. The walk verifies the two increments and the barrier.
+    private bool indexedMove(uint step, uint next, uint finish) {
+        uint choice, bit, lookup, position, source, result;
+        if (!cell(step,choice,bit,lookup,position) ||
+            !checkedBind(node(step).b,source,result) || choice != source) return false;
+        auto add = success(result);
+        if (!builtin(add,Builtin.addZ) || !register(node(add).a,2,1) || !variable(node(add).b,0)) return false;
+        auto test = node(bit), take = node(test.a);
+        if (test.op != BoundOp.conditional || take.op != BoundOp.apply || take.a != lookup ||
+            take.b != position || !literal(success(test.b),a.call(Builtin.castNZ,[a.natural_(1)])) ||
+            !literal(success(test.c),a.integer(-1))) return false;
+        if (!primitive(finish,Op.not_) || !builtin(node(finish).a,Builtin.nonzeroZ)) return false;
+        auto diff = node(node(finish).a).a;
+        return builtin(diff,Builtin.addZ) && register(node(diff).a,0,1) && node(node(diff).b).op == BoundOp.scalar &&
+            node(next).op == BoundOp.conditional && builtin(node(next).a,Builtin.leZ);
+    }
+
+    // In an indexed scan the bounds and domain tests enclose either
+    // the complete update, or just the contribution of the current bit.
+    // Retain this evidence separately from the affine recurrence.
+    private Indexed indexedStep(uint step) {
+        uint bounds, copy, read, result, access, index;
+        bool bound = checkedBind(step,bounds,copy);
+        if (bound && !variable(success(copy),0)) return Indexed.none;
+        if (!bound) bounds = step;
+        if (!cell(bounds,read,result,access,index)) return Indexed.none;
+        uint inner, next;
+        if (bound) {
+            if (!checkedBind(node(bounds).b,inner,next) || inner != read) return Indexed.none;
+        } else if (node(bounds).b != read) return Indexed.none;
+        auto add = success(bound ? next : result);
+        if (!builtin(add,Builtin.addN)) return Indexed.none;
+        auto scale = node(add).a, depth = bound ? 2u : 0u;
+        uint m = 1, b;
+        if (builtin(scale,Builtin.mulN)) {
+            if (!natural(node(scale).a,m) || m == 1) return Indexed.none;
+            scale = node(scale).b;
+        }
+        if (!register(scale,depth,1) || (bound && !variable(node(add).b,0))) return Indexed.none;
+        auto mask = bound ? success(result) : node(add).b;
+        if (!primitive(mask,Op.mask) || !natural(node(mask).b,b)) return Indexed.none;
+        auto arg = node(node(mask).a);
+        if (arg.op != BoundOp.apply || arg.a != access || arg.b != index) return Indexed.none;
+        return bound ? Indexed.bound : Indexed.direct;
+    }
+
     bool read(uint i, Term count) {
+        indexed = Indexed.none;
         machine = Automaton.init;
         path = flipped = survive = unreachable = false;
         initialHeight = finalHeight = jump = 0;
@@ -442,7 +498,7 @@ package struct RunScan {
         if (count == Term.init || a.sort(count) != Sort.natural) return false;
         auto app = node(i);
         uint index, initial, state, body;
-        bool staged = app.op == BoundOp.distributionBind;
+        bool staged = stagedConsumer = app.op == BoundOp.distributionBind;
         if (staged) {
             import qsym.simplify : simplify;
             Term stages;
@@ -451,7 +507,13 @@ package struct RunScan {
             if (fuel.exhausted || fuel.output != stages) return false;
             // The outer fixed point keeps the callback suspended. Reduce
             // just one open step, with the recursive continuation abstract.
+            callback = body;
             body = reduced(body);
+            // Projecting the row length may float defined(xs) around
+            // the step. The checked row is bound in slot four.
+            auto outer = node(body);
+            if (outer.op == BoundOp.guard && variable(inside(outer.a,BoundOp.defined),4))
+                body = outer.b;
         } else {
             if (app.op != BoundOp.apply) return false;
             state = app.b;
@@ -500,7 +562,11 @@ package struct RunScan {
             uint depth = bound ? 4 : 2;
             auto tail = bound ? rest : after;
             auto value = payload(tail,depth);
+            if (!bound && !split && builtin(loop.a,Builtin.ltZ) && variable(value,0)) indexed = indexedStep(step);
             if (value == absent) {
+                indexedPath = !bound && !split && counterSort == Sort.integer && !staged &&
+                    builtin(loop.a,Builtin.ltZ) && literal(initial,a.call(Builtin.castNZ,[a.natural_(0)])) &&
+                    indexedMove(step,tail,row.finish);
                 auto exit = node(tail);
                 if (exit.op != BoundOp.conditional) return false;
                 row.invert = variable(payload(exit.b,depth),0);
@@ -598,10 +664,203 @@ package struct RunScan {
         return e;
     }
 
-    auto distribution(string axis, string n, string N, Rational p, bool normalize) {
+    // Preserve the open callback for the term printer. Normalizing before
+    // extraction can erase let bindings, commute additions and cancel
+    // nonzero factors in the exit test. These details matter for conversion
+    // against the original program but never for solving its transition.
+    private uint callback = uint.max;
+
+    private uint stepExpression() {
+        auto active = node(node(callback).b).b;
+        foreach (_; 0..2) {
+            if (node(active).op != BoundOp.apply) return absent;
+            active = inside(node(active).a,BoundOp.lambda);
+        }
+        return active;
+    }
+
+    private string pathCertificate(string N, string draw) {
+        if (!path || survive || barrier || initialHeight || unreachable || flipped) return null;
+        uint delta, next, before, result;
+        if (!checkedBind(stepExpression(),delta,next)) return null;
+        bool reversed = checkedBind(delta,before,result) && variable(success(result),0);
+        auto finish = node(inside(node(node(callback).c).a,BoundOp.lambda));
+        if (finish.op != BoundOp.conditional) return null;
+        auto term = node(finish.b);
+        enum ns = "Distribution.Automaton.";
+        if (!finalHeight && term.op == BoundOp.distributionDirac)
+            return text("(",ns,"zeroLaw ",N," ",reversed," ",draw,")");
+        if (term.op != BoundOp.apply || !finalHeight) return null;
+        // Keep the coefficients before normalizing the zero test.
+        auto tested = success(inside(term.a,BoundOp.lambda));
+        if (!primitive(tested,Op.not_) || !builtin(node(tested).a,Builtin.nonzeroZ)) return null;
+        auto add = node(node(tested).a).a;
+        Term m, c;
+        if (!builtin(term.b,Builtin.mulZ) || !decode(node(term.b).a,m) ||
+            !builtin(add,Builtin.addZ) || !variable(node(add).a,0) || !decode(node(add).b,c))
+            return null;
+        auto slope = a.number(m).re, offset = a.number(c).re;
+        if (slope.zero || !(slope*Rational(finalHeight)+offset).zero) return null;
+        return text("(",ns,"scaledLaw ",N," ",reversed," ",finalHeight," (",slope,") (",offset,") ",
+            "(of_decide_eq_true rfl) (of_decide_eq_true rfl) ",draw,")");
+    }
+
+    private string streakCertificate(string N, Rational p, bool symbolic) {
+        if (counterSort != Sort.natural || states.length == 0 || source == Draw.other ||
+            !stagedConsumer || !split || suffixLast) return null;
+        uint choices, after, threshold, increment, reset;
+        if (!checkedBind(stepExpression(),choices,after)) return null;
+        auto select = node(choices), add = node(select.b), test = node(after);
+        if (select.op != BoundOp.conditional || add.op != BoundOp.apply ||
+            !variable(success(inside(add.a,BoundOp.lambda)),0) ||
+            !builtin(add.b,Builtin.addN) || !register(node(add.b).a,2,1) ||
+            !natural(node(add.b).b,increment) || !natural(success(select.c),reset) ||
+            test.op != BoundOp.apply || !builtin(test.b,Builtin.leN) ||
+            !natural(node(test.b).a,threshold) || !variable(node(test.b).b,0)) return null;
+        auto c = machineCertificate(machine,p,N,"",false,!symbolic);
+        string[] values;
+        foreach (s; states) {
+            if (s.stopped != (s.value == a.boolean(true))) return null;
+            values ~= a.number(s.stopped ? states[0].value : s.value).re.toString;
+        }
+        auto q = Rational(1)-p;
+        enum ns = "Distribution.Automaton.";
+        enum rows = "Distribution.IndependentProduct.";
+        enum decide = "(of_decide_eq_true rfl)";
+        auto draw = text("(",rows,source == Draw.append ? "drawAppend " : "StagedRow.draw ",
+            N," (",q,") (",p,")",source == Draw.append ? "" : " " ~ decide,")");
+        auto ratio = text("(",ns,"ratioDraw ",p.denominator-p.numerator," ",p.numerator," ",p.denominator,
+            " ",draw," ",decide," ",decide,")");
+        import std.string : replace;
+        return text("(",c.definitions.replace("\n  ","; "),ns,"streakLaw ",N," ",values[0]," ",
+            threshold," ",increment," ",reset," step accept ![",values.join(", "),"] 0 rfl rfl ",
+            decide," ",decide," ",ratio," ",c.sum," (",c.term,"))");
+    }
+
+    auto observed(BooleanEvent observation, string axis, string N, Rational p, bool normalize, bool mean) {
+        auto result = mean && normalize ? observation.expectation(axis) : observation.report(axis,normalize);
+        auto draw = fairDraw(N,p);
+        if (!normalize) return result;
+        auto law = path ? (draw.length ? pathCertificate(N,draw) : null) :
+            streakCertificate(N,p,observation.symbolic);
+        if (path && indexedPath && !survive && !flipped && !unreachable && initialHeight &&
+            source == Draw.staged && (p+p).one) {
+            enum ns = "Distribution.Automaton.";
+            law = text("(",ns,"Indexed.pathLaw ",N," ",initialHeight," ",finalHeight,
+                " (",barrier,") (",cast(long)initialHeight-finalHeight,") rfl rfl (",ns,"stagedFair ",N,"))");
+        }
+        if (!law.length) return result;
+        import qsym.report : ObservedTerms;
+        auto terms = new ObservedTerms;
+        terms.program = true;
+        terms.law = law ~ ".1";
+        terms.failure = law ~ ".2.2";
+        if (mean) terms.mean = "(Distribution.Automaton.projectedMean " ~ law ~ ")";
+        result.leanError = "0";
+        result.relation = "Normalized";
+        result.tactic = result.meanTactic = null;
+        result.terms = terms;
+        return result;
+    }
+
+    private string fairDraw(string N, Rational p) {
+        if (!(p+p).one || !stagedConsumer || !split || suffixLast) return null;
+        if (source == Draw.append) return text("(Distribution.IndependentProduct.appendFair ",N,")");
+        if (source == Draw.staged) return text("(Distribution.Automaton.stagedFair ",N,")");
+        return null;
+    }
+
+    private auto indexedDistribution(string axis, string n, string N, Rational p) {
         import qsym.randomwalk : binaryLaw, WalkSource;
-        return binaryLaw(axis,n,N,flipped ? Rational(1)-p : p,multiplier,seed,jump,
+        import qsym.report : ObservedTerms;
+        enum ns = "Distribution.Automaton.Indexed.";
+        enum walk = "Distribution.BinaryWalk.";
+        bool fair = (p+p).one;
+        auto a = (Rational(1)-p).numerator, c = p.numerator, d = p.denominator;
+        string castR(string x) { return text("((",x," : ℕ) : ℝ)"); }
+        auto bias = fair ? "(1/2)" : text("(",castR(text(c)),"/",castR(text(d)),")");
+        auto draw = fair ? text("(",ns,"fair ",N,")") :
+            text("(",ns,"fractions ",N," ",a," ",c," ",d," (of_decide_eq_true rfl))");
+        auto m = multiplier;
+        auto report = binaryLaw(axis,n,N,p,m,seed,jump,WalkSource.row,null,bias);
+        auto step = text("(",ns,indexed == Indexed.direct ? "inlineUpdate " : "boundUpdate ",m," ",jump,")");
+        auto args = text(seed," ",m <= 2 ? "" : text(m," "),jump," ");
+        auto kind = m == 1 ? "count" : m == 2 ? "bits" : "digits";
+        auto weights = text("(",walk,kind,fair ? "_half " : " ",args,fair ? "" : bias ~ " ",N,")");
+        auto law = text("(",ns,"law ",N," ",seed," ",m," ",jump," ",bias," ",draw," ",step," ",weights,")");
+        auto mean = m == 1 ? text("(",walk,"mean_one ",seed," ",jump," ",bias," ",N,")") :
+            text("(",walk,"mean_geometric ",seed," ",m," ",jump," ",bias," ",N," (of_decide_eq_true rfl))");
+        auto terms = new ObservedTerms;
+        terms.program = true;
+        terms.mean = text("(",ns,"mean ",weights," ",law," ",mean,")");
+        if (m == 1 && fair) law = text("(",walk,"markedChoose ",law,")");
+        terms.law = law ~ ".1";
+        terms.failure = law ~ ".2.2";
+        auto initial = castR(text(seed)), increment = castR(text(jump)), radix = castR(text(m));
+        report.leanMean = m == 1 ? text(initial,"+",increment,"*",bias,"*",castR(N)) :
+            text(initial,"*",radix,"^",N,"+",increment,"*",bias,"*((",radix,"^",N,"-1)/(",radix,"-1))");
+        report.relation = "Normalized";
+        report.tactic = report.meanTactic = null;
+        report.terms = terms;
+        return report;
+    }
+
+    auto distribution(string axis, string n, string N, Rational p, bool normalize) {
+        if (normalize && source == Draw.staged && indexed != Indexed.none && !flipped &&
+            !offset && p > Rational(0) && p < Rational(1)) return indexedDistribution(axis,n,N,p);
+        import qsym.randomwalk : binaryLaw, WalkSource;
+        auto report = binaryLaw(axis,n,N,flipped ? Rational(1)-p : p,multiplier,seed,jump,
             normalize ? WalkSource.row : WalkSource.rowRaw,null,null,offset,flipped);
+        // The stride comes from the same pair of affine updates for each
+        // encoding. Distinguish when the contribution is checked and which
+        // side of the state contains the unread suffix.
+        if (normalize && split && multiplier == 1 && !flipped && (p+p).one && source != Draw.other) {
+            enum ns = "Distribution.Automaton.Stride.";
+            string reads;
+            bool strict = !stagedConsumer || builtin(node(callback).a,Builtin.ltZ);
+            if (strict && stagedConsumer && suffixLast && offset)
+                reads = text("(",ns,"drift ",N," ",seed," ",offset," ",jump,")");
+            else if (strict && !suffixLast && !offset && jump > 1) {
+                if (stagedConsumer)
+                    reads = text("(",ns,"accumulate ",N," ",seed," ",jump,")");
+                else if (jump == 2)
+                    reads = text("(",ns,"twice ",N," ",seed,")");
+            }
+            if (reads.length) {
+                import qsym.report : ObservedTerms;
+                auto producer = source == Draw.staged ? "Distribution.Automaton.stagedFair " :
+                    "Distribution.IndependentProduct.appendFair ";
+                auto law = text("(",ns,"law (",producer,N,") ",reads,")");
+                auto terms = new ObservedTerms;
+                terms.program = true;
+                terms.law = law ~ ".1";
+                terms.failure = law ~ ".2.2";
+                terms.mean = text("(",ns,"mean ",N," ",seed," ",offset," ",jump," ",law,")");
+                report.leanMean = text("((",seed," : ℕ) : ℝ) + (((",offset," : ℕ) : ℝ) + ((",
+                    jump," : ℕ) : ℝ)*(1/2))*((",N," : ℕ) : ℝ)");
+                report.relation = "Normalized";
+                report.tactic = report.meanTactic = null;
+                report.terms = terms;
+                return report;
+            }
+        }
+        auto draw = fairDraw(N,p);
+        if (normalize && draw.length && multiplier == 1 && !offset && jump == 1 && !flipped) {
+            import qsym.report : ObservedTerms;
+            enum ns = "Distribution.Automaton.";
+            auto name = builtin(node(callback).a,Builtin.leZ) ? "literalCountLaw " : "countLaw ";
+            auto law = text("(",ns,name,N," ",seed," ",draw,")");
+            auto terms = new ObservedTerms;
+            terms.program = true;
+            terms.law = law ~ ".1";
+            terms.failure = law ~ ".2.2";
+            terms.mean = text("(",ns,"countMean ",N," ",seed," ",law,")");
+            report.leanMean = text("((",seed," : ℕ) : ℝ) + 1*(1/2)*",N);
+            report.relation = "Normalized";
+            report.tactic = report.meanTactic = null;
+            report.terms = terms;
+        }
+        return report;
     }
 
     BooleanEvent event(string n, string N, bool symbolic, Rational p, bool joined = false, bool mean = false) {
