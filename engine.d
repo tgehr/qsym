@@ -541,7 +541,7 @@ package final class Engine{
 		auto pattern=(cast(ulong)law<<32)|t.id;
 		if(failedMatches.get(pattern,false)) return false;
 		budget.spend(); Term[] bindings;
-		if(!match(a,law,-1,t,bindings)){ failedMatches.set(pattern,true); return false; }
+		if(!callable(a,law)||!match(a,law,-1,t,bindings)){ failedMatches.set(pattern,true); return false; }
 		return complete(law,bindings,ctx,result);
 	}
 	// `p∨x≠0`: where the second fails `x` is zero, and that may decide the

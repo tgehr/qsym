@@ -147,6 +147,9 @@ final class Arena{
 		return region(op,sort,result);
 	}
 
+	private bool[Builtin.max+1] called;
+	/// Whether a term of the arena calls this function.
+	bool calls(Builtin f){ return called[f]; }
 	private Term intern(Node n){
 		enforce(!closed,"arena is closed");
 		enforce(nodes.length<uint.max,"arena exceeds 32-bit node limit");
@@ -154,7 +157,7 @@ final class Arena{
 		if(found!=uint.max) return Term(this,found);
 		auto i=cast(uint) nodes.length;
 		if(n.op==Op.variable&&n.value>=freshIndex) freshIndex=n.value<uint.max?cast(uint)n.value+1:uint.max;
-		nodes.append(n);
+		nodes.append(n); if(n.op==Op.builtin) called[n.value]=true;
 		bool normalized=n.region||n.op!=Op.add&&n.op!=Op.mul&&
 			(!n.arity||normalForms[n.a]==n.a+1)&&(n.arity<2||normalForms[n.b]==n.b+1);
 		normalForms.append(normalized?i+1:0);
