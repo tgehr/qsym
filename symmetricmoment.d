@@ -77,8 +77,13 @@ struct Reader {
     Arena a;
     RealTerms terms;
     Axis[2] axes;
-    Piece[size_t] scores;
+    struct Score {
+        Piece phase;
+        bool exponential;
+    }
+    Score[size_t] scores;
     uint visits;
+    string atoms; // Fixed once both observations have been read.
 
     BoundNode node(uint i) { return b.node(b.at(i)); }
     bool mul(BoundNode n) { return n.op == BoundOp.primitive && a.view(a.at(n.data)).op == Op.mul; }
@@ -114,6 +119,53 @@ struct Reader {
         auto f = text("(",form,"gaussian ",axis == 0," ",u.expression," ",r.expression," ",p.syntax,
                       " (fun x y => ",same(terms.list,p.value,exponent),"))");
         return Piece(f,val,sign,false,false);
+    }
+
+    // Products of exponentials often arrive already fused. For a
+    // concave quadratic in x and y the Schur complement gives a positive
+    // rate for y that leaves a bounded residual. No division by a
+    // variable is needed. The residual is still a score, subject to the
+    // same bound and reflection checks as a separate factor.
+    Piece envelope(Piece p) {
+        auto poly = p.value.poly;
+        if (!axes[0].density.term.length || !poly.known || !poly.reads(1)) return Piece.init;
+        Rational a,b,c,d;
+        foreach (row; poly.parts) {
+            auto m = row.monomial;
+            if (!m.length) continue;
+            if (m.length == 1 && m[0].variable == 0) {
+                if (m[0].exponent == 2) a = -row.factor;
+                else if (m[0].exponent != 1) return Piece.init;
+            } else if (m.length == 1 && m[0].variable == 2) {
+                if (m[0].exponent == 2) b = -row.factor;
+                else if (m[0].exponent == 1) d = row.factor;
+                else return Piece.init;
+            } else if (m.length == 2 && m[0] == Polynomial.Power(0,1) &&
+                       m[1] == Polynomial.Power(2,1)) c = row.factor;
+            else return Piece.init;
+        }
+        if (b <= Rational(0) || a < Rational(0) || a.zero && !c.zero) return Piece.init;
+        auto rate = c.zero ? b : b - c*c/(Rational(4)*a);
+        if (rate <= Rational(0)) return Piece.init;
+        auto center = (d+c*axes[0].center.value)/(Rational(2)*b);
+        auto u = literal(center), r = literal(rate), y = terms.atomForm(1);
+        if (axes[1].density.term.length &&
+            (axes[1].rate.value != rate || axes[1].center.value != center)) return Piece.init;
+        auto bell = "(" ~ ns ~ "bell " ~ u.expression ~ " " ~ r.expression ~ " y)";
+        auto exponent = times(RealTerms.negated(r),power(minus(y,u),2));
+        auto val = terms.atom(bell,bell,"(Real.exp_pos " ~ exponent.expression ~ ")");
+        auto rest = plus(p.value,times(r,power(plus(y,literal(-center)),2)));
+        if (!bounded(rest.poly)) return Piece.init;
+        auto syntax = text("(",form,"add ",p.syntax," (.mul (.lit ",r.expression,
+            ") (.pow (.add .y (.lit ",literal(-center).expression,")) 2)))");
+        auto residual = Piece(syntax,rest);
+        auto ex = "(Real.exp " ~ rest.expression ~ ")";
+        auto factor = terms.atom(ex,ex,"(Real.exp_pos " ~ rest.expression ~ ")");
+        scores[factor.poly.parts[0].monomial[0].variable/2] = Score(residual,true);
+        axes[1] = Axis(u,r,val);
+        auto f = text("(",form,"splitExp false ",u.expression," ",r.expression," ",p.syntax,
+            " ",syntax," (fun x y => ",same(terms.list,p.value,plus(exponent,rest)),"))");
+        return Piece(f,times(val,factor),null,false,false);
     }
 
     // Small trees can represent enormous degrees or coefficients through
@@ -162,14 +214,19 @@ struct Reader {
             return Piece(code,terms.atom(expr,expr,sign),sign,true);
         }
         if (op.op != Op.builtin || !l.phase) return Piece.init;
-        if (op.value == Builtin.expR && !l.constant) return gaussian(l);
+        if (op.value == Builtin.expR && !l.constant) {
+            auto axis = gaussian(l);
+            if (axis.syntax.length) return axis;
+            auto split = envelope(l);
+            if (split.syntax.length) return split;
+        }
         if (op.value == Builtin.erfcR || op.value == Builtin.expR) {
             bool score = op.value == Builtin.erfcR;
             auto f = score ? "Functions.erfcR.value" : "Real.exp";
             auto expr = "(" ~ f ~ " " ~ l.value.expression ~ ")";
             auto sign = (score ? "(FunctionOrder.erfc_pos " : "(Real.exp_pos ") ~ l.value.expression ~ ")";
             auto value = terms.atom(expr,expr,sign);
-            if (!l.constant) scores[value.poly.parts[0].monomial[0].variable/2] = l;
+            if (!l.constant) scores[value.poly.parts[0].monomial[0].variable/2] = Score(l,!score);
             return Piece("(" ~ form ~ (score ? "erfc " : "exp ") ~ l.syntax ~ ")",value,sign,l.constant,l.constant);
         }
         return Piece.init;
@@ -268,6 +325,9 @@ struct Reader {
         auto centers = axes[0].center.expression ~ " " ~ axes[1].center.expression;
         enum tag = ns ~ "Factor.";
         RealForm reflected;
+        // Expansion can put one likelihood into several summands.
+        struct Mirror { RealForm value; string proof; }
+        Mirror[size_t] known;
         size_t size;
         foreach (row; denominator.poly.parts) {
             if (row.factor <= Rational(0)) return false;
@@ -281,18 +341,30 @@ struct Reader {
                 size += p.exponent;
                 if (size > 48) return false;
                 string proof;
-                if (i in scores) {
-                    auto s = scores[i], r = reflection(s.value);
+                if (auto entry = i in known) {
+                    image = entry.value;
+                    proof = entry.proof;
+                } else if (i in scores) {
+                    auto score = scores[i], s = score.phase, r = reflection(s.value);
                     if (!r.poly.known) return false;
                     size_t j;
                     // Deterministic selection even for repeated copies of a score.
                     for (j = 2; j < terms.atoms.length; ++j)
-                        if (j in scores && r.poly.plus(scores[j].value.poly,Rational(-1)).zero) break;
+                        if (j in scores && scores[j].exponential == score.exponential &&
+                            r.poly.plus(scores[j].phase.value.poly,Rational(-1)).zero) break;
                     if (j == terms.atoms.length) return false;
-                    auto t = scores[j];
+                    auto t = scores[j].phase;
                     image = terms.atomForm(j);
-                    proof = "(" ~ form ~ "reflected " ~ centers ~ " " ~ s.syntax ~ " " ~ t.syntax ~
-                        " (fun x y => " ~ same(terms.list,r,t.value) ~ "))";
+                    proof = "(" ~ form ~ (score.exponential ? "reflectedExp " : "reflected ") ~
+                        centers ~ " " ~ s.syntax ~ " " ~ t.syntax ~ " (fun x y => " ~ same(atoms,r,t.value) ~ ")";
+                    if (score.exponential) {
+                        Rational ceiling;
+                        string upper;
+                        if (!upperBound(s.value,ceiling,upper)) return false;
+                        proof ~= " " ~ literal(ceiling).expression ~ " " ~ upper;
+                    }
+                    proof ~= ")";
+                    known[i] = Mirror(image,proof);
                 } else {
                     if (!terms.atoms[i].sign.length) return false;
                     proof = "(" ~ tag ~ "scale " ~ centers ~ " " ~ v.expression ~ " " ~ terms.atoms[i].sign ~ ")";
@@ -313,7 +385,7 @@ struct Reader {
             code = evidence;
         }
         if (!value.poly.plus(reflected.poly,Rational(-1)).zero) return false;
-        code = "(" ~ tag ~ "close " ~ code ~ " (fun x y => " ~ same(terms.list,reflected,value) ~ "))";
+        code = "(" ~ tag ~ "close " ~ code ~ " (fun x y => " ~ same(atoms,reflected,value) ~ "))";
         return true;
     }
 
@@ -350,11 +422,77 @@ struct Reader {
         return evidence.length && result.poly.known;
     }
 
+    // View the exponent as -a*z² + b*z + d, with z a power of one
+    // coordinate. The coefficients b and d may depend on the other one.
+    // Completing the square removes z, and leaves the same problem in
+    // fewer variables. Check each identity before using its bound.
+    bool upperBound(RealForm f, out Rational ceiling, out string proof, uint depth = 0) {
+        auto poly = f.poly;
+        if (!bounded(poly)) return false;
+        if (f.number && f.expression == literal(f.value).expression) {
+            ceiling = f.value;
+            proof = "(fun _ _ => le_rfl)";
+            return true;
+        }
+        if (!poly.reads(0) && !poly.reads(1)) {
+            // Coordinate-free coefficients can still contain opaque
+            // constants. A rational leading term alone is insufficient.
+            if (poly.parts.length > 1 || poly.parts.length && poly.parts[0].monomial.length) return false;
+            ceiling = poly.parts.length ? poly.parts[0].factor : Rational(0);
+            proof = "(fun x y => le_of_eq " ~ same(atoms,f,literal(ceiling)) ~ ")";
+            return true;
+        }
+        if (depth == 2) return false;
+        bool materialize(Polynomial p, out RealForm value) {
+            if (p.zero) {
+                value = literal(Rational(0));
+                return true;
+            }
+            string ignored;
+            return bounded(p) && response(p,Polynomial.Part(null,Rational(1)),value,ignored);
+        }
+        foreach (axis; 0 .. 2) {
+            uint degree;
+            auto variable = axis*2;
+            foreach (row; poly.parts) foreach (h; row.monomial)
+                if (h.variable == variable && h.exponent > degree) degree = h.exponent;
+            if (!degree || degree % 2 || degree > 12) continue;
+            Rational a;
+            auto linear = Polynomial.number(Rational(0));
+            foreach (row; poly.parts) {
+                auto m = row.monomial;
+                if (m.length == 1 && m[0].variable == variable && m[0].exponent == degree)
+                    a = -row.factor;
+                foreach (i,h; m) if (h.variable == variable && h.exponent == degree/2) {
+                    auto part = Polynomial.Part(m[0 .. i] ~ m[i+1 .. $],row.factor);
+                    linear = linear.plus(Polynomial([part],true));
+                }
+            }
+            if (a <= Rational(0)) continue;
+            RealForm offset, g;
+            if (!materialize(linear.scaled(-Rational(1)/(Rational(2)*a)),offset)) continue;
+            auto p = plus(power(terms.atomForm(axis),degree/2),offset);
+            auto term = times(RealTerms.negated(literal(a)),power(p,2));
+            auto residual = poly.plus(term.poly,Rational(-1));
+            if (!residual.known || residual.reads(axis) || !materialize(residual,g)) continue;
+            string bound;
+            if (!upperBound(g,ceiling,bound,depth+1)) continue;
+            auto rhs = plus(g,term);
+            if (!rhs.poly.plus(poly,Rational(-1)).zero) continue;
+            proof = text("(",ns,"Factor.square_bound (fun x y => ",f.expression,") (fun x y => ",
+                g.expression,") (fun x y => ",p.expression,") ",literal(ceiling).expression," ",
+                literal(a).expression," ",positive(a)," ",bound," (fun x y => ",same(atoms,f,rhs),"))");
+            return true;
+        }
+        return false;
+    }
+
     bool quotient(uint numerator, uint denominator, bool flip, out Rational answer, out string proof) {
         auto x = terms.atom("x","x",null), y = terms.atom("y","y",null);
         Layer top, bottom;
         if (!layer(denominator,bottom) || !layer(numerator,top)) return false;
         foreach (d; axes) if (!d.density.term.length) return false;
+        atoms = terms.list;
         RealForm w; string cert;
         if (!weight(bottom.product,w,cert)) return false;
         RealForm density(RealForm z) { return times(axes[0].density,times(axes[1].density,z)); }
@@ -400,13 +538,13 @@ struct Reader {
             kind = "polynomialQuotient";
             argument = "(fun x y => " ~ p.expression ~ ") " ~ evidence;
             auto twice = times(RealForm.numeral("2","(.nat 2)",Rational(2)),literal(answer,answer.small));
-            equation = "(fun x y => " ~ same(terms.list,sum,twice) ~ ")";
+            equation = "(fun x y => " ~ same(atoms,sum,twice) ~ ")";
         }
         auto factors = top.frame ~ " " ~ top.inner.syntax ~ " " ~ bottom.frame ~ " " ~ bottom.inner.syntax;
         proof = text("(",ns,kind," ",flip," ",m.expression," ",n.expression," ",a0.expression," ",a1.expression,
             " ",positive(a0.value)," ",positive(a1.value)," ",cert," ",argument,
-            " ",factors," (fun x y => ",same(terms.list,top.product,moment),") (fun x y => ",
-            same(terms.list,bottom.product,base),") ",literal(answer,answer.small).expression," ",equation,")");
+            " ",factors," (fun x y => ",same(atoms,top.product,moment),") (fun x y => ",
+            same(atoms,bottom.product,base),") ",literal(answer,answer.small).expression," ",equation,")");
         return true;
     }
 }
