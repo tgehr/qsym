@@ -61,7 +61,7 @@ private enum BindingRule:ushort{
 	sumTailNonzero,
 	conditionalPoint,
 	symmetricMoment,
-	weightedTriangle,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -31459,6 +31459,44 @@ final class Bindings{
 		}
 		// The proof that two terms agree, by what follows, or uint.max.
 		uint delegate(BoundTerm,BoundTerm,uint) @safe agreeingLater;
+		// Whether a natural is a sum with a positive number.
+		bool aboveLiteral(uint x){
+			auto q=nodes[x]; ulong k;
+			if(primitiveOp(x,Op.builtin)&&arena.view(arena.at(q.data)).value==Builtin.addN) return naturalLiteral(q.b,k)&&k>0||naturalLiteral(q.a,k)&&k>0||aboveLiteral(q.a)||aboveLiteral(q.b);
+			if(q.op!=BoundOp.scalar) return false; auto v=arena.view(arena.at(q.data)); if(v.op!=Op.builtin||v.value!=Builtin.addN) return false;
+			foreach(i;0..2){ auto c=arena.viewChild(arena.at(q.data),i); if(arena.isNumber(c)&&!arena.number(c).zero) return true; } return false;
+		}
+		// The sums of hypergeometric terms, in massReadings, or uint.max.
+		Table!(uint,uint) hypergeometricReadings;
+		// The sum down a column of Pascal's triangle, ∑(k<n). C(k+s,m), or C(k+s,k), as
+		// C(n+s,m+1)-C(s,m+1): this, whether the lower argument is the index, s and
+		// m, and the proofs that the arguments are these and that s and m are there.
+		uint[] chooseColumn(BoundTerm t,uint depth){
+			uint[] none; auto top=node(t),fn=at(top.a); if(node(fn).op!=BoundOp.lambda||pool.view(type(fn)).fields[0]!=scalarType(Sort.natural)) return none;
+			auto x=node(fn).a; Term[] casts; while(primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value>=Builtin.castNZ&&arena.view(arena.at(nodes[x].data)).value<=Builtin.castQR){ casts~=arena.at(nodes[x].data); x=nodes[x].a; }
+			auto q=nodes[x]; if(q.op!=BoundOp.chooseN||!depends(at(q.a),0)) return none; auto ctx=context(t),inner=context(at(x)),k=variable(inner,0),none_=arena.natural_(0); bool turned=q.b==k.id; if(!turned&&depends(at(q.b),0)) return none;
+			BoundTerm plus(BoundTerm x,BoundTerm y){ return primitive(arena.call(Builtin.addN,[none_,none_]),[x,y]); }
+			BoundTerm[] values=[scalar(ctx,none_)]; foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,cast(uint)i);
+			auto first=tryForward(substitute(at(q.a),ctx,values)); if(first==uint.max||containsFixed(first)) return none; auto s=at(first),m=turned?s:outside(q.b,1,ctx),yes=scalar(ctx,arena.boolean(true)),one=scalar(ctx,arena.natural_(1));
+			auto same=agreeingLater(lambda(at(q.a)),lambda(plus(k,raised(s,inner,1))),depth+1); if(same==uint.max) return none;
+			auto here=visit(defined(s),depth+1),there=visit(defined(m),depth+1); if(here.output!=yes.id||there.output!=yes.id) return none;
+			auto value=primitive(arena.call(Builtin.subN,[none_,none_]),[chooseN(plus(at(top.b),s),plus(m,one)),chooseN(s,plus(m,one))]); foreach_reverse(c;casts) value=primitive(c,[value]);
+			return [value.id,turned,s.id,m.id,same,here.proof,there.proof];
+		}
+		// Whether the terms of a sum read the index in a factorial, a binomial
+		// coefficient or a power with it as the exponent, and nowhere apart from
+		// arithmetic else.
+		bool holdsHypergeometric(uint terms){
+			bool any; bool within(uint id){
+				auto q=nodes[id]; if(!depends(at(id),0)||q.op==BoundOp.variable) return true;
+				if(q.op==BoundOp.chooseN){ any=true; return true; } if(q.op!=BoundOp.primitive) return false;
+				auto v=arena.view(arena.at(q.data)); auto f=v.op==Op.builtin?cast(Builtin)v.value:Builtin.nonzeroN;
+				if(f==Builtin.gammaR) any=true; else if((f==Builtin.powRN||f==Builtin.powQN||f==Builtin.powNN||f==Builtin.powZN)&&depends(at(q.b),0)) any=true;
+				else if(v.op!=Op.add&&v.op!=Op.mul&&v.op!=Op.inv&&f!=Builtin.invQ&&!(f>=Builtin.addN&&f<=Builtin.powRN)&&!(f>=Builtin.castNZ&&f<=Builtin.castQR)) return false;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max&&!within(c)) return false; return true;
+			}
+			return within(terms)&&any;
+		}
 		// A finite sum as that of the reciprocals and that of the rest, and the proofs
 		// that its terms are the two added and that it is the two sums, or none.
 		uint[] reciprocalsApart(BoundTerm t,uint depth,bool first=false){
@@ -37661,6 +37699,176 @@ final class Bindings{
 			return emit(BindingRule.trans,x.id,y.id,l.proof,back);
 		}
 		agreeingLater=&agreeing;
+		// A finite sum whose terms are c(k)·h(k) for a polynomial c in the index k and
+		// a product h of powers with k as their exponent, factorials, binomial
+		// coefficients and the inverses of these and of polynomials, of which the
+		// value at k+1 is a(k)/b(k) times that at k: where a polynomial x has
+		// a(k)·x(k+1)-b(k-1)·x(k)=d·c(k) for a number d, the difference of b(k-1)·x(k)·h(k)
+		// at the bound and at zero over d, after Gosper. The value; c, q(k)=b(k-1)·x(k),
+		// x, a, b, what both a and b have left out and d; for each factor of h its kind, whether it is
+		// inverted, what it reads, how many proofs it has and these; and the proofs
+		// on the terms, a, b, q and c and that they are there.
+		uint[] hypergeometricSum(BoundTerm t,uint depth){
+			import qsym.hypergeometric:Hypergeometric; import qsym.polynomial:Polynomial; import qsym.budget:Limit; import std.algorithm:sort,remove;
+			uint[] none; auto top=node(t),fn=at(top.a),nat=scalarType(Sort.natural),field=types[top.type]; Sort sort_;
+			if(node(fn).op!=BoundOp.lambda||pool.view(type(fn)).fields[0]!=nat||!pool.scalarSort(field,sort_)||sort_!=Sort.rational&&sort_!=Sort.real_) return none;
+			auto body=at(node(fn).a),inner=context(body),ctx=context(t),k=variable(inner,0),zero=arena.number(Number(0),sort_),none_=arena.natural_(0); bool rational=sort_==Sort.rational;
+			BoundTerm times(BoundTerm x,BoundTerm y){ return primitive(scalarOperator(field,TensorOp.mul),[x,y]); }
+			BoundTerm sum(BoundTerm x,BoundTerm y){ return primitive(scalarOperator(field,TensorOp.add),[x,y]); }
+			BoundTerm inverse(BoundTerm x){ return primitive(rational?arena.call(Builtin.invQ,[zero]):arena.inv(zero),[x]); }
+			BoundTerm natural(ulong i){ return scalar(inner,arena.natural_(i)); }
+			BoundTerm next(BoundTerm x){ return primitive(arena.call(Builtin.addN,[none_,none_]),[x,natural(1)]); }
+			BoundTerm power(BoundTerm x,BoundTerm e){ return primitive(arena.call(rational?Builtin.powQN:Builtin.powRN,[zero,none_]),[x,e]); }
+			auto one=scalar(inner,arena.number(Number(1),sort_)),minus=scalar(inner,arena.number(Number(-1),sort_));
+			BoundTerm put(BoundTerm x,BoundTerm value){ BoundTerm[] values=[value]; foreach(i;1..contexts[inner.index].length) values~=variable(inner,cast(uint)i); return substitute(x,inner,values); }
+			BoundTerm later(BoundTerm x){ return put(x,next(k)); }
+			// The factors of h, and the terms that the letters of the polynomials stand
+			// for: the index, terms that do not read it, and the factors.
+			static enum Kind:uint{ power,gamma,upper,lower,both,twice,itself }
+			static struct Factor{ Kind kind; bool inverted; BoundTerm whole,above,below; BoundTerm[] parts,tops,bottoms; uint letter; }
+			Factor[] factors; BoundTerm[uint] shown; uint[uint] letters; auto hyper=new Hypergeometric(arena,arena.variable(Sort.real_,arena.freshVariable)); auto ring=hyper.ring; shown[hyper.index]=embedded(k,sort_);
+			uint letter(BoundTerm x) @safe{
+				if(auto old=x.id in letters) return *old; auto v=arena.variable(Sort.real_,arena.freshVariable).id; letters[x.id]=v; shown[v]=x; return v;
+			}
+			size_t factorOf(uint id) @safe{ foreach(i,ref f;factors) if(f.letter==id) return i; return size_t.max; }
+			Polynomial factor(Kind kind,BoundTerm[] parts,BoundTerm whole) @safe{
+				auto id=letter(whole); if(factorOf(id)!=size_t.max) return hyper.variable(id); Factor f; f.kind=kind; f.parts=parts; f.whole=whole; f.letter=id;
+				auto u=kind>=Kind.upper&&kind<=Kind.twice?embedded(parts[0],sort_):BoundTerm.init,l=kind>=Kind.upper&&kind<=Kind.twice?embedded(parts[1],sort_):BoundTerm.init;
+				final switch(kind){
+					case Kind.power:f.tops=[raised(parts[0],inner,1)]; f.bottoms=[one]; break;
+					case Kind.gamma:f.tops=[parts[0]]; f.bottoms=[one]; break;
+					case Kind.upper:f.tops=[sum(u,one)]; f.bottoms=[sum(sum(u,one),times(minus,l))]; break;
+					case Kind.lower:f.tops=[sum(u,times(minus,l))]; f.bottoms=[sum(l,one)]; break;
+					case Kind.both:f.tops=[sum(u,one)]; f.bottoms=[sum(l,one)]; break;
+					case Kind.twice:f.tops=[sum(sum(u,one),one),sum(u,one)]; f.bottoms=[sum(l,one),sum(sum(u,one),times(minus,l))]; break;
+					case Kind.itself:f.tops=[later(parts[0])]; f.bottoms=[parts[0]]; break;
+				}
+				f.above=f.tops.length>1?times(f.tops[0],f.tops[1]):f.tops[0]; f.below=f.bottoms.length>1?times(f.bottoms[0],f.bottoms[1]):f.bottoms[0]; factors~=f; return hyper.variable(id);
+			}
+			Polynomial inverted(size_t i) @safe{
+				auto g=factors[i],whole=inverse(g.whole); auto id=letter(whole); if(factorOf(id)==size_t.max){ g.inverted=true; g.whole=whole; g.letter=id; import std.algorithm.mutation:swap; swap(g.tops,g.bottoms); swap(g.above,g.below); factors~=g; } return hyper.variable(id);
+			}
+			// What a natural is in the index, as slope·k+rest, where the slope is a number.
+			bool delegate(BoundTerm,out Polynomial) @safe parse;
+			bool affine(BoundTerm x,out Rational slope,out Polynomial rest) @safe{
+				Polynomial p; if(!parse(x,p)) return false; foreach(key,c;p) for(size_t i;i<key.length;i+=2) if(factorOf(key[i])!=size_t.max) return false;
+				auto cs=hyper.coefficients(p); if(cs.length>2||cs.length==2&&!Hypergeometric.number(cs[1],slope)) return false; if(cs.length) rest=cs[0]; return true;
+			}
+			bool parsed(BoundTerm x,out Polynomial p) @safe{
+				auto q=node(x); Sort own; if(!pool.scalarSort(types[q.type],own)||!numeric(own)||own==Sort.complex) return false; if(x==k){ p=hyper.variable(hyper.index); return true; }
+				bool leaf=q.op==BoundOp.scalar,reads=depends(x,0); BoundTerm[] args; Polynomial a,b;
+				if(leaf){ auto u=arena.at(q.data); if(arena.isNumber(u)){ if(!arena.number(u).im.zero) return false; p=hyper.constant(arena.number(u).re); return true; } foreach(i;0..arena.view(u).arity) args~=scalar(inner,arena.viewChild(u,i)); }
+				else if(q.op==BoundOp.primitive) foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) args~=at(c);
+				if(leaf||q.op==BoundOp.primitive){
+					auto v=arena.view(arena.at(q.data)); auto f=v.op==Op.builtin?cast(Builtin)v.value:Builtin.nonzeroN; ulong e;
+					if(v.op==Op.builtin&&f>=Builtin.castNZ&&f<=Builtin.castQR) return parse(args[0],p);
+					bool adds=v.op==Op.add||v.op==Op.builtin&&(f==Builtin.addN||f==Builtin.addZ||f==Builtin.addQ),multiplies=v.op==Op.mul||v.op==Op.builtin&&(f==Builtin.mulN||f==Builtin.mulZ||f==Builtin.mulQ);
+					if(adds||multiplies){ if(!parse(args[0],a)||!parse(args[1],b)) return false; p=adds?ring.add(a,b):ring.mul(a,b); return true; }
+					if(v.op==Op.pow&&v.value>=0&&v.value<=12){ if(!parse(args[0],a)) return false; p=ring.power(a,cast(uint)v.value); return true; }
+					bool powers=v.op==Op.builtin&&(f==Builtin.powNN||f==Builtin.powZN||f==Builtin.powQN||f==Builtin.powRN);
+					if(powers&&naturalLiteral(args[1].id,e)&&e<=12){ if(!parse(args[0],a)) return false; p=ring.power(a,cast(uint)e); return true; }
+					if(!reads){ p=hyper.variable(letter(embedded(x,sort_))); return true; }
+					if(powers&&!depends(args[0],0)){
+						Rational slope,offset; if(!affine(args[1],slope,b)||!slope.one||!Hypergeometric.number(b,offset)||offset<Rational(0)||offset>Rational(12)) return false;
+						auto base=embedded(args[0],sort_); if(!parse(base,a)) return false;
+						p=ring.mul(ring.power(a,cast(uint)offset.integer),factor(Kind.power,[outside(base.id,1,ctx)],power(base,k))); return true;
+					}
+					if(v.op==Op.inv||v.op==Op.builtin&&f==Builtin.invQ){
+						// The inverse of a product as that of its factors.
+						auto under=embedded(args[0],sort_); while(primitiveOp(under.id,Op.builtin)&&arena.view(arena.at(nodes[under.id].data)).value>=Builtin.castNZ&&arena.view(arena.at(nodes[under.id].data)).value<=Builtin.castQR) under=at(nodes[under.id].a);
+						if(node(under).op==BoundOp.primitive){
+							auto w=arena.view(arena.at(node(under).data)); auto g=w.op==Op.builtin?cast(Builtin)w.value:Builtin.nonzeroN;
+							if(w.op==Op.mul||g==Builtin.mulN||g==Builtin.mulZ||g==Builtin.mulQ){
+								if(!parse(inverse(embedded(at(node(under).a),sort_)),a)||!parse(inverse(embedded(at(node(under).b),sort_)),b)) return false; p=ring.mul(a,b); return true;
+							}
+						}
+						if(!parse(args[0],a)) return false; bool plain=true; foreach(key,c;a) for(size_t i;i<key.length;i+=2) plain&=factorOf(key[i])==size_t.max;
+						if(plain){ auto y=embedded(args[0],sort_); factor(Kind.itself,[y],y); p=inverted(factorOf(letter(y))); return true; }
+						if(a.length!=1) return false;
+						foreach(key,c;a){
+							if(!c.im.zero) return false; p=hyper.constant(Rational(1)/c.re);
+							for(size_t i;i<key.length;i+=2){
+								if(key[i]==hyper.index) return false; auto j=factorOf(key[i]); if(j!=size_t.max&&factors[j].inverted) return false;
+								p=ring.mul(p,ring.power(j==size_t.max?hyper.variable(letter(inverse(shown[key[i]]))):inverted(j),key[i+1]));
+							}
+						}
+						return true;
+					}
+					if(f==Builtin.gammaR&&!rational){ Rational slope; if(!affine(args[0],slope,b)||!slope.one) return false; p=factor(Kind.gamma,[args[0]],x); return true; }
+					return false;
+				}
+				if(!reads){ p=hyper.variable(letter(embedded(x,sort_))); return true; }
+				if(q.op!=BoundOp.chooseN) return false;
+				Rational upper,lower; if(!affine(at(q.a),upper,a)||!affine(at(q.b),lower,b)) return false;
+				Kind kind; if(upper.one&&lower.zero) kind=Kind.upper; else if(upper.zero&&lower.one) kind=Kind.lower; else if(upper.one&&lower.one) kind=Kind.both; else if((upper-Rational(2)).zero&&lower.one) kind=Kind.twice; else return false;
+				p=factor(kind,[at(q.a),at(q.b)],embedded(x,sort_)); return true;
+			}
+			parse=&parsed;
+			try{
+				Polynomial whole; if(!parse(body,whole)||!factors.length) return none;
+				// The factors that all terms have, with the inverses of polynomials taken as
+				// often as any does.
+				auto often=new uint[factors.length]; bool begun;
+				foreach(key,c;whole){
+					auto here=new uint[factors.length]; for(size_t i;i<key.length;i+=2){ auto j=factorOf(key[i]); if(j!=size_t.max) here[j]=key[i+1]; }
+					foreach(j,ref f;factors) if(f.kind==Kind.itself){ if(!begun||here[j]>often[j]) often[j]=here[j]; }else if(begun&&here[j]!=often[j]) return none; else often[j]=here[j]; begun=true;
+				}
+				Polynomial c;
+				foreach(key,v;whole){
+					uint[] rest; auto here=new uint[factors.length]; for(size_t i;i<key.length;i+=2){ auto j=factorOf(key[i]); if(j==size_t.max) rest~=key[i..i+2]; else here[j]=key[i+1]; }
+					Polynomial part; ring.put(part,rest.idup,v);
+					foreach(j,ref f;factors) if(f.kind==Kind.itself&&often[j]>here[j]){ Polynomial y; if(!parse(f.parts[0],y)) return none; part=ring.mul(part,ring.power(y,often[j]-here[j])); }
+					c=ring.add(c,part);
+				}
+				size_t[] taken; foreach(j,e;often) foreach(_;0..e) taken~=j; if(!taken.length||taken.length>8) return none;
+				// The factors of a and b, without those that both have.
+				Polynomial[] above,below,apart; auto scale=Rational(1);
+				foreach(j;taken){ foreach(x;factors[j].tops){ Polynomial y; if(!parse(x,y)) return none; above~=y; } foreach(x;factors[j].bottoms){ Polynomial y; if(!parse(x,y)) return none; below~=y; } }
+				for(size_t i;i<above.length;){
+					bool hit; foreach(j,y;below){ Rational r; if(!Hypergeometric.multiple(above[i],y,r)) continue; scale=scale*r; apart~=y; below=below[0..j]~below[j+1..$]; above=above[0..i]~above[i+1..$]; hit=true; break; }
+					if(!hit) ++i;
+				}
+				Polynomial product(Polynomial[] ps,Rational by){ auto r=hyper.constant(by); foreach(x;ps) r=ring.mul(r,x); return r; }
+				auto pa=product(above,scale),pb=product(below,Rational(1)),pg=product(apart,Rational(1)); Polynomial px,pd; if(!hyper.solve(pa,pb,c,px,pd)) return none;
+				BoundTerm term(Polynomial p){
+					auto keys=p.keys; keys.sort!((x,y)=>x<y); BoundTerm all;
+					foreach(key;keys){
+						BoundTerm part; for(size_t i;i<key.length;i+=2){ auto x=shown[key[i]]; if(key[i+1]>1) x=power(x,natural(key[i+1])); part=part==BoundTerm.init?x:times(part,x); }
+						auto v=p[key]; if(part==BoundTerm.init||!v.one){ auto number=scalar(inner,arena.number(v,sort_)); part=part==BoundTerm.init?number:times(number,part); } all=all==BoundTerm.init?part:sum(all,part);
+					}
+					return all==BoundTerm.init?scalar(inner,zero):all;
+				}
+				auto x=term(px),a=term(pa),b=term(pb),g=term(pg),terms=term(c),q=term(ring.mul(hyper.moved(pb,-1),px)),d=outside(term(pd).id,1,ctx),over=raised(d,inner,1);
+				BoundTerm all(scope BoundTerm delegate(size_t) @safe of) @safe{ auto r=of(taken[$-1]); foreach_reverse(j;taken[0..$-1]) r=times(of(j),r); return r; }
+				auto h=all((size_t j)=>factors[j].whole);
+				// The proofs, of closed terms.
+				bool replayed=true; uint[] proofs_; uint[] kinds;
+				void same(BoundTerm x,BoundTerm y){
+					if(!replayed) return; auto p=agreeing(lambda(x),lambda(y),depth+1); if(p==uint.max&&!expandedEmbeddings){ ++expandedEmbeddings; scope(exit) --expandedEmbeddings; p=agreeing(lambda(x),lambda(y),depth+1); }
+					replayed=p!=uint.max; proofs_~=p;
+				}
+				void there(BoundTerm x,bool under=true){
+					if(!replayed) return; auto from=defined(x),yes=scalar(context(x),arena.boolean(true)); if(under){ from=lambda(from); yes=lambda(yes); } auto r=reaching(from,yes.id,depth+1); replayed=r.output==yes.id; proofs_~=r.proof;
+				}
+				foreach(j;taken){
+					auto f=factors[j]; auto start=proofs_.length;
+					final switch(f.kind){
+						case Kind.power:there(f.parts[0],false); break;
+						case Kind.gamma:same(later(f.parts[0]),sum(f.parts[0],one)); there(f.inverted?primitive(arena.call(Builtin.gammaR,[zero]),[f.parts[0]]):f.whole); break;
+						case Kind.upper,Kind.lower,Kind.both,Kind.twice:
+							there(f.parts[0]); there(f.parts[1]); same(later(f.parts[0]),f.kind==Kind.lower?f.parts[0]:f.kind==Kind.twice?next(next(f.parts[0])):next(f.parts[0])); same(later(f.parts[1]),f.kind==Kind.upper?f.parts[1]:next(f.parts[1])); break;
+						case Kind.itself:there(f.parts[0]); break;
+					}
+					if(f.inverted) there(f.whole); if(!replayed) return none;
+					kinds~=[f.kind,f.inverted,f.parts[0].id,f.parts.length>1?f.parts[1].id:uint.max,cast(uint)(proofs_.length-start)]~proofs_[start..$];
+				}
+				auto start=proofs_.length;
+				same(body,times(terms,h)); same(all((size_t j)=>factors[j].above),times(g,a)); same(all((size_t j)=>factors[j].below),times(g,b)); same(later(q),times(b,later(x))); same(times(a,later(x)),sum(times(over,terms),q));
+				foreach(y;[terms,q,x,a,b,inverse(g)]) there(y); there(primitive(arena.at(node(inverse(g)).data),[d]),false); if(!replayed) return none;
+				auto value=lambda(times(inverse(over),sum(times(q,h),times(minus,times(put(q,natural(0)),put(h,natural(0))))))); if(containsFixed(value.id)) return none;
+				return [apply(value,at(top.b)).id,terms.id,q.id,x.id,a.id,b.id,g.id,d.id,cast(uint)taken.length]~kinds~proofs_[start..$];
+			}catch(Limit) return none;
+		}
 		// The readings of recursions as weighted triangles, in massReadings, or
 		// uint.max.
 		Table!(uint,uint) weightedReadings;
@@ -42122,6 +42330,13 @@ final class Bindings{
 					}
 				}
 			}
+			// Such a coefficient is not zero where its lower argument is at most the other.
+			if(next==BoundTerm.init&&current.op==BoundOp.primitive&&current.b==uint.max){
+				auto v=arena.view(arena.at(current.data)); auto x=current.a; uint casts; while(primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value>=Builtin.castNZ&&arena.view(arena.at(nodes[x].data)).value<=Builtin.castQR){ x=nodes[x].a; ++casts; }
+				if(nodes[x].op==BoundOp.chooseN&&(v.op==Op.nonzero||v.op==Op.builtin&&(v.value==Builtin.nonzeroN||v.value==Builtin.nonzeroZ||v.value==Builtin.nonzeroQ))){
+					next=primitive(arena.call(Builtin.leN,[arena.natural_(0),arena.natural_(0)]),[at(nodes[x].b),at(nodes[x].a)]); rule=BindingRule.chooseNonzero; extra=casts;
+				}
+			}
 			if(next==BoundTerm.init&&current.op==BoundOp.chooseN&&steps<budget){
 				auto x=at(current.a),y=at(current.b);
 				auto a=node(x),b=node(y);
@@ -42148,6 +42363,20 @@ final class Bindings{
 					}
 				}
 				rule=BindingRule.chooseN;
+				// Where the lower argument is a sum with a number and above the other one.
+				if(next==BoundTerm.init&&aboveLiteral(y.id)){
+					auto below=primitive(arena.call(Builtin.ltN,[arena.natural_(0),arena.natural_(0)]),[x,y]),yes=scalar(ctx,arena.boolean(true));
+					if(tryForward(below)==yes.id){ auto shown=visit(below,depth+1); if(shown.output==yes.id){ next=scalar(ctx,arena.natural_(0)); rule=BindingRule.chooseBelow; predicateDomain=shown.proof; } }
+				}
+				// One of a number c over k+c.
+				if(next==BoundTerm.init&&naturalLiteral(x.id,k)&&k<=64){
+					auto rest=k?BoundTerm.init:y; if(k&&b.op==BoundOp.primitive&&primitiveOp(y.id,Op.builtin)&&arena.view(arena.at(b.data)).value==Builtin.addN) rest=b.b==x.id?at(b.a):b.a==x.id?at(b.b):rest;
+					if(k&&b.op==BoundOp.scalar){ auto v=arena.view(arena.at(b.data)); if(v.op==Op.builtin&&v.value==Builtin.addN) foreach(i;0..2) if(scalar(ctx,arena.viewChild(arena.at(b.data),i))==x) rest=scalar(ctx,arena.viewChild(arena.at(b.data),1-i)); }
+					if(rest!=BoundTerm.init){
+						auto shown=visit(primitive(arena.call(Builtin.addN,[arena.natural_(0),arena.natural_(0)]),[rest,x]),depth+1);
+						if(shown.output==y.id){ next=scalarMasked(primitive(arena.not_(arena.boolean(false)),[primitive(arena.call(Builtin.nonzeroN,[arena.natural_(0)]),[rest])]),scalar(ctx,arena.natural_(1))); rule=BindingRule.chooseCorner; predicateDomain=shown.proof; extra=rest.id; }
+					}
+				}
 			}
 			if(next==BoundTerm.init&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.derivative&&steps<budget){
 				next=localDerivative(current,extra);
@@ -42952,6 +43181,16 @@ final class Bindings{
 					auto parts=harmonicSums(at(current.a),at(current.b),depth); if(parts.length){ next=at(parts[2]); rule=BindingRule.trans; predicateDomain=parts[0]; excludedZero=parts[1]; }
 				}
 				if(next==BoundTerm.init&&!elementaryGeometric&&(sort==Sort.rational||sort==Sort.real_||sort==Sort.complex)){ next=solveFinite(at(result.output),extra); rule=BindingRule.rangeSolution; }
+				if(next==BoundTerm.init){ auto reading=chooseColumn(at(result.output),depth); if(reading.length){ massReadings~=reading; next=at(reading[0]); rule=BindingRule.rangeColumn; extra=cast(uint)(massReadings.length-1); } }
+				// A polynomial times powers, factorials and binomial coefficients.
+				if(next==BoundTerm.init&&(sort==Sort.rational||sort==Sort.real_)&&holdsHypergeometric(nodes[current.a].a)){
+					auto known=hypergeometricReadings.get(result.output,uint.max-1);
+					if(known==uint.max-1){
+						auto reading=hypergeometricSum(at(result.output),depth); known=uint.max; if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); }
+						found(hypergeometricReadings,result.output,known);
+					}
+					if(known!=uint.max){ next=at(massReadings[known][0]); rule=BindingRule.rangeHypergeometric; extra=known; }
+				}
 				if(next==BoundTerm.init&&(sort==Sort.rational||sort==Sort.real_||sort==Sort.complex)){
 					auto body=nodes[nodes[current.a].a];
 					if(body.op==BoundOp.primitive&&arena.view(arena.at(body.data)).op==Op.builtin&&arena.view(arena.at(body.data)).value>=Builtin.powQN&&arena.view(arena.at(body.data)).value<=Builtin.powCN&&nodes[body.b].op==BoundOp.variable&&nodes[body.b].data==0&&!depends(at(body.a),0)){
@@ -50035,6 +50274,15 @@ final class Bindings{
 		foreach(p;result.proofs) if(p.rule==BindingRule.weightedTriangle){
 			foreach(x;result.massReadings[p.extra][3..16]) if(x!=uint.max) stack~=x;
 			stack~=scalar(context(at(p.from)),arena.real_(1)).id;
+		}
+		foreach(p;result.proofs) if(p.rule==BindingRule.chooseCorner) stack~=p.extra;
+		foreach(p;result.proofs) if(p.rule==BindingRule.rangeColumn) stack~=result.massReadings[p.extra][2..4];
+		// A sum of hypergeometric terms names its polynomials, what its factors read
+		// and the numbers 1 and -1.
+		foreach(p;result.proofs) if(p.rule==BindingRule.rangeHypergeometric){
+			auto reading=result.massReadings[p.extra]; stack~=reading[1..8]; size_t at_=9;
+			foreach(_;0..reading[8]){ foreach(x;reading[at_+2..at_+4]) if(x!=uint.max) stack~=x; at_+=5+reading[at_+4]; }
+			foreach(v;[1,-1]) stack~=scalar(context(at(p.from)),arena.number(Number(v),elementSort(types[nodes[p.from].type]))).id;
 		}
 		foreach(p;result.proofs) if(p.rule==BindingRule.fixedPrefix){
 			auto reading=result.massReadings[p.extra];
@@ -58984,6 +59232,47 @@ final class Bindings{
 ";
 					proof=".ofEq (fun ξ ρ => let h := "~rows~";
     (fixed"~src~").trans (congrArg some (Recursion.by_state (fun "~(swapped?"k n":"n k")~" => h.value "~unit~" "~sound(7)~" n k))))"; break;
+				}
+				case BindingRule.chooseNonzero:{
+					auto x=n.a; foreach(_;0..p.extra) x=nodes[x].a;
+					proof=".ofEq (fun ξ ρ => Summation.Hypergeometric.choose_nonzero"~["","_integer","_rational","_real"][p.extra]~" ("~name(nodes[x].a)~".eval ξ ρ) ("~name(nodes[x].b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.chooseCorner:{ ulong c; naturalLiteral(n.a,c); proof=".ofEq (fun ξ ρ => Summation.Hypergeometric.choose_corner (c := "~to!string(c)~") rfl rfl (k := "~name(p.extra)~".eval ξ ρ) (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ).symm)"; break; }
+				case BindingRule.chooseBelow:proof=".ofEq (fun ξ ρ => Summation.Hypergeometric.choose_below (Binding.Reduction.sound "~proofName(p.left)~" ξ ρ))"; break;
+				case BindingRule.rangeColumn:{
+					auto reading=result.massReadings[p.extra],sort=elementSort(types[n.type]),x=nodes[n.a].a; enum Nt="Binding.Env.cons (a := .scalar .natural)";
+					while(nodes[x].op!=BoundOp.chooseN) x=nodes[x].a; string sound(size_t i){ return "(Binding.Reduction.sound "~proofName(reading[4+i])~" ξ ρ)"; }
+					string along(uint t){ return "(fun k => "~name(t)~".eval ξ ("~Nt~" k ρ))"; }
+					auto suffix=sort==Sort.natural?"natural":sort==Sort.integer?"integer":sort==Sort.rational?"rational":"real";
+					auto cast_=sort==Sort.natural?"(fun x : Option ℕ => x)":sort==Sort.integer?"(fun x => Functions.castNZ.apply x)":sort==Sort.rational?"(fun x => Functions.castZQ.apply (Functions.castNZ.apply x))":"(fun x => Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply x)))";
+					proof=".ofEq (fun ξ ρ => Summation.Hypergeometric.choose_column (cast := "~cast_~") Recursion.choose_"~suffix~" rfl (U := "~along(nodes[x].a)~") (L := "~along(nodes[x].b)~") (S := "~name(reading[2])~".eval ξ ρ) (M := "~name(reading[3])~".eval ξ ρ) (fun k => congrFun (Option.some.inj "~sound(0)~") k) "~
+						(reading[1]?"(Or.inr ⟨fun _ => rfl, rfl⟩)":"(Or.inl (fun _ => rfl))")~" "~sound(1)~" "~sound(2)~" ("~name(n.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.rangeHypergeometric:{
+					auto reading=result.massReadings[p.extra],sort=elementSort(types[n.type]),home=context(at(p.from)); auto add=tensorOperation(types[n.type],TensorOp.add),mul=tensorOperation(types[n.type],TensorOp.mul); bool rational=sort==Sort.rational;
+					enum Nt="Binding.Env.cons (a := .scalar .natural)",ns="Summation.Hypergeometric.";
+					string sound(uint q){ return "(Binding.Reduction.sound "~proofName(q)~" ξ ρ)"; } string every(uint q){ return "(fun k => congrFun (Option.some.inj "~sound(q)~") k)"; }
+					string along(uint t){ return "(fun k => "~name(t)~".eval ξ ("~Nt~" k ρ))"; }
+					string number(int k){ return "((Numeric.calculate_sound ξ n"~to!string(nodes[scalar(home,arena.number(Number(k),sort)).id].data)~" "~(k<0?"("~to!string(k)~")":to!string(k))~" rfl)"~(rational?"":k<0?".trans (congrArg some Summation.Hypergeometric.minus_one)":".trans (congrArg some Rat.cast_one)")~")"; }
+					auto ha=rational?"AffineRecurrence.addQ":"rfl",hm=rational?"AffineRecurrence.mulQ":"rfl",hi=rational?"Spectral.invQ":"rfl",hc="Recursion.choose_"~(rational?"rational":"real"),hp=rational?"Summation.powQ_some":"Summation.powR_some",unit=number(1),minus=number(-1); size_t at_=9; string ratio;
+					auto cast_=rational?"(fun x => Functions.castZQ.apply (Functions.castNZ.apply x))":"(fun x => Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply x)))";
+					string[] ratios;
+					foreach(_;0..reading[8]){
+						auto kind=reading[at_],inverted=reading[at_+1]!=0,first=reading[at_+2],second=reading[at_+3],proofs_=reading[at_+5..at_+5+reading[at_+4]]; at_+=5+proofs_.length; string r;
+						final switch(kind){
+							case 0:r=ns~"Ratio.power "~hm~" "~hp~" "~unit~" "~sound(proofs_[0]); break;
+							case 1:r=ns~"Ratio.gamma (X := "~along(first)~") "~unit~" "~every(proofs_[0])~" "~every(proofs_[1]); break;
+							case 2,3,4,5:r=ns~"Ratio."~["upper","lower","both","twice"][kind-2]~" (cast := "~cast_~") (U := "~along(first)~") (L := "~along(second)~") "~ha~" "~hm~" "~hc~" "~unit~(kind==4?"":" "~minus)~" "~every(proofs_[0])~" "~every(proofs_[1])~" "~every(proofs_[2])~" "~every(proofs_[3]); break;
+							case 6:r=ns~"Ratio.self (h := "~along(first)~") "~hm~" "~every(proofs_[0]); break;
+						}
+						ratios~=inverted?"("~ns~"Ratio.inverse "~hm~" "~hi~" ("~r~") "~every(proofs_[$-1])~")":"("~r~")";
+					}
+					foreach_reverse(r;ratios) ratio=ratio.length?"("~ns~"Ratio.product "~hm~" "~r~" "~ratio~")":r;
+					auto rest=reading[at_..$];
+					ratio="("~ns~"Ratio.cancel "~hm~" (g := "~along(reading[6])~") (a' := "~along(reading[4])~") (b' := "~along(reading[5])~") "~ratio~" ("~ns~"nonzero_there "~hi~" (g := "~along(reading[6])~") "~every(rest[10])~") "~every(rest[8])~" "~every(rest[9])~" "~every(rest[1])~" "~every(rest[2])~")";
+					stepPrefix~="set_option maxHeartbeats 1000000 in\n";
+					proof=".ofEq (fun ξ ρ => "~ns~"sum_range "~ha~" "~hm~" "~hi~" "~minus~" (D := "~name(reading[7])~".eval ξ ρ) "~sound(rest[11])~" "~ratio~"\n      (f := "~along(nodes[n.a].a)~") (c := "~along(reading[1])~") (q := "~along(reading[2])~") (x := "~along(reading[3])~")\n      "~
+						every(rest[0])~" "~every(rest[3])~" "~every(rest[4])~" "~every(rest[5])~" "~every(rest[6])~" "~every(rest[7])~" ("~name(n.b)~".eval ξ ρ))"; break;
 				}
 				case BindingRule.rangeReversed:{
 					// The terms as a function of what the index leaves and of the index.
