@@ -80,8 +80,8 @@ def erfc (a : Form) : Form where
   cont := (show Continuous Functions.erfcR.value from StepSource.errValue_continuous true).comp a.cont
 
 def reflected (m n : ℝ) (f g : Form)
-    (h : ∀ x y, f.val (2*m-x) (2*n-y) = g.val x y) : Weight m n :=
-  Weight.pair m n f.val g.val f.cont g.cont h
+    (h : ∀ x y, f.val (2*m-x) (2*n-y) = g.val x y) : Factor m n :=
+  Factor.erfc m n f.val g.val f.cont h
 
 theorem int_pos (z : ℤ) (h : 0 < z) : (0 : ℝ) < z := by exact_mod_cast h
 theorem rat_pos (q : ℚ) (h : 0 < q) : (0 : ℝ) < q := by exact_mod_cast h
@@ -130,6 +130,23 @@ theorem layer_eq (m n a b : ℝ) (outer : Frame) (inner : Form) (f : ℝ → ℝ
   rw [inner.eq]
   exact congrArg some (h x y)
 
+theorem polynomialQuotient (flip : Bool) (m n a b : ℝ) (ha : 0 < a) (hb : 0 < b)
+    (w : Weight m n) (probe : ℝ → ℝ → ℝ) (poly : Probe probe) (p : Frame) (f : Form) (q : Frame) (g : Form)
+    (hf : ∀ x y, p.val x * f.val x y =
+      bell m a x * (bell n b y * (probe x y * w.val x y)))
+    (hg : ∀ x y, q.val x * g.val x y = bell m a x * (bell n b y * w.val x y))
+    (r : ℝ) (hr : ∀ x y, probe (2*m-x) (2*n-y) + probe x y = 2*r) :
+    (if flip then Value.mul (Value.inv (layer q g)) (layer p f)
+      else Value.mul (layer p f) (Value.inv (layer q g))) = some r := by
+  rw [layer_eq m n a b p f _ hf, layer_eq m n a b q g _ hg]
+  have swap (x y : Option ℝ) : Value.mul x y = Value.mul y x := by
+    cases x <;> cases y <;> simp [Value.mul, mul_comm]
+  rw [show ∀ x y, (if flip then Value.mul y x else Value.mul x y) = Value.mul x y
+    from fun x y => by cases flip; exact rfl; exact swap _ _]
+  exact reflected_mean m n a b ha hb w.val w.cont w.pos w.bounded w.symm probe poly r hr
+
+#qsym_check_axioms polynomialQuotient
+
 theorem quotient (flip : Bool) (m n a b : ℝ) (ha : 0 < a) (hb : 0 < b)
     (w : Weight m n) (u v c : ℝ) (p : Frame) (f : Form) (q : Frame) (g : Form)
     (hf : ∀ x y, p.val x * f.val x y =
@@ -138,12 +155,11 @@ theorem quotient (flip : Bool) (m n a b : ℝ) (ha : 0 < a) (hb : 0 < b)
     (r : ℝ) (hr : u*m + v*n + c = r) :
     (if flip then Value.mul (Value.inv (layer q g)) (layer p f)
       else Value.mul (layer p f) (Value.inv (layer q g))) = some r := by
-  rw [layer_eq m n a b p f _ hf, layer_eq m n a b q g _ hg, ← hr]
-  have swap (x y : Option ℝ) : Value.mul x y = Value.mul y x := by
-    cases x <;> cases y <;> simp [Value.mul, mul_comm]
-  rw [show ∀ x y, (if flip then Value.mul y x else Value.mul x y) = Value.mul x y
-    from fun x y => by cases flip; exact rfl; exact swap _ _]
-  exact mean m n a b ha hb w.val w.cont w.pos w.bounded w.symm u v c
+  refine polynomialQuotient flip m n a b ha hb w (fun x y => u*x + v*y + c)
+    (.add (.add (.mul (.lit u) .x) (.mul (.lit v) .y)) (.lit c)) p f q g hf hg r ?_
+  intro x y
+  rw [← hr]
+  ring
 
 #qsym_check_axioms quotient
 end QSym.Distribution.SymmetricIntegral

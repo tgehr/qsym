@@ -8,10 +8,10 @@ import std.string : replace;
 
 @safe:
 
-// A mass quotient whose numerator differs from the denominator by an
-// affine function. Look at the scalar observations after integration of
-// any nuisance variables. No reference to the source of the observations
-// or to the packing of the returned values is needed.
+// A mass quotient whose numerator differs from the denominator by a
+// polynomial with a constant sum at reflected arguments. Inspect the
+// scalar observations after integration of nuisance variables, independently
+// of their source or how the returned values are packed.
 package BoundTerm symmetricMoment(Bindings b, Arena a, BoundTerm input, out string proof) {
     auto op = b.node(input);
     if (op.op != BoundOp.primitive || a.view(a.at(op.data)).op != Op.mul ||
@@ -58,6 +58,8 @@ struct Piece {
     string sign;
     // No occurrence of either variable, even before cancellation.
     bool constant;
+    // Only constants and the two coordinates occur in this polynomial.
+    bool phase = true;
 }
 
 struct Layer {
@@ -111,12 +113,24 @@ struct Reader {
         axes[axis] = Axis(u,r,val);
         auto f = text("(",form,"gaussian ",axis == 0," ",u.expression," ",r.expression," ",p.syntax,
                       " (fun x y => ",same(terms.list,p.value,exponent),"))");
-        return Piece(f,val,sign);
+        return Piece(f,val,sign,false,false);
+    }
+
+    // Small trees can represent enormous degrees or coefficients through
+    // nested powers. Bound each intermediate polynomial before reusing it.
+    static bool bounded(Polynomial p) {
+        if (!p.known || p.parts.length > 64) return false;
+        foreach (row; p.parts) {
+            if (row.factor.words > 64) return false;
+            foreach (m; row.monomial) if (m.exponent > 48) return false;
+        }
+        return true;
     }
 
     Piece combine(Node op, Piece l, Piece r) {
         if (op.op == Op.realLit || op.op == Op.numberLit) {
             auto q = a.number(op).re;
+            if (q.words > 64) return Piece.init;
             auto v = literal(q,op.op == Op.realLit);
             return Piece("(" ~ form ~ "lit " ~ v.expression ~ ")",v,
                 v.positive ? positive(q,op.op == Op.realLit) : null,true);
@@ -128,16 +142,16 @@ struct Reader {
             bool product = op.op == Op.mul;
             auto name = product ? "mul" : "add";
             auto value = product ? times(l.value,r.value) : plus(l.value,r.value);
-            if (!value.poly.known || value.poly.parts.length > 64) return Piece.init;
+            if (!bounded(value.poly)) return Piece.init;
             auto sign = l.sign.length && r.sign.length ? "(" ~ name ~ "_pos " ~ l.sign ~ " " ~ r.sign ~ ")" : null;
-            return Piece("(" ~ form ~ name ~ " " ~ l.syntax ~ " " ~ r.syntax ~ ")",value,sign,l.constant && r.constant);
+            return Piece("(" ~ form ~ name ~ " " ~ l.syntax ~ " " ~ r.syntax ~ ")",value,sign,l.constant && r.constant,l.phase && r.phase);
         }
         if (op.op == Op.pow && op.value >= 1 && op.value <= 8) {
             auto n = cast(uint)op.value;
             auto value = power(l.value,n);
-            if (!value.poly.known || value.poly.parts.length > 64) return Piece.init;
+            if (!bounded(value.poly)) return Piece.init;
             return Piece(text("(",form,"pow ",l.syntax," ",n,")"),value,
-                l.sign.length ? text("(pow_pos ",l.sign," ",n,")") : null,l.constant);
+                l.sign.length ? text("(pow_pos ",l.sign," ",n,")") : null,l.constant,l.phase);
         }
         if (op.op == Op.inv || op.op == Op.builtin && op.value == Builtin.sqrtR) {
             if (!l.constant || !l.sign.length) return Piece.init;
@@ -147,7 +161,7 @@ struct Reader {
             auto code = "(" ~ form ~ (inv ? "inv " : "sqrt ") ~ l.syntax ~ " (fun _ _ => " ~ l.sign ~ "))";
             return Piece(code,terms.atom(expr,expr,sign),sign,true);
         }
-        if (op.op != Op.builtin) return Piece.init;
+        if (op.op != Op.builtin || !l.phase) return Piece.init;
         if (op.value == Builtin.expR && !l.constant) return gaussian(l);
         if (op.value == Builtin.erfcR || op.value == Builtin.expR) {
             bool score = op.value == Builtin.erfcR;
@@ -156,7 +170,7 @@ struct Reader {
             auto sign = (score ? "(FunctionOrder.erfc_pos " : "(Real.exp_pos ") ~ l.value.expression ~ ")";
             auto value = terms.atom(expr,expr,sign);
             if (!l.constant) scores[value.poly.parts[0].monomial[0].variable/2] = l;
-            return Piece("(" ~ form ~ (score ? "erfc " : "exp ") ~ l.syntax ~ ")",value,sign,l.constant);
+            return Piece("(" ~ form ~ (score ? "erfc " : "exp ") ~ l.syntax ~ ")",value,sign,l.constant,l.constant);
         }
         return Piece.init;
     }
@@ -205,7 +219,7 @@ struct Reader {
             if (!factor.sign.length || !frame(left ? n.b : n.a,layer,depth+1)) continue;
             layer.frame = text("(",ns,"Frame.step ",left," ",factor.syntax," (fun x => ",factor.sign,") ",layer.frame,")");
             layer.product = times(factor.value,layer.product);
-            return true;
+            return bounded(layer.product.poly);
         }
         return false;
     }
@@ -214,7 +228,7 @@ struct Reader {
         auto top = body(id);
         if (top == uint.max || !frame(top,l)) return false;
         l.product = times(l.product,l.inner.value);
-        return l.product.poly.known;
+        return bounded(l.product.poly);
     }
 
     // Compute the action on the polynomial. Atoms other than the two
@@ -246,49 +260,94 @@ struct Reader {
         return result;
     }
 
-    // Factor the entire denominator. Pair scores by reflection, without
-    // requiring that either member of a pair be invariant individually.
+    // Factor out the two bells. Build the positive, bounded remainder
+    // and its reflection in parallel. Neither individual factors nor
+    // individual summands need be invariant.
     bool weight(RealForm denominator, out RealForm value, out string code) {
-        if (!denominator.monomial) return false;
-        auto row = denominator.poly.parts[0];
-        if (row.factor <= Rational(0)) return false;
+        if (!denominator.poly.known || !denominator.poly.parts.length) return false;
         auto centers = axes[0].center.expression ~ " " ~ axes[1].center.expression;
-        value = literal(row.factor);
-        code = "(" ~ ns ~ "Weight.scale " ~ centers ~ " " ~ value.expression ~ " " ~ positive(row.factor) ~ ")";
-        void include(RealForm term, string evidence) {
-            code = "(" ~ ns ~ "Weight.mul " ~ code ~ " " ~ evidence ~ ")";
-            value = times(value,term);
-        }
-        size_t[] remaining;
-        foreach (p; row.monomial) {
-            auto i = p.variable/2;
-            if (i < 2 || (p.variable & 1) || p.exponent > 16) return false;
-            auto v = terms.atomForm(i);
-            if (v.term == axes[0].density.term || v.term == axes[1].density.term) continue;
-            foreach (_; 0 .. p.exponent) {
-                if (i in scores) remaining ~= i;
-                else {
+        enum tag = ns ~ "Factor.";
+        RealForm reflected;
+        size_t size;
+        foreach (row; denominator.poly.parts) {
+            if (row.factor <= Rational(0)) return false;
+            auto term = literal(row.factor), mirror = term;
+            auto evidence = "(" ~ tag ~ "scale " ~ centers ~ " " ~ term.expression ~ " " ~ positive(row.factor) ~ ")";
+            foreach (p; row.monomial) {
+                auto i = p.variable/2;
+                if (i < 2 || (p.variable & 1)) return false;
+                auto v = terms.atomForm(i), image = v;
+                if (v.term == axes[0].density.term || v.term == axes[1].density.term) continue;
+                size += p.exponent;
+                if (size > 48) return false;
+                string proof;
+                if (i in scores) {
+                    auto s = scores[i], r = reflection(s.value);
+                    if (!r.poly.known) return false;
+                    size_t j;
+                    // Deterministic selection even for repeated copies of a score.
+                    for (j = 2; j < terms.atoms.length; ++j)
+                        if (j in scores && r.poly.plus(scores[j].value.poly,Rational(-1)).zero) break;
+                    if (j == terms.atoms.length) return false;
+                    auto t = scores[j];
+                    image = terms.atomForm(j);
+                    proof = "(" ~ form ~ "reflected " ~ centers ~ " " ~ s.syntax ~ " " ~ t.syntax ~
+                        " (fun x y => " ~ same(terms.list,r,t.value) ~ "))";
+                } else {
                     if (!terms.atoms[i].sign.length) return false;
-                    include(v,"(" ~ ns ~ "Weight.scale " ~ centers ~ " " ~ v.expression ~ " " ~ terms.atoms[i].sign ~ ")");
+                    proof = "(" ~ tag ~ "scale " ~ centers ~ " " ~ v.expression ~ " " ~ terms.atoms[i].sign ~ ")";
+                }
+                foreach (_; 0 .. p.exponent) {
+                    term = times(term,v);
+                    mirror = times(mirror,image);
+                    evidence = "(" ~ tag ~ "mul " ~ evidence ~ " " ~ proof ~ ")";
                 }
             }
+            if (code.length) {
+                term = plus(value,term);
+                mirror = plus(reflected,mirror);
+                evidence = "(" ~ tag ~ "add " ~ code ~ " " ~ evidence ~ ")";
+            }
+            value = term;
+            reflected = mirror;
+            code = evidence;
         }
-        while (remaining.length) {
-            auto i = remaining[$-1];
-            remaining = remaining[0 .. $-1];
-            auto s = scores[i], r = reflection(s.value);
-            if (!r.poly.known) return false;
-            size_t k;
-            while (k < remaining.length && !r.poly.plus(scores[remaining[k]].value.poly,Rational(-1)).zero) ++k;
-            if (k == remaining.length) return false;
-            auto j = remaining[k], t = scores[j];
-            remaining[k] = remaining[$-1];
-            remaining = remaining[0 .. $-1];
-            auto pair = "(" ~ form ~ "reflected " ~ centers ~ " " ~ s.syntax ~ " " ~ t.syntax ~
-                " (fun x y => " ~ same(terms.list,r,t.value) ~ "))";
-            include(times(terms.atomForm(i),terms.atomForm(j)),pair);
-        }
+        if (!value.poly.plus(reflected.poly,Rational(-1)).zero) return false;
+        code = "(" ~ tag ~ "close " ~ code ~ " (fun x y => " ~ same(terms.list,reflected,value) ~ "))";
         return true;
+    }
+
+    // Read polynomial responses from a coefficient of the likelihood.
+    // All variables of the response precede the score and density atoms.
+    // A candidate is accepted only after multiplying the whole law back.
+    bool response(Polynomial top, Polynomial.Part pivot, out RealForm result, out string evidence) {
+        enum tag = ns ~ "Probe.";
+        foreach (part; top.parts) {
+            auto m = part.monomial;
+            size_t k;
+            while (k < m.length && m[k].variable < 4) ++k;
+            if (m[k .. $] != pivot.monomial) continue;
+            auto v = literal(part.factor/pivot.factor);
+            auto proof = "(" ~ tag ~ "lit " ~ v.expression ~ ")";
+            foreach (h; m[0 .. k]) {
+                if (h.variable % 2 || h.exponent > 12) return false;
+                auto variable = terms.atomForm(h.variable/2);
+                auto t = tag ~ variable.expression;
+                if (h.exponent != 1) {
+                    variable = power(variable,h.exponent);
+                    t = text("(",tag,"pow ",t," ",h.exponent,")");
+                }
+                v = times(v,variable);
+                proof = "(" ~ tag ~ "mul " ~ proof ~ " " ~ t ~ ")";
+            }
+            if (evidence.length) {
+                v = plus(result,v);
+                proof = "(" ~ tag ~ "add " ~ evidence ~ " " ~ proof ~ ")";
+            }
+            result = v;
+            evidence = proof;
+        }
+        return evidence.length && result.poly.known;
     }
 
     bool quotient(uint numerator, uint denominator, bool flip, out Rational answer, out string proof) {
@@ -304,26 +363,50 @@ struct Reader {
 
         // Solve for an affine multiplier of the common monomial. Check
         // the full product identity before cancelling anything.
-        auto coefficient = bottom.product.poly.parts[0].factor;
+        auto pivot = bottom.product.poly.parts[0];
         Rational[3] cs;
         foreach (p; top.product.poly.parts) {
             size_t k = 2;
             if (p.monomial.length && p.monomial[0].variable < 4) k = p.monomial[0].variable/2;
-            cs[k] = cs[k] + p.factor/coefficient;
+            auto suffix = p.monomial[k == 2 ? 0 : 1 .. $];
+            if (suffix == pivot.monomial) cs[k] = cs[k] + p.factor/pivot.factor;
         }
         auto u = literal(cs[0]), v = literal(cs[1]), c = literal(cs[2]);
         RealForm probe(RealForm l, RealForm r) { return plus(plus(times(u,l),times(v,r)),c); }
         auto moment = density(times(probe(x,y),w));
-        if (!moment.poly.plus(top.product.poly,Rational(-1)).zero) return false;
         auto m = axes[0].center, n = axes[1].center, a0 = axes[0].rate, a1 = axes[1].rate;
-        auto result = probe(m,n);
-        answer = result.value;
+        string kind = "quotient", equation, argument;
+        if (moment.poly.plus(top.product.poly,Rational(-1)).zero) {
+            auto result = probe(m,n);
+            answer = result.value;
+            argument = u.expression ~ " " ~ v.expression ~ " " ~ c.expression;
+            equation = same("[]",result,literal(answer,answer.small));
+        } else {
+            RealForm p;
+            string evidence;
+            if (!response(top.product.poly,pivot,p,evidence)) return false;
+            moment = density(times(p,w));
+            if (!moment.poly.plus(top.product.poly,Rational(-1)).zero) return false;
+            auto reflected = reflection(p);
+            if (!reflected.poly.known) return false;
+            RealForm sum;
+            sum.term = "(.add " ~ reflected.term ~ " " ~ p.term ~ ")";
+            sum.poly = reflected.poly.plus(p.poly);
+            if (!sum.poly.known || sum.poly.parts.length > 1) return false;
+            if (sum.poly.parts.length) {
+                if (sum.poly.parts[0].monomial.length) return false;
+                answer = sum.poly.parts[0].factor/Rational(2);
+            }
+            kind = "polynomialQuotient";
+            argument = "(fun x y => " ~ p.expression ~ ") " ~ evidence;
+            auto twice = times(RealForm.numeral("2","(.nat 2)",Rational(2)),literal(answer,answer.small));
+            equation = "(fun x y => " ~ same(terms.list,sum,twice) ~ ")";
+        }
         auto factors = top.frame ~ " " ~ top.inner.syntax ~ " " ~ bottom.frame ~ " " ~ bottom.inner.syntax;
-        proof = text("(",ns,"quotient ",flip," ",m.expression," ",n.expression," ",a0.expression," ",a1.expression,
-            " ",positive(a0.value)," ",positive(a1.value)," ",cert," ",u.expression," ",v.expression," ",c.expression,
+        proof = text("(",ns,kind," ",flip," ",m.expression," ",n.expression," ",a0.expression," ",a1.expression,
+            " ",positive(a0.value)," ",positive(a1.value)," ",cert," ",argument,
             " ",factors," (fun x y => ",same(terms.list,top.product,moment),") (fun x y => ",
-            same(terms.list,bottom.product,base),") ",literal(answer,answer.small).expression," ",
-            same("[]",result,literal(answer,answer.small)),")");
+            same(terms.list,bottom.product,base),") ",literal(answer,answer.small).expression," ",equation,")");
         return true;
     }
 }
