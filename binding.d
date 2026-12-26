@@ -22617,6 +22617,21 @@ final class Bindings{
 			auto prefix=emit(BindingRule.congr,id,pair.id,emit(BindingRule.refl,q.a,q.a),projectionProof(q.b,tail));
 			return emit(BindingRule.trans,id,source,prefix,emit(BindingRule.pairEta,pair.id,source));
 		}
+		// A body that reads the tuple of its variable k as a whole, with this written
+		// by its components there, and the proof by congruence down to it.
+		BoundTerm writtenReads(uint id,uint k,out uint proof){
+			auto q=nodes[id]; proof=emit(BindingRule.refl,id,id); if(!depends(at(id),k)) return at(id);
+			if(q.op==BoundOp.variable){
+				auto x=at(id); BoundTerm[] own; foreach(i;0..stateFields(type(x)).length) own~=get(x,scalar(context(x),arena.natural_(i)));
+				auto written=tuple(context(x),own,type(x)); proof=emit(BindingRule.converse,id,written.id,projectionProof(written.id,id)); return written;
+			}
+			bool component(uint x){ for(;;){ auto n=nodes[x]; ulong i; if(n.op==BoundOp.variable) return n.data==k; if(n.op!=BoundOp.first&&n.op!=BoundOp.rest&&(n.op!=BoundOp.get||!naturalLiteral(n.b,i))) return false; x=n.a; } }
+			if(component(id)) return at(id);
+			BoundTerm[] children; uint[3] parts=[uint.max,uint.max,uint.max]; bool changed;
+			foreach(i,c;[q.a,q.b,q.c]) if(c!=uint.max){ children~=writtenReads(c,bindsVariable(q.op)?k+1:k,parts[i]); changed|=children[$-1].id!=c; } if(!changed) return at(id);
+			auto body=children[0],next=bindsVariable(q.op)?inheritHint(at(id),q.op==BoundOp.lambda?lambda(body):q.op==BoundOp.set?set(body):functionFixed(body,false)):rebuild(at(id),context(at(id)),children);
+			proof=emit(BindingRule.congr,id,next.id,parts[0],parts[1],parts[2]); return next;
+		}
 		// A term with the arguments of its calls of variables in that normal
 		// form, and the proof by congruence down to them: the solvers of a
 		// recursion read its calls at `n-2`, which it may call at `(n-1)-1`.
@@ -23321,7 +23336,9 @@ final class Bindings{
 				if(seen.get(x,false)) return uint.max; seen.set(x,true);
 				auto q=nodes[x]; auto inner=contexts[q.context].length-outer; Sort sort; bool free=true;
 				foreach(k;0..inner) free&=!depends(at(x),cast(uint)k);
-				if(free&&pool.scalarSort(type(at(x)),sort)&&sort!=Sort.density&&sort!=Sort.measure){
+				// A tuple of numbers too, where it is not written by its components.
+				bool numbers(TypeId ty){ auto kind=pool.view(ty).kind; if(kind==TypeKind.vector&&!pool.view(ty).dimension.constant||kind!=TypeKind.vector&&kind!=TypeKind.tuple) return false; foreach(f;stateFields(ty)) if(!pool.scalarSort(f,sort)||sort==Sort.density||sort==Sort.measure) return false; return true; }
+				if(free&&(pool.scalarSort(type(at(x)),sort)&&sort!=Sort.density&&sort!=Sort.measure||(q.op==BoundOp.apply||q.op==BoundOp.guard||q.op==BoundOp.conditional)&&numbers(type(at(x))))){
 					if(q.op==BoundOp.bottom||total(x)) return uint.max;
 					auto ctx=context(at(fn)); BoundTerm[] values;
 					// The binders of scalars that it reads are opened before.
@@ -37010,6 +37027,26 @@ final class Bindings{
 			}
 			return BoundTerm.init;
 		}
+		// The function of a tuple that a recursion in its body reads as a whole, as
+		// its start, with the components of the tuple as scalar variables, where that
+		// solves the recursion; and the proofs that it is the function with the tuple
+		// written by its components there, and of the rest.
+		BoundTerm openedWhole(BoundTerm binder,uint depth,ref uint written,ref uint opening){
+			auto body=at(node(binder).a),ctx=context(binder),state=type(variable(context(body),0)); auto recursions=keptRecursions(body.id); auto kind=pool.view(state).kind;
+			if(!recursions||opened.get(body.id,false)||kind!=TypeKind.tuple&&kind!=TypeKind.vector) return BoundTerm.init;
+			if(kind==TypeKind.vector&&(!pool.view(state).dimension.constant||pool.view(state).length>4)) return BoundTerm.init;
+			uint apartProof; auto apart=writtenReads(body.id,0,apartProof); if(apart==body) return BoundTerm.init;
+			Sort sort; uint width; Sort[] sorts; bool alike=componentBinder(apart,sort,width); if(alike) foreach(_;0..width) sorts~=sort; else if(!tupleBinder(apart,sorts)) return BoundTerm.init;
+			opened.set(body.id,true); auto index=freshScalarIndex(apart.id); Term[] arguments; BoundTerm[] cells;
+			foreach(j,s;sorts){ arguments~=arena.variable(s,index+cast(uint)j); cells~=scalar(ctx,arguments[$-1]); }
+			BoundTerm[] values=[tuple(ctx,cells,state)]; foreach(i;0..contexts[ctx.index].length) values~=variable(ctx,cast(uint)i);
+			auto source=substitute(apart,ctx,values); if(alike) source=projectComponents(source,arguments);
+			BoundTerm improved(uint id){ if(id==source.id) return BoundTerm.init; auto closed=closeOverComponents(at(id),context(body),arguments); return keptRecursions(closed.id)<recursions?closed:BoundTerm.init; }
+			auto trial=this.normalize(source,budget-steps,domains); if(trial.exhausted||improved(trial.output.id)==BoundTerm.init) return BoundTerm.init;
+			auto inside=visit(source,depth+1),closed=improved(inside.output); if(closed==BoundTerm.init) return closed;
+			auto from=inheritHint(binder,lambda(apart)),next=inheritHint(binder,lambda(closed));
+			written=emit(BindingRule.congr,binder.id,from.id,apartProof); opening=emit(BindingRule.lambdaOpenedTuple,from.id,next.id,inside.proof,uint.max,index); return next;
+		}
 		struct RewriteFrame { uint original,rebuilt,congruence,step; }
 		// The observation `t` as a function of a term, or under a guard by
 		// `condition` where the term exists wherever that holds: the
@@ -43130,6 +43167,8 @@ final class Bindings{
 								}
 							}
 						}
+						// And those of one that a recursion starts at.
+						if(next==BoundTerm.init&&current.op==BoundOp.lambda){ next=openedWhole(binder,depth,predicateDomain,excludedZero); if(next!=BoundTerm.init) rule=BindingRule.trans; }
 						// So are the components of a tuple of scalars of different sorts
 						// where tests of definedness read them, as the domain of a
 						// recursion on a counter and an accumulator does.
