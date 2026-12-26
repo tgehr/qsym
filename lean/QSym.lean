@@ -293,6 +293,7 @@ import QSym.ExtremeEquations
 import QSym.FlooredOffsets
 import QSym.FlooredExtremes
 import QSym.FlooredTests
+import QSym.IndexGuards
 import QSym.LongerSums
 import QSym.HarmonicSums
 import QSym.PositivePoles

@@ -104,7 +104,7 @@ int main(string[] args){
 		if(c.name.indexOf("Phase")==0||c.name.indexOf("Beyond")==0||c.name.indexOf("Piecewise")==0)
 			enforce(proof.indexOf("_distance (sv := ")>=0||proof.indexOf("_beyond (sv := ")>=0,c.name~" missing test of the distance");
 		if(c.stride>1) enforce(proof.indexOf("Recursion.fixed_orbit ")>=0,c.name~" missing number of the steps");
-		if(c.name.indexOf("Distance")==0) enforce(proof.indexOf("SummationElementary.range_guard_distance")>=0,c.name~" missing guard on the distance");
+		if(c.name.indexOf("Distance")==0) enforce(proof.indexOf("SummationElementary.range_guard_distance")>=0||proof.indexOf("guard_upto")>=0,c.name~" missing guard on the distance");
 		if(c.name.indexOf("Cast")==0) enforce(proof.indexOf("Ascent.cast_distance (sv := ")>=0,c.name~" missing cast of the distance");
 		if(c.name.indexOf("Lifted")==0) enforce(proof.indexOf("Ascent.cast_distance (sv := ")>=0&&proof.indexOf("NaturalLift.")>=0,c.name~" missing lifted climb");
 		auto again=s.run(owner.arena,text);

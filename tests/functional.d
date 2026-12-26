@@ -1035,6 +1035,10 @@ private Case[] cases(){
 		Case("FractionsHalves","λ(n:ℕ).∑(x:ℕ).[x<n]*(1/((2*x+1)*(2*x+3)):ℝ)","λ(n:ℕ). (-1/4·(n+1/2)⁻¹+1/2:ℝ)"),
 		Case("FractionsSquares","λ(n:ℕ).∑(x:ℕ).[x<n]*((2*x+3)/((x+1)^2*(x+2)^2):ℝ)","λ(n:ℕ). (-((n+1)^2)⁻¹+1:ℝ)"),
 		Case("FractionsKept","λ(n:ℕ).∑(x:ℕ).[x<n]*(1/(x+1):ℝ)","λ(n:ℕ). ∑(x:ℕ). [x<n]·(((x+1)⁻¹:ℝ))"),
+		// Guards that bound the index of a finite sum, as those of differences with it.
+		Case("IndexGuardDomain","λ(c:ℕ).λ(j:ℕ).∑(y:ℕ).[y<j]*(c sub y)","λ(c:ℕ). λ(j:{j:ℕ | j≤c+1}). floorN(j·(c+1/2-1/2·j))"),
+		Case("IndexGuardStrict","λ(c:ℕ).λ(j:ℕ).∑(y:ℕ).[y<j]*(c sub (y+1))","λ(c:ℕ). λ(j:{j:ℕ | j≤c}). floorN(j·(c-1/2-1/2·j))"),
+		Case("IndexGuardKept","λ(f:ℕ→ℝ).λ(c:ℕ).λ(j:ℕ).∑(y:ℕ).[y<j]*f(c sub y)","λ(f:ℕ→ℝ). λ(c:ℕ). λ(j:ℕ). ∑(y:ℕ). [y<j]·(f(c sub y))"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")
