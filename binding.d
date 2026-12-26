@@ -21960,6 +21960,26 @@ final class Bindings{
 		}
 		return false;
 	}
+	// The deterministic reading of a Dirac-valued recursion replaces an
+	// iterator of callbacks by a guarded recursion on functions. Keep an
+	// independent reduction with the original callback bind when the
+	// observer needs to inspect a single transition under the binder.
+	private bool callbackFactory(uint i){
+		auto fn=pool.view(type(at(i)));
+		if(fn.kind!=TypeKind.function_) return false;
+		auto outTy=pool.view(fn.fields[1]);
+		return outTy.kind==TypeKind.distribution&&pool.view(outTy.fields[0]).kind==TypeKind.function_;
+	}
+	package bool stagedCallbacks(ref BindingResult result){
+		foreach(ref step;result.proofs)
+			if(step.rule==BindingRule.fixedDirac&&callbackFactory(step.from)){
+				auto kept=normalizeImpl(result.input,inputBudget(),true,32768,true);
+				if(kept.exhausted||!result.exhausted&&kept.output==result.output) return false;
+				result=kept;
+				return true;
+			}
+		return false;
+	}
 	package bool compactFiniteRows(ref BindingResult result,uint budget=0,bool allowExpanded=false){
 		if(!result.exhausted&&!result.finiteReturns.length) return false;
 		bool eligible;
@@ -22088,7 +22108,7 @@ final class Bindings{
 	package BindingResult normalizeInput(BoundTerm term){
 		auto budget=inputBudget();
 		auto result=normalizeImpl(term,budget,true,32768);
-		if(result.exhausted) compactFiniteRows(result,budget);
+		if(result.exhausted&&!compactFiniteRows(result,budget)) stagedCallbacks(result);
 		finishScalarChoice(result,budget);
 		return result;
 	}
@@ -36507,6 +36527,7 @@ final class Bindings{
 			return next;
 		}
 		bool pointMassBody(uint fixed){
+			if(compactRows&&callbackFactory(fixed)) return false;
 			auto body=at(nodes[fixed].a),v=pool.view(type(body));
 			return v.kind==TypeKind.function_&&pool.view(v.fields[1]).kind==TypeKind.distribution&&diracShaped(node(body).a,1);
 		}

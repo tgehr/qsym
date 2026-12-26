@@ -152,10 +152,13 @@ private struct Product {
         auto left = node(c.a), right = node(c.b);
         if (primitive(i,Op.or_) && primitive(c.a,Op.and_) && primitive(c.b,Op.and_) ||
             primitive(i,Op.add) && primitive(c.a,Op.mask) && primitive(c.b,Op.mask)) {
-            if (negation(left.a,right.a) && !builtin(left.a,Builtin.ltN)) {
+            // A comparison may have an explicit negation, or a normalized
+            // opposite. Complementarity alone does not determine which
+            // operand holds the write. Prefer the in-bounds / equal arm.
+            if (!negation(left.a,right.a) && !negation(right.a,left.a)) return false;
+            if (builtin(right.a,Builtin.ltN) || builtin(left.a,Builtin.nonzeroZ)) {
                 test = right.a; yes = right.b; no = left.b;
             } else {
-                if (!negation(right.a,left.a)) return false;
                 test = left.a; yes = left.b; no = right.b;
             }
             return true;
@@ -608,7 +611,15 @@ private Report productReport(Arena a, FunctionResult r, string axis, bool normal
     report.symbolicLaw = symbolic;
     if (!markers && !product.materialized) {
         report.indexedMean(n,N,index,p,"(fun _ : ℕ => (" ~ p ~ " : ℝ))");
-        report.meanTactic = "exact Distribution.IndependentProduct.iid_coordinate " ~ args ~ " (by norm_num) i";
+        import qsym.stageproof : stageProof;
+        auto read = stageProof(w,product.count,N,false);
+        if (!read.length) return Report.init;
+        auto value = "(fun _ : ℕ => ((" ~ p ~ " : ℚ) : ℝ))";
+        report.leanMean = value;
+        report.law.literal = ns ~ "independent " ~ N ~ " (" ~ ns ~ "coins " ~ value ~ ") " ~ ns ~ "row";
+        import qsym.stageproof : finishStage;
+        finishStage(report,read,"bitFactors " ~ args ~ " (of_decide_eq_true rfl)",normalize,
+            ns ~ "indicatorAt",ns ~ "coordinate " ~ N ~ " " ~ value ~ " i");
     }
     return report;
 }

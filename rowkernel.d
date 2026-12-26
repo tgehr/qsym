@@ -199,6 +199,16 @@ package struct Coordinate {
             return true;
         }
         if (u.arity != 2) return false;
+        if (code == Builtin.powQN && a.at(u.b) == index &&
+            x.top.constant && x.bottom.unit && x.top.base > Rational(0)) {
+            auto inv = Rational(1) / x.top.base;
+            if (!inv.small || !inv.integral || inv.integer < 2 || inv.integer > uint.max) return false;
+            auto basis = PowerBasis(cast(uint)inv.integer);
+            if (radix.base && radix != basis) return false;
+            radix = basis;
+            result = Fraction(Linear(Rational(1)),Linear(Rational(0),Rational(0),Rational(0),Rational(1)));
+            return true;
+        }
         if (code == Builtin.powNN) {
             if (!x.bottom.unit || !x.top.constant || !x.top.base.small ||
                 x.top.base.integer < 1 || x.top.base.integer > uint.max) return false;
@@ -372,6 +382,8 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
         draw = w.inside(call.a,BoundOp.lambda);
     }
     if (draw == w.absent) return Report.init;
+    auto source = draw;
+    auto arguments = locals;
     enum ns = "Distribution.IndependentProduct.";
     auto factors = "∏(" ~ i ~ "<" ~ n ~ "). ";
     auto item = "[@axis@[" ~ i ~ "]]";
@@ -404,6 +416,14 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
     } else if (checked) {
         Fraction p;
         if (!c.bit(draw,locals,p)) return Report.init;
+        // Keep successive reciprocal powers in the denominator so that
+        // the regular exponent shift applies to q⁻¹ · q⁻ⁱ as well.
+        if (c.radix.base && !c.radix.degree && p.top.constant &&
+            (p.top.base * Rational(c.radix.base)).one && p.bottom.power.one &&
+            p.bottom.base.zero && p.bottom.index.zero && p.bottom.length.zero) {
+            p.top.base = Rational(1);
+            p.bottom.power = Rational(c.radix.base);
+        }
         auto P = realTerm(p);
         auto shown = p.render(i,size,false,c.radix);
         probability = "(fun i : ℕ => " ~ P ~ ")";
@@ -461,5 +481,8 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
         } else report.meanTactic = "exact " ~ proof;
     }
     if (element.length) report.indexedMean(n,N,i,element,probability);
+    import qsym.stageproof : stagedKernel;
+    stagedKernel(report,c,source,arguments,n,N,i,checked,normalize);
+    if (report.terms is null) return Report.init;
     return report;
 }
