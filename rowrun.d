@@ -30,7 +30,7 @@ package struct RunScan {
     private Sort counterSort;
     // A consuming scan carries the unread suffix as a third register.
     // The two payload registers can occur in either order.
-    private bool split, suffixLast, stagedConsumer;
+    private bool split, suffixLast, stagedConsumer, packed;
 
     private enum Indexed { none, direct, bound }
     private Indexed indexed;
@@ -101,12 +101,28 @@ package struct RunScan {
             literal(check.b,a.natural_(0));
     }
 
+    // Head and suffix projections may carry each other's domain
+    // guards when both components were assigned at once. On a visited
+    // step the same nonempty suffix accounts for either projection,
+    // even if the guard was floated onto the whole next state.
+    private bool covered(uint id, uint slot) {
+        auto arg = inside(id,BoundOp.defined);
+        return variable(arg,slot) || shorter(arg,slot) || hasHead(id,slot) ||
+            hasHead(inside(id,BoundOp.holds),slot) ||
+            builtin(id,Builtin.nonzeroN) && length(node(id).a,slot) ||
+            builtin(id,Builtin.leN) && literal(node(id).a,a.natural_(1)) && length(node(id).b,slot);
+    }
+
+    private uint onStep(uint id, uint slot) {
+        while (node(id).op == BoundOp.guard && covered(node(id).a,slot)) id = node(id).b;
+        return id;
+    }
+
     // If the register is drop(i,xs), this update is drop(i+1,xs).
     // Check both the new length and the partial function, including its
     // out-of-bounds behaviour. A rotation or a stale head is not a scan.
     private bool tail(uint id, uint slot) {
-        auto checked = node(id);
-        if (checked.op == BoundOp.guard && hasHead(checked.a,slot)) id = checked.b;
+        id = onStep(id,slot);
         uint len, fn;
         if (!pair(id,len,fn) || !shorter(len,slot)) return false;
         auto body = node(inside(fn,BoundOp.lambda)), range = node(body.a), read = node(body.b);
@@ -182,14 +198,8 @@ package struct RunScan {
         uint visit(uint i) {
             if (!fuel || i == absent) return absent;
             --fuel;
-            if (split) {
-                auto arg = inside(i,BoundOp.defined);
-                // Before the next step i < count, so drop(i,xs) is nonempty.
-                if (variable(arg,0) || shorter(arg,0) || hasHead(i,0) || hasHead(inside(i,BoundOp.holds),0) ||
-                    builtin(i,Builtin.nonzeroN) && length(node(i).a,0) ||
-                    builtin(i,Builtin.leN) && literal(node(i).a,a.natural_(1)) && length(node(i).b,0))
-                    return b.scalar(b.context(b.at(i)),a.boolean(true)).id;
-            }
+            if (split && covered(i,0))
+                return b.scalar(b.context(b.at(i)),a.boolean(true)).id;
             if (i == bounds) i = node(bounds).b;
             if (i == read) i = result;
             auto n = node(i);
@@ -376,9 +386,14 @@ package struct RunScan {
         uint index, value;
         if (call.op != BoundOp.apply || !variable(call.a,depth+1)) return absent;
         if (split) {
-            auto state = node(call.b);
+            auto state = node(onStep(call.b,depth));
             uint x, y;
-            if (state.op != BoundOp.pair || !pair(state.b,x,y) || !tail(suffixLast ? y : x,depth)) return absent;
+            if (state.op != BoundOp.pair || !pair(state.b,x,y)) return absent;
+            auto rest = suffixLast ? y : x;
+            if (!tail(rest,depth)) return absent;
+            // Only the proof of the original callback needs to know
+            // whether the tail is still guarded by the head projection.
+            packed = node(rest).op == BoundOp.guard;
             index = state.a;
             value = suffixLast ? x : y;
         } else if (!fields(call.b,index,value)) return absent;
@@ -492,7 +507,7 @@ package struct RunScan {
     bool read(uint i, Term count) {
         indexed = Indexed.none;
         machine = Automaton.init;
-        path = flipped = survive = unreachable = false;
+        path = flipped = survive = unreachable = packed = false;
         initialHeight = finalHeight = jump = 0;
         barrier = 0;
         if (count == Term.init || a.sort(count) != Sort.natural) return false;
@@ -670,19 +685,21 @@ package struct RunScan {
     // against the original program but never for solving its transition.
     private uint callback = uint.max;
 
-    private uint stepExpression() {
+    // Bindings of the head and tail can be followed by further
+    // destructuring. Track their actual depth when reading a register.
+    private uint stepExpression(out uint depth) {
         auto active = node(node(callback).b).b;
-        foreach (_; 0..2) {
-            if (node(active).op != BoundOp.apply) return absent;
+        while (node(active).op == BoundOp.apply) {
             active = inside(node(active).a,BoundOp.lambda);
+            ++depth;
         }
-        return active;
+        return depth < 2 ? absent : active;
     }
 
     private string pathCertificate(string N, string draw) {
         if (!path || survive || barrier || initialHeight || unreachable || flipped) return null;
-        uint delta, next, before, result;
-        if (!checkedBind(stepExpression(),delta,next)) return null;
+        uint delta, next, before, result, depth;
+        if (!checkedBind(stepExpression(depth),delta,next)) return null;
         bool reversed = checkedBind(delta,before,result) && variable(success(result),0);
         auto finish = node(inside(node(node(callback).c).a,BoundOp.lambda));
         if (finish.op != BoundOp.conditional) return null;
@@ -708,12 +725,12 @@ package struct RunScan {
     private string streakCertificate(string N, Rational p, bool symbolic) {
         if (counterSort != Sort.natural || states.length == 0 || source == Draw.other ||
             !stagedConsumer || !split || suffixLast) return null;
-        uint choices, after, threshold, increment, reset;
-        if (!checkedBind(stepExpression(),choices,after)) return null;
+        uint choices, after, threshold, increment, reset, depth;
+        if (!checkedBind(stepExpression(depth),choices,after)) return null;
         auto select = node(choices), add = node(select.b), test = node(after);
         if (select.op != BoundOp.conditional || add.op != BoundOp.apply ||
             !variable(success(inside(add.a,BoundOp.lambda)),0) ||
-            !builtin(add.b,Builtin.addN) || !register(node(add.b).a,2,1) ||
+            !builtin(add.b,Builtin.addN) || !register(node(add.b).a,depth,1) ||
             !natural(node(add.b).b,increment) || !natural(success(select.c),reset) ||
             test.op != BoundOp.apply || !builtin(test.b,Builtin.leN) ||
             !natural(node(test.b).a,threshold) || !variable(node(test.b).b,0)) return null;
@@ -824,7 +841,7 @@ package struct RunScan {
                 if (stagedConsumer)
                     reads = text("(",ns,"accumulate ",N," ",seed," ",jump,")");
                 else if (jump == 2)
-                    reads = text("(",ns,"twice ",N," ",seed,")");
+                    reads = text("(",ns,packed ? "sharedLaw true " : "twice ",N," ",seed,")");
             }
             if (reads.length) {
                 import qsym.report : ObservedTerms;

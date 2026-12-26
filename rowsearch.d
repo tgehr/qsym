@@ -271,3 +271,116 @@ package struct RowSearch {
         return e;
     }
 }
+
+// A one-window search can simplify before the loop reader sees a
+// fixed point. Inspect each cell against a fresh row, proving all
+// surviving domain tests wherever the simplifier placed them. The
+// comparison and the source of the two rows are independent evidence.
+package struct SingleWindow {
+    import qsym.report : Report, ObservedTerms;
+
+    Walk w;
+    alias w this;
+    uint width;
+    private enum ns = "Distribution.Automaton.Window.";
+    private enum yes = " (of_decide_eq_true rfl)";
+    private uint fuel;
+
+    private bool size(uint id, uint slot) {
+        return variable(inside(id,BoundOp.first),slot);
+    }
+
+    private bool readAt(uint id, uint slot, uint index) {
+        auto x = node(id);
+        uint j;
+        return x.op == BoundOp.apply && parameter(x.a,slot) && natural(x.b,j) && j == index;
+    }
+
+    // All these clauses hold for every row of its declared length.
+    // They may guard a formula or occur as one of its conjuncts.
+    private string valid(uint id) {
+        if (!fuel) return null;
+        --fuel;
+        auto x = node(id);
+        uint j;
+        if (x.op == BoundOp.member && parameter(inside(x.a,BoundOp.domain),0) &&
+            natural(x.b,j) && j < width)
+            return text("(",ns,"member ",j,yes,")");
+        if (builtin(id,Builtin.nonzeroN) && size(x.a,2)) return text("(",ns,"starts",yes,")");
+        if (builtin(id,Builtin.ltN) && natural(x.a,j) && j < width && size(x.b,2))
+            return text("(",ns,"bound ",j,yes,")");
+        if (!primitive(id,Op.and_)) return null;
+        auto left = valid(x.a), right = valid(x.b);
+        if (!left.length || !right.length) return null;
+        return text("(",ns,"both ",left," ",right,")");
+    }
+
+    private string suffix(uint id, uint i) {
+        if (!fuel) return null;
+        --fuel;
+        auto x = node(id);
+        if (primitive(id,Op.and_) || x.op == BoundOp.guard) {
+            if (primitive(id,Op.and_) && builtin(x.a,Builtin.eqB)) {
+                auto eq = node(x.a);
+                if (i >= width || !readAt(eq.a,0,i) || !readAt(eq.b,2,i)) return null;
+                auto rest = suffix(x.b,i+1);
+                if (!rest.length) return null;
+                return text("(",ns,"cell ",i,yes,yes," ",rest,")");
+            }
+            auto check = valid(x.a), rest = suffix(x.b,i);
+            if (!check.length || !rest.length) return null;
+            return text("(",ns,x.op == BoundOp.guard ? "guard " : "require ",check," ",rest,")");
+        }
+        // Equality of the runtime length, after all compared positions.
+        auto nz = x.a, sum = node(nz).a, len = node(sum).a, neg = node(node(sum).b);
+        if (i != width || !primitive(id,Op.not_) || !builtin(nz,Builtin.nonzeroZ) ||
+            !builtin(sum,Builtin.addZ) || !builtin(len,Builtin.castNZ) || !size(node(len).a,2) ||
+            neg.op != BoundOp.scalar || neg.data != a.integer(-cast(long)width).id) return null;
+        return ns ~ "done";
+    }
+
+    Report observe(uint id, string M, string N, Rational v, Rational p, string left, string right,
+                   string axis, bool normalize, bool mean) {
+        if (!left.length || !right.length || (mean && !normalize)) return Report.init;
+        auto pre = node(id), test = node(pre.a);
+        uint k, draw, body;
+        if (pre.op != BoundOp.conditional || !failure(pre.c) || !builtin(pre.a,Builtin.leN) ||
+            !natural(test.a,k) || k != width || !size(test.b,0)) return Report.init;
+        // Both a returned comparison and a test with two Boolean
+        // exits observe the same checked predicate.
+        bool branch = checkedBind(pre.b,draw,body);
+        if (branch) {
+            auto answer = node(inside(body,BoundOp.distributionDirac));
+            if (answer.op != BoundOp.conditional || !variable(answer.a,0) ||
+                !boolean(inside(answer.b,BoundOp.distributionDirac),true) ||
+                !boolean(inside(answer.c,BoundOp.distributionDirac),false)) return Report.init;
+        }
+        auto guard = node(branch ? draw : pre.b);
+        if (guard.op != BoundOp.guard) return Report.init;
+        fuel = 64*width;
+        auto check = valid(guard.a), comparison = suffix(success(guard.b),0);
+        if (!check.length || !comparison.length) return Report.init;
+
+        auto u = Rational(1)-v, q = Rational(1)-p;
+        auto match = u*q+v*p, prob = Rational(1);
+        foreach (_; 0..width) prob = prob*match;
+        BooleanEvent e;
+        e.exact(prob);
+        auto law = text("(",ns,"rational ",M," ",N," (",u,") (",v,") (",q,") (",p,") (",
+            e.miss,") (",e.hit,") ",check," ",comparison,yes," ",left," ",right,yes,yes,yes,yes,branch ? ")" : " false)");
+        e.leanHit = text("((",e.hit," : ℚ) : ℝ)");
+        e.leanMiss = text("((",e.miss," : ℚ) : ℝ)");
+        e.proof = law;
+        auto report = mean ? e.expectation(axis) : e.report(axis,normalize);
+        auto terms = new ObservedTerms;
+        terms.program = true;
+        terms.law = law ~ (normalize ? ".1.1" : ".2");
+        terms.failure = law ~ ".1.2.2";
+        if (mean) terms.mean = "(Distribution.Automaton.projectedMean " ~ law ~ ".1)";
+        report.leanError = "0";
+        report.relation = normalize ? "Normalized" : "TotalEq";
+        report.tactic = report.meanTactic = null;
+        report.terms = terms;
+        return report;
+    }
+}
