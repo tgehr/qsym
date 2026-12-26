@@ -984,6 +984,13 @@ private Case[] cases(){
 		Case("FlooredOffsetFraction","λ(n:ℕ).floorN(n+1/2)","λ(n:ℕ). n"),
 		Case("FlooredOffsetTested","λ(a:ℕ).λ(x:ℝ).[0≤x]*floorN(a+x)","λ(a:ℕ). λ(x:ℝ). [0≤x]·(floorN(x)+a)"),
 		Case("FlooredOffsetKept","λ(a:ℕ).λ(x:ℝ).floorN(a+x)","λ(a:ℕ). λ(x:ℝ). floorN(x+a)"),
+		// Equations with the lesser or the greater of two numbers.
+		Case("ExtremeEquation","λ(x:ℝ).λ(y:ℝ).[max(x,y)=x]","λ(x:ℝ). λ(y:ℝ). [y≤x]"),
+		Case("ExtremeEquationLess","λ(x:ℝ).λ(y:ℝ).[min(x,y)≠y]","λ(x:ℝ). λ(y:ℝ). [x<y]"),
+		Case("ExtremeEquationLiteral","λ(x:ℝ).([max(x,3)=3],[max(x,3)=4],[min(x,3)=4])","λ(x:ℝ). ([x≤3],[x=4],(0:ℝ))"),
+		Case("ExtremeEquationNaturals","λ(m:ℕ).λ(n:ℕ).[floorN(max((m:ℝ),(n:ℝ)))=m]","λ(m:ℕ). λ(n:ℕ). [n≤m]"),
+		Case("ExtremeSumNaturals","λ(m:ℕ).λ(n:ℕ).floorN(max((m:ℝ),(n:ℝ)))+floorN(min((m:ℝ),(n:ℝ)))","λ(m:ℕ). λ(n:ℕ). m+n"),
+		Case("ExtremeEquationKept","λ(x:ℝ).λ(y:ℝ).λ(z:ℝ).[max(x,y)=z]","λ(x:ℝ). λ(y:ℝ). λ(z:ℝ). [max(x,y)=z]"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

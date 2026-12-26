@@ -117,7 +117,7 @@ private Case[] cases(){
 		Case("PrefixAroundNested","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 2 else ((1+n)+(f(n sub 1)+3))+(n*n+2)","λ(n:ℕ). (n·(n·(1/3·n+1)+20/3)+2:ℝ)"),
 		Case("PrefixAroundLast","μ(f:ℕ→ℂ).λ(n:ℕ).if n=0 then 0 else ⅈ+(1/n+f(n sub 1))","λ(n:ℕ). ∑(x:ℕ). [x<n]·((x+1)⁻¹+ⅈ)"),
 		Case("PrefixAroundInteger","μ(f:ℕ→ℤ).λ(n:ℕ).if n=0 then 0 else (n+(n*n+f(n sub 1)))-1","λ(n:ℕ). floor(n·(n·(1/3·n+1)-1/3))"),
-		Case("PrefixAroundChoice","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else (if n≤4 then f(n sub 1)+n else f(n sub 1)+n*n)+3","λ(n:ℕ). (floorN(n-4)·(floorN(n-4)·(1/3·floorN(n-4)+9/2)+121/6)+3·n+floorN(min(n,4))·(1/2·floorN(min(n,4))+1/2)+3:ℝ)"),
+		Case("PrefixAroundChoice","μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 3 else (if n≤4 then f(n sub 1)+n else f(n sub 1)+n*n)+3","λ(n:ℕ). (3·n+floorN(min(n,4))·(1/2·floorN(min(n,4))+1/2)+floorN(n-4)·(floorN(n-4)·(1/3·floorN(n-4)+9/2)+121/6)+3:ℝ)"),
 		// The square root of a nonnegative literal and the logarithm of a
 		// positive one are constants of a recurrence, and so is the inverse of
 		// one that is not zero.
