@@ -350,13 +350,24 @@ struct RealTerms {
     /// An affine expression as a sum over the atoms, also where products
     /// cancel in it. Of any other expression nothing is returned.
     RealForm summed(RealForm x) {
-        RealForm sum;
-        if (!x.poly.known) return sum;
+        if (!x.poly.known) return RealForm.init;
         foreach (p; x.poly.parts) {
             auto m = p.monomial;
             if (m.length > 1 || m.length && (m[0].exponent != 1 || m[0].variable & 1)) return RealForm.init;
-            auto part = rationalForm(p.factor);
-            if (m.length) part = p.factor.one ? at(m[0].variable/2) : multiplied(part,at(m[0].variable/2));
+        }
+        return summed(x.poly);
+    }
+    /// A sum of products of powers of the atoms.
+    RealForm summed(Polynomial x) {
+        RealForm sum;
+        foreach (p; x.parts) {
+            auto part = p.factor.one && p.monomial.length ? RealForm.init : rationalForm(p.factor);
+            foreach (m; p.monomial) {
+                auto y = at(m.variable/2);
+                if (m.exponent != 1) y = raised(y,cast(uint)m.exponent);
+                if (m.variable & 1) y = inverted(y);
+                part = part.term.length ? multiplied(part,y) : y;
+            }
             sum = sum.term.length ? added(sum,part) : part;
         }
         return sum.term.length ? sum : rationalForm(Rational(0));

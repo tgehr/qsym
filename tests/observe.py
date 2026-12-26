@@ -618,8 +618,8 @@ with tempfile.TemporaryDirectory() as directory:
         (f"bindD({normal},λ(x:ℝ).bindD({later},λ(y:ℝ).if x<y then δ(x+y) else zeroD(ℝ)))",
          "(sqrt(π)⁻¹·(1/2)·exp(-1/4·(x-1)^2))·λ[x]", "1"),
         (f"bindD({normal},λ(x:ℝ).bindD({later},λ(y:ℝ).if x<y then δ(y-x) else zeroD(ℝ)))",
-         "([0≤x]·((1/2·erf(1/2)+1/2)⁻¹·sqrt(π)⁻¹·(1/2)·exp(-1/4·(x-1)^2)))·λ[x]",
-         "(1/2·erf(1/2)+1/2+sqrt(π)⁻¹·exp(-1/4))·(1/2·erf(1/2)+1/2)⁻¹"),
+         "([0≤x]·((erf(1/2)+1)⁻¹·sqrt(π)⁻¹·exp(-1/4·(x-1)^2)))·λ[x]",
+         "(erf(1/2)+1+2·sqrt(π)⁻¹·exp(-1/4))·(erf(1/2)+1)⁻¹"),
         (f"bindD({normal},λ(x:ℝ).bindD({later},λ(y:ℝ).if x<y then δ(x) else δ(y)))",
          "(sqrt(2·π)⁻¹·(1/2)·exp(-1/2·x^2)·erf(-x·sqrt(2)⁻¹+sqrt(2)⁻¹)"
          "-sqrt(2·π)⁻¹·(1/2)·exp(-1/2·(x-1)^2)·erf(x·sqrt(2)⁻¹)"
@@ -713,7 +713,7 @@ with tempfile.TemporaryDirectory() as directory:
          "([0≤x∧x<1]·(3·x^5)+[1≤x∧x≤2^(1/3)]·(-3·x^5+6·x^2))·λ[x]", "9/7·2^(1/3)-9/14"),
         (f"bindD({unit},λ(x:ℝ).δ(exp2(x)))", "([1≤x∧x≤2]·(x·log(2))⁻¹)·λ[x]", "log(2)⁻¹"),
         (f"bindD({unit},λ(x:ℝ).if 0<x+1 then δ(log10(x+1)) else δ(0:ℝ))", "([0≤x∧x≤log(10)⁻¹·log(2)]·(10^x·log(10)))·λ[x]",
-         "2·log(10)⁻¹·log(2)-log(10)⁻¹"),
+         "(2·log(2)-1)·log(10)⁻¹"),
         (f"bindD({unit},λ(x:ℝ).δ(sign(x-1/3)*x))", "([-1/3≤x∧x≤0]+[1/3≤x∧x≤1])·λ[x]", "7/18"),
         (f"bindD({normal},λ(x:ℝ).δ(x^3))", "([0<x]·(sqrt(2·π)⁻¹·(1/3)·x^(-2/3)·exp(-1/2·x^(2/3)))"
          "+[x<0]·(sqrt(2·π)⁻¹·(1/3)·(-x)^(-2/3)·exp(-1/2·(-x)^(2/3))))·λ[x]", "0"),
@@ -730,6 +730,28 @@ with tempfile.TemporaryDirectory() as directory:
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
         if mean is not None:
             assert observe("--expectation", "--lean", proof, law) == mean, observe("--expectation", law)
+            assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
+    # Observed values: a weight is the density of a law at a number. This law can
+    # have a draw between numbers that depend on others, and there can be a path
+    # of weight zero. Weights can have roots in them, or signs that take a proof.
+    seen = "λ(t:ℝ).δ(δ(t))"
+    between = (f"bindD(if x≤2*x then if x=2*x then δ(δ(x)) else bindD(weightD(λ(t:ℝ).[x≤t∧t≤2*x]/(2*x-x),lebesgueD()),{seen})"
+               " else δ(zeroD(ℝ)),λ(d:Distribution(ℝ)).d)")
+    for flags, law, density, mean in (
+        ((), f"bindD({unit},λ(x:ℝ).scaleD(densityAtD({between},2/3),δ(x)))", "([1/3≤x∧x≤2/3]·(x⁻¹·log(2)⁻¹))·λ[x]", "(3·log(2))⁻¹"),
+        ((), f"bindD({unit},λ(x:ℝ).if 0<x then scaleD(densityAtD(bindD(weightD(λ(t:ℝ).[0≤t]*x*exp(-x*t),lebesgueD()),λ(t:ℝ).δ(2*t+1)),5),δ(x)) else zeroD(ℝ))",
+         "([0≤x∧x≤1]·(4·x·(-3·exp(-2)+1)⁻¹·exp(-2·x)))·λ[x]", "(-5·exp(-2)+1)·(-3·exp(-2)+1)⁻¹"),
+        ((), f"bindD({unit},λ(x:ℝ).scaleD(densityAtD(weightD(λ(t:ℝ).[t≤x]*2*t,lebesgueD()),1/2),δ(x)))", "([1/2≤x∧x≤1]·2)·λ[x]", "3/4"),
+        (("--markers",), f"bindD({normal},λ(x:ℝ).addD(scaleD(0,δ(zeroD(ℝ))),scaleD(densityAtD(bindD({normal},λ(v:ℝ).δ(x+v+3)),6),"
+         f"bindD({normal},λ(y:ℝ).δ(δ(x+y))))))", "(sqrt(3·π)⁻¹·exp(-1/3·(x-3/2)^2))·λ[x]", "3/2"),
+        ((), "bindD(weightD(λ(t:ℝ).exp(-t^2/(2*sqrt(2)))/sqrt(2*sqrt(2)*π),lebesgueD()),λ(x:ℝ).scaleD(exp(-(x-1)^2/6),δ(x)))",
+         "(sqrt(π)⁻¹·sqrt(1/6+sqrt(2)⁻¹·(1/2))·exp((-1/6-sqrt(2)⁻¹·(1/2))·(x-3/7·sqrt(2)+2/7)^2))·λ[x]", "3/7·sqrt(2)-2/7"),
+        ((), "scaleD(1/(erf(1)-erf(-1/2)),bindD(weightD(λ(t:ℝ).exp(-t^2/4)/sqrt(4*π),lebesgueD()),λ(x:ℝ).if -1≤x∧x≤2 then δ(x) else zeroD(ℝ)))",
+         "([-1≤x∧x≤2]·(((erf(1)+erf(1/2))·sqrt(π))⁻¹·exp(-1/4·x^2)))·λ[x]", "2·(-exp(-1)+exp(-1/4))·((erf(1)+erf(1/2))·sqrt(π))⁻¹"),
+    ):
+        for kind, shown in ((), density), (("--expectation",), mean):
+            assert observe(*flags, *kind, "--lean", proof, law) == shown, observe(*flags, *kind, law)
             assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
 
     triple = f"bindD({unit},λ(a:ℝ).bindD({unit},λ(b:ℝ).bindD({unit},λ(c:ℝ).δ(c+a+b))))"
@@ -1021,8 +1043,7 @@ with tempfile.TemporaryDirectory() as directory:
     # Where a condition is on a path, the weights are positive in a cell.
     laplace = "weightD(λ(x:ℝ).exp(-abs(x))/2,lebesgueD())"
     conditioned = f"bindD({laplace},λ(x:ℝ).if x<1 then δ(x) else zeroD(ℝ))"
-    assert observe("--lean", proof, conditioned) == (
-        "(([0≤x∧x≤1]·(1/2·exp(-x))+[x<0]·(1/2·exp(x)))·(-1/2·exp(-1)+1)⁻¹)·λ[x]")
+    assert observe("--lean", proof, conditioned) == "(([0≤x∧x≤1]·exp(-x)+[x<0]·exp(x))·(-exp(-1)+2)⁻¹)·λ[x]"
     conditioned = f"bindD({rate},λ(x:ℝ).bindD({rate},λ(y:ℝ).if x+y<1 then δ(x+y) else zeroD(ℝ)))"
     assert observe("--lean", proof, conditioned) == "([0≤x∧x≤1]·(x·(-2·exp(-1)+1)⁻¹·exp(-x)))·λ[x]"
     code = proof.read_text(encoding="utf-8")

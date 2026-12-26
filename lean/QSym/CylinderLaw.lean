@@ -441,6 +441,11 @@ theorem held [Values] {v : Option ℝ} {xs : List ℝ} {f : Piece} (c : Cond) (h
 open RealTerm (Cond Piece Values) in
 theorem held_not [Values] {v : Option ℝ} {xs : List ℝ} {f : Piece} (c : Cond) (h : c.holds xs = false) (hv : v = some (f.denote xs)) : v = some ((Piece.mask (.not c) f).denote xs) :=
   held (.not c) (congrArg not h) hv
+open RealTerm (Piece Term Values) in
+/-- A number that is not negative is its absolute value. -/
+theorem sized [Values] {v : Option ℝ} {xs : List ℝ} {t : Term} (h : 0 ≤ t.denote xs) (hv : v = some ((Piece.term t).denote xs)) :
+    v = some ((Piece.term (.fn .abs t)).denote xs) :=
+  hv.trans (congrArg some (abs_of_nonneg h).symm)
 /-- An absolute value, by the sign of the number: as the data of a piece, or
 in the case at hand. -/
 theorem abs_pieces {x : Option ℝ} {a : ℝ} (hx : x = some a) :

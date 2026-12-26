@@ -5,8 +5,9 @@ import qsym.drawdata : DrawData;
 import qsym.evaluation : Evaluated, Evaluation;
 import qsym.ir : Arena, Builtin, Number, Op, Rational, Sort, Term, builtinInfo;
 import qsym.readable : readableScalar;
-import qsym.realdata : Bound, Data, Fact, facts, spelled, sure;
-import qsym.realterm : RealForm, RealTerms, rationalForm;
+import qsym.realdata : Bound, Data, Fact, facts, isParameter, spelled, sure;
+import qsym.realterm : Polynomial, RealForm, RealTerms, rationalForm;
+import qsym.types : TypeKind;
 import std.algorithm.sorting : sort;
 import std.array : join;
 import std.conv : text;
@@ -423,8 +424,23 @@ struct OpenEvaluation {
         }
         auto proof = shown(null);
         foreach_reverse (i; 0 .. given.length) if (!proof.length) proof = shown(given[i .. i+1]);
-        return proof.length || given.length < 2 ? proof : shown(given);
+        if (!proof.length && given.length > 1) proof = shown(given);
+        return proof.length || any ? proof : noted(g,t);
     }
+    // The same for a number without atoms, by notes on the numbers in it.
+    package string noted(Bound g, Data t) {
+        import qsym.evidence : Reasons;
+        import qsym.formalsum : Sums;
+        if (!t.closed || t.mentions((f) => isParameter(f))) return null;
+        auto key = text(g," ",t);
+        if (key !in numbers) {
+            auto r = new Reasons(new Sums,null,null);
+            numbers[key] = r.need(g,t) ? r.shown : null;
+        }
+        auto notes = numbers[key];
+        return notes.length ? text("(RealTerm.surely_noted ",reals.list," ",notes," ",t," .",g," rfl)") : null;
+    }
+    private string[string] numbers; // the notes
 
     private OpenValue operation(Op op, uint value, Sort sort, OpenValue[] x) {
         auto r = reals;
@@ -954,8 +970,18 @@ struct OpenEvaluation {
                     return OpenValue.init;
                 auto i = Evaluation(a,b,reals).scalar(a.at(at.data));
                 return x.parts[cast(size_t)q.re.integer].at("(Known.entry " ~ x.proof ~ " " ~ i.proof ~ " (of_decide_eq_true rfl) rfl)");
+            case BoundOp.distributionDensityAt: return density(n.a,term(n.b));
             case BoundOp.defined:
                 auto x = term(n.a);
+                if (!x.known && functions && b.typePool.view(b.type(b.at(n.a))).kind == TypeKind.distribution) {
+                    // A law with one draw, or a point.
+                    auto r = text("r",variables.length), scoped = reals.atoms.length;
+                    Draw d;
+                    bool found = drawn(n.a,r,d);
+                    leave(scoped);
+                    if (found) return OpenValue.decided(true,"(Known.rows_present " ~ d.proof ~ ")");
+                    if (!blocked.length) x = point(n.a);
+                }
                 if (x.absent) return OpenValue.decided(false,"(Known.absent " ~ x.proof ~ ")");
                 return x.known ? OpenValue.decided(true,"(Known." ~ (x.kind == Kind.exact ? "present_number " : "present ") ~ x.proof ~ ")") : x;
             case BoundOp.guard:
@@ -974,6 +1000,190 @@ struct OpenEvaluation {
                 return OpenValue.number(Kind.real_,rationalForm(Rational(x.parts.length != 0)),"(Known." ~ (x.parts.length ? "mass_point " : "mass_empty ") ~ x.proof ~ ")");
             default: return OpenValue.init;
         }
+    }
+
+    /* Laws, as far as weights read their densities (`KnownDensity.lean`). */
+
+    // The atoms of a variable and the conditions on it do not outlive its scope.
+    private void leave(size_t scoped) {
+        reals.forget(scoped);
+        foreach (s; [&blocked,&needed,&where]) if (s.length && !Data.read(*s).reads((i) => i < scoped)) *s = null;
+    }
+    // In the scope of one more variable.
+    private OpenValue under(OpenValue[] outside, OpenValue x, scope OpenValue delegate() @safe f) {
+        auto before = variables;
+        variables = outside ~ x;
+        scope (exit) variables = before;
+        return f();
+    }
+    // The choice that a condition makes. One that is not decided is asked for.
+    private bool chosen(OpenValue p) {
+        if (p.kind == Kind.truth && !p.value.length && !blocked.length) blocked = p.data;
+        return p.kind == Kind.truth && p.value.length;
+    }
+    // A point, or nothing.
+    private OpenValue point(uint id) {
+        auto n = b.node(b.at(id));
+        OpenValue made(string value, string proof, OpenValue[] parts) {
+            OpenValue x;
+            x.kind = Kind.law;
+            x.value = value;
+            x.proof = proof;
+            x.parts = parts;
+            return x;
+        }
+        switch (n.op) {
+            case BoundOp.variable: return term(id);
+            case BoundOp.distributionZero: return made("(Distribution.Presentation.zero : (" ~ b.leanType(b.type(b.at(id))) ~ " : Binding.Ty).denote)","rfl",null);
+            case BoundOp.distributionDirac:
+                auto inner = b.typePool.view(b.type(b.at(n.a))).kind == TypeKind.distribution;
+                auto y = inner ? point(n.a) : term(n.a);
+                if (y.kind == Kind.real_ && y.plain) y.value = "(" ~ y.form.expression ~ " : ℝ)";
+                if (y.absent || !y.value.length || y.kind != Kind.law && y.kind != Kind.real_) return OpenValue.init;
+                return made("(Distribution.Presentation.dirac " ~ argument(y.value) ~ ")","(Known.dirac " ~ y.proof ~ ")",[y]);
+            case BoundOp.conditional:
+                auto p = term(n.a);
+                if (!chosen(p)) return OpenValue.init;
+                auto x = point(p.holds ? n.b : n.c);
+                x.proof = "(Known.chosen_" ~ p.value ~ " _ " ~ p.proof ~ " " ~ x.proof ~ ")";
+                return x;
+            case BoundOp.distributionBind:
+                if (b.node(b.at(n.b)).op != BoundOp.lambda || b.typePool.view(b.type(b.at(id))).fields[0] == b.scalarType(Sort.real_)) return OpenValue.init;
+                auto x = point(n.a);
+                if (x.kind != Kind.law) return x;
+                if (!x.parts.length) return made("(Distribution.Presentation.zero : (" ~ b.leanType(b.type(b.at(id))) ~ " : Binding.Ty).denote)","(Known.bind_empty " ~ x.proof ~ ")",null);
+                auto y = under(variables,bound(x.parts[0]),() => point(b.node(b.at(n.b)).a));
+                y.proof = "(Known.bind_point " ~ x.proof ~ " " ~ y.proof ~ ")";
+                return y;
+            default: return OpenValue.init;
+        }
+    }
+    // `Known.Rows`: one draw with this weight, the number `r`, and what follows returns a value for it.
+    private static struct Draw {
+        string proof;
+        uint weight;
+        OpenValue[] outside; // the variables there
+        OpenValue result;
+    }
+    private bool drawn(uint id, string r, out Draw d) {
+        auto n = b.node(b.at(id));
+        switch (n.op) {
+            case BoundOp.distributionWeight:
+                auto f = b.node(b.at(n.a));
+                if (f.op != BoundOp.lambda || b.node(b.at(n.b)).op != BoundOp.distributionLebesgue) return false;
+                d.weight = f.a;
+                d.outside = variables;
+                d.result = realVariable(r);
+                auto w = under(variables,d.result,() => term(f.a));
+                if (w.kind != Kind.real_) return false;
+                d.proof = "(Known.rows_draw (fun " ~ r ~ " => ⟨_, " ~ w.proof ~ "⟩))";
+                return true;
+            case BoundOp.conditional:
+                auto p = term(n.a);
+                if (!chosen(p) || !drawn(p.holds ? n.b : n.c,r,d)) return false;
+                d.proof = "(Known.rows_" ~ p.value ~ " " ~ p.proof ~ " " ~ d.proof ~ ")";
+                return true;
+            case BoundOp.distributionBind:
+                auto k = b.node(b.at(n.b));
+                if (k.op != BoundOp.lambda || b.typePool.view(b.type(b.at(id))).fields[0] == b.scalarType(Sort.real_) || !drawn(n.a,r,d)) return false;
+                auto y = under(variables,bound(d.result),() => point(k.a));
+                if (y.kind != Kind.law || !y.parts.length) return false;
+                d.result = y.parts[0];
+                d.proof = "(Known.rows_bind " ~ d.proof ~ " (fun " ~ r ~ " => " ~ y.proof ~ "))";
+                return true;
+            default: return false;
+        }
+    }
+    // The density of a law at a point.
+    private OpenValue density(uint id, OpenValue x) {
+        if (!functions || x.kind != Kind.real_ || !x.plain) return OpenValue.init;
+        auto n = b.node(b.at(id));
+        OpenValue by(string proof, OpenValue y) {
+            y.proof = "(" ~ proof ~ ".trans " ~ y.proof ~ ")";
+            return y;
+        }
+        auto nothing_ = OpenValue.number(Kind.real_,rationalForm(Rational(0)),null);
+        switch (n.op) {
+            case BoundOp.distributionZero, BoundOp.distributionDirac, BoundOp.variable:
+                auto s = point(id);
+                if (s.kind != Kind.law || s.parts.length && s.parts[0].kind != Kind.real_) return OpenValue.init;
+                if (!s.parts.length) {
+                    nothing_.proof = "(Known.density_void " ~ s.proof ~ " " ~ x.proof ~ ")";
+                    return nothing_;
+                }
+                auto y = bound(s.parts[0]), away = y.plain ? surely(Bound.apart,reals.subtracted(x.form,y.form)) : null;
+                if (!away.length) return OpenValue.init;
+                nothing_.proof = "(Known.density_away (Known.point_at " ~ s.proof ~ " " ~ shown(y,y.form) ~ ") " ~ x.proof ~ " " ~ away ~ ")";
+                return nothing_;
+            case BoundOp.conditional:
+                auto p = term(n.a);
+                if (!chosen(p)) return OpenValue.init;
+                auto y = density(p.holds ? n.b : n.c,x);
+                y.proof = "(Known.density_" ~ p.value ~ " " ~ p.proof ~ " " ~ y.proof ~ ")";
+                return y;
+            case BoundOp.distributionScale:
+                auto w = term(n.a), y = w.kind == Kind.real_ ? density(n.b,x) : OpenValue.init;
+                if (y.kind != Kind.real_) return OpenValue.init;
+                return by("(Known.density_scale " ~ y.proof ~ ")",operation(Op.mul,0,Sort.real_,[w,y]));
+            case BoundOp.distributionWeight:
+                auto f = b.node(b.at(n.a));
+                if (f.op != BoundOp.lambda || b.node(b.at(n.b)).op != BoundOp.distributionLebesgue) return OpenValue.init;
+                auto y = under(variables,at(x.form),() => term(f.a));
+                return y.kind == Kind.real_ ? by("(Known.density_function " ~ x.proof ~ ")",y) : OpenValue.init;
+            case BoundOp.distributionBind:
+                auto k = b.node(b.at(n.b));
+                if (k.op != BoundOp.lambda) return OpenValue.init;
+                auto r = text("r",variables.length), scoped = reals.atoms.length;
+                Draw d;
+                string line;
+                Rational slope;
+                RealForm offset;
+                if (drawn(n.a,r,d)) {
+                    auto y = under(variables,bound(d.result),() => point(k.a)), z = y.parts.length ? y.parts[0] : OpenValue.init;
+                    if (z.kind == Kind.real_ && z.plain && affine(z.form,scoped,slope,offset))
+                        line = "(fun " ~ r ~ " => (Known.point_at " ~ y.proof ~ " " ~ shown(bound(z),reals.added(reals.multiplied(rationalForm(slope),reals.atomForm(scoped)),offset)) ~ "))";
+                }
+                leave(scoped);
+                if (line.length) {
+                    auto u = reals.divided(reals.subtracted(x.form,offset),rationalForm(slope));
+                    auto w = under(d.outside,at(u),() => term(d.weight));
+                    if (w.kind != Kind.real_) return OpenValue.init;
+                    auto size = rationalForm(slope < Rational(0) ? -slope.inverse : slope.inverse), a_ = rationalForm(slope);
+                    auto square = "(.mul (.mul " ~ size.term ~ " " ~ a_.term ~ ") (.mul " ~ size.term ~ " " ~ a_.term ~ "))";
+                    auto y = operation(Op.mul,0,Sort.real_,[w,OpenValue.number(Kind.real_,size,"rfl")]);
+                    return by("(Known.density_rows " ~ a_.expression ~ " " ~ offset.expression ~ " " ~ x.form.expression ~ " " ~ size.expression ~ " " ~ d.proof ~ " " ~ line ~ " " ~ x.proof ~ " " ~
+                        reals.positive(size) ~ " (RealTerm.equal [] " ~ square ~ " .one rfl))",y);
+                }
+                if (blocked.length) return OpenValue.init;
+                auto s = point(n.a);
+                if (s.kind != Kind.law) return OpenValue.init;
+                if (!s.parts.length) {
+                    nothing_.proof = "(Known.density_empty " ~ s.proof ~ " " ~ x.proof ~ ")";
+                    return nothing_;
+                }
+                auto y = under(variables,bound(s.parts[0]),() => density(k.a,x));
+                y.proof = "(Known.density_point " ~ s.proof ~ " " ~ y.proof ~ ")";
+                return y;
+            default: return OpenValue.init;
+        }
+    }
+    // A number as the value of a variable.
+    private static OpenValue at(RealForm u) {
+        auto v = OpenValue.number(Kind.real_,u,null);
+        v.value = "(" ~ u.expression ~ " : ℝ)";
+        return bound(v);
+    }
+    // A number as a line in one of the atoms.
+    private bool affine(RealForm x, size_t atom, out Rational slope, out RealForm offset) {
+        if (!x.poly.known) return false;
+        Polynomial rest = {known: true};
+        foreach (p; x.poly.parts) {
+            bool here;
+            foreach (m; p.monomial) if (m.variable/2 == atom) { if (m.variable & 1 || p.monomial.length > 1 || m.exponent != 1) return false; here = true; }
+            if (here) slope = p.factor; else rest.parts ~= p;
+        }
+        offset = reals.summed(rest);
+        return !slope.zero;
     }
 
     /// A numeral of an exact sort, as a value.

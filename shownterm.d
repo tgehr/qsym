@@ -71,15 +71,24 @@ package struct Shown {
                 if (fraction.size < t.size) t = fraction;
             }
         }
-        auto s = b.empty();
+        auto s = b.empty(), real_ = a.real_(1);
+        if (all.known && !parameters.length && (t.head == ".add" || t.head == ".sub")) {
+            // What all parts of a sum have as a factor stands behind it.
+            auto rest = sums.divides(all) ? sums.cancelled(all) : all, c = rest.known && rest.parts.length > 1 ? sums.taken(rest) : Sum.none;
+            if (c.known && !c.one) {
+                q = Sums.content(rest);
+                auto x = sums.data(Sums.scale(rest,q.inverse),0), y = sums.data(Sums.scale(c,q),0);
+                if (x.size+y.size < t.size) return syntax.format(a,b.lower(b.primitive(a.mul(real_,real_,true),[simple(x,s,0),simple(y,s,0)])));
+            }
+        }
         if (t.head == ".div") {
             auto c = Q(1);
             auto y = divisor(t.args[1],c);
             t = Data.of(".div",c.one ? t.args[0] : mul(Data.number(c),t.args[0]),y);
         }
         // Both parts of a quotient stay sums.
-        auto x = t.head == ".div" && !t.args[1].polynomial.known ? b.primitive(a.mul(a.real_(1),a.real_(1),true),
-            [simple(t.args[0],s,0),b.primitive(a.inv(a.real_(1)),[simple(t.args[1],s,0)])]) : simple(t,s,0);
+        auto x = t.head == ".div" && !t.args[1].polynomial.known ? b.primitive(a.mul(real_,real_,true),
+            [simple(t.args[0],s,0),b.primitive(a.inv(real_),[simple(t.args[1],s,0)])]) : simple(t,s,0);
         return syntax.format(a,b.lower(x));
     }
     /// A condition on the parameters.
@@ -203,7 +212,7 @@ package struct Shown {
         size_t top;
         foreach (i; 1 .. p.parts.length) if (degree(i) > degree(top)) top = i;
         auto c = Q(0);
-        foreach (x; p.parts) c = c.zero ? x.factor < Q(0) ? -x.factor : x.factor : Shown.divisor(c,x.factor < Q(0) ? -x.factor : x.factor);
+        foreach (x; p.parts) c = c.zero ? x.factor < Q(0) ? -x.factor : x.factor : Sums.divisor(c,x.factor < Q(0) ? -x.factor : x.factor);
         bool negative = true;
         foreach (i, x; p.parts) if ((n%2 || degree(i) == degree(top)) && x.factor > Q(0)) negative = false;
         if (negative) c = -c;
@@ -332,7 +341,7 @@ package struct Shown {
         foreach (g; groups) {
             // The factor is the greatest number of which all are multiples.
             auto c = g.cs[0] < Q(0) ? -g.cs[0] : g.cs[0], n = Q(1);
-            foreach (x; g.cs[1 .. $]) c = divisor(c,x < Q(0) ? -x : x);
+            foreach (x; g.cs[1 .. $]) c = Sums.divisor(c,x < Q(0) ? -x : x);
             foreach (i, x; g.cs) {
                 auto k = x/c;
                 auto few = k <= Q(64) && k >= Q(-64) && n.words < 3;
@@ -351,16 +360,6 @@ package struct Shown {
         auto y = Data.of(".fn",Data(".log"),Data.number(n));
         if (x.known) y = mul(x,y);
         return c.one ? y : mul(Data.number(c),y);
-    }
-    // The greatest common divisor of two positive numbers.
-    private static Q divisor(Q x, Q y) {
-        import std.bigint : BigInt;
-        while (!y.zero) {
-            auto q = x/y, n = Q((BigInt(q.numerator.to!string)/BigInt(q.denominator.to!string)).to!string), r = x-n*y;
-            x = y;
-            y = r;
-        }
-        return x;
     }
     /// A value where the condition holds, or everywhere.
     static struct Part { Data condition, value; }

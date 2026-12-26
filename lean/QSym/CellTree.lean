@@ -48,6 +48,14 @@ theorem noted_spec {xs : List ℝ} : ∀ {ns : List Note} {hs ks : List Fact}, n
     split_ifs at e with v
     exact noted_spec e fun f hf => (List.mem_cons.1 hf).elim (fun e => e ▸ n.valid_spec h v) (h f)
 
+/-- The sign of a number, by notes on the numbers in it. -/
+theorem surely_noted (xs : List ℝ) (ns : List Note) (t : Term) (g : Bound) (h : ((noted ns []).any fun ks => t.evident ks g) = true) : g.says (t.denote xs) := by
+  cases e : noted ns [] with
+  | none => rw [e] at h; cases h
+  | some ks =>
+    rw [e] at h
+    exact Term.evident_spec (noted_spec e fun _ h => absurd h List.not_mem_nil) h
+
 /-! Functions that are given piece by piece, where all conditions are decided. -/
 
 def Cond.decided (hs : List Fact) : Cond → Option Bool

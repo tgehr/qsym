@@ -127,7 +127,7 @@ Report meanReport(Arena a, FunctionResult result, bool markers, bool normalize) 
     check(draw("x","[0≤t]*exp(-2*t)","δ(x)"),"1/4","(.moments",false,false);
     check(draw("x",rate,"if x<1 then δ(zeroD(ℝ)) else δ(δ(x))"),"2","(.moments",true);
     // A mass that is a sum, and is positive as the weights are so somewhere.
-    check(draw("x",rate,draw("y",normal,"if x<y then δ(x) else zeroD(ℝ)")),"(1/2-sqrt(2·π)⁻¹)·(1/2·exp(1/2)·erf(sqrt(2)⁻¹)-1/2·exp(1/2)+1/2)⁻¹","(.moments");
+    check(draw("x",rate,draw("y",normal,"if x<y then δ(x) else zeroD(ℝ)")),"(-sqrt(π)⁻¹·sqrt(2)+1)·(exp(1/2)·erf(sqrt(2)⁻¹)-exp(1/2)+1)⁻¹","(.moments");
     check(draw("x",rate,draw("y","[x≤t∧t≤x+1]","if y<1/2 then δ(x*y) else zeroD(ℝ)")),"(19/4·exp(-1/2)-23/8)·(exp(-1/2)-1/2)⁻¹","(.moments");
     // There is no mean, or the integral is not elementary.
     check(draw("x","[1≤t]*(t^2)⁻¹","δ(x)"),null,null);

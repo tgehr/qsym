@@ -12,7 +12,7 @@ import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
 import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.partitionreport : FiniteDraw;
-import qsym.realdata : Data, isParameter, nonnegative, parameter, spelled;
+import qsym.realdata : Bound, Data, isParameter, nonnegative, parameter, spelled;
 import qsym.realterm : Polynomial, RealForm, RealTerms, rationalForm;
 import qsym.report : ObservedTerms, Report;
 import qsym.types : TypeId, TypeKind;
@@ -754,9 +754,9 @@ package struct Reading {
                 return true;
         }
     }
-    private static bool open(string data, out Data c) {
-        auto all = Data.read(data);
-        return all.comparison(c);
+    // A comparison in a condition that is not decided yet.
+    private bool open(string data, out Data c) {
+        return Data.read(data).comparison(c,(x) { foreach (k; e.given) if (k.condition == x.toString) return true; return false; });
     }
 
     // A weight. Conditions that others depend on stand in front of its cases,
@@ -798,7 +798,13 @@ package struct Reading {
         Held[] some;
         foreach_reverse (k; all) if (nonnegative(null,masked(w,[k]))) { some = [k]; break; }
         if (!some.length) {
-            if (!nonnegative(null,masked(w,all))) return w;
+            if (!nonnegative(null,masked(w,all))) {
+                // A number that is its own absolute value.
+                auto least = w.head == ".term" ? e.noted(Bound.least,w.args[0]) : null;
+                if (!least.length) return w;
+                proof = "(Known.sized " ~ least ~ " " ~ proof ~ ")";
+                return Data.of(".term",Data.of(".fn",Data(".abs"),w.args[0]));
+            }
             some = all;
             for (size_t i; i < some.length;) {
                 auto less = some[0 .. i] ~ some[i+1 .. $];
