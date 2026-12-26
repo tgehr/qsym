@@ -552,6 +552,7 @@ import QSym.CutData
 import QSym.SweepData
 import QSym.IndexValue
 import QSym.KnownPower
+import QSym.KnownDensity
 import QSym.SeriesData
 import QSym.IndexData
 import QSym.CountData

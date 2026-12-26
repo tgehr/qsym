@@ -389,7 +389,16 @@ private struct Reading {
     private bool weight(uint id, ref Program x) {
         if (node(id).op == BoundOp.distributionDensityAt) return sensor(node(id),x);
         auto w = e.term(id);
-        if (w.kind != OpenValue.Kind.real_ || !w.plain || !w.form.monomial) return false;
+        if (w.kind != OpenValue.Kind.real_ || !w.plain) return false;
+        if (w.form.number && w.form.value.zero) {
+            // The paths behind it do not count.
+            auto none = rationalForm(Rational(0));
+            x = Program(Program.Kind.init,"⟨" ~ none.expression ~ ", []⟩",e.shown(w,none));
+            x.p = zero;
+            x.k = closed.read(none.expression);
+            return true;
+        }
+        if (!w.form.monomial) return false;
         auto part = w.form.poly.parts[0];
         RealForm factor, all;
         if (!part.factor.one) factor = rationalForm(part.factor);

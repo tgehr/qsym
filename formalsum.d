@@ -7,7 +7,8 @@ module qsym.formalsum;
 
 import qsym.ir : Rational;
 import qsym.realdata : Data, Fact, besselIndex, isBessel, isParameter, parameterIndex;
-import std.algorithm : canFind, min, sort;
+import std.algorithm : canFind, max, min, sort;
+import std.bigint : BigInt;
 import std.conv : text, to;
 import std.math : abs, isFinite, isNaN;
 
@@ -110,6 +111,8 @@ package final class Sums {
     Sum[] open;
     /// Sums that were used as positive ones.
     Sum[] signs;
+    /// Whether roots of numbers are written above. Comparisons are shorter then.
+    bool rootsAbove;
     /// More parts than this are too many.
     enum limit = 400;
     /// The products of parts up to now, of which there is a limit.
@@ -177,6 +180,7 @@ package final class Sums {
     private static struct Exponent { Sum s; real[2] probes; }
     private Exponent[] exponents;
     private Sum like(Sum s) {
+        s = rationalized(s);
         if (!s.known || !divided(s)) return s;
         foreach (ref e; exponents) if (same(e.s,s)) return e.s;
         real[2] y = [probed(s),probed(s,1)];
@@ -286,7 +290,6 @@ package final class Sums {
         return false;
     }
     private static int toward(Q c) {
-        import std.bigint : BigInt;
         return (BigInt(c.numerator.to!string)/BigInt(c.denominator.to!string)).to!string.to!int;
     }
     Sum pow(Sum a, int n) {
@@ -309,6 +312,31 @@ package final class Sums {
             }
         }
         return s;
+    }
+
+    /// How much there is to read in it.
+    static size_t size(Sum[] all...) {
+        size_t n;
+        foreach (s; all) foreach (ref p; s.parts) n += p.powers.length + p.exponent.length + !p.factor.one;
+        return n;
+    }
+    /// The number in a sum that stands below others, if there is less to read without it.
+    static Q content(Sum below, Sum[] above...) {
+        static Q size_(Q q) { return q < Q(0) ? -q : q; }
+        auto q = size_(below.parts[0].factor);
+        foreach (ref p; below.parts[1 .. $]) q = divisor(q,size_(p.factor));
+        auto before = size(below)+size(above), after = size(scale(below,q.inverse));
+        foreach (x; above) after += size(scale(x,q.inverse));
+        return after < before ? q : Q(1);
+    }
+    /// The greatest common divisor of two positive numbers.
+    static Q divisor(Q x, Q y) {
+        while (!y.zero) {
+            auto q = x/y, n = Q((BigInt(q.numerator.to!string)/BigInt(q.denominator.to!string)).to!string), r = x-n*y;
+            x = y;
+            y = r;
+        }
+        return x;
     }
 
     /// Two sums whose quotient is a number.
@@ -337,6 +365,11 @@ package final class Sums {
             foreach (d; below) s = mul(s,d);
             return s;
         }
+        auto same_ = factor(a);
+        if (same_.parts[0].powers.length || same_.parts[0].exponent.length) {
+            auto i = inverse(same_), rest = mul(a,i);
+            if (rest.known && rest.parts.length <= a.parts.length && factor(rest).one) return mul(inverse(rest),i);
+        }
         Sum c, w;
         if (auto m = lines(a,c,w)) return over(pow(inverse(w),m),c);
         // No exponential function of a negative multiple.
@@ -358,6 +391,87 @@ package final class Sums {
         return scale(power(place("i(" ~ key(b.parts) ~ ")",Atom(Atom.Kind.inverse,0,null,b)),1),q.inverse);
     }
     Sum over(Sum a, Sum b) { return mul(a,inverse(b)); }
+    // What is a factor of all parts, without the variables.
+    private Sum factor(Sum a) {
+        Power[] some;
+        foreach (f; common(a,true).parts[0].powers) if (atoms[f.atom].kind == Atom.Kind.function_ && closed(atoms[f.atom].argument)) some ~= f;
+        auto e = a.parts[0].exponent;
+        foreach (ref p; a.parts) if (!same(Sum(p.exponent),Sum(e))) e = null;
+        return Sum([Part(some,Q(1),e)]);
+    }
+    /// The factors that all parts of a sum of closed numbers have, above or below, are taken out of it.
+    Sum taken(ref Sum a) {
+        Power[] some;
+        foreach (f; a.parts[0].powers) {
+            foreach (ref p; a.parts) {
+                int k;
+                foreach (g; p.powers) if (g.atom == f.atom) k = g.n;
+                f.n = (k < 0) != (f.n < 0) ? 0 : k < 0 ? max(k,f.n) : min(k,f.n);
+            }
+            if (f.n) some ~= f;
+        }
+        auto e = a.parts[0].exponent;
+        foreach (ref p; a.parts) if (!same(Sum(p.exponent),Sum(e))) e = null;
+        Sum rest;
+        foreach (p; a.parts) {
+            Power[] others;
+            foreach (f; p.powers) {
+                foreach (g; some) if (g.atom == f.atom) f.n -= g.n;
+                if (f.n) others ~= f;
+            }
+            rest = add(rest,Sum([Part(others,p.factor,minus(Sum(p.exponent),Sum(e)).parts)]));
+        }
+        a = rest;
+        return Sum([Part(some,Q(1),e)]);
+    }
+    private bool closed(const Sum s) const {
+        foreach (ref p; s.parts) {
+            foreach (f; p.powers) if (atoms[f.atom].kind == Atom.Kind.variable || !closed(atoms[f.atom].argument)) return false;
+            if (!closed(const Sum(p.exponent))) return false;
+        }
+        return true;
+    }
+    // The inverse of a sum of roots of numbers with only a number below: 1/(p + q·√n) = (p - q·√n)/(p² - q²·n).
+    private Sum rational(Sum a) {
+        size_t root = size_t.max;
+        Q n;
+        foreach (ref p; a.parts) {
+            if (p.exponent.length) return Sum.none;
+            foreach (f; p.powers) {
+                auto t = &atoms[f.atom];
+                if (f.n != 1 || t.kind != Atom.Kind.function_ || t.name != ".sqrt" || !t.argument.number(n)) return Sum.none;
+                root = f.atom;
+            }
+        }
+        if (root == size_t.max) return inverse(a);
+        Sum p, q;
+        foreach (ref x; a.parts) {
+            Power[] others;
+            foreach (f; x.powers) if (f.atom != root) others ~= f;
+            auto y = Sum([Part(others,x.factor)]);
+            if (others.length < x.powers.length) q = add(q,y); else p = add(p,y);
+        }
+        atoms[root].argument.number(n);
+        auto below = minus(mul(p,p),scale(mul(q,q),n));
+        if (!below.known || below.zero) return Sum.none;
+        auto r = rational(below);
+        return r.known ? mul(minus(p,mul(q,power(root,1))),r) : r;
+    }
+    // Without inverses of such sums.
+    private Sum rationalized(Sum s) {
+        if (!s.known || !divided(s)) return s;
+        auto all = Sum.init;
+        foreach (ref p; s.parts) {
+            Power[] others;
+            auto x = number(p.factor);
+            foreach (f; p.powers) {
+                auto r = atoms[f.atom].kind == Atom.Kind.inverse ? rational(atoms[f.atom].argument) : Sum.none;
+                if (r.known) x = mul(x,pow(r,f.n)); else others ~= f;
+            }
+            all = add(all,mul(x,Sum([Part(others,Q(1),p.exponent)])));
+        }
+        return all;
+    }
     /// The exponential function. That of a multiple of a logarithm is a power.
     Sum exp(Sum q) {
         q = like(q);
@@ -773,10 +887,12 @@ package final class Sums {
             if (divided(n,over(d,c),q)) { n = q; rest = over(rest,c); } else rest = over(rest,d);
         }
         n = mul(n,rest);
+        auto r = rationalized(n);
+        if (r.known && length(r) <= length(n)) n = r;
         return n.known && length(n) < length(s) ? n : s;
     }
-    /// The same where there are parameters, so that sums below are frequent.
-    Sum shortened(Sum s) { return parameters.length && s.known && divides(s) ? cancelled(s) : s; }
+    /// The same for numbers, and where there are parameters, so that sums below are frequent.
+    Sum shortened(Sum s) { return s.known && divides(s) && (parameters.length || closed(s)) ? cancelled(s) : s; }
     /// The product of the atoms that are factors of all parts, perhaps with
     /// inverses of these.
     static Sum common(Sum s, bool inverses = false) {
@@ -1103,7 +1219,7 @@ package final class Sums {
             if (r.kind != Atom.Kind.function_ || r.name != ".sqrt" || x.n != 1) continue;
             Q q;
             if (r.argument.number(q)) {
-                if (whole(p.factor/q) || !whole(Q(p.factor.denominator.to!string)/q)) continue;
+                if (rootsAbove || whole(p.factor/q) || !whole(Q(p.factor.denominator.to!string)/q)) continue;
                 p.factor = p.factor*q;
                 x.n = -1;
             } else if (r.argument.parts.length == 1) {
@@ -1167,7 +1283,7 @@ package final class Sums {
         Data times(Sum k, Data y) { return k.one ? y : same(k,number(-1)) ? y.negated : Data.of(".mul",data(k,depth),y); }
         Data plus(Data a, Sum b) { return b.zero ? a : Data.of(".add",a,data(b,depth)); }
         if (c.length == 2) return plus(times(c[1],x),c[0]);
-        auto s = shortened(over(c[1],scale(c[2],Q(-2)))), rest = shortened(minus(c[0],mul(c[2],mul(s,s))));
+        auto s = rationalized(shortened(over(c[1],scale(c[2],Q(-2))))), rest = shortened(minus(c[0],mul(c[2],mul(s,s))));
         if (!rest.known) return data(q,depth);
         return plus(times(shortened(c[2]),Data.of(".pow",s.zero ? x : Data.of(".sub",x,data(s,depth)),Data("2"))),rest);
     }

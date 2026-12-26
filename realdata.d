@@ -159,10 +159,10 @@ struct Data {
         if (head != ".term") foreach (i; head == ".mask" .. args.length) x.args[i] = args[i].expanded;
         return x;
     }
-    /// The first comparison in it.
-    bool comparison(out Data c) {
-        if (head == ".le" || head == ".lt") { c = this; return true; }
-        foreach (a; args) if (a.comparison(c)) return true;
+    /// The first comparison in it that is not one of these.
+    bool comparison(out Data c, scope bool delegate(Data) @safe known) {
+        if (head == ".le" || head == ".lt") { c = this; if (!known(this)) return true; c = Data.init; return false; }
+        foreach (a; args) if (a.comparison(c,known)) return true;
         return false;
     }
 

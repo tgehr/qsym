@@ -317,6 +317,16 @@ build/qsym observe 'λ(a:ℝ).guard(0<a,bindD(weightD(λ(t:ℝ).[0<t∧t<1],lebe
 # λ(a:ℝ). guard(0<a,([1≤x]·(a·x^(-a-1)))·λ[x])
 ```
 
+A weight can be the density of a law at a number, which is how an observed value
+of a continuous variable is written. This law can have one draw whose bounds
+depend on others, points beside the number, and choices between such laws. The
+conditions that it depends on are cases of the report:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).if 0<x then scaleD(densityAtD(weightD(λ(t:ℝ).[x≤t∧t≤2*x]/x,lebesgueD()),2/3),δ(x)) else zeroD(ℝ))'
+# ([1/3≤x∧x≤2/3]·(x⁻¹·log(2)⁻¹))·λ[x]
+```
+
 A result must be defined everywhere, so the reciprocal needs the condition
 although x=0 has the probability zero. The certificate has both directions for
 every range. Lean checks that they are inverse to each other and differentiates

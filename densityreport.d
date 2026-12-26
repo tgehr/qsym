@@ -157,7 +157,14 @@ private struct Density {
             return values[i].zero || whole[i].known && (whole[i].parts.length < values[i].parts.length ||
                 a.parameters.length && whole[i].parts.length == values[i].parts.length && powers(whole[i]) < powers(values[i]));
         }
-        if (!apart || iota(values.length).all!shorter) { d.apart = one; values = whole; }
+        // Products with a product, or the number in the total, if there is less to read then.
+        bool single = apart && !split && mass.parts.length == 1 && whole.all!(v => v.known && v.parts.length <= 1) && Sums.size(whole) < Sums.size(values)+Sums.size(factor);
+        if (!apart || iota(values.length).all!shorter || single) { d.apart = one; values = whole; }
+        else if (!split && mass.known) {
+            auto q = Sums.content(mass,values).inverse;
+            foreach (ref v; values) v = Sums.scale(v,q);
+            if (!q.one) d.apart = Data.of(".inv",a.data(Sums.scale(mass,q),0));
+        }
         bool finite(Sum v, Sum at) { return a.put(v,0,at).known && a.value(a.put(v,0,at)).isFinite; }
         for (size_t i; i < cells.length;) {
             auto j = i;
@@ -331,6 +338,7 @@ private Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
             break;
         }
         debug(cells) none;
+        if ((e.failure ~ e.closed.failure).canFind("too large numbers") && !s.rootsAbove) { s.rootsAbove = true; --attempt; }
         e.definitions = before;
         e.closed.hs = hs;
         e.closed.notes = notes;
@@ -506,7 +514,7 @@ private string grouped(string s) {
     // Integrals that need a line in the draws in the place of one of them.
     enum later = "exp(-(t-1)^2/2)/sqrt(2*π)", plain = "exp(-t^2/2)", moved = "exp(-(t-1)^2/2)";
     check(draw("x",draw("y","if x<y then δ(x) else zeroD(ℝ)",later),normal),
-        "((sqrt(2·π)⁻¹·(1/2)·exp(-1/2·z^2)·erf(-z·sqrt(2)⁻¹+sqrt(2)⁻¹)+sqrt(2·π)⁻¹·(1/2)·exp(-1/2·z^2))·(1/2·erf(1/2)+1/2)⁻¹)·λ[z]","-(1/2·erf(1/2)+1/2)⁻¹·sqrt(π)⁻¹·(1/2)·exp(-1/4)");
+        "((sqrt(2·π)⁻¹·exp(-1/2·z^2)·erf(-z·sqrt(2)⁻¹+sqrt(2)⁻¹)+sqrt(2·π)⁻¹·exp(-1/2·z^2))·(erf(1/2)+1)⁻¹)·λ[z]","-(erf(1/2)+1)⁻¹·sqrt(π)⁻¹·exp(-1/4)");
     check(draw("x",draw("y","if x<y then δ(x) else δ(y)",later),normal),
         "(sqrt(2·π)⁻¹·(1/2)·exp(-1/2·z^2)·erf(-z·(1/2)·sqrt(2)+1/2·sqrt(2))-sqrt(2·π)⁻¹·(1/2)·exp(-1/2·(z-1)^2)·erf(z·(1/2)·sqrt(2))+sqrt(2·π)⁻¹·(1/2)·exp(-1/2·z^2)+sqrt(2·π)⁻¹·(1/2)·exp(-1/2·(z-1)^2))·λ[z]","-1/2·erf(1/2)+1/2-sqrt(π)⁻¹·exp(-1/4)");
     check(draw("x",draw("y",draw("w","if x<y then if x<w then δ(x) else δ(w) else if y<w then δ(y) else δ(w)",normal),normal),normal),

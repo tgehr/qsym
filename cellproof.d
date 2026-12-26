@@ -767,6 +767,7 @@ package struct Certificate {
     bool mass(Data program, Part[] leaves, bool sign, out Total all, out string shown) {
         string[] draws;
         if (drawn(program,0,draws,all.value,all.raw)) {
+            all.value = a.shortened(all.value);
             shown = "(.drawn [" ~ draws.join(",\n    ") ~ "] " ~ same(all.raw,a.data(all.value,0)) ~ ")";
             apart();
         } else {
@@ -1057,7 +1058,7 @@ package Data quotient(Sums a, Sum x, Sum y) {
     if (y.parts.length < 2 || x.zero) return a.data(a.over(x,y),0);
     auto z = a.cancelled(a.over(x,y));
     if (z.parts.length <= x.parts.length && !a.divides(z)) return a.data(z,0);
-    auto c = Sums.common(y);
+    auto c = Sums.scale(Sums.common(y),Sums.content(y,x));
     return Data.of(".div",a.data(a.over(x,c),0),a.data(a.over(y,c),0));
 }
 /// `Term.big`: an expression that is not smaller than the absolute value of
