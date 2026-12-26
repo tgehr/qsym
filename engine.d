@@ -592,7 +592,7 @@ package final class Engine{
 		}
 		if(naturalGrowth(t,ctx,result)||productBound(t,ctx,result)||provedAtZero(t,ctx,result)){ remember(truths,k,result); return true; }
 		if(powerBetween(t,ctx,result)&&result.after==a.boolean(true)){ remember(truths,k,result); return true; }
-		if(naturalOrder(t,ctx,result)||(knownDiscrete(t,ctx,result)||literalBound(t,ctx,result))&&result.after==a.boolean(true)){ remember(truths,k,result); return true; }
+		if(naturalOrder(t,ctx,result)||(knownDiscrete(t,ctx,result)||literalBound(t,ctx,result)||polynomialOrder(t,ctx,result))&&result.after==a.boolean(true)){ remember(truths,k,result); return true; }
 		auto p=go(t,ctx,true);
 		if(p.after==a.boolean(true)){ result=p; remember(truths,k,result); return true; }
 		if(p.after!=t){
@@ -1566,6 +1566,62 @@ package final class Engine{
 		}
 		return false;
 	}
+	// An equation of integers or rationals holds where the difference of its two
+	// sides is 0 as a polynomial, as s·n+s-s·(n+1) is.
+	private bool vanishing(Term t,uint ctx,out Proof result){
+		import qsym.polynomial:Arithmetic,Polynomial;
+		auto n=a.view(t); if(n.op!=Op.builtin||n.value!=Builtin.nonzeroZ&&n.value!=Builtin.nonzeroQ) return false;
+		auto x=a.at(n.a); bool product; uint fuel=128;
+		foreach(k;a.viewPostorder(x)){ if(!fuel--) return false; auto v=a.view(a.at(k)); product|=v.op==Op.pow||v.op==Op.builtin&&(v.value==Builtin.mulN||v.value==Builtin.mulZ||v.value==Builtin.mulQ)&&!a.isNumber(a.at(v.a))&&!a.isNumber(a.at(v.b)); }
+		if(!product) return false; bool none;
+		foreach(whole;[true,false]) if(!none){ auto arithmetic=new Arithmetic(a); Polynomial p; try none=arithmetic.parse(x,p,0,whole)&&!p.length; catch(Limit) return false; }
+		if(!none) return false;
+		auto i=instantiate(a,n.value==Builtin.nonzeroZ?Law.integer_vanishing:Law.rational_vanishing,[x]); auto before=budget.remaining,rewrites=rewritesLeft; auto exhausted=budget.exhausted;
+		auto wide=embeddings.expand(i.conditions[0].term,ctx); auto same=a.view(wide.after); if(same.op!=Op.not_||a.view(a.at(same.a)).op!=Op.nonzero) return false;
+		auto apart=a.at(same.a),sum=a.at(a.view(apart).a); auto shown=d.trans(wide,d.congr(wide.after,[d.congr(apart,[expanded(sum,ctx)],ctx)],ctx),ctx); shown=d.trans(shown,go(shown.after,ctx,true),ctx);
+		if(shown.after!=a.boolean(true)||budget.exhausted&&!exhausted){ budget.remaining=before; rewritesLeft=rewrites; budget.exhausted=exhausted; return false; }
+		if(!rewritesLeft) throw new Limit;
+		--rewritesLeft; result=d.rule(i,[shown],ctx); return true;
+	}
+	// An order or an equation of naturals or integers that their difference decides
+	// by itself: as a polynomial in naturals, or in even powers of integers, that
+	// has no negative coefficient, as (x+1)²-x²-1=2·x decides x²<(x+1)².
+	private bool polynomialOrder(Term t,uint ctx,out Proof result){
+		import qsym.polynomial:Arithmetic,Polynomial;
+		auto n=a.view(t); if(n.op!=Op.builtin||n.value!=Builtin.leN&&n.value!=Builtin.ltN&&n.value!=Builtin.leZ&&n.value!=Builtin.ltZ&&n.value!=Builtin.nonzeroZ) return false;
+		uint fuel=64;
+		bool curved(Term x){
+			auto v=a.view(x); if(!fuel||a.isNumber(x)) return false; --fuel;
+			if(v.op==Op.pow) return v.value>1; if(v.op!=Op.builtin||!v.arity) return false;
+			if(v.value==Builtin.powNN||v.value==Builtin.powZN) return a.isNumber(a.at(v.b));
+			if((v.value==Builtin.mulN||v.value==Builtin.mulZ)&&!a.isNumber(a.at(v.a))&&!a.isNumber(a.at(v.b))) return true;
+			if(v.value!=Builtin.addN&&v.value!=Builtin.addZ&&v.value!=Builtin.mulN&&v.value!=Builtin.mulZ&&v.value!=Builtin.castNZ) return false;
+			return curved(a.at(v.a))||v.arity==2&&curved(a.at(v.b));
+		}
+		if(!curved(a.at(n.a))&&(n.arity<2||!curved(a.at(n.b)))) return false;
+		// Whether a real number is such a polynomial.
+		bool upward(Term e){
+			auto arithmetic=new Arithmetic(a);
+			foreach(whole;[true,false]){
+				Polynomial p; try{ if(!arithmetic.parse(e,p,0,whole)) continue; }catch(Limit) return false;
+				if(p.length>32) return false; bool fine=true;
+				foreach(k,c;p){ fine&=c.im.zero&&c.re>=Rational(0); for(size_t j;j<k.length;j+=2) fine&=whole||a.sort(a.at(k[j]))==Sort.natural||!(k[j+1]&1); }
+				if(fine) return true;
+			}
+			return false;
+		}
+		foreach(ref goal;signsOf(t,false)){
+			Term[] sides; foreach(x;goal.args) sides~=a.at(x); auto i=instantiate(a,goal.law,sides); if(i.before!=t||i.conditions.length!=1) continue;
+			auto asked=i.conditions[0].term; if(a.view(asked).op!=Op.le||!upward(a.viewChild(asked,1))) continue;
+			auto before=budget.remaining,rewrites=rewritesLeft; auto exhausted=budget.exhausted;
+			auto wide=embeddings.expand(asked,ctx),sides_=a.view(wide.after); auto sign=d.trans(wide,d.congr(wide.after,[d.refl(a.at(sides_.a),ctx),expanded(a.at(sides_.b),ctx)],ctx),ctx);
+			sign=d.trans(sign,go(sign.after,ctx,true),ctx);
+			if(sign.after!=a.boolean(true)||budget.exhausted&&!exhausted){ budget.remaining=before; rewritesLeft=rewrites; budget.exhausted=exhausted; continue; }
+			if(!rewritesLeft) throw new Limit;
+			--rewritesLeft; result=d.rule(i,[sign],ctx); return true;
+		}
+		return false;
+	}
 	// A term under a test that fails at one point, as x≠c, needs no test where
 	// it has there the value that the sum has without it: [x≠c]·E+[x=c]·F
 	// reads E where E and F agree at c, and [x≠c]·E where E is zero there.
@@ -2382,7 +2438,7 @@ package final class Engine{
 			// What nothing else decides may follow from a known bound that is
 			// written with other sides.
 			Proof ordered;
-			if(!probe&&(knownOrder(current,ctx,ordered)||knownDiscrete(current,ctx,ordered)||literalBound(current,ctx,ordered)||impliedOrder(current,ctx,ordered))){ p=d.trans(p,ordered,ctx); memoize(k,p); return p; }
+			if(!probe&&(knownOrder(current,ctx,ordered)||knownDiscrete(current,ctx,ordered)||literalBound(current,ctx,ordered)||impliedOrder(current,ctx,ordered)||polynomialOrder(current,ctx,ordered)||vanishing(current,ctx,ordered))){ p=d.trans(p,ordered,ctx); memoize(k,p); return p; }
 			// Premise normalization must not start another guarded search.
 			if(!probe&&(n.op==Op.mask||n.op==Op.and_||n.op==Op.or_)){
 				auto c=enter(ctx,a.at(n.a),n.op!=Op.or_);

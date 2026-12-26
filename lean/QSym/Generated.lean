@@ -15599,6 +15599,22 @@ theorem r_natural_nonzero_difference (v_u : Option (Ty.denote .natural))
 
 #qsym_check_axioms r_natural_nonzero_difference
 
+theorem r_integer_vanishing (v_u : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Functions.castQR.apply (Functions.castZQ.apply v_u)))) (some true)) :
+    Value.Refines (Functions.nonzeroZ.apply v_u) (some false) := qsym_cached% by
+  cases v_u
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_vanishing
+
+theorem r_rational_vanishing (v_u : Option (Ty.denote .rational))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Functions.castQR.apply v_u))) (some true)) :
+    Value.Refines (Functions.nonzeroQ.apply v_u) (some false) := qsym_cached% by
+  cases v_u
+  all_goals qsym_rule
+
+#qsym_check_axioms r_rational_vanishing
+
 theorem r_integer_positive_difference (v_u : Option (Ty.denote .integer))
     (hp0 : Value.Refines (Value.le (some (((0) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_u)) (Value.mul (some (((-1) : Int) : ℝ)) (some (((1) : Int) : ℝ))))) (some true)) :
     Value.Refines (Functions.nonzeroZ.apply v_u) (some true) := qsym_cached% by

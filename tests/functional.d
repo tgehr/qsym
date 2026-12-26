@@ -1009,6 +1009,17 @@ private Case[] cases(){
 		Case("CollectedFractionsTwo","λ(s:ℝ).λ(n:ℕ).s*n-(n+2)⁻¹*(n+1)*n+(n+1)⁻¹*(n^2+3*n+2)-(n+2)⁻¹*(n+1)*2","λ(s:ℝ). λ(n:ℕ). s·n+1"),
 		Case("CollectedFractionsKept","λ(s:ℝ).λ(n:ℕ).(s-(n+1)⁻¹)*n","λ(s:ℝ). λ(n:ℕ). (s-(n+1)⁻¹)·n"),
 		Case("CollectedFractionsOnce","λ(n:ℕ).λ(a:ℕ).((n+1)⁻¹*(n*a+(a+1)):ℝ)=(a+(n+1)⁻¹:ℝ)","λ(n:ℕ). λ(a:ℕ). true"),
+		// Orders and equations of naturals and integers that their difference decides.
+		Case("PolynomialOrderSquares","λ(x:ℕ).[x^2+1≤(x+1)^2]","λ(x:ℕ). (1:ℝ)"),
+		Case("PolynomialOrderEquation","λ(x:ℕ).[(x+1)^2=x]","λ(x:ℕ). (0:ℝ)"),
+		Case("PolynomialOrderDomain","λ(x:ℕ).(1/((x+1)^2-x):ℝ)","λ(x:ℕ). ((x+x^2+1)⁻¹:ℝ)"),
+		Case("PolynomialOrderProducts","λ(x:ℕ).λ(y:ℕ).[x*y≤(x+1)*(y+1)]","λ(x:ℕ). λ(y:ℕ). (1:ℝ)"),
+		Case("PolynomialOrderEqual","λ(x:ℕ).[(x+1)*(x+2)=x*(x+3)]","λ(x:ℕ). (0:ℝ)"),
+		Case("PolynomialOrderInteger","λ(x:ℤ).[x^2+1=0]","λ(x:ℤ). (0:ℝ)"),
+		Case("PolynomialOrderFails","λ(x:ℕ).λ(y:ℕ).[(x+y)^2+1≤x^2+y^2]","λ(x:ℕ). λ(y:ℕ). (0:ℝ)"),
+		Case("PolynomialOrderKept","λ(x:ℕ).[2*x≤x^2]","λ(x:ℕ). [2·x≤x^2]"),
+		Case("PolynomialIdentityNaturals","λ(s:ℕ).λ(n:ℕ).[s*n+s=s*(n+1)]","λ(s:ℕ). λ(n:ℕ). (1:ℝ)"),
+		Case("PolynomialIdentityRationals","λ(s:ℚ).λ(n:ℚ).[(s+n)^2=s^2+2*s*n+n^2]","λ(s:ℚ). λ(n:ℚ). (1:ℝ)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

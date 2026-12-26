@@ -2178,6 +2178,8 @@ lemma integer_lt_difference_fails(u:ℤ,v:ℤ):u<v⇒false when 0≤toℝ(u)-to�
 lemma sign_integer_le(w:ℝ,x:ℤ,y:ℤ,r:ℕ):0≤w⇒true when x≤y,w=toℝ(y)-toℝ(x)+toℝ(r),defined(x),defined(y),defined(r);
 lemma sign_integer_lt(w:ℝ,x:ℤ,y:ℤ,r:ℕ):0≤w⇒true when x<y,w=toℝ(y)-toℝ(x)-1+toℝ(r),defined(x),defined(y),defined(r);
 lemma natural_nonzero_difference(u:ℕ):nonzeroN(u)⇒true when 0≤toℝ(u)-1;
+lemma integer_vanishing(u:ℤ):u≠0⇒false when toℝ(u)=0;
+lemma rational_vanishing(u:ℚ):u≠0⇒false when toℝ(u)=0;
 lemma integer_positive_difference(u:ℤ):u≠0⇒true when 0≤toℝ(u)-1;
 lemma integer_negative_difference(u:ℤ):u≠0⇒true when 0≤-toℝ(u)-1;
 lemma sign_natural_nonzero(w:ℝ,x:ℕ,r:ℕ):0≤w⇒true when nonzeroN(x),w=toℝ(x)-1+toℝ(r),defined(x),defined(r);
