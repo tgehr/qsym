@@ -446,6 +446,7 @@ import QSym.OrbitInput
 import QSym.BlockWalk
 import QSym.LazyWalk
 import QSym.AtomLocation
+import QSym.QuadraticDensity
 import QSym.GeoPoint
 import QSym.JointAffine
 import QSym.JointRegion
