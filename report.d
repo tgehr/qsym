@@ -2367,6 +2367,9 @@ private Report zeroDensityReport(Arena a, FunctionResult result, bool markers, b
     auto finite = result;
     finite.reduction.output = kept;
     report.finite = finiteEvidence(a,finite,law,markers,normalize,pruning);
+    // Show the pruned support for the successful outcomes only. The
+    // source reduction itself must still preserve partial observations.
+    if (!markers && !normalize) report.probedTree = kept;
     if (report.finite is null) return Report.init;
     return report;
 }

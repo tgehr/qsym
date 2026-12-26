@@ -1304,6 +1304,15 @@ package Report cylinderReport(Arena a, FunctionResult result, bool markers, bool
     terms.mean = rule ~ (normalize ? "mean" : "moment") ~ proved ~ ts ~ " " ~ rationalForm(mean).term ~ " rfl)";
     auto report = Report(law,(markers ? "Marked" : "") ~ (normalize ? "BoundedNormalized" : "BoundedEq"),null,null,pdf.length != 0);
     report.terms = terms;
+    if (!markers && !normalize && !pdf.length) {
+        // Supply the ordinary outcome printer with exactly the atoms used
+        // in the cylinder proof, preserving the scalar type of each point.
+        import qsym.cutproof : FiniteImage;
+        auto image = FiniteImage(a,b,false);
+        foreach (x; points) if (!x.mass.zero)
+            image.add(x.mass,b.scalar(b.empty(),a.real_(x.at)),null);
+        report.probedTree = image.program(b.type(result.reduction.output));
+    }
     return report;
 }
 
