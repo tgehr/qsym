@@ -445,21 +445,33 @@ queries retain `derivR`.
 
 ## Repeated independent draws
 
-For a countdown with independent Bernoulli increments, the multiplier of
-the previous result determines how paths combine. With multiplier one,
-paths with k successes give the same outcome. Their multiplicity is
-`choose(n,k)`, which is zero for k > n. With multiplier two the path is
-a binary integer k in [0,2^n), so the probability of the corresponding
-outcome is `p^popcount(k)·(1-p)^(n-popcount(k))`. Both operations are
-available as natural-number functions. At p = 1/2 the weights of all
-binary paths coincide.
+A loop with a counted number of rounds can keep a number, which goes on as
+`m·x+a` or as `m·x+b` in every round, or the loop fails. What a round draws does
+not matter otherwise, so the two ways can be the faces of a coin or an event of
+real draws. The number is a natural number, an integer, a fraction or a real one:
 
-For multiplier m > 2 the display notation `radix(m,n,k)` means the sum
-of m^j over the set bits j < n of k. The bit of weight 1 is bit 0.
-A seed s and a step c give the outcome `s·m^n+c·radix(m,n,k)`. These
-atoms generally have gaps. The proof works with the bit expansion itself.
-An invalid probability gives a failure on the first draw. A zero-length
-countdown never inspects the probability.
+```sh
+build/qsym observe 'λ(n:ℕ).(μ(k:ℕ×ℤ→Distribution(ℤ)).λ(s:ℕ×ℤ).if get(s,0)=0 then δ(get(s,1)) else addD(scaleD(1/2,k(get(s,0) sub 1,get(s,1)-1)),scaleD(1/2,k(get(s,0) sub 1,get(s,1)+1))))(n,0)'
+# λ(n:ℕ). ∑(k:ℕ). choose(n,k)·(1/2)^n·δ(-n+2·k)[x]
+```
+
+With m = 1 the paths on which the second way was taken k times end at the same
+number, and there are `choose(n,k)` of them. This is zero for k > n. Otherwise a
+path is a binary number k < 2^n, whose bits say which way was taken, and its
+probability is `p^popcount(k)·(1-p)^(n-popcount(k))`. Both functions are available
+for natural numbers.
+
+The notation `radix(m,n,k)` means the sum of m^j over the bits j < n of k that are
+set. The bit of weight 1 is bit 0. A loop that starts with s ends with
+`s·m^n+a·(m^n-1)/(m-1)+(b-a)·radix(m,n,k)`, and `radix(2,n,k)` is k. In general there
+are gaps between these numbers. The proof is about the bits, and it is the same for
+every program: the certificate only says what one round is, and what the first and
+the last numbers are. [RoundLaws.lean](lean/QSym/RoundLaws.lean) has these theorems.
+
+If there are more ways to go on there is no such law, but the mean of the number
+follows from its mean after one round. A loop without any rounds does not look at the
+probabilities. So one whose rounds all fail for some of the parameters still has a
+result for n = 0.
 
 Real-valued retries with a constant shift give a geometric series of
 point masses. For instance, stopping at 7 with probability 1/2 and adding

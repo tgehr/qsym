@@ -308,6 +308,13 @@ package struct Cases {
                     e.undecided.known ? " undecided " ~ e.undecided.toString : "",e.a.open.map!(x => " open " ~ e.a.data(x,0).written(null,program.parameters)));
             }();
         }
+        if (program.claim.length && e.undecided.known) {
+            // Nothing follows for the answer without this mass.
+            auto c = e.undecided.head == ".zero" ? Data.init : positive(e,e.a.read(e.undecided,0));
+            if (!c.known || known.canFind!(k => !k.value.known && k.condition == c)) return nothing;
+            definitions = before;
+            return split(here,known,c);
+        }
         // The mass can be zero, or there can be no successes. Then the law is
         // empty, or it stays the same and the mean is zero.
         auto empty = here.massive.length != 0;

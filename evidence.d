@@ -333,6 +333,17 @@ package final class Reasons {
             if (!e.known || !f.known || !h.known || !need(Bound.above,x)) return none;
             return Data.of(".div",e,Data.of(".add",f.times(fn(".sqrt",x)),h));
         }
+        // `1 - erf x` is positive.
+        foreach (p; n.parts) if (a.sign(Sum([p])) < 0) foreach (j, f; p.powers) {
+            auto x = a.atoms[f.atom];
+            if (f.n != 1 || x.kind != Atom.Kind.function_ || x.name != ".erf") continue;
+            auto k = Sum([Part(p.powers[0 .. j] ~ p.powers[j+1 .. $],p.factor,p.exponent)]), y = x.argument;
+            if (a.sign(k) < 0) k = a.negated(k); else y = a.negated(y);
+            auto rest = a.minus(a.minus(n,Sum([p])),k);
+            if (!rest.known || !rest.zero && a.sign(rest) <= 0) continue;
+            auto e = prove(k,Bound.above), left = rest.zero ? zero : prove(rest,Bound.least);
+            if (e.known && left.known) return e.times(fn(".erfc",data(y))).plus(left);
+        }
         // All parts are positive.
         Data sum;
         foreach (p; n.parts) {

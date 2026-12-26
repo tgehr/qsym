@@ -438,7 +438,6 @@ import QSym.OrderedPath
 import QSym.PrefixSpline
 import QSym.MixtureBind
 import QSym.AffinePrefix
-import QSym.CountdownWalk
 import QSym.GaussianWalk
 import QSym.NormalLoops
 import QSym.ProjectedWalk
@@ -543,5 +542,7 @@ import QSym.CellGrid
 import QSym.CellMean
 import QSym.CellCases
 import QSym.CellChoice
+import QSym.Rounds
+import QSym.RoundLaws
 
 #qsym_check_library

@@ -39,6 +39,10 @@ structure OrbitView (α : Type) where
 def OrbitView.real : OrbitView ℝ := ⟨id, id, fun _ => rfl⟩
 def OrbitView.nat : OrbitView ℕ := ⟨Nat.cast, fun x => ⌊x⌋₊, by simp⟩
 def OrbitView.int : OrbitView ℤ := ⟨Int.cast, fun x => ⌊x⌋, by simp⟩
+open Classical in
+noncomputable def OrbitView.rat : OrbitView ℚ := ⟨Rat.cast, fun x => if h : ∃ q : ℚ, (q : ℝ) = x then h.choose else 0, fun x => by
+  have h : ∃ q : ℚ, (q : ℝ) = x := ⟨x, rfl⟩
+  exact (dif_pos h).trans (Rat.cast_injective h.choose_spec)⟩
 
 structure GeometricImage {α : Type} (d : Option (D α)) (v : OrbitView α)
     (x : ℕ → ℝ) (p q : ℝ) : Prop where

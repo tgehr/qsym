@@ -508,9 +508,10 @@ package struct Node {
 
 /// What follows a value, and the proof that the tests of real numbers are
 /// defined behind it.
-private struct Next {
+package struct Next {
     Node delegate(OpenValue) @safe run;
     string delegate() @safe total;
+    bool last; // There is nothing more behind it.
 }
 
 package struct Reading {
@@ -523,6 +524,18 @@ package struct Reading {
     private enum limit = 64; // of results
     private static struct Case { Data condition; bool holds; string proof; }
     private Case[] cases;
+    /// The rules that the proof consists of. Others can have the same names.
+    string rules = observed;
+    private enum observed = ns ~ "Obs.";
+    /// That tests of real numbers are measurable, for draws in front of others.
+    string tame = "hF";
+    /// What a call of a bound function stands for, with what follows it.
+    Node delegate(uint, Next) @safe call;
+    /// Numbers of exact sorts can depend on variables.
+    bool withNumbers;
+    /// Rules by which a test has a value for every real number, if the draws in it do not matter for this.
+    string valuedRules;
+    bool valued; // They are in use.
 
     this(Arena a, Bindings b) {
         this.a = a;
@@ -551,7 +564,7 @@ package struct Reading {
 
     /// An expression over the atoms as one in the variables, of which the
     /// innermost is the first.
-    private Data overDraws(string data) { return overDraws(Data.read(data)); }
+    package Data overDraws(string data) { return overDraws(Data.read(data)); }
     private Data overDraws(Data x) { return x.put(&place); }
     private Data place(size_t i) {
         foreach (j, y; draws) if (e.reals.atoms[i].expression == y) return Data.atom(draws.length-1-j);
@@ -589,7 +602,7 @@ package struct Reading {
         return false;
     }
     // In the scope of a condition, whose proof has this name.
-    private Node under(Data c, bool holds, string proof, scope Node delegate() @safe f) {
+    package Node under(Data c, bool holds, string proof, scope Node delegate() @safe f) {
         auto before = cases;
         auto given = e.given;
         assume(c,holds,proof);
@@ -601,7 +614,7 @@ package struct Reading {
         e.given = given.dup;
         return x;
     }
-    private size_t depth; // of the conditions
+    package size_t depth; // of the conditions
     // Both cases of a condition. There can be nothing where it does not hold.
     private Node split(Data c, scope Node delegate(string) @safe yes, scope Node delegate(string) @safe no, string rule) {
         auto data = overDraws(c);
@@ -622,17 +635,18 @@ package struct Reading {
         foreach (z; r.leaves) y.leaves ~= z.times(cases_[1]);
         if (y.leaves.length > limit) return Node.init;
         y.term = "(.choose " ~ data.toString ~ " " ~ l.term ~ " " ~ r.term ~ ")";
-        y.proof = "(" ~ ns ~ "Obs." ~ rule ~ " (fun " ~ h ~ " => " ~ l.proof ~ ")" ~ (no is null ? "" : " (fun " ~ h ~ " => " ~ r.proof ~ ")") ~ ")";
+        y.proof = "(" ~ rules ~ rule ~ " (fun " ~ h ~ " => " ~ l.proof ~ ")" ~ (no is null ? "" : " (fun " ~ h ~ " => " ~ r.proof ~ ")") ~ ")";
         return y;
     }
     // The cases of a value that depends on a condition.
-    private Node either(Data c, scope Node delegate() @safe again) {
-        return split(c,(h) => again(),(h) => again(),"split " ~ overDraws(c).toString);
+    package Node either(Data c, scope Node delegate() @safe again) {
+        // Only a test says what the draws are.
+        return split(c,(h) => again(),(h) => again(),"split " ~ overDraws(c).toString ~ (rules == observed ? "" : " (xs := " ~ list ~ ")"));
     }
 
     /* Values, as they are written out. */
 
-    private static OpenValue law(string value, string proof, OpenValue[] parts) {
+    package static OpenValue law(string value, string proof, OpenValue[] parts) {
         OpenValue x;
         x.kind = OpenValue.Kind.law;
         x.value = value;
@@ -649,7 +663,7 @@ package struct Reading {
     }
     // A term, or a condition on which something in it depends. That it has a
     // value can depend on a condition on the parameters.
-    private OpenValue term(uint id, ref Data c) {
+    package OpenValue term(uint id, ref Data c) {
         e.blocked = e.needed = e.where = null;
         e.budget = 4096; // for every reading of its own
         auto x = e.term(id);
@@ -664,7 +678,7 @@ package struct Reading {
         return x;
     }
     // The value of a term, or a condition that it depends on.
-    private bool value(uint id, out OpenValue x, out Data c) {
+    package bool value(uint id, out OpenValue x, out Data c) {
         auto n = node(id);
         bool both(uint l, uint r, out OpenValue y, out OpenValue z) {
             return value(l,y,c) && (c.head.length || value(r,z,c));
@@ -677,7 +691,7 @@ package struct Reading {
                 OpenValue y;
                 if (!value(n.a,y,c)) return false;
                 x = y.absent ? OpenValue.missing("(Known.missing Distribution.diracValue " ~ y.proof ~ ")") :
-                    law("(Distribution.Presentation.dirac " ~ y.value ~ ")","(Known.dirac " ~ y.proof ~ ")",[y]);
+                    law("(Distribution.Presentation.dirac " ~ OpenEvaluation.argument(y.value) ~ ")","(Known.dirac " ~ y.proof ~ ")",[y]);
                 return true;
             case BoundOp.pair:
                 OpenValue y, z;
@@ -732,9 +746,10 @@ package struct Reading {
                 if (!x.plain) return open(x.data,c);
                 Q q;
                 Sort s;
-                if (!constant(x.form.poly,q) || !b.typePool.scalarSort(b.type(b.at(id)),s)) return false;
-                auto y = OpenEvaluation.literal(q,s);
-                y.proof = "(Known.exactly " ~ OpenEvaluation.castOf(s) ~ "_injective " ~ x.proof ~ " rfl " ~ e.reals.equal(x.form,y.form) ~ ")";
+                if (!b.typePool.scalarSort(b.type(b.at(id)),s)) return false;
+                auto y = constant(x.form.poly,q) ? OpenEvaluation.literal(q,s) : withNumbers ? e.written(x.form,s) : OpenValue.init;
+                if (!y.known) return false;
+                y.proof = "(Known.exactly " ~ OpenEvaluation.castOf(s) ~ "_injective " ~ x.proof ~ " " ~ y.reading ~ " " ~ e.reals.equal(x.form,y.form) ~ ")";
                 x = y;
                 return true;
         }
@@ -787,7 +802,7 @@ package struct Reading {
     }
 
     // Something in it has no value.
-    private static Node missing(string proof, string rule = "missing ") { return Node(".undefined","(" ~ ns ~ "Obs." ~ rule ~ proof ~ ")"); }
+    private Node missing(string proof, string rule = "missing ") { return Node(".undefined","(" ~ rules ~ rule ~ proof ~ ")"); }
     // The Dirac measure at the value of a term.
     private Node point(uint id, Next next) {
         OpenValue x;
@@ -861,12 +876,12 @@ package struct Reading {
             case BoundOp.variable:
                 auto x = e.term(id);
                 if (x.kind != OpenValue.Kind.law) return Node.init;
-                return x.parts.length ? rule("point_at " ~ x.proof,next.run(x.parts[0])) : Node(".void","(" ~ ns ~ "Obs.empty_at " ~ x.proof ~ ")");
-            case BoundOp.distributionZero: return Node(".void",ns ~ "Obs.void");
+                return x.parts.length ? rule("point_at " ~ x.proof,next.run(x.parts[0])) : Node(".void","(" ~ rules ~ "empty_at " ~ x.proof ~ ")");
+            case BoundOp.distributionZero: return Node(".void",rules ~ "void");
             case BoundOp.distributionAdd:
                 auto x = run(n.a,next), y = x.known ? run(n.b,next) : x;
                 if (!y.known || x.leaves.length+y.leaves.length > limit) return Node.init;
-                return Node("(.add " ~ x.term ~ " " ~ y.term ~ ")","(" ~ ns ~ "Obs.add " ~ x.proof ~ " " ~ y.proof ~ ")",x.leaves ~ y.leaves);
+                return Node("(.add " ~ x.term ~ " " ~ y.term ~ ")","(" ~ rules ~ "add " ~ x.proof ~ " " ~ y.proof ~ ")",x.leaves ~ y.leaves);
             case BoundOp.distributionScale:
                 Leaf.Factor w;
                 string proof;
@@ -890,7 +905,7 @@ package struct Reading {
                     auto x = found ? next.run(v) : Node.init;
                     if (!x.known) return x;
                     foreach (ref l; x.leaves) l = l.times(w);
-                    return Node("(.scale " ~ w.data.toString ~ " " ~ x.term ~ ")","(" ~ ns ~ "Obs.factor " ~ proof ~ " " ~ x.proof ~ ")",x.leaves);
+                    return Node("(.scale " ~ w.data.toString ~ " " ~ x.term ~ ")","(" ~ rules ~ "factor " ~ proof ~ " " ~ x.proof ~ ")",x.leaves);
                 }
                 return rule("weight",run(n.b,after(&weighted)));
             case BoundOp.distributionPushforwardOn:
@@ -908,6 +923,7 @@ package struct Reading {
                 if (k.op != BoundOp.lambda) return Node.init;
                 auto here = e.variables;
                 return onAxis(id,"real ",next,rule("bind",run(n.a,after((OpenValue v) => within(here ~ OpenEvaluation.bound(v),() => run(k.a,next))))));
+            case BoundOp.apply: return call is null ? Node.init : call(id,next);
             case BoundOp.guard:
                 Data c;
                 auto p = term(n.a,c);
@@ -936,8 +952,8 @@ package struct Reading {
         auto defined = next.total();
         return defined.length ? rule(name ~ defined,x) : Node.init;
     }
-    private OpenValue[] environment(OpenValue v) { return e.variables ~ OpenEvaluation.bound(v); }
-    private Node within(OpenValue[] variables, scope Node delegate() @safe f) {
+    package OpenValue[] environment(OpenValue v) { return e.variables ~ OpenEvaluation.bound(v); }
+    package Node within(OpenValue[] variables, scope Node delegate() @safe f) {
         auto before = e.variables;
         e.variables = variables;
         auto x = f();
@@ -948,10 +964,22 @@ package struct Reading {
     // draws in it are bounded.
     private Next after(Node delegate(OpenValue) @safe run) {
         return Next(run,() {
+            if (valuedRules.length) {
+                // The rest only has to have a value.
+                auto before = rules;
+                rules = valuedRules;
+                valued = true;
+                scope(exit) { rules = before; valued = false; }
+                return scoped((string name, OpenValue v) {
+                    auto y = run(v);
+                    if (y.known) y.proof = "(fun " ~ name ~ " => " ~ y.proof ~ ")";
+                    return y;
+                }).proof;
+            }
             auto xs = list;
             return scoped((string name, OpenValue v) {
                 auto y = run(v);
-                if (y.known) y.proof = "(" ~ ns ~ "Obs.defined (e := " ~ y.term ~ ") (xs := " ~ xs ~ ") hF rfl (fun " ~ name ~ " => " ~ y.proof ~ "))";
+                if (y.known) y.proof = "(" ~ rules ~ "defined (e := " ~ y.term ~ ") (xs := " ~ xs ~ ") " ~ tame ~ " rfl (fun " ~ name ~ " => " ~ y.proof ~ "))";
                 return y;
             }).proof;
         });
@@ -959,10 +987,10 @@ package struct Reading {
     private Node drawn(string name, string rule, Leaf.Factor w, string data, string proof, Node x) {
         if (!x.known || !functions && !(w.w.ended(false) && w.w.ended(true))) return Node.init;
         foreach (ref l; x.leaves) l = l.drawn(w);
-        return Node("(.draw " ~ data ~ " " ~ x.term ~ ")","(" ~ ns ~ "Obs." ~ rule ~ " (fun " ~ name ~ " => " ~ proof ~ ") (fun " ~ name ~ " => " ~ x.proof ~ "))",x.leaves);
+        return Node("(.draw " ~ data ~ " " ~ x.term ~ ")","(" ~ rules ~ rule ~ " (fun " ~ name ~ " => " ~ proof ~ ") (fun " ~ name ~ " => " ~ x.proof ~ "))",x.leaves);
     }
-    private static Node rule(string name, Node x) {
-        if (x.known) x.proof = "(" ~ ns ~ "Obs." ~ name ~ " " ~ x.proof ~ ")";
+    private Node rule(string name, Node x) {
+        if (x.known) x.proof = "(" ~ rules ~ name ~ " " ~ x.proof ~ ")";
         return x;
     }
 

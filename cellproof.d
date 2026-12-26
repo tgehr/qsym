@@ -218,6 +218,7 @@ package struct NumberProgram {
     string make = ns ~ "number";  // what a result is
     bool everywhere;              // Tests are defined for all values.
     string[] parameters;          // the numbers that are read and not drawn, as Lean writes them
+    string claim;                 // what the certificate says of the answer, where this is something else
 
     static bool of(Arena a, FunctionResult result, bool markers, out NumberProgram p) {
         auto b = result.bindings;
@@ -232,7 +233,7 @@ package struct NumberProgram {
         }
     }
     // The parameters are in the order in which they were declared. Otherwise it is read again.
-    private static bool ordered(ref Reading r, ref string[] parameters) {
+    static bool ordered(ref Reading r, ref string[] parameters) {
         import std.algorithm : isSorted, sort;
         static bool before(string x, string y) { return x.length != y.length ? x.length < y.length : x < y; }
         if (parameters.length || r.parameters.isSorted!before) return true;
@@ -257,6 +258,15 @@ package struct NumberProgram {
             p.everywhere = !markers;
             return true;
         }
+    }
+    /// A part of a program with finitely many labels as its results. The claim is about the whole one.
+    static bool part(Node x, bool markers, string[] parameters, string claim, string proof, out NumberProgram p) {
+        x.proof = proof;
+        if (!read(x,markers,parameters,p)) return false;
+        p.claim = claim;
+        p.everywhere = true;
+        p.make = null;
+        return true;
     }
     private static bool read(Node x, bool markers, ref string[] parameters, out NumberProgram p) {
         if (!x.known || !x.leaves.length) return false;
@@ -387,8 +397,12 @@ package struct NumberProgram {
 
     /// `Reads` or `Meets`: what the certificate says of the answer.
     void evaluated(ObservedTerms* terms, string program) const {
-        terms.claim = (everywhere ? "Distribution.Cells.Meets (" : ns ~ "Reads (") ~ (markers ? ns ~ "flagged " : "") ~ make ~ ") @answer@ " ~ program ~ " []";
-        terms.evaluation = "(fun t F " ~ (everywhere ? "hy " : "") ~ "hF ht =>\n    " ~ proof ~ ")";
+        import std.array : replace;
+        if (claim.length) {
+            terms.claim = claim.replace("@program@",program);
+            terms.evaluation = proof;
+        } else terms.claim = (everywhere ? "Distribution.Cells.Meets (" : ns ~ "Reads (") ~ (markers ? ns ~ "flagged " : "") ~ make ~ ") @answer@ " ~ program ~ " []";
+        if (!claim.length) terms.evaluation = "(fun t F " ~ (everywhere ? "hy " : "") ~ "hF ht =>\n    " ~ proof ~ ")";
         if (!parameters.length) return;
         auto values = "(letI : RealTerm.Values := .of [" ~ parameters.join(", ") ~ "]; ";
         terms.claim = values ~ terms.claim ~ ")";
@@ -502,10 +516,14 @@ package struct Certificate {
     Data successes;
     /// The name of the program, if it is the part of another one for a case of the parameters.
     string program;
+    /// A law with this program, if this is not the answer.
+    string source;
     /// What the certificate says of the program, and that no weight is negative.
     string reads() {
-        return program.length ? "reads " ~ definitions.claim("positive",program ~ ".nonneg = true") : "(evaluated γ ξ ρ) rfl";
+        return (source.length ? source : program.length ? "reads" : "(evaluated γ ξ ρ)") ~ " " ~ positive;
     }
+    /// That no weight is negative.
+    string positive() { return program.length ? definitions.claim("positive",program ~ ".nonneg = true") : "rfl"; }
 
     this(Sums a) {
         this.a = a;
