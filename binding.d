@@ -61,7 +61,7 @@ private enum BindingRule:ushort{
 	sumTailNonzero,
 	conditionalPoint,
 	symmetricMoment,
-	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,maskSuccessor,chosenTest,seriesParts,descendingWalk,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,maskSuccessor,chosenTest,seriesParts,descendingWalk,quotientApart,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -31508,6 +31508,90 @@ final class Bindings{
 			auto shown=inheritHint(at(node(source).a),lambda(conditional(test,stop,answer))); massReadings~=[first,a.proof,rows,b.proof,point.id,height.id,answer.id]~reading;
 			return Result(shown.id,emit(BindingRule.descendingWalk,t.id,shown.id,uint.max,uint.max,cast(uint)(massReadings.length-1)));
 		}
+		static ulong degree(immutable(uint)[] e) @safe{ ulong r; foreach(x;e) r+=x; return r; }
+		// The quotient of a polynomial by another one in the same atoms, where it is one:
+		// both by the exponents of the atoms.
+		bool exactQuotient(Rational[immutable(uint)[]] p,Rational[immutable(uint)[]] d,out Rational[immutable(uint)[]] q){
+			// By the degree, then by the first exponents.
+			static immutable(uint)[] lead(Rational[immutable(uint)[]] x) @safe{
+				immutable(uint)[] r; bool any; foreach(k,c;x){ if(!any||degree(k)>degree(r)||degree(k)==degree(r)&&k>r) r=k; any=true; } return r;
+			}
+			if(!d.length) return false; auto top=lead(d); uint fuel=64;
+			while(p.length){
+				if(!fuel--) return false; auto k=lead(p); uint[] e; foreach(i,x;k){ if(x<top[i]) return false; e~=x-top[i]; } auto c=p[k]/d[top]; q[e.idup]=c;
+				foreach(l,v;d){ uint[] m; foreach(i,x;l) m~=x+e[i]; auto key=m.idup; auto left=(key in p?p[key]:Rational(0))-c*v; if(left.zero) p.remove(key); else p[key]=left; }
+			}
+			return true;
+		}
+		// A product of a real sum with calls or other terms that are no scalars and the
+		// inverse of a sum D of scalars, as (f(n)·(n+1)+1)·(n+1)⁻¹: what in it is a multiple
+		// of D reads without the inverse beside the rest over D, as f(n)+(n+1)⁻¹.
+		// With `sums` also in a sum some of whose terms are over D.
+		Result quotientApart(BoundTerm t,bool sums=false){
+			import std.algorithm:canFind,sort,countUntil; import std.array:split;
+			auto miss=Result(uint.max,uint.max); if(!primitiveOp(t.id,Op.mul)&&!(sums&&primitiveOp(t.id,Op.add))||type(t)!=scalarType(Sort.real_)||!opaqueValue(t.id)) return miss;
+			StrictPolynomial f; if(!strictPolynomial(t.id,f,true,false,true)||f.conditions.length||f.terms.length<2||f.terms.length>32) return miss;
+			auto ctx=context(t),real_=arena.real_(0),mul=arena.mul(real_,real_,true),add=arena.add(real_,real_,true); BoundTerm atom(uint key){ return key&strictScalar?scalar(ctx,arena.at(key&~strictScalar)):at(key); }
+			BoundTerm times(BoundTerm a,BoundTerm b){ return a==BoundTerm.init?b:b==BoundTerm.init?a:primitive(mul,[a,b]); } BoundTerm plus(BoundTerm a,BoundTerm b){ return a==BoundTerm.init?b:primitive(add,[a,b]); }
+			uint[][] monomials; Rational[] counts; auto keys=f.terms.keys; keys.sort(); foreach(k;keys){ uint[] m; if(k.length) foreach(p;k.split(",")) m~=to!uint(p); monomials~=m; counts~=f.terms[k]; }
+			foreach(key;f.atoms){
+				// The inverse of a sum that every term has once, or with `sums` two or more.
+				BoundTerm below; bool embedded_;
+				if(key&strictScalar){ auto v=arena.at(key&~strictScalar),n=arena.view(v); embedded_=n.op==Op.builtin&&n.value==Builtin.invQ; if(n.op!=Op.inv&&!embedded_) continue; below=scalar(ctx,arena.viewChild(v,0)); }
+				else{ embedded_=primitiveOp(key,Op.builtin)&&arena.view(arena.at(nodes[key].data)).value==Builtin.invQ; if(!primitiveOp(key,Op.inv)&&!embedded_) continue; below=at(nodes[key].a); }
+				if(type(below)!=scalarType(embedded_?Sort.rational:Sort.real_)||opaqueValue(below.id)) continue; size_t over; bool single=true; foreach(m;monomials){ size_t uses; foreach(x;m) uses+=x==key; single&=uses<=1; over+=uses==1; } if(!single||over<2||over<monomials.length&&!primitiveOp(t.id,Op.add)) continue;
+				StrictPolynomial d; if(!strictPolynomial(below.id,d,true,false,true)||d.conditions.length||d.terms.length<2||d.atoms.length>6) continue; auto atoms=d.atoms;
+				immutable(uint)[] exponents(const(uint)[] m){ auto e=new uint[atoms.length]; foreach(x;m){ auto i=atoms.countUntil(x); if(i>=0) ++e[i]; } return e.idup; }
+				Rational[immutable(uint)[]] divisor; foreach(k,c;d.terms){ uint[] m; if(k.length) foreach(p;k.split(",")) m~=to!uint(p); divisor[exponents(m)]=c; }
+				// The terms by their other factors.
+				static struct Part{ uint[] outer; Rational[immutable(uint)[]] inner; } Part[] parts;
+				BoundTerm beside;
+				foreach(i,m;monomials){
+					if(!m.canFind(key)){ BoundTerm term; foreach(x;m) term=times(term,embedded(atom(x),Sort.real_)); if(!counts[i].one||term==BoundTerm.init) term=times(scalar(ctx,arena.real_(counts[i])),term); beside=plus(beside,term); continue; }
+					uint[] outer; bool gone; foreach(x;m){ if(x==key&&!gone){ gone=true; continue; } if(!atoms.canFind(x)) outer~=x; }
+					auto e=exponents(m); bool old; foreach(ref p;parts) if(p.outer==outer){ p.inner[e]=counts[i]; old=true; } if(!old){ Part p; p.outer=outer; p.inner[e]=counts[i]; parts~=p; }
+				}
+				BoundTerm whole,rest; bool cancels;
+				foreach(p;parts){
+					Rational[immutable(uint)[]] q; bool exact=exactQuotient(p.inner.dup,divisor,q); auto shown=exact?q:p.inner; BoundTerm sum; auto order=shown.keys; order.sort!((a,b)=>a>b);
+					foreach(e;order){ BoundTerm c; foreach(i,n;e) foreach(_;0..n) c=times(c,embedded(atom(atoms[i]),Sort.real_)); if(!shown[e].one||c==BoundTerm.init) c=times(scalar(ctx,arena.real_(shown[e])),c); sum=plus(sum,c); }
+					BoundTerm front; foreach(x;p.outer) front=times(front,embedded(atom(x),Sort.real_)); auto term=front!=BoundTerm.init&&order.length==1&&shown[order[0]].one&&!degree(order[0])?front:times(front,sum);
+					if(exact){ whole=plus(whole,term); cancels=true; }else rest=plus(rest,term);
+				}
+				if(!cancels||rest==BoundTerm.init) continue;
+				auto D=embedded(below,Sort.real_),I=embedded(atom(key),Sort.real_),last=primitive(mul,[rest,I]); if(beside!=BoundTerm.init) last=primitive(add,[last,beside]);
+				auto from=primitive(add,[primitive(mul,[primitive(mul,[D,I]),whole]),last]),to_=primitive(add,[whole,last]); if(!strictPolynomialsAgree(t.id,from.id)) continue;
+				return Result(to_.id,emit(BindingRule.trans,t.id,to_.id,emit(BindingRule.strictSame,t.id,from.id),emit(BindingRule.quotientApart,from.id,to_.id,uint.max,uint.max,embedded_+2*(beside!=BoundTerm.init))));
+			}
+			return miss;
+		}
+		// The rows of a recursion with one inverse for all those that are the same up to the
+		// order of their sums.
+		BoundTerm oneInverse(BoundTerm rows){
+			import std.algorithm:canFind;
+			uint[] found; uint fuel=400; bool inside(uint x){ auto op=nodes[x].op; return op==BoundOp.conditional||op==BoundOp.guard||op==BoundOp.primitive; }
+			void look(uint x){
+				if(!fuel||!inside(x)) return; --fuel; auto q=nodes[x];
+				if(primitiveOp(x,Op.inv)||primitiveOp(x,Op.builtin)&&arena.view(arena.at(q.data)).value==Builtin.invQ){ if(!found.canFind(x)) found~=x; return; } foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) look(c);
+			}
+			look(rows.id); if(found.length<2||found.length>8) return rows; uint[uint] first;
+			foreach(i,x;found) foreach(y;found[0..i]) if(y !in first&&termReordering(x,y,"ρ").length){ first[x]=y; break; } if(!first.length) return rows;
+			BoundTerm put(BoundTerm x){
+				if(auto y=x.id in first) return at(*y); if(!inside(x.id)) return x; auto q=node(x); BoundTerm[] children; bool changed;
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto r=put(at(c)); children~=r; changed|=r.id!=c; } return changed?rebuild(x,context(x),children):x;
+			}
+			return put(rows);
+		}
+		// The rows of a recursion with the quotients in them apart, under tests and guards
+		// and in sums and products too.
+		Result rowsApart(BoundTerm x,uint level=0){
+			auto q=node(x),apart=quotientApart(x,true); if(apart.output!=uint.max) return apart; auto same=Result(x.id,uint.max);
+			if(level>16||q.op!=BoundOp.conditional&&q.op!=BoundOp.guard&&q.op!=BoundOp.primitive||!opaqueValue(x.id)) return same;
+			BoundTerm[] children; uint[] proofs_; bool changed;
+			foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ auto part=rowsApart(at(c),level+1); changed|=part.output!=c; children~=at(part.output); proofs_~=part.proof!=uint.max?part.proof:emit(BindingRule.refl,c,c); }
+			if(!changed) return same; auto next=rebuild(x,context(x),children); proofs_.length=3; foreach(i;children.length..3) proofs_[i]=uint.max;
+			return Result(next.id,emit(BindingRule.congr,x.id,next.id,proofs_[0],proofs_[1],proofs_[2]));
+		}
 		// Expose finite masks across numeric embeddings, but commit this direction
 		// only when the resulting sum can immediately become a finite sum.
 		Result exposeSumMasks(BoundTerm t){
@@ -40086,6 +40170,18 @@ final class Bindings{
 					}
 				}
 			}
+			// A recursion whose rows have quotients that come apart, as (f(n-1)·(t+n)+1)·
+			// (t+n)⁻¹, where it is solved so.
+			if(domains&&steps<budget&&n.op==BoundOp.fixed&&nodes[n.a].op==BoundOp.lambda&&!readAsItIs(t.id)){
+				auto rows=at(nodes[n.a].a),one=oneInverse(rows),apart=rowsApart(one); if(one!=rows&&apart.output!=one.id) apart.proof=emit(BindingRule.trans,rows.id,apart.output,emit(BindingRule.reordered,rows.id,one.id),apart.proof);
+				if(apart.output!=one.id){
+					auto lam=inheritHint(at(n.a),lambda(at(apart.output))),next=inheritHint(t,functionFixed(lam,false)); auto solved=node(next).op==BoundOp.fixed?tryForward(next):uint.max;
+					if(solved!=uint.max&&!containsFixed(solved)){
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),emit(BindingRule.congr,t.id,next.id,emit(BindingRule.congr,n.a,lam.id,apart.proof)));
+						return Result(next.id,uint.max);
+					}
+				}
+			}
 			// A recursion that reads its values through sums and products of tuples
 			// and matrices, where it is solved with these by their components.
 			if(domains&&steps<budget&&n.op==BoundOp.fixed&&nodes[n.a].op==BoundOp.lambda&&!readAsItIs(t.id)&&tensorsRead(nodes[n.a].a)){
@@ -44220,6 +44316,11 @@ final class Bindings{
 			if(next==BoundTerm.init&&steps<budget&&primitiveOp(result.output,Op.mask)){
 				auto reading=chosenReading(result.output,depth);
 				if(reading.length){ massReadings~=reading; next=at(current.b); rule=BindingRule.chosenTest; extra=cast(uint)(massReadings.length-1); }
+			}
+			// What is a multiple of the denominator of a sum with calls reads without it.
+			if(next==BoundTerm.init&&steps<budget&&primitiveOp(result.output,Op.mul)){
+				auto apart=quotientApart(at(result.output));
+				if(apart.output!=uint.max){ ++steps; chain~=RewriteFrame(t.id,result.output,result.proof,apart.proof); return Result(apart.output,uint.max); }
 			}
 			// Two finite sums of real scalars of the index over one range, added:
 			// the finite sum of their terms added, with its body read with its
@@ -55469,6 +55570,11 @@ final class Bindings{
 					if(r.sure){ proof=".ofEq (fun ξ ρ => "~here~".surely "~common~" "~data~" "~low~" "~known~" "~climb~" rfl "~over~" "~above~")"; break; }
 					string value; if(r.v.zero) value="("~ns~"real_plain "~literalProof(r.u)~")"; else value="("~ns~"real_root (D := "~SourceCertificates.q(r.D)~") rfl "~literalProof(r.u)~" "~literalProof(r.v)~" "~literalProof(r.D)~")";
 					proof=".ofEq (fun ξ ρ => "~here~".below "~common~" "~data~" "~low~" "~known~" "~climb~" (D := "~SourceCertificates.q(r.D)~") (l := "~SourceCertificates.q(r.low)~") (h := "~SourceCertificates.q(r.high)~") (p := ("~SourceCertificates.q(r.u)~", "~SourceCertificates.q(r.v)~")) rfl "~over~" "~value~" "~height~" "~above~")"; break;
+				}
+				case BindingRule.quotientApart:{
+					// D·D⁻¹·y+r·D⁻¹ as y+r·D⁻¹, also with a last summand beside.
+					auto first=nodes[n.a],D=nodes[nodes[first.a].a],d=p.extra&1?D.a:nodes[first.a].a; auto r=nodes[p.extra&2?nodes[n.b].a:n.b].a; auto o=p.extra&2?" ("~name(nodes[n.b].b)~".eval ξ ρ)":"";
+					proof=".ofEq (fun ξ ρ => QuotientsApart."~(p.extra&1?"embedded":"real")~(p.extra&2?"_beside":"")~" ("~name(d)~".eval ξ ρ) ("~name(first.b)~".eval ξ ρ) ("~name(r)~".eval ξ ρ)"~o~")"; break;
 				}
 				case BindingRule.powerSplit,BindingRule.powerScale:{ auto e=nodes[n.b]; auto sort=elementSort(types[n.type]); proof=".ofEq (fun ξ ρ => Summation.pow"~(sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":sort==Sort.real_?"R":"C")~(p.rule==BindingRule.powerSplit?"_split (":"_scale (")~name(n.a)~".eval ξ ρ) ("~name(e.a)~".eval ξ ρ) ("~name(e.b)~".eval ξ ρ))"; break; }
 				case BindingRule.sumChoose:{

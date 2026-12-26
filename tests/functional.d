@@ -1043,6 +1043,10 @@ private Case[] cases(){
 		Case("WholeBelowNested","λ(c:ℕ).∑(x:ℕ).[x<c]*(∑(y:ℕ).[y<x]*(c sub y))","λ(c:ℕ). floorN(c·(1/3·c^2-1/3))"),
 		Case("WholeBelowFloors","λ(c:ℕ).∑(x:ℕ).[x<c]*(floorN(x*(c+1/2-x/2)):ℝ)","λ(c:ℕ). (c·(1/3·c^2-1/3):ℝ)"),
 		Case("WholeBelowKept","λ(c:ℕ).∑(x:ℕ).[x<c]*(floorN(x*(c+1/2-x)):ℝ)","λ(c:ℕ). ∑(x:ℕ). [x<c]·((floorN(x·(c+1/2-x)):ℝ))"),
+		// What is a multiple of the denominator in a sum with calls reads without it, also in the rows of a recursion.
+		Case("QuotientApartNatural","λ(f:ℕ→ℝ).λ(n:ℕ).(f(n)*(n+1)+1)/(n+1)","λ(f:ℕ→ℝ). λ(n:ℕ). f(n)+(n+1)⁻¹"),
+		Case("QuotientApartReal","λ(x:ℝ).λ(f:ℕ→ℝ).λ(n:ℕ).(f(n)*(x+n)+x)/(x+n)","λ(x:ℝ). λ(f:ℕ→ℝ). λ(n:ℕ). f(n)+x·(x+n)⁻¹"),
+		Case("QuotientApartMasked","λ(t:ℕ).λ(f:ℕ→ℝ).λ(n:ℕ).[n≠0]·((f(n sub 1)·(t+n)+1+t)·((t+n)⁻¹:ℝ))","λ(t:ℕ). λ(f:ℕ→ℝ). λ(n:ℕ). [n≠0]·(f(n sub 1)+(t+1)·(t+n)⁻¹)"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

@@ -865,6 +865,9 @@ private Case[] cases(){
 		Case("WalkIntegerBarrier","μ(f:ℤ→Distribution(ℤ)).λ(n:ℤ).if n≤-3 then δ(n) else addD(scaleD(1/4,f(n-1)),scaleD(3/4,f(n+1)))","λ(n:ℤ). Λ(x:ℤ). if n≤-3 then δ(n)[x] else (1/3:ℝ)^floorN(n+3)·δ(-3)[x]"),
 		Case("WalkIntegerTurned","μ(f:ℤ→Distribution(ℤ)).λ(n:ℤ).if 4≤n then addD(scaleD(1/4,f(n-1)),scaleD(3/4,f(n+1))) else δ(2*n)","λ(n:ℤ). Λ(x:ℤ). if n≤3 then δ(2·n)[x] else (1/3:ℝ)^floorN(n-3)·δ(6)[x]"),
 		Case("WalkIntegerCoin","λ(p:ℝ).μ(f:ℤ→Distribution(ℤ)).λ(n:ℤ).if n≤0 then δ(n) else addD(scaleD(1-p,f(n-1)),scaleD(p,f(n+1)))","λ(p:ℝ). λ(n:ℤ). Λ(x:ℤ). if n≤0 then δ(n)[x] else (guard(p≤1∧0≤p,Λ(x:ℤ). if p≤1/2 then δ(0)[x] else ((-p+1)·p⁻¹)^floorN(n)·δ(0)[x]))[x]"),
+		Case("RowsApart","λ(t:ℕ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (f(n sub 1)*(t+n)+t)/(t+n)","λ(t:ℕ). λ(n:ℕ). ∑(x:ℕ). [x<n]·((t·(t+x+1)⁻¹:ℝ))"),
+		Case("RowsApartSum","λ(t:ℕ).μ(f:ℕ→ℝ).λ(n:ℕ).if n=0 then 0 else (t+1)*(t+n)⁻¹+(n sub 1)*(t+n)⁻¹*f(n sub 1)+(t+1)*(t+n)⁻¹*f(n sub 1)","λ(t:ℕ). λ(n:ℕ). ∑(x:ℕ). [x<n]·(((t+1)·(t+x+1)⁻¹:ℝ))"),
+		Case("RowsApartTuple","λ(t:ℕ).μ(f:ℕ→ℝ^2).λ(n:ℕ).if n=0 then (1,0) else (get(f(n sub 1),0),(t+n)⁻¹*((t+1)*get(f(n sub 1),0)+(t+n)*get(f(n sub 1),1)))","λ(t:ℕ). λ(n:ℕ). ((1:ℝ),∑(x:ℕ). [x<n]·(((t+1)·(t+x+1)⁻¹:ℝ)))"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),
@@ -1359,7 +1362,8 @@ private void run(string directory=""){
 		if(c.name.indexOf("RationalLinear")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("AffineRecurrence.oneQ")>=0,c.name~" missing rational linear solution");
 		if(c.name.indexOf("OpenForcing")==0) enforce(proof.indexOf("Summation.solve_linear")>=0,c.name~" missing open sum over the product");
 		if(c.name=="OpenForcingCollected") enforce(proof.indexOf("StrictPolynomial.agree")>=0,c.name~" missing collected scales");
-		if(c.name.indexOf("RealLinearCollected")==0) enforce(proof.indexOf("Summation.solve_linear")>=0&&proof.indexOf("StrictPolynomial.agree")>=0,c.name~" missing collected linear solution");
+		// The factors n/(n+1)+1/(n+1) are 1 with their quotients apart.
+		if(c.name.indexOf("RealLinearCollected")==0) enforce(proof.indexOf("StrictPolynomial.agree")>=0&&(c.name=="RealLinearCollected"||c.name=="RealLinearCollectedRows"?proof.indexOf("QuotientsApart.real")>=0&&proof.indexOf("Summation.solve_prefix")>=0:proof.indexOf("Summation.solve_linear")>=0),c.name~" missing collected linear solution");
 		if(c.name.indexOf("SolvedValues")==0) enforce(proof.indexOf(":= .beta")>=0&&(proof.indexOf("lamPointwiseDirect")>=0||c.name=="SolvedValuesWide"),c.name~" missing applied values");
 		if(c.name.indexOf("Decided")==0) enforce(proof.indexOf("Phase.step_rows")>=0,c.name~" missing decided choice");
 		if(c.name.indexOf("Known")==0) enforce(proof.indexOf("Recursion.fixed_known ")>=0,c.name~" missing values up to the threshold");

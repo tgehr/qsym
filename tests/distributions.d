@@ -9652,7 +9652,7 @@ private void run(string directory){
 		if(c.name.indexOf("ArgumentCycles")>=0||c.name.indexOf("ArgumentDecay")>=0)
 			enforce(certificate.indexOf(c.name.indexOf("ArgumentCycles")>=0?"Distribution.mass_weight_one ":"Distribution.mask_weight_implication")>=0,c.name~" weight that the mask implies nonzero");
 		if(c.name=="RandomMomentArgumentCycles") enforce(certificate.indexOf("Ascent.guard_nonzero_reciprocal_")>=0,c.name~" guard of a reciprocal");
-		if(c.name.indexOf("RandomMomentArgumentProbability")==0) enforce(certificate.indexOf("Summation.solve_linear")>=0&&certificate.indexOf("StrictPolynomial.agree")>=0,c.name~" collected moment rows");
+		if(c.name.indexOf("RandomMomentArgumentProbability")==0) enforce(certificate.indexOf("QuotientsApart.embedded")>=0&&certificate.indexOf("Summation.solve_prefix")>=0&&certificate.indexOf("StrictPolynomial.agree")>=0,c.name~" collected moment rows");
 		if(c.name.indexOf("DiracMomentShifted")==0||c.name=="DiracMomentPartialLeaf") enforce(certificate.indexOf("Binding.guard_binary_")>=0,c.name~" one guard");
 		if(c.name.indexOf("DiracSplit")==0) enforce(certificate.indexOf("Recursion.split_none ")>=0,c.name~" split strictness");
 		if(c.name.indexOf("DiracSeqTotal")==0) enforce(certificate.indexOf("Recursion.fixed_extend ")>=0,c.name~" total recursion");
