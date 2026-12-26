@@ -416,7 +416,7 @@ struct OpenEvaluation {
 
     /// A proof from the conditions in scope that a number is not negative, is
     /// positive, or is not zero.
-    private string surely(Bound g, RealForm x) {
+    package string surely(Bound g, RealForm x) {
         if (!functions) return null;
         // With the functions that the atoms are, or for any numbers in their place.
         auto proof = surely(g,x,false);
@@ -554,6 +554,9 @@ struct OpenEvaluation {
                     return OpenValue.decided(both ? x[0].holds && x[1].holds : x[0].holds || x[1].holds,proof);
                 if (functions && x[1].value.length && x[1].holds != both)
                     return OpenValue.decided(!both,"(" ~ proof ~ ".trans (congrArg some (Bool." ~ (both ? "and_false" : "or_true") ~ " _)))");
+                // A part that is known does not matter.
+                if (functions && x[0].value.length) return OpenValue.condition(x[1].data,call(both ? "second_and" : "second_or"));
+                if (functions && x[1].value.length) return OpenValue.condition(x[0].data,"(Known.first_" ~ (both ? "and " : "or ") ~ x[0].proof ~ " (fun " ~ scoped ~ " => " ~ x[1].proof ~ "))");
                 return OpenValue.condition((both ? "(.and " : "(.or ") ~ x[0].data ~ " " ~ x[1].data ~ ")",proof);
             case Op.not_:
                 if (x[0].kind != Kind.truth) return OpenValue.init;

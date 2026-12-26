@@ -430,8 +430,10 @@ build/qsym observe 'λ(p:ℝ).if 0<p then bindD(weightD(λ(t:ℝ).[0≤t]*p*exp(
 
 The conditions are those of the program and the signs that a report needs. Every
 case has its own report. It is about the parts of the program that are reached,
-and a parameter that can only have one value there is replaced by it. Where there
-is no mass, the law is empty, everything has failed, and the mean is zero.
+and a parameter that can only have one value there is replaced by it. If a
+polynomial in one parameter is zero only for rational numbers, its sign is asked
+for by comparing the parameter with these. Where there is no mass, the law is
+empty, everything has failed, and the mean is zero.
 
 A program can have no value for some of the arguments, as it takes the inverse of
 zero or the root of a negative number. Then there is no law, either, which is what
@@ -528,6 +530,15 @@ many points its law is finite, also for two indices, as in `δ(2*j<i)`. There
 the first index has finitely many rows of its own. Behind them each of its
 remainders modulo a small number is one case, in which lines such as
 j = 3·t+1 divide the second index. A certificate lists these lines.
+
+The weights can depend on parameters if the index is only compared. The sum is
+divided where a comparison changes. The numbers between two such places have
+one mass together, and the program behind them is read once:
+
+```sh
+build/qsym observe --markers 'λ(p:ℝ).if 0<p∧p≤1 then sumD(λ(n:ℕ).scaleD(p*(1-p)^n,if 3≤n then δ(δ((2*p+1)/p)) else zeroD(Distribution(ℝ)))) else δ(zeroD(ℝ))'
+# λ(p:ℝ). [0<p∧p<1]·δ((2·p+1)·p⁻¹)[x]
+```
 
 The point can also depend on the sum of several independent indices. The
 sum of draws with rates 1/2 and 2/3 has the law

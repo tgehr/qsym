@@ -248,7 +248,7 @@ package struct NumberProgram {
     /// The results can have rows in them, if there is a reader for these.
     static bool finite(Arena a, FunctionResult result, bool markers, out NumberProgram p, out OpenValue[string] values, out Reading done, WrittenRows* rows = null) {
         auto b = result.bindings;
-        if (b is null || !b.integrateContinuous() || outcomeType(result,markers) == TypeId.init) return false;
+        if (b is null || !b.integrateContinuous() && !b.integrateDiscrete() || outcomeType(result,markers) == TypeId.init) return false;
         string[] parameters;
         for (;;) {
             auto r = new Reading(a,b); // It has a pointer to itself while it reads.

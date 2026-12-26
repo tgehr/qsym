@@ -884,7 +884,10 @@ package final class Sums {
         foreach (d; below) {
             Sum q;
             auto c = common(d);
-            if (divided(n,over(d,c),q)) { n = q; rest = over(rest,c); } else rest = over(rest,d);
+            Sum less;
+            if (divided(n,over(d,c),q)) { n = q; rest = over(rest,c); }
+            else if (reduced(n,d,q,less)) { n = q; rest = over(rest,less); }
+            else rest = over(rest,d);
         }
         n = mul(n,rest);
         auto r = rationalized(n);
@@ -934,6 +937,36 @@ package final class Sums {
             if (x.n) rest ~= x;
         }
         return found == u.length;
+    }
+    // The coefficients of a polynomial in one atom.
+    private static bool inOneAtom(Sum s, out size_t atom, out Rational[] c) {
+        bool found;
+        foreach (ref p; s.parts) {
+            if (p.exponent.length || p.powers.length > 1) return false;
+            auto n = p.powers.length ? p.powers[0].n : 0;
+            if (n < 0 || n > 1000 || n && found && atom != p.powers[0].atom) return false;
+            if (n) { found = true; atom = p.powers[0].atom; }
+            while (c.length <= n) c ~= Rational(0);
+            c[n] = p.factor;
+        }
+        return found;
+    }
+    // Two polynomials in one atom without their common factor, if there is one.
+    private bool reduced(Sum n, Sum d, out Sum x, out Sum y) {
+        import qsym.univariate : commonFactor = common, quotient = divided;
+        size_t i, j;
+        Rational[] a, b, rest;
+        if (!inOneAtom(n,i,a) || !inOneAtom(d,j,b) || i != j) return false;
+        auto g = commonFactor(a,b);
+        if (g.length < 2) return false;
+        Sum of(Rational[] c) {
+            auto s = Sum.init;
+            foreach (k, q; c) if (!q.zero) s = add(s,scale(power(i,cast(int)k),q));
+            return s;
+        }
+        x = of(quotient(a,g,rest));
+        y = of(quotient(b,g,rest));
+        return x.known && y.known;
     }
     // The quotient of two polynomials, also in exponential functions, if nothing is left.
     private bool divided(Sum n, Sum d, out Sum q) {

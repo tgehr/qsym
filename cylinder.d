@@ -573,7 +573,11 @@ package struct Reading {
     /// An expression over the atoms as one in the variables, of which the
     /// innermost is the first.
     package Data overDraws(string data) { return overDraws(Data.read(data)); }
-    private Data overDraws(Data x) { return x.put(&place); }
+    private Data overDraws(Data x) {
+        auto y = x.put(&place);
+        if (!y.known) depends(x);
+        return y;
+    }
     private Data place(size_t i) {
         foreach (j, y; draws) if (e.reals.atoms[i].expression == y) return Data.atom(draws.length-1-j);
         if (!functions) return Data.init;
@@ -729,7 +733,10 @@ package struct Reading {
                 OpenValue y, z;
                 if (!both(n.a,n.b,y,z)) return false;
                 if (c.head.length) return true;
-                if (y.absent || z.absent) return false;
+                if (y.absent || z.absent) {
+                    x = OpenValue.missing("(Known.missing_" ~ (y.absent ? "left" : "right") ~ " Tensor.consValue " ~ (y.absent ? y : z).proof ~ ")");
+                    return true;
+                }
                 x = OpenValue.list(y ~ z.parts);
                 x.proof = "(Known.cons " ~ y.proof ~ " " ~ z.proof ~ ")";
                 return true;
@@ -779,7 +786,7 @@ package struct Reading {
                 Q q;
                 Sort s;
                 if (!b.typePool.scalarSort(b.type(b.at(id)),s)) return false;
-                auto y = constant(x.form.poly,q) ? OpenEvaluation.literal(q,s) : withNumbers ? e.written(x.form,s) : OpenValue.init;
+                auto y = constant(x.form.poly,q) ? OpenEvaluation.literal(q,s) : withNumbers || counted.length ? e.written(x.form,s) : OpenValue.init;
                 if (!y.known) return false;
                 y.proof = "(Known.exactly " ~ OpenEvaluation.castOf(s) ~ "_injective " ~ x.proof ~ " " ~ y.reading ~ " " ~ e.reals.equal(x.form,y.form) ~ ")";
                 x = y;
@@ -960,6 +967,7 @@ package struct Reading {
                 if (x.kind != OpenValue.Kind.law) return Node.init;
                 return x.parts.length ? rule("point_at " ~ x.proof,next.run(x.parts[0])) : Node(".void","(" ~ rules ~ "empty_at " ~ x.proof ~ ")");
             case BoundOp.distributionZero: return Node(".void",rules ~ "void");
+            case BoundOp.distributionSum: return sum(id,next);
             case BoundOp.distributionAdd:
                 auto x = run(n.a,next), y = x.known ? run(n.b,next) : x;
                 if (!y.known || x.leaves.length+y.leaves.length > limit) return Node.init;
@@ -1040,6 +1048,167 @@ package struct Reading {
             default: return Node.init;
         }
     }
+
+    /* Sums of laws over the natural numbers that only compare the number. There
+       is a part for every interval on which the comparisons are the same. */
+
+    private static struct Counted { string name, atom; size_t from, to, cut; bool read; }
+    private Counted[] counted;
+    private bool counting; // The results are looked at, too.
+    private enum unbounded = size_t.max;
+
+    // Something that is not over the draws depends on a number. Where it
+    // compares the number with a constant, the interval is divided.
+    private void depends(Data x) {
+        foreach (ref c; counted) {
+            size_t n;
+            while (n < e.reals.atoms.length && e.reals.atoms[n].expression != c.atom) ++n;
+            if (n == e.reals.atoms.length || x.reads((i) => i != n)) continue;
+            c.read = true;
+            void visit(Data y) @safe {
+                if (y.head != ".le" && y.head != ".lt") { foreach (z; y.args) visit(z); return; }
+                auto gap = y.args[1].polynomial.plus(y.args[0].polynomial,Q(-1));
+                auto slope = Q(0), rest = Q(0);
+                if (!gap.known) return;
+                foreach (p; gap.parts) {
+                    if (!p.monomial.length) rest = p.factor;
+                    else if (p.monomial.length == 1 && p.monomial[0].variable == 2*n && p.monomial[0].exponent == 1) slope = p.factor;
+                    else return;
+                }
+                if (slope.zero) return;
+                // It holds from the root on, or up to the root.
+                auto root = Q(0)-rest/slope;
+                if (root < Q(0) || root > Q(1 << 16)) return;
+                auto next = cast(size_t)(root.numerator/root.denominator).toLong;
+                if ((slope > Q(0)) == (y.head == ".lt") || !root.integral) ++next;
+                if (next > c.from && next < c.to && !c.cut) c.cut = next;
+            }
+            visit(x);
+        }
+    }
+    // A value that is not the same for all numbers.
+    private bool counts(OpenValue x, string name) {
+        import std.regex : matchFirst;
+        return !matchFirst(x.value,`\b` ~ name ~ `\b`).empty || x.parts.any!(y => counts(y,name));
+    }
+    private Node sum(uint id, Next next) {
+        auto f = node(node(id).a);
+        if (f.op != BoundOp.lambda || !counting || rules != observed) return Node.init;
+        auto x = interval(f.a,0,unbounded,next);
+        if (x.known) x.proof = "(" ~ ns ~ "Interval.all " ~ x.proof ~ ")";
+        return x;
+    }
+    private Node interval(uint body, size_t from, size_t to, Next next) {
+        if (!budget) return Node.init;
+        --budget;
+        if (to == from+1) {
+            auto x = within(environment(OpenEvaluation.literal(Q(from),Sort.natural)),() => run(body,next));
+            if (x.known) x.proof = "(" ~ ns ~ "Interval.alone " ~ x.proof ~ " rfl)";
+            return x;
+        }
+        Counted c;
+        auto x = together(body,from,to,next,c);
+        if (x.known) return x;
+        // One after the other.
+        if (!c.cut && c.read && to != unbounded && to-from <= limit) c.cut = from+1;
+        if (!c.cut) return x;
+        auto y = interval(body,from,c.cut,next), z = y.known ? interval(body,c.cut,to,next) : y;
+        if (!z.known || y.leaves.length+z.leaves.length > limit) return Node.init;
+        return Node("(.add " ~ y.term ~ " " ~ z.term ~ ")",text("(",ns,"Interval.",to == unbounded ? "parts " : "inner ",c.cut,to == unbounded ? " rfl " : " rfl rfl ",y.proof," ",z.proof,")"),y.leaves ~ z.leaves);
+    }
+    // An interval whose numbers all have the same law behind their weights.
+    private Node together(uint body, size_t from, size_t to, Next next, out Counted found) {
+        auto n = node(body);
+        if (n.op != BoundOp.distributionScale) return Node.init;
+        auto name = text("i",counted.length), least = text("l",counted.length), most = text("m",counted.length), atoms = e.reals.atoms.length;
+        auto i = e.exactVariable(name,Sort.natural);
+        counted ~= Counted(name,i.form.expression,from,to);
+        scope(exit) {
+            found = counted[$-1];
+            counted.length--;
+            e.reals.forget(atoms);
+        }
+        auto number = Data.read(i.form.term), one = Data(".one");
+        Data natural(size_t k) { return Data.of(".nat",Data(text(k))); }
+        RealForm k, q;
+        string weight;
+        bool same;
+        Node read() {
+            Data c;
+            auto w = term(n.a,c);
+            if (c.known) { depends(c); return Node.init; }
+            if (w.kind != OpenValue.Kind.real_ || !w.plain) return Node.init;
+            same = geometric(w,name,k,q,weight);
+            if (!same) weight = w.proof;
+            return run(n.b,next);
+        }
+        Node before() {
+            return to == unbounded ? read() : under(Data.of(".le",Data.of(".add",number,one),natural(to)),true,"(Distribution.Rows.next_le " ~ most ~ " rfl rfl)",&read);
+        }
+        auto x = within(environment(i),() => from ? under(Data.of(".le",natural(from),number),true,"(Distribution.Rows.least_le " ~ least ~ " rfl rfl)",&before) : before());
+        if (!x.known) return x;
+        auto bounded = to != unbounded, numbered = "(fun " ~ name ~ " " ~ least ~ " " ~ (bounded ? most ~ " " : "") ~ "=> " ~ ns ~ "Interval.";
+        // There is nothing, whatever the weights are.
+        if (x.term == ".void") return Node(x.term,"(" ~ ns ~ "Interval.nothing_" ~ (bounded ? "before " : "from ") ~ numbered ~ "nothing " ~ weight ~ " " ~ x.proof ~ "))");
+        if (!same) return Node.init;
+        // The mass of the interval. It does not depend on the number.
+        e.reals.forget(atoms);
+        k = e.reals.read(k.expression);
+        q = e.reals.read(q.expression);
+        auto numbers = new RealTerms;
+        auto K = k.number ? k : numbers.atom(k.expression,k.expression,null), P = numbers.atom(q.expression,q.expression,null), unit = RealForm.numeral("1",".one",Q(1));
+        RealForm raised(size_t m) { return RealTerms.raised(P,cast(uint)m); }
+        auto low = from ? raised(from) : unit, raw = raised(from);
+        if (bounded) { low = RealTerms.subtracted(low,raised(to)); raw = RealTerms.subtracted(raw,raised(to)); }
+        raw = RealTerms.multiplied(K,raw);
+        if (!k.number || !k.value.one) low = low.number ? K : RealTerms.multiplied(K,low);
+        Leaf.Factor w;
+        auto data = Data.read(low.term).put((j) => overDraws(j || k.number ? q.term : k.term));
+        if (!data.known || !factor(Data.of(".term",data),w)) return Node.init;
+        string signs;
+        if (!bounded) {
+            auto positive = e.surely(Bound.least,q), gap = e.surely(Bound.above,RealTerms.subtracted(unit,q));
+            if (!positive.length || !gap.length) return Node.init;
+            signs = positive ~ " " ~ gap ~ " ";
+        }
+        foreach (ref l; x.leaves) l = l.times(w);
+        return Node("(.scale " ~ w.data.toString ~ " " ~ x.term ~ ")",text("(",ns,"Interval.geometric_",bounded ? "before " : "from ",OpenEvaluation.argument(k.expression)," ",OpenEvaluation.argument(q.expression)," ",
+            bounded ? "rfl " : signs,numbered,"weighed ",weight," ",x.proof,") ",numbers.equal(raw,low),")"),x.leaves);
+    }
+    // The weights are k·(1-q)·q^i.
+    private bool geometric(OpenValue w, string name, out RealForm k, out RealForm q, out string proof) {
+        import std.regex : matchFirst;
+        auto reals = e.reals;
+        if (!w.form.poly.known || !w.form.poly.parts.length) return false;
+        bool counts(size_t j) { return !matchFirst(reals.atoms[j].expression,`\b` ~ name ~ `\b`).empty; }
+        size_t power = size_t.max;
+        Polynomial rest;
+        rest.known = true;
+        foreach (p; w.form.poly.parts) {
+            Polynomial.Power[] others;
+            bool found;
+            foreach (m; p.monomial) {
+                auto j = m.variable/2;
+                if (!counts(j)) { others ~= m; continue; }
+                if (found || m.variable & 1 || m.exponent != 1 || reals.atoms[j].name != "power" || power != size_t.max && power != j) return false;
+                found = true;
+                power = j;
+            }
+            if (!found) return false;
+            rest = rest.plus(Polynomial([Polynomial.Part(others,p.factor)],true));
+        }
+        q = reals.argument(reals.atomForm(power));
+        auto unit = RealForm.numeral("1",".one",Q(1)), gap = RealTerms.subtracted(unit,q), c = reals.summed(rest);
+        if (!gap.poly.known || !gap.poly.parts.length) return false;
+        // The first factor is a multiple of the gap, or the gap is a number.
+        auto ratio = rest.parts[0].factor/gap.poly.parts[0].factor;
+        if (!minus(rest,gap.poly.scaled(ratio)).parts.length) k = rationalForm(ratio);
+        else if (gap.number) k = reals.summed(rest.scaled(Q(1)/gap.value));
+        else return false;
+        proof = e.shown(w,RealTerms.multiplied(RealTerms.multiplied(k,gap),reals.atomForm(power)));
+        return true;
+    }
+
     // Laws of real numbers have their densities on the axis of the results.
     private Node onAxis(uint id, string name, Next next, Node x) {
         if (!x.known || b.typePool.view(b.type(b.at(id))).fields[0] != b.scalarType(Sort.real_)) return x;
@@ -1128,7 +1297,11 @@ package struct Reading {
         },null,() => withConstants && !marked ? "hy" : null);
     }
     private Node whole(uint id, bool marked, bool delegate(OpenValue, ref Leaf, ref string[]) @safe result, string[] success, string delegate() @safe total) {
+        counting = true;
+        scope(exit) counting = false;
         return run(id,Next((OpenValue x) {
+            // No result depends on the number of a sum.
+            foreach (ref c; counted) if (counts(x,c.name)) { c.read = true; return Node.init; }
             Leaf l;
             string[] rs;
             if (marked) {
@@ -1155,6 +1328,7 @@ package struct Reading {
                 label ~= "(" ~ x.value ~ ", 0)";
                 return true;
             case exact:
+                if (!x.form.number) return false;
                 auto q = x.form.value;
                 label ~= "(false, " ~ q.numerator.to!string ~ ")";
                 if (rational(x)) label ~= "(false, " ~ q.denominator.to!string ~ ")";

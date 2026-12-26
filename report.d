@@ -1950,9 +1950,10 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     if (!law.literal.length) law = productCollected(a,result,markers);
     if (law.literal.length) return finiteReport(a,result,law,markers,true);
     if (result.bindings is null || !result.bindings.integrateDiscrete()) return Report.init;
-    if (markers && syntax !is null) {
-        import qsym.geometricpoint : geometricPoint;
-        auto point = geometricPoint(a,result,axis,*syntax);
+    if (markers && syntax !is null && syntax.scalar.variables.length) {
+        // A number that the program only compares.
+        import qsym.choicereport : choiceReport;
+        auto point = whole(choiceReport(a,result,markers,true,variables(syntax)));
         if (point.available) return point;
     }
     if (syntax !is null) {
@@ -2397,9 +2398,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
     auto law = markers ? checkedCollected(a,result,false) : collected(a,result,false);
     if (!law.literal.length) law = productCollected(a,result,markers,false);
     if (!law.literal.length) {
-        if (markers && syntax !is null && result.bindings !is null && result.bindings.integrateDiscrete()) {
-            import qsym.geometricpoint : geometricPoint;
-            auto point = geometricPoint(a,result,axis,*syntax,false);
+        if (markers && syntax !is null && syntax.scalar.variables.length && result.bindings !is null && result.bindings.integrateDiscrete()) {
+            import qsym.choicereport : choiceReport;
+            auto point = whole(choiceReport(a,result,markers,false,variables(syntax)));
             if (point.available) return point;
         }
         if (syntax !is null && result.bindings !is null && result.bindings.integrateDiscrete()) {

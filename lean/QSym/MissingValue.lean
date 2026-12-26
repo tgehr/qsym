@@ -61,6 +61,8 @@ instance : Strict Value.not := ⟨rfl⟩
 instance : Strict (Distribution.diracValue (α := α)) := ⟨rfl⟩
 instance : StrictLeft (Tensor.pairValue (α := α) (β := β)) := ⟨fun _ => rfl⟩
 instance : StrictRight (Tensor.pairValue (α := α) (β := β)) := ⟨fun x => by cases x <;> rfl⟩
+instance {n : ℕ} : StrictLeft (Tensor.consValue (α := α) (n := n)) := ⟨fun _ => rfl⟩
+instance {n : ℕ} : StrictRight (Tensor.consValue (α := α) (n := n)) := ⟨fun x => by cases x <;> rfl⟩
 instance {f : Function2 α β γ} : StrictLeft f.apply := ⟨fun _ => rfl⟩
 instance : StrictLeft (Value.add (α := ℝ)) := ⟨fun _ => rfl⟩
 instance : StrictLeft (Value.mul (α := ℝ)) := ⟨fun _ => rfl⟩
@@ -89,6 +91,19 @@ theorem missing_guard {p : Option Bool} (x : Option α) (hp : p = some false) : 
 theorem missing_mask [Zero α] {p : Option Bool} {x : Option α} (hp : p = some true) (h : x = none) : Value.mask p x = none := by subst hp h; rfl
 theorem missing_second {p q : Option Bool} (hp : p = some true) (h : q = none) : Value.and p q = none := by subst hp h; rfl
 theorem missing_other {p q : Option Bool} (hp : p = some false) (h : q = none) : Value.or p q = none := by subst hp h; rfl
+/-- One of two conditions is known, and the other one decides. -/
+theorem second_and {p q : Option Bool} {b : Bool} (hp : p = some true) (hq : q = some b) : Value.and p q = some b := by subst hp hq; rfl
+theorem second_or {p q : Option Bool} {b : Bool} (hp : p = some false) (hq : q = some b) : Value.or p q = some b := by subst hp hq; rfl
+theorem first_and {p q : Option Bool} {a : Bool} (hp : p = some a) (hq : a = true → q = some true) : Value.and p q = some a := by
+  subst hp
+  cases a with
+  | false => rfl
+  | true => rw [hq rfl]; rfl
+theorem first_or {p q : Option Bool} {a : Bool} (hp : p = some a) (hq : a = false → q = some false) : Value.or p q = some a := by
+  subst hp
+  cases a with
+  | false => rw [hq rfl]; rfl
+  | true => rfl
 theorem absent {x : Option α} (h : x = none) : Binding.definedValue x = some false := by subst h; rfl
 theorem missing_condition {p : Option Bool} (x y : Option α) (h : p = none) : Binding.conditionalValue p x y = none := by subst h; rfl
 

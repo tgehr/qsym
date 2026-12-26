@@ -473,7 +473,7 @@ import QSym.BlockWalk
 import QSym.LazyWalk
 import QSym.AtomLocation
 import QSym.QuadraticDensity
-import QSym.GeoPoint
+import QSym.GeometricWindow
 import QSym.JointAffine
 import QSym.JointRegion
 import QSym.Cumulative

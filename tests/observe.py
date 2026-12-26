@@ -372,6 +372,15 @@ with tempfile.TemporaryDirectory() as directory:
         (("--markers",), "sumD(λ(i:ℕ).scaleD(1/2*(1/2)^i,sumD(λ(j:ℕ).scaleD(1/3*(2/3)^j,"
                          "if i+j<4 then δ(δ((2*j<i,i=j))) else δ(zeroD(𝔹^2))))))",
          "97/324·δ(false,false)[x]+2/9·δ(false,true)[x]+7/48·δ(true,false)[x]", "(189/865,288/865)"),
+        # A number that is only compared, with weights that depend on a parameter.
+        (("--markers",), "λ(p:ℝ).if 0<p∧p≤1 then sumD(λ(n:ℕ).scaleD(p*(1-p)^n,"
+                         "if 3≤n then δ(δ((2*p+1)/p)) else zeroD(Distribution(ℝ)))) else δ(zeroD(ℝ))",
+         "λ(p:ℝ). [0<p∧p<1]·δ((2·p+1)·p⁻¹)[x]", "λ(p:ℝ). [0<p∧p<1]·(2+p⁻¹)"),
+        (("--markers",), "λ(p:ℝ).if 0<p∧p≤1 then sumD(λ(n:ℕ).scaleD(p*(1-p)^n,if 2≤n∧n<5 then "
+                         "if p^4+10*p^2=5*p^3+9*p-3 then δ(zeroD(ℝ)) else δ(δ((4*p^2-11*p+9)/(p^2-3*p+3))) else zeroD(Distribution(ℝ)))) else δ(zeroD(ℝ))",
+         "λ(p:ℝ). [0<p∧p<1]·δ((4·p^2-11·p+9)·(p^2-3·p+3)⁻¹)[x]", "λ(p:ℝ). [0<p∧p<1]·(4·p^2-11·p+9)·(p^2-3·p+3)⁻¹"),
+        (("--markers",), "λ(p:ℝ).if 0<p∧p<1 then sumD(λ(n:ℕ).scaleD(p*(1-p)^n,if n<2 then δ(δ((n:ℝ)*p)) else δ(δ(-p)))) else δ(zeroD(ℝ))",
+         "λ(p:ℝ). [0<p∧p<1]·(p·δ(0)[x]+(-p^2+p)·δ(p)[x]+(p^2-2·p+1)·δ(-p)[x])", "λ(p:ℝ). [0<p∧p<1]·(-2·p^3+3·p^2-p)"),
         # Sums of independent indices.
         ((), "sumD(λ(i:ℕ).scaleD((1/2)^i,sumD(λ(j:ℕ).scaleD(3*(2/3)^j,δ(2+3*(j+i))))))",
          "∑(i:ℕ). ((2/3)^(i+1)-(1/2)^(i+1))·δ(2+3·i)[x]", "11"),
