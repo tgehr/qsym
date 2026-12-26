@@ -1316,6 +1316,7 @@ private void run(string directory=""){
 		if(!r.scalarOnly) enforce(r.bindings.normalize(r.reduction.output,4096,true).output==r.reduction.output,c.name~" not normalized");
 		auto proof=s.exportCertificate(a,r);
 		if(c.name.indexOf("Growth")==0) enforce(proof.indexOf("NaturalGrowth.bound")>=0,c.name~" missing order proof");
+		if(c.name=="LoopStatesUniform") enforce(proof.indexOf("((fun (k : ")>=0,c.name~" states without their type");
 		if(c.name=="IntegerPath"){
 			auto limited=r.bindings.normalize(r.reduction.input,64,true);
 			enforce(limited.exhausted&&limited.steps<=64,"tuple descent exceeded an explicit budget");

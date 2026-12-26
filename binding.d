@@ -54627,7 +54627,7 @@ final class Bindings{
 			string missing; auto O=observationOf(ops,pool.view(callback).fields[1],missing);
 			// The rows at the counter n and the rest v.
 			string at_(string n,string v){ return "(congrFun (Option.some.inj (congrFun (Option.some.inj (congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(reading[1])~" ξ ρ)) k)) "~n~")) "~v~")"; }
-			auto linear=paired?"(fun k x => "~at_("x.1","x.2")~")":"(fun k => Accumulate.at_consed (P := fun x => observe (F k x) = T (fun y => observe (k y)) x) (fun n v => "~at_("n","v")~"))";
+			auto linear=paired?"(fun (k : "~denote(callback)~") (x : "~denote(state)~") => "~at_("x.1","x.2")~")":"(fun k => Accumulate.at_consed (P := fun x => observe (F k x) = T (fun y => observe (k y)) x) (fun n v => "~at_("n","v")~"))";
 			auto ranked="(Distribution.Atomic.ranked_"~(node(loop).op==BoundOp.distributionKernel?"functionValue":"fixedValue")~" readsF)",start="("~name(call.b)~".eval ξ ρ)";
 			auto text="let F := "~step(recursionRows(loop.id),callback)~";\n    let T := "~step(reading[2],values)~";\n    let observe := "~O~";\n    let readsF := "~reads(recursionRows(loop.id),callback,"F")~";\n    ";
 			if(reading[3]==uint.max) return text~"let readsT := "~reads(reading[2],values,"T")~";\n    Accumulate.observed_at observe "~missing~" "~ranked~" (Distribution.Atomic.ranked_fixedValue readsT)\n    (Accumulate.observed_ranked readsF readsT observe "~linear~") "~start;
