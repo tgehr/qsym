@@ -275,7 +275,7 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
 }
 
 /// The same for the parts of a program that are reached in a case of the parameters.
-private Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, ref Certificate e, ref Shown terms_) {
+package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, ref Certificate e, ref Shown terms_) {
     auto ctx = b.empty(), markers = p.markers;
     Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("cells: ",e.failure); }(); } return Report.init; }
 
@@ -452,6 +452,7 @@ private Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
         }
     }
     terms.definitions = e.definitions.code;
+    terms.massive = facts;
     terms.law = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ shared_ ~ (markers ? " (p := " ~ lost.toString ~ ") (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~
         (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~ "\n    " ~ facts ~ "\n    " ~ e.reads ~ " " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
     report.relation = (markers ? "Marked" : "") ~ (normalize ? "BoundedNormalized" : "BoundedEq");

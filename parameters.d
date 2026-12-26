@@ -145,6 +145,63 @@ package struct Cases {
         auto root = p.gate.known ? all.gated : all.visit(null);
         return root is null ? Report.init : all.merged(root);
     }
+    /* Entries of rows (`RowLaw.lean`). */
+
+    /// A condition that holds for all numbers that an entry depends on, with the proof.
+    static struct Given { Data condition; string proof; }
+    /// An entry as Lean writes it: whether every function of it is a test, and the function that makes it from its label.
+    static struct Entry { bool all; string make, tame; }
+
+    /// The law of an entry and its mean, as terms for `Entry.Law` and `Entry.Mean`. The numbers in it have these names,
+    /// and there are other variables beside those of the program.
+    static Report entry(Arena a, Bindings b, NumberProgram p, Term[] numbers, const(Parameter)[] variables, Given[] given, Entry x, bool normalize, scope Run run, string type, ref Definitions definitions, bool mean) {
+        auto shown = Shown(a,b,numbers,variables);
+        auto all = Cases(b,p,shown,normalize,(() @trusted => cast(Run)run)(),type,definitions,mean);
+        Known[] known;
+        foreach (g; given) known = all.with_(known,Known(g.condition,true,g.proof));
+        auto root = all.visit(known,true);
+        auto r = root is null || all.lost ? Report.init : all.entered(root,x);
+        definitions = all.definitions;
+        return r;
+    }
+    private Entry made;
+    private string relation; // `Law` or `Mean`, for an entry
+    private Report entered(Case root, Entry x) {
+        Report r;
+        auto all = paths(root,(c) => false);
+        // A parameter with one value is not possible here yet.
+        if (!all.all!(x => x.case_.report.available && !x.case_.missing && !x.case_.known.canFind!(k => k.value.known))) return r;
+        made = x;
+        whole = named(program.term);
+        write(root);
+        auto exact = normalize ? "false" : "true", entry = text("⟨[",program.parameters.join(", "),"], ",whole,", ",x.make,"⟩");
+        string within(string x) { return "(letI : RealTerm.Values := .of [" ~ program.parameters.join(", ") ~ "];\n      " ~ x ~ ")"; }
+        // The entry with the program of a case.
+        string part(Case c) { return text(" (E := ⟨[",program.parameters.join(", "),"], ",c.program,", ",x.make,"⟩)"); }
+        r.terms = new ObservedTerms;
+        r.symbolicLaw = r.indexed = true;
+        r.law.leanType = type;
+        r.law.literal = root.law;
+        r.cases = shownAs(paths(root,(c) => c.sameLaw),Region.init,(ref const Report x) => x.measure("@axis@",true));
+        r.law.display = r.measure("@axis@");
+        relation = "Law";
+        r.terms.lawClaim = text("Distribution.Rows.Entry.Law ",x.all," ",exact," ",entry," (@law@)");
+        r.terms.law = within(proof(root,false,(c) => c.sameLaw,"fun law => " ~ r.terms.lawClaim.replace("(@law@)","(law.getD .zero)"),(c) =>
+            "(Distribution.Rows.Entry." ~ (x.all ? "finite" : "bounded") ~ (normalize ? "" : "_raw") ~ part(c) ~ " rfl " ~ (x.all ? "(fun _ _ _ => rfl)" : "Distribution.Rows.measurable_number") ~
+            "\n      (Distribution.Cylinder.Program.positive " ~ definitions.claim("positive",c.program ~ ".nonneg = true") ~ ")" ~ (normalize ? "" : " " ~ c.report.terms.massive ~ ".1") ~ " " ~ c.report.terms.law ~ ")"));
+        if (all.all!(x => x.case_.report.provesMean && x.case_.report.law.mean.length && (normalize || x.case_.report.law.mass == "1"))) {
+            r.means = shownAs(paths(root,(c) => c.sameMean),Region.init,(ref const Report x) => x.law.mean);
+            r.law.mean = Report.inCases(r.means,(ref const Report x) => x.law.mean);
+            r.law.score = all[0].case_.report.law.score;
+            r.leanMean = root.mean;
+            relation = "Mean";
+            r.terms.meanClaim = text("Distribution.Rows.Entry.Mean ",exact," ",entry," (",r.law.score,") (@mean@)");
+            r.terms.mean = within(proof(root,false,(c) => c.sameMean,"fun mean => " ~ r.terms.meanClaim.replace("(@mean@)","mean"),(c) =>
+                "(Distribution.Rows.Entry." ~ (normalize ? "mean" : "raw_mean") ~ part(c) ~ " rfl " ~ x.tame ~ (normalize ? "" : " " ~ c.report.terms.massive ~ ".1") ~ " " ~ c.report.terms.mean ~ ")"));
+        }
+        return r;
+    }
+
     // Without the condition of the gate everything fails, or there is nothing.
     private Case gated() {
         enum rounds = "Distribution.Rounds.";
@@ -291,10 +348,10 @@ package struct Cases {
         return Data.init;
     }
 
-    private Case visit(Known[] known) {
+    private Case visit(Known[] known, bool first = false) {
         Situation s;
         auto here = new Case;
-        if (known.length) here.known = [known[$-1]];
+        if (known.length) here.known = first ? known : [known[$-1]];
         bool possible() {
             while (known.length <= 3*depth && !situation(known,s)) {
                 Known k;
@@ -332,6 +389,20 @@ package struct Cases {
         --fuel;
         auto before = definitions;
         auto e = report(here,s,s.knowledge,p);
+        if (!here.report.available && e.reasoned.length && !e.least.length) {
+            // The reason that a weight is not negative is known from there on.
+            definitions = before;
+            foreach (w; e.reasoned) {
+                Known k;
+                auto c = Data.of(".le",zero,w);
+                if (known.canFind!(k => k.condition == c) || !derived(s,c,k) || !k.holds) continue;
+                known = with_(known,k);
+                here.known ~= known[$-1];
+                if (!possible) return nothing;
+            }
+            before = definitions;
+            e = report(here,s,s.knowledge,p);
+        }
         debug(cells) {
             import std.stdio : stderr;
             () @trusted {
@@ -529,7 +600,9 @@ package struct Cases {
             return text(s,"(RealTerm.Cond.excluded ",valid," ",k.reason,")");
         }
         if (c.shut) return text(s,"have reads := ",reads,"\n      ",leaf(c));
-        if (c.yes is null) return text(s,"have reads := ",reads,".within ",definitions.claim("reached",program_ ~ ".pruned = " ~ c.program),"\n      ",leaf(c));
+        auto reached = c.yes is null ? definitions.claim("reached",program_ ~ ".pruned = " ~ c.program) : null;
+        if (c.yes is null && relation.length) return text(s,"have reads := Distribution.Rows.made_",program.everywhere ? "meets" : "reads"," ",made.make," ",c.program,"\n      Distribution.Rows.Entry.",relation,".within ",reached,"\n        ",leaf(c));
+        if (c.yes is null) return text(s,"have reads := ",reads,".within ",reached,"\n      ",leaf(c));
         ++level;
         s ~= ns ~ (same(c) ? "both" : "split") ~ (two ? "₂" : "") ~ " (P := " ~ statement ~ ") " ~ c.condition.toString;
         foreach (i, x; [c.yes,c.no]) s ~= text("\n      (fun h",level," => ",
@@ -667,7 +740,7 @@ package struct Cases {
         terms.meanClaim = number(n ? text("∀ i : Fin ",n,", ",claimed," (fun x => scores x i) (@mean@ i)") : claimed ~ " (" ~ law.score ~ ") @mean@","@mean@");
         string about(string claim, string name) { return "fun " ~ name[1 .. $-1] ~ " => " ~ claim.replace("@d@",answer).replace(name,name[1 .. $-1]); }
 
-        string within(string x) { return "(letI : RealTerm.Values := .of [" ~ program.parameters.join(", ") ~ "]\n      " ~ x ~ ")"; }
+        string within(string x) { return "(letI : RealTerm.Values := .of [" ~ program.parameters.join(", ") ~ "];\n      " ~ x ~ ")"; }
         string evidence(Case c) { return c.massive ~ " rfl"; }
         auto nothing = "(" ~ ns ~ "no_value" ~ (program.everywhere ? "_met" : "") ~ " reads rfl)";
         terms.law = within(proof(root,markers,(c) => c.sameLaw,

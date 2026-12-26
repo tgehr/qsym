@@ -21,6 +21,7 @@ import qsym.realdata : Bound, Data;
 import qsym.realterm : RealForm, RealTerms, rationalForm;
 import qsym.report : ObservedTerms, Report;
 import qsym.rowproduct : lengthNames;
+import qsym.samecalls : SameCalls;
 import qsym.sharedproof : withNames;
 import qsym.shownterm : Shown;
 import qsym.types : TypeId, TypeKind;
@@ -571,63 +572,12 @@ private struct Loop {
     // That a law in the body is the same for another function with the same
     // values for the calls, of which the second one is `h`.
     private string unchanged(Reading* q, OpenValue[] now, uint id) {
-        auto g = cast(uint)q.e.variables.length-1;
-        bool depends(uint x, uint below = 0) { return b.depends(b.at(x),g+below); }
-        if (!depends(id)) return "rfl";
-        auto n = node(id);
-        string under(uint x) { return unchanged(q,now,x); }
-        string rule(string name, string x) { return x.length ? "(" ~ ns ~ "same_" ~ name ~ " " ~ x ~ ")" : null; }
-        auto real_ = b.typePool.view(b.type(b.at(id))).fields[0] == b.scalarType(Sort.real_) ? "_real" : "";
-        switch (n.op) {
-            case BoundOp.apply:
-                auto f = q.e.term(n.a);
-                OpenValue[] xs;
-                string proof;
-                Data c;
-                if (f.kind != Kind.function_ || f.value != "g") return null;
-                if (!calls(q,n.b,now,xs,proof,c)) {
-                    if (!c.known) return null;
-                    auto rules = q.rules;
-                    scope(exit) q.rules = rules;
-                    q.rules = ns ~ "same_";
-                    return q.either(c,() {
-                        auto outside = q.rules;
-                        scope(exit) q.rules = outside;
-                        q.rules = rules;
-                        auto x = under(id);
-                        return x.length ? Node("-",x) : Node.init;
-                    }).proof;
-                }
-                return rule("call",proof ~ " " ~ (tail ? "(hs " ~ argument(next_(q.e,xs).value) ~ ")" : "hs"));
-            case BoundOp.distributionBind:
-                auto k = node(n.b);
-                if (k.op != BoundOp.lambda) return null;
-                if (depends(n.a)) return depends(k.a,1) ? null : rule("source" ~ real_,under(n.a));
-                auto here = q.e.variables;
-                return rule("rest" ~ real_,q.run(n.a,Next((OpenValue v) => q.within(here ~ OpenEvaluation.bound(v),() {
-                    auto p = under(k.a);
-                    return p.length ? Node("-",p) : Node.init;
-                }),() => cast(string)null)).proof);
-            case BoundOp.distributionAdd:
-                auto x = under(n.a), y = x.length ? under(n.b) : null;
-                return y.length ? "(congrArg₂ Distribution.addValue " ~ x ~ " " ~ y ~ ")" : null;
-            case BoundOp.distributionScale: return depends(n.a) ? null : rule("scale",under(n.b));
-            case BoundOp.distributionWeight: return depends(n.a) ? null : rule("weight",under(n.b));
-            case BoundOp.guard: return depends(n.a) ? null : rule("guard",under(n.b));
-            case BoundOp.conditional:
-                Data c;
-                auto p = q.term(n.a,c);
-                if (p.kind != Kind.truth) return null;
-                if (p.value.length) { auto x = under(p.holds ? n.b : n.c); return x.length ? rule(p.holds ? "yes" : "no",p.proof ~ " " ~ x) : null; }
-                auto h = text("c",q.depth);
-                string[2] both;
-                foreach (i, ref x; both) {
-                    q.under(Data.read(p.data),!i,h,() { x = under(i ? n.c : n.b); return Node(x.length ? "-" : null); });
-                    if (!x.length) return null;
-                }
-                return rule("choose",p.proof ~ " (fun " ~ h ~ " => " ~ both[0] ~ ") (fun " ~ h ~ " => " ~ both[1] ~ ")");
-            default: return null;
-        }
+        return SameCalls(b,q,0,(uint call, ref Data c) {
+            OpenValue[] xs;
+            string proof;
+            if (!calls(q,node(call).b,now,xs,proof,c)) return null;
+            return proof ~ " " ~ (tail ? "(hs " ~ argument(next_(q.e,xs).value) ~ ")" : "hs");
+        }).of(id);
     }
 
     /* Sums over a range with binomial weights are loops that count. */

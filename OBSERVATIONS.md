@@ -537,6 +537,32 @@ every integral that this series has, its mass and its mean among them. For a
 test that changes sign the sum over several indices can also have a value
 where the single series does not converge, and the report leaves that open.
 
+## Rows that a loop fills
+
+A loop can write one entry of a row in every round, append one, or be a function
+that appends an entry to the row that it returned for the number below. If this
+entry can depend on the number of the round, but not on the entries before, the row
+has independent entries. What a round draws is a program of its own. An entry can
+have finitely many values or a density, and its law and its mean are found as those
+of any other program:
+
+```sh
+build/qsym observe 'λ(n:ℕ).(μ₀(k:ℕ×(ℕ×(ℕ→ℝ))→Distribution(ℕ×(ℕ→ℝ))).λ(s:ℕ×(ℕ×(ℕ→ℝ))).if get(s,0)<n then bindD(weightD(λ(u:ℝ).[0≤u∧u≤1],lebesgueD()),λ(u:ℝ).k((get(s,0)+1,(n,λ(i:ℕ).guard(i<n,if i=get(s,0) then i+2*u else get(get(s,1),1)(i)))))) else δ(get(s,1)))((0,(n,λ(i:ℕ).undefined(ℝ))))'
+# λ(n:ℕ). ∏(i<n). (([i≤x[i]∧x[i]≤i+2]·(1/2))·λ[x[i]])
+```
+
+With `--expectation` this is `[i+1 for i in 0..n]`. A loop can keep other numbers beside
+the row, which every round changes in the same way. In round i they are `s+c·i`, `s·c^i`
+or `s^(c^i)`. Rounds can fail for a marked law, and lost rounds only change the mass. A
+row without draws is `δ([v for i in 0..n])`, where v can depend on i.
+
+The certificate does not grow with the number of rounds. It says what the law of entry i
+is, what one round does, and what the first and the last states are.
+[RowLoop.lean](lean/QSym/RowLoop.lean) has the theorems on such loops. By
+[RowLaw.lean](lean/QSym/RowLaw.lean) the independent product of the laws is that of the
+row, for all tests if the entries have finitely many values, and for bounded measurable
+tests otherwise.
+
 ## Searching an independent row
 
 A Boolean append loop or recursive countdown can describe a product

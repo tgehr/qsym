@@ -270,7 +270,7 @@ theorem Repeats.congr (r : Repeats d out fail n s next e) {e' : Program} (h : �
 /-- The recursion that a loop is, in either form. -/
 def Recursive (G : Option ((ι → Option (D α)) → Option (ι → Option (D α))) → Option (ι → Option (D α))) : Prop := G = Atomic.functionValue ∨ G = Recursion.fixedValue
 
-private theorem valued {G : Option ((ι → Option (D α)) → Option (ι → Option (D α))) → Option (ι → Option (D α))} (hG : Recursive G) {x : ι} {M : ℕ} {v : D α} (hv : Recursion.iterate F M x = some v)
+theorem valued {G : Option ((ι → Option (D α)) → Option (ι → Option (D α))) → Option (ι → Option (D α))} (hG : Recursive G) {x : ι} {M : ℕ} {v : D α} (hv : Recursion.iterate F M x = some v)
     (h : ∀ m, M ≤ m → Recursion.iterate F m x = Recursion.iterate F M x) : ((G (some F)).bind fun f => (some x).bind f) = some v := by
   have s : Recursion.settle (fun j => Recursion.iterate F j x) = some v := Recursion.settle_eq_some M fun m hm => (h m hm).trans hv
   rcases hG with rfl | rfl

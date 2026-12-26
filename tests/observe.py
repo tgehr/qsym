@@ -966,8 +966,24 @@ with tempfile.TemporaryDirectory() as directory:
             f"if {at}<{size} then {store} else δ(zeroD({row})))) else δ(δ(get(s,1))))"
             "((((0:ℕ):ℤ),(n,λ(j:ℕ).guard(j<n,(0:ℝ)))))")
     assert observe("--markers", "--lean", proof, rows) == (
-        "λ(n:ℕ). ∏(i<n). (" + density.replace("x", "x[i]") + ")")
-    assert "theorem observed" in proof.read_text(encoding="utf-8")
+        "λ(n:ℕ). ∏(i<n). (([0≤x[i]∧x[i]<1]·x[i]+[1≤x[i]∧x[i]≤2]·(-x[i]+2))·λ[x[i]])")
+    code = proof.read_text(encoding="utf-8")
+    assert "Rows.Fills.loop" in code and "Agrees.marked_image_normalized" in code and not FORBIDDEN.search(code)
+    assert observe("--markers", "--lean", proof, "--expectation", rows) == "λ(n:ℕ). [1 for i in 0..n]"
+    assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+    # A function that writes an entry behind the row that it returned for the
+    # number below. The probabilities depend on the place. A row without draws.
+    bits = "(ℕ×(ℕ→𝔹))"
+    longer = (f"δ((get(r,0)+1,λ(i:ℕ).guard(i<get(r,0)+1,if i<get(r,0) then get(r,1)(i) else {{}})))")
+    headed = (f"λ(n:ℕ).(μ₀(k:ℕ→Distribution({bits})).λ(m:ℕ).if m=0 then δ(((0:ℕ),λ(i:ℕ).undefined(𝔹))) else "
+              f"bindD(k(m sub 1),λ(r:{bits}).addD(scaleD((1/3:ℝ)^m,{longer.format('true')}),"
+              f"scaleD(1-(1/3:ℝ)^m,{longer.format('false')}))))(2*n)")
+    for flags, source, shown in (
+            ((), headed, "λ(n:ℕ). ∏(i<2·n). ((-1/3·(1/3:ℝ)^i+1)·δ(0)[x[i]]+(1/3·(1/3:ℝ)^i)·δ(1)[x[i]])"),
+            (("--expectation",), headed, "λ(n:ℕ). [1/3·(1/3:ℝ)^i for i in 0..2·n]"),
+            (("--nonormalize",), "λ(n:ℕ).δ((n,λ(i:ℕ).guard(i<n,2*i+1)))", "λ(n:ℕ). δ([2·i+1 for i in 0..n])[x]")):
+        assert observe(*flags, "--lean", proof, source) == shown, observe(*flags, source)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
 
     # Sums of draws and of programs that test a draw have one step function,
     # beside points and failures.

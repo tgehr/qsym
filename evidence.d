@@ -298,6 +298,30 @@ package final class Reasons {
                 return gap.times(e).plus(r);
             }
         }
+        // The same for a function that is bounded by a fact.
+        foreach (h; hs) if (h.bound != Bound.apart) {
+            auto f = read(h.t);
+            if (!f.known || f.parts.length != 2) continue;
+            auto k = f.parts[0].powers.length ? 0 : 1;
+            auto x = f.parts[k], c_ = f.parts[1-k];
+            if (x.powers.length != 1 || x.powers[0].n != 1 || x.exponent.length || c_.powers.length || c_.exponent.length) continue;
+            Sum[] c;
+            auto i = x.powers[0].atom;
+            if (a.atoms[i].kind == Atom.Kind.variable || !powers(n,i,c) || c.length < 3) continue;
+            auto end = Sums.number(Q(0)-c_.factor/x.factor), carry = Sum.init, quotient = Sum.init, rest = c[0];
+            foreach_reverse (j; 1 .. c.length) {
+                carry = a.add(c[j],a.mul(end,carry));
+                quotient = a.add(quotient,a.mul(carry,j > 1 ? Sum([Part([Power(i,cast(int)j-1)],Q(1))]) : Sums.number(1)));
+            }
+            rest = a.add(rest,a.mul(end,carry));
+            auto upper = x.factor < Q(0);
+            if (upper) quotient = a.negated(quotient);
+            if (!quotient.known || a.sign(quotient) <= 0 || (g == Bound.above || !rest.zero) && a.sign(rest) <= 0) continue;
+            auto e = prove(quotient,Bound.least), r = rest.zero ? zero : prove(rest,g);
+            if (!e.known || !r.known) continue;
+            auto w = (upper ? Q(0)-x.factor : x.factor).inverse;
+            return (w.one ? h.t : Data.of(".mul",Data.number(w),h.t)).times(e).plus(r);
+        }
         // Between the values at both ends of a range, or above them.
         foreach_reverse (v; 0 .. depth) {
             Sum[] c;

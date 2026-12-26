@@ -59,6 +59,7 @@ struct ObservedTerms {
     string mean;    // that of the mean
     string failure; // that the whole mass succeeds, where there are no markers
     string unit;    // that the shown law has mass one, for a relation that says nothing on its mass
+    string massive; // the mass (`Cells.Massive`)
     bool program;   // the terms spell out the program, which the answer is by definition
     bool conditioned; // There can be no mass, and then no mean.
     /// The statements for a program with parameters, on a distribution `@d@`:
@@ -173,7 +174,7 @@ struct Report {
     }
 
     /// There is a proof of the mean, beside that of the law.
-    bool provesMean() const {
+    bool provesMean() const @safe {
         return meanTactic.length || finite !is null && finite.mean.length || terms !is null && terms.mean.length;
     }
 
@@ -470,6 +471,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (summary.available && (!mean || summary.law.mean.length)) return summary;
     }
     if (syntax !is null) {
+        import qsym.rowloop : rowLoop;
+        auto filled = rowLoop(a,result,markers,normalize,syntax,mean);
+        if (filled.available) return filled;
         import qsym.rowproduct : rowProduct;
         auto rows = rowProduct(a,result,axis,normalize,*syntax,markers,mean);
         if (rows.available && (!mean || rows.meanFromLaw) && (!errorOnly || rows.relation != "Factored"))
