@@ -116,6 +116,15 @@ package struct Fraction {
         return numerator ~ "/" ~ bottom.render(i,n,lean,true,radix);
     }
 
+    // This is used only on the visited domain, where the denominator
+    // is strictly positive. No condition on an empty product is needed.
+    Fraction reduceConstant() {
+        if (bottom.constant) return this;
+        auto factor = !bottom.index.zero ? top.index / bottom.index :
+            !bottom.length.zero ? top.length / bottom.length : top.power / bottom.power;
+        return top == bottom.scale(factor) ? of(Linear(factor)) : this;
+    }
+
     // Shared observation of a complementary pair of point weights.
     string coin(string i, string size, PowerBasis radix, out string prob, out string miss) {
         prob = render(i,size,false,radix);
@@ -396,6 +405,7 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
     string realTerm(Fraction x) { return x.render("(i : ℝ)","(" ~ realCount ~ " : ℝ)",true,c.radix); }
     Fraction lo, hi, height;
     if (checked && c.interval(draw,locals,lo,hi,height)) {
+        height = height.reduceConstant();
         auto L = realTerm(lo), H = realTerm(hi);
         kernel = "(fun i : ℕ => " ~ ns ~ "realFactor (Distribution.Uniform.pdf (" ~ L ~ ") (" ~ H ~ ")))";
         carrier = ns ~ "RealRow";
@@ -411,7 +421,11 @@ package Report coordinateLaw(Walk w, uint root, uint draw, Term count, ref Funct
         } else element = "(" ~ lo.render(i,size,false,c.radix) ~ "+" ~ hi.render(i,size,false,c.radix) ~ ")/2";
         auto x = "@axis@[" ~ i ~ "]";
         auto pdf = "[" ~ lo.render(i,size,false,c.radix) ~ "≤" ~ x ~ "∧" ~ x ~ "≤" ~ hi.render(i,size,false,c.radix) ~ "]";
-        if (height.top != height.bottom) pdf = "(" ~ pdf ~ "·(" ~ height.render(i,size,false,c.radix) ~ "))";
+        if (height.top != height.bottom) {
+            auto h = height.top.constant && height.bottom.unit ?
+                height.top.base.toString : height.render(i,size,false,c.radix);
+            pdf = "(" ~ pdf ~ "·(" ~ h ~ "))";
+        }
         display = factors ~ "(" ~ pdf ~ "·λ[" ~ x ~ "])";
     } else if (checked) {
         Fraction p;

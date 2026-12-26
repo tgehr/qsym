@@ -26,6 +26,7 @@ import std.array : join;
 import std.conv : text, to;
 import std.math : isFinite;
 import std.range : iota, retro;
+import std.string : replace;
 
 @safe:
 
@@ -426,6 +427,11 @@ private Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
         (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~ "\n    " ~ facts ~ "\n    " ~ e.reads ~ " " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
     report.relation = (markers ? "Marked" : "") ~ (normalize ? "BoundedNormalized" : "BoundedEq");
     report.indexed = true;
+    // An atomic or mixed law has a measure view even when it has no
+    // density. Keep the certified outcome instead of reprinting the
+    // unreduced integral from the source program.
+    if (!markers && !normalize && literal.length)
+        report.successView = "Λ(x:ℝ). " ~ law.display.replace("@axis@","x");
     report.terms = terms;
     if (known) mean.write(terms_,p.parameters,report);
     if (p.parameters.length && markers) shares.failures(e,lost,failure,lostNames,unitNames,p,report);

@@ -88,6 +88,22 @@ package string capturedExit(Arena a, Bindings b, uint id, string[] states, out s
     return "(open QSym.Readable in\n  " ~ call ~ ")";
 }
 
+/// An evaluated subterm of a closed endpoint. A nested observation can
+/// require this type before its enclosing proof has been elaborated.
+package string readableLeaf(Arena arena, Bindings b, uint id, string name) {
+    auto term = b.at(id);
+    if (b.dependent || b.telescope || b.context(term) != b.empty()) return null;
+    try {
+        auto printer = Printer(arena,b);
+        auto body = withSyntaxStack(() => printer.render(id));
+        return "open QSym.Readable in\nnoncomputable def " ~ name ~ " (γ : Binding.Globals) : Binding.Expr [] " ~
+            b.leanType(b.type(term)) ~ " :=\n  " ~ body ~ "\n";
+    } catch (Exception _) {
+        // Oversized expressions still use the inferred endpoint.
+        return null;
+    }
+}
+
 /// A closed scalar subterm with the same variables as the endpoint.
 package string readableScalar(Arena arena, uint id) {
     return Printer(arena,null).scalar(id);

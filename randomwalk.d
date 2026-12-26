@@ -16,10 +16,11 @@ private string asFactor(string n) @safe {
 /// Recursing over a length, iterating a transition, and folding an
 /// independent row induce the same finite binary path measure.
 package Report binaryLaw(string axis, string n, string N, Rational q, uint m, uint seed, uint jump,
-                         WalkSource source, uint drift = 0, bool flipped = false) @safe {
+                         WalkSource source, uint drift = 0, bool flipped = false, string bias = null) @safe {
     import std.string : indexOf;
     if (!m || !jump) return Report.init;
-    auto p = q.toString, P = "(" ~ p ~ ")", exponent = asFactor(n);
+    // A certificate can name the bias as a quotient of naturals.
+    auto p = q.toString, shown = "(" ~ p ~ ")", P = bias.length ? bias : shown, exponent = asFactor(n);
     enum ns = "Distribution.BinaryWalk.";
     auto fair = (q+q).one;
     string k = "k";
@@ -28,7 +29,7 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
     string bound(string i) { return i ~ (m == 1 ? "≤" ~ n : "<2^" ~ exponent); }
     string weight(string i) {
         auto successes = m == 1 ? i : "popcount(" ~ i ~ ")";
-        auto w = fair ? "(1/2)^" ~ exponent : P ~ "^" ~ successes ~ "·(" ~ (Rational(1)-q).toString ~ ")^(" ~ n ~ "-" ~ successes ~ ")";
+        auto w = fair ? "(1/2)^" ~ exponent : shown ~ "^" ~ successes ~ "·(" ~ (Rational(1)-q).toString ~ ")^(" ~ n ~ "-" ~ successes ~ ")";
         return (m == 1 ? text("choose(",n,",",i,")·") : "") ~ w;
     }
     auto start = !seed ? "" : m == 1 ? text(seed,"+") : text(seed,"·",m,"^",exponent,"+");
