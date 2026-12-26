@@ -147,8 +147,12 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
     string stated(string claim, string d) {
         return claim.replace("@d@",d).replace("@law@",displayed).replace("@p@",failure).replace("@mean@","(average ξ)");
     }
+    // Parametric observations state the failure share inside the
+    // relation and take the successful law itself as the last argument.
+    import std.algorithm.searching : startsWith;
+    auto parametric = report.relation.startsWith("Parametric.Observed ");
     auto shown = empty ? "Distribution.zeroValue" :
-        checked ? "(Distribution.withFailure " ~ displayed ~ " " ~ failure ~ ")" : displayed;
+        checked && !parametric ? "(Distribution.withFailure " ~ displayed ~ " " ~ failure ~ ")" : displayed;
     auto code = evaluated ? finite.declarations : report.terms.definitions;
     if (!evaluated && report.terms.evaluation.length) {
         enum answer = "((answer γ).evalDirect ξ ρ)";
