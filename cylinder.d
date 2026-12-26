@@ -549,8 +549,10 @@ package struct Reading {
     void withFunctions() { functions = e.functions = e.partially = true; }
     /// The numbers that are read and not drawn, as Lean writes them.
     string[] parameters;
+    /// Whether other numbers are parameters, too.
+    bool delegate(string) @safe also;
     private Data parameter(string x) {
-        if (!x.startsWith("(ξ.real ")) return Data.init;
+        if (!x.startsWith("(ξ.real ") && (also is null || !also(x))) return Data.init;
         size_t i;
         while (i < parameters.length && parameters[i] != x) ++i;
         if (i == parameters.length) parameters ~= x;
@@ -694,6 +696,15 @@ package struct Reading {
                     law("(Distribution.Presentation.dirac " ~ OpenEvaluation.argument(y.value) ~ ")","(Known.dirac " ~ y.proof ~ ")",[y]);
                 return true;
             case BoundOp.pair:
+                if (e.rows !is null) {
+                    x = e.rows(id);
+                    if (x.known) return true;
+                    if (x.data.length) {
+                        // It depends on a condition.
+                        c = Data.read(x.data);
+                        return true;
+                    }
+                }
                 OpenValue y, z;
                 if (!both(n.a,n.b,y,z)) return false;
                 if (c.head.length) return true;
@@ -733,7 +744,7 @@ package struct Reading {
         with (OpenValue.Kind) final switch (x.kind) {
             case none, function_: return c.head.length != 0;
             case truth: return x.value.length || open(x.data,c);
-            case pair, row, law, missing: return true;
+            case pair, row, law, missing, other: return true;
             case real_:
                 if (!x.plain) return open(x.data,c);
                 auto form = e.reals.summed(x.form);
@@ -964,7 +975,19 @@ package struct Reading {
                 if (k.op != BoundOp.lambda) return Node.init;
                 auto here = e.variables;
                 return onAxis(id,"real ",next,rule("bind",run(n.a,after((OpenValue v) => within(here ~ OpenEvaluation.bound(v),() => run(k.a,next))))));
-            case BoundOp.apply: return call is null ? Node.init : call(id,next);
+            case BoundOp.apply:
+                if (node(n.a).op == BoundOp.lambda) {
+                    // A function that is written out.
+                    OpenValue x;
+                    Data c;
+                    if (!value(n.b,x,c)) return Node.init;
+                    if (c.head.length) return either(c,() => run(id,next));
+                    if (x.absent || !x.value.length) return Node.init;
+                    auto y = within(environment(x),() => run(node(n.a).a,next));
+                    if (y.known) y.proof = "(Distribution.Rounds.called " ~ x.proof ~ " " ~ y.proof ~ ")";
+                    return y;
+                }
+                return call is null ? Node.init : call(id,next);
             case BoundOp.guard:
                 Data c;
                 auto p = term(n.a,c);
@@ -1110,8 +1133,9 @@ package struct Reading {
     /// In which order such values are listed: truth first, and then from below.
     static int order(OpenValue x, OpenValue y, scope real delegate(Data) @safe value = null) {
         if (x.kind == OpenValue.Kind.truth) return y.holds-x.holds;
-        if (x.kind == OpenValue.Kind.exact) return x.form.value < y.form.value ? -1 : y.form.value < x.form.value;
-        if (x.kind == OpenValue.Kind.real_) { auto p = value(Data.read(x.data)), q = value(Data.read(y.data)); return p < q ? -1 : p > q; }
+        auto depends = x.kind == OpenValue.Kind.exact && (x.data.length || y.data.length);
+        if (x.kind == OpenValue.Kind.exact && !depends) return x.form.value < y.form.value ? -1 : y.form.value < x.form.value;
+        if (depends || x.kind == OpenValue.Kind.real_) { auto p = value(Data.read(x.data)), q = value(Data.read(y.data)); return p < q ? -1 : p > q; }
         foreach (i, z; x.parts) if (auto r = order(z,y.parts[i],value)) return r;
         return 0;
     }

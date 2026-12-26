@@ -139,6 +139,13 @@ struct RealForm {
         return RealForm(expression,term,true,q,q > Rational(0),Polynomial.number(q),true);
     }
     private bool constant() const { return affine && (!poly.parts.length || poly.parts.length == 1 && !poly.parts[0].monomial.length); }
+    /// Whether it is this number, however it is written.
+    bool becomes(out Rational q) const {
+        if (number) { q = value; return true; }
+        if (!poly.known || poly.parts.length > 1 || poly.parts.length && poly.parts[0].monomial.length) return false;
+        if (poly.parts.length) q = poly.parts[0].factor;
+        return true;
+    }
     /// A number that is not zero, or a product of such with atoms and their
     /// inverses. The data can divide by these only.
     bool monomial() const { return poly.known && poly.parts.length == 1; }

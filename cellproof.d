@@ -216,6 +216,7 @@ package struct NumberProgram {
     string term, proof;
     Data data;                    // of the term
     string make = ns ~ "number";  // what a result is
+    string making;                // the function that makes the results from their labels, where it is given
     bool everywhere;              // Tests are defined for all values.
     string[] parameters;          // the numbers that are read and not drawn, as Lean writes them
     string claim;                 // what the certificate says of the answer, where this is something else
@@ -323,7 +324,9 @@ package struct NumberProgram {
                 if (s.known) break;
             }
             e.a.at = at;
+            auto open = e.least.length;
             foreach (c; e.a.coefficients(s)) if (e.a.parametric(c) && !e.closed.tries(Bound.least,e.a.data(c,0))) e.least ~= c;
+            if (open == e.least.length && w.args[0].closed) e.reasoned ~= w.args[0];
         }
         foreach (w; weights) if (!nonnegative(e.a.known,w)) visit(w);
         return e.fail("a weight can be negative");
@@ -525,6 +528,8 @@ package struct Certificate {
     string massive;
     /// Numbers with parameters that must not be negative, as they are factors of weights.
     Sum[] least;
+    /// Those for which there is a reason that a form does not show.
+    Data[] reasoned;
     /// The share of the successes if there is a mean only where it is positive.
     Data successes;
     /// The name of the program, if it is the part of another one for a case of the parameters.

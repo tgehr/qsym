@@ -43,32 +43,40 @@ private void coordinates(TypePool types, TypeId t, ref TypeKind[] all) {
 private struct Point {
     string shown, value;
     Data[] scores;
+    string[] readings; // the proofs that they are the coordinates
 
     static Point of(OpenValue x, Shown formula, const string[] parameters) {
         with (OpenValue.Kind) switch (x.kind) {
-            case truth: return Point(x.value,x.value,[x.holds ? one : zero]);
+            case truth: return Point(x.value,x.value,[x.holds ? one : zero],["rfl"]);
             case real_:
                 auto t = Data.read(x.data);
-                return Point(formula.number(t),t.written(null,parameters),[t]);
+                return Point(formula.number(t),t.written(null,parameters),[t],["rfl"]);
             case exact:
+                if (x.data.length) {
+                    // One that depends on parameters.
+                    auto t = Data.read(x.data);
+                    return Point(formula.number(t),x.value,[t],[x.reading.length ? x.reading : "rfl"]);
+                }
                 auto q = x.form.value.toString, natural = x.value.endsWith(" : ℕ)"), whole = x.value.endsWith(" : ℤ)");
-                return Point(q,q,[Data.of(natural ? ".nat" : whole ? ".int" : ".rat",Data(q))]);
+                return Point(q,q,[Data.of(natural ? ".nat" : whole ? ".int" : ".rat",Data(q))],["rfl"]);
             default: break;
         }
         // The last part of a tuple is a vector.
         string[] shown, pairs, row;
         Data[] scores;
+        string[] readings;
         string add(OpenValue y) {
             auto p = of(y,formula,parameters);
             shown ~= p.shown;
             scores ~= p.scores;
+            readings ~= p.readings;
             return p.value;
         }
         for (; x.kind == OpenValue.Kind.pair; x = x.parts[1]) pairs ~= add(x.parts[0]);
         foreach (y; x.parts) row ~= add(y);
         auto value = "![" ~ row.join(", ") ~ "]";
         foreach_reverse (y; pairs) value = "(" ~ y ~ ", " ~ value ~ ")";
-        return Point("(" ~ shown.join(",") ~ (shown.length == 1 ? ",)" : ")"),value,scores);
+        return Point("(" ~ shown.join(",") ~ (shown.length == 1 ? ",)" : ")"),value,scores,readings);
     }
 }
 
@@ -100,7 +108,8 @@ private string maker(ref Definitions definitions, ref Reading reading, OpenValue
 }
 
 /// The same for the parts of a program that are reached in a case of the parameters.
-private Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] values, ref Reading reading, TypeId type, bool normalize, ref Certificate e, ref Shown formula) {
+/// Truth values that are shown as numbers have their order.
+package Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] values, ref Reading reading, TypeId type, bool normalize, ref Certificate e, ref Shown formula, bool numbers = false) {
     auto markers = p.markers;
     auto s = e.a;
     Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("choice: ",e.failure,e.closed.failure); }(); } return Report.init; }
@@ -118,7 +127,8 @@ private Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
         if (i == all.length) all ~= Choice(label);
         all[i].leaves ~= n;
     }
-    all.sort!((x,y) => y.label.length ? x.label.length && Reading.order(values[x.label],values[y.label],(t) => s.value(s.read(t,0))) < 0 : x.label.length != 0,SwapStrategy.stable);
+    auto sign = numbers && b.typePool.view(type).kind == TypeKind.boolean ? -1 : 1;
+    all.sort!((x,y) => y.label.length ? x.label.length && sign*Reading.order(values[x.label],values[y.label],(t) => s.value(s.read(t,0))) < 0 : x.label.length != 0,SwapStrategy.stable);
     if (markers && (!all.length || all[$-1].label.length)) all ~= Choice.init;
     Certificate.Total lost;
     string lostNames;
@@ -178,7 +188,7 @@ private Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
         kept = quotient(s,divisor,shares.all.value);
         keptNames = e.same(raw,kept);
     }
-    static struct Mean { Data value; string scores, evidence; }
+    static struct Mean { Data value; string scores, evidence, read; }
     Mean[] means;
     auto positive = !normalize || e.closed.tries(Bound.above,shares.M) && (!markers || e.closed.tries(Bound.above,kept));
     if (positive && kinds.length) foreach (i; 0 .. kinds.length) {
@@ -193,6 +203,8 @@ private Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
             scores = y.toString ~ scores;
         }
         m.scores = "[" ~ scores.join(", ") ~ "]";
+        m.read = "rfl";
+        foreach_reverse (n, x; all) if (points[n].readings[i] != "rfl" || m.read != "rfl") m.read = "(congrArg₂ List.cons " ~ points[n].readings[i] ~ " " ~ m.read ~ ")";
         m.value = normalize ? quotient(s,sum,divisor) : s.data(sum,0);
         if (kept.known) {
             auto w = quotient(s,sum,shares.all.value);
@@ -204,11 +216,12 @@ private Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
     if (e.closed.failure.length) return none;
 
     // The certificate.
-    p.make = maker(e.definitions,reading,values,law.leanType);
+    p.make = p.making.length ? "(fun v _ => " ~ p.making ~ " v)" : maker(e.definitions,reading,values,law.leanType);
     auto made = p.make["(fun v _ => ".length .. $-" v)".length];
     auto program = e.definitions.add("program","Distribution.Cylinder.Program",p.term);
     auto shown = e.definitions.add("shares","List " ~ ns ~ "Share","[" ~ terms_.join(",\n    ") ~ "]");
     auto facts = shares.massive(e);
+    scope(exit) if (report.terms !is null) report.terms.massive = facts;
     auto claimed = e.definitions.claim("found",ns ~ "shared (" ~ shares.facts(e) ~ ") " ~ shares.c.toString ~ " " ~ program ~ ".leaves " ~ (markers ? "(" ~ shown ~ " ++ [" ~ failure.term ~ "])" : shown) ~ " = true");
     auto rule = "(" ~ ns ~ (markers ? "marked_" : "") ~ "choice";
     auto given = " (make := " ~ made ~ ")" ~ (normalize ? " (c := " ~ shares.c.toString ~ ")" : "") ~ " (M := " ~ shares.M.toString ~ ") (ss := " ~ shown ~ ")" ~
@@ -219,7 +232,7 @@ private Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
     terms.definitions = e.definitions.code;
     terms.law = rule ~ (normalize ? "" : "_raw") ~ given ~ proof ~ ")";
     string mean(string score, Mean m) {
-        return rule ~ (normalize ? "_mean" : "_moment") ~ given ~ " (score := (fun (x : " ~ law.leanType ~ ") => " ~ score ~ ")) (xs := " ~ m.scores ~ ") " ~ m.evidence ~ proof ~ " rfl rfl" ~
+        return rule ~ (normalize ? "_mean" : "_moment") ~ given ~ " (score := (fun (x : " ~ law.leanType ~ ") => " ~ score ~ ")) (xs := " ~ m.scores ~ ") " ~ m.evidence ~ proof ~ " " ~ m.read ~ " rfl" ~
             (kept.known ? " rfl" : "") ~ ")";
     }
     if (p.parameters.length && markers) shares.failures(e,failure.weight,lost,lostNames,unitNames,p,report);
