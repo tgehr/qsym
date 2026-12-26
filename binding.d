@@ -61,7 +61,7 @@ private enum BindingRule:ushort{
 	sumTailNonzero,
 	conditionalPoint,
 	symmetricMoment,
-	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,maskSuccessor,chosenTest,seriesParts,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,maskSuccessor,chosenTest,seriesParts,descendingWalk,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -7829,7 +7829,7 @@ final class Bindings{
 				bool nestedSample;
 				sample=sampledAtCurrentState(n.a,1,nestedSample)&&nestedSample;
 			}
-			if(selectKernel&&(sample||!draws)&&kernelRows(n.a,1,true))
+			if(selectKernel&&(sample||!draws||walkingCalls(body))&&kernelRows(n.a,1,true))
 				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
 			if(draws) return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 		}
@@ -7846,7 +7846,7 @@ final class Bindings{
 		checkProgram(at(n.a));
 		if(selectKernel&&pool.view(v.fields[1]).kind==TypeKind.distribution&&depends(at(n.a),1)){
 			NatShift shift; ReturningCall returning; AffineCall retry; TerminalRetry branch; ClassifiedRetry classes;
-			if(terminalRetry(body,branch)||branchingCalls(body,classes)||naturalKernelShift(body,shift)||forwardedInput(body)!=uint.max||returningCall(body,returning)||affineCall(body,retry))
+			if(terminalRetry(body,branch)||branchingCalls(body,classes)||walkingCalls(body)||naturalKernelShift(body,shift)||forwardedInput(body)!=uint.max||returningCall(body,returning)||affineCall(body,retry))
 				return distribution(Scope(this,contexts[n.context].parent),BoundOp.distributionKernel,[lambda(body)]);
 			// Admit a shared scale exactly when its distributed row is a kernel.
 			SharedScale common;
@@ -9553,6 +9553,110 @@ final class Bindings{
 		return true;
 	}
 	// The proof that a literal is the rational number it is written as.
+	// A recursion on the naturals with a value where a test of its argument n holds that
+	// is, where not, a sum of multiples of three or more of its values at n-1 and n+d for
+	// constants d, or its value at such an argument with a number d that it draws, not all
+	// of them below n: as one with two of these, it is the limit of its approximations from
+	// the zero distribution.
+	private bool walkingCalls(BoundTerm fn){
+		auto choice=nodes[node(fn).a]; if(choice.op!=BoundOp.conditional||depends(at(choice.a),1)||pool.view(type(fn)).fields[0]!=scalarType(Sort.natural)) return false;
+		bool stop=!depends(at(choice.b),1); if(depends(at(stop?choice.b:choice.c),1)) return false; size_t calls; bool stays,drawn;
+		// The numbers that a sum of multiples of point masses is at.
+		bool points(uint id,ref long[] found){
+			auto q=nodes[id]; if(q.op==BoundOp.distributionAdd) return points(q.a,found)&&points(q.b,found); if(q.op==BoundOp.distributionScale) return points(q.b,found);
+			ulong d; if(q.op!=BoundOp.distributionDirac||!naturalLiteral(q.a,d)||d>16||found.length>=16) return false; found~=cast(long)d; return true;
+		}
+		// An argument as n and a number, for the number d that is drawn below a binder.
+		bool offset(uint id,uint level,long d,ref long total,ref uint ns){
+			auto q=nodes[id]; ulong c; if(naturalLiteral(id,c)){ total+=cast(long)c; return c<=16; }
+			if(q.op==BoundOp.variable){ if(q.data==level){ ++ns; return true; } if(level&&!q.data){ total+=d; return true; } return false; }
+			if(!primitiveOp(id,Op.builtin)) return false; auto f=arena.view(arena.at(q.data)).value;
+			if(f==Builtin.addN) return offset(q.a,level,d,total,ns)&&offset(q.b,level,d,total,ns);
+			if(f!=Builtin.subN||!naturalLiteral(q.b,c)||c>16||!offset(q.a,level,d,total,ns)) return false; total-=cast(long)c; return true;
+		}
+		bool call(uint id,uint level,long d){
+			auto q=nodes[id]; if(q.op!=BoundOp.apply||nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=level+1) return false; long total; uint ns;
+			if(!offset(q.b,level,d,total,ns)||ns!=1||total<-1) return false; ++calls; stays|=total>=0; return true;
+		}
+		bool read(uint id){
+			auto q=nodes[id]; if(q.op==BoundOp.distributionAdd) return read(q.a)&&read(q.b); if(q.op==BoundOp.distributionScale){ if(depends(at(q.a),0)||depends(at(q.a),1)) return false; id=q.b; q=nodes[id]; }
+			if(q.op!=BoundOp.distributionBind) return call(id,0,0); long[] found; if(depends(at(q.a),0)||depends(at(q.a),1)||nodes[q.b].op!=BoundOp.lambda||!points(q.a,found)) return false;
+			drawn=true; foreach(d;found) if(!call(nodes[q.b].a,1,d)) return false; return true;
+		}
+		return read(stop?choice.c:choice.b)&&(calls>2||drawn)&&stays;
+	}
+	// Where a walk on numbers is over: at 0, or for a test that is an order at a number
+	// and below, in its first branch or the second.
+	private struct WalkEdge{ bool bounded,integer,first=true; long at; uint number=uint.max; }
+	private bool walkEdge(uint fn,out WalkEdge e){
+		auto domain=pool.view(type(at(fn))).fields[0]; e.integer=domain==scalarType(Sort.integer); if(!e.integer&&domain!=scalarType(Sort.natural)) return false;
+		auto b=nodes[nodes[fn].a],q=b.op==BoundOp.conditional?nodes[b.a]:b; if(b.op!=BoundOp.conditional||!primitiveOp(b.a,Op.builtin)||arena.view(arena.at(q.data)).value!=(e.integer?Builtin.leZ:Builtin.leN)) return !e.integer;
+		bool variable_(uint x){ return nodes[x].op==BoundOp.variable&&!nodes[x].data; }
+		if(variable_(q.a)&&integerLiteral(q.b,e.at)) e.number=q.b; else if(variable_(q.b)&&integerLiteral(q.a,e.at)){ e.first=false; e.number=q.a; --e.at; } else return !e.integer;
+		if(depends(at(e.first?b.b:b.c),1)) return !e.integer; e.bounded=e.integer||e.at>=0; return e.bounded||!e.integer;
+	}
+	private bool integerLiteral(uint id,out long k){
+		auto q=nodes[id]; if(q.op!=BoundOp.scalar||!arena.isNumber(arena.at(q.data))) return false; auto v=arena.number(arena.at(q.data)); auto limit=Rational(1L<<30);
+		if(!v.im.zero||v.re.denominator!=1||v.re>limit||v.re<-limit) return false; k=v.re.numerator.toLong(); return true;
+	}
+	// The state n+d above the edge for the variable n: a natural plus a number, or an
+	// embedded one and numbers. The number in the first.
+	private bool walkState(uint id,WalkEdge e,out size_t d,out uint number){
+		bool builtin(uint x,Builtin f){ return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==f; }
+		long o,by; number=uint.max;
+		if(e.integer){ for(size_t i;builtin(id,Builtin.addZ);++i){ if(i>4||!integerLiteral(nodes[id].b,by)) return false; o+=by; id=nodes[id].a; } if(!builtin(id,Builtin.castNZ)) return false; id=nodes[id].a; }
+		if(builtin(id,Builtin.addN)){ if(!integerLiteral(nodes[id].b,by)) return false; o+=by; number=nodes[id].b; id=nodes[id].a; }
+		if(nodes[id].op!=BoundOp.variable||nodes[id].data) return false; if(e.bounded) o-=e.at; if(o<0||o>16) return false; d=cast(size_t)o; return true;
+	}
+	// The rows of a walk, the value at the state n+1 as a sum of multiples of the values at
+	// n+d for constants d, as the weights of these by d.
+	private bool walkRows(uint id,WalkEdge e,ref Rational[] weights){
+		auto q=nodes[id]; Rational w=Rational(1);
+		if(q.op==BoundOp.distributionAdd) return walkRows(q.a,e,weights)&&walkRows(q.b,e,weights);
+		if(q.op==BoundOp.distributionScale){ auto s=nodes[q.a]; if(s.op!=BoundOp.scalar||!arena.isNumber(arena.at(s.data))||!arena.number(arena.at(s.data)).im.zero) return false; w=arena.number(arena.at(s.data)).re; q=nodes[q.b]; }
+		size_t d; uint number; if(q.op!=BoundOp.apply||nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=1||!walkState(q.b,e,d,number)) return false;
+		if(weights.length<=d) weights.length=d+1; weights[d]=weights[d]+w; return true;
+	}
+	// The rows of a walk that goes down or up by one: the weights of these, and whether
+	// the step down is the first.
+	private bool coinRows(uint id,WalkEdge e,out uint down,out uint up,out bool first){
+		auto q=nodes[id]; if(q.op!=BoundOp.distributionAdd) return false; uint[2] w; size_t[2] d;
+		foreach(j,c;[q.a,q.b]){
+			auto s=nodes[c]; if(s.op!=BoundOp.distributionScale||depends(at(s.a),0)||depends(at(s.a),1)) return false; auto x=nodes[s.b]; uint number;
+			if(x.op!=BoundOp.apply||nodes[x.a].op!=BoundOp.variable||nodes[x.a].data!=1||!walkState(x.b,e,d[j],number)) return false; w[j]=s.a;
+		}
+		first=!d[0]; if(d[first]!=2||d[!first]) return false; down=w[!first]; up=w[first]; return true;
+	}
+	// The least x≥0 with x=∑ w·x^d, for weights w≥0 with a solution of degree two at most:
+	// u+v·√D, and bounds of √D that show it to be below 1; or 1, on its own.
+	private struct WalkRoot{ bool sure; Rational u,v,D,low,high; }
+	private bool walkRoot(Rational[] weights,out WalkRoot r){
+		import std.bigint:BigInt;
+		if(weights.length<2||weights[0].zero) return false; Rational total,slope; foreach(d,w;weights){ if(w<Rational(0)) return false; total=total+w; slope=slope+w*Rational(cast(long)d); }
+		bool climbs; foreach(w;weights[2..$]) climbs|=!w.zero; auto one=Rational(1);
+		if(total.one&&(slope<one||slope.one&&climbs)){ r.sure=true; return true; }
+		// The polynomial ∑ w·x^d-x, without its root 1.
+		auto p=weights.dup; p[1]=p[1]-one;
+		if(total.one){ Rational[] q; q.length=p.length-1; auto carry=Rational(0); foreach_reverse(k;1..p.length){ carry=carry+p[k]; q[k-1]=carry; } p=q; }
+		while(p.length&&p[$-1].zero) p.length--; if(p.length<2||p.length>3) return false;
+		if(p.length==2){ r.u=-p[0]/p[1]; return r.u>=Rational(0)&&r.u<one; }
+		auto a=p[2],b=p[1],c=p[0],disc=b*b-Rational(4)*a*c; if(disc<Rational(0)) return false;
+		// √disc as s·√D for a whole number D without small squares.
+		auto whole=disc.numerator*disc.denominator; auto s=Rational(BigInt(1),disc.denominator); if(whole==0) return false; for(long k=2;k<1000;++k) while(whole%(k*k)==0){ whole/=k*k; s=s*Rational(k); }
+		BigInt root(BigInt n){ if(n<2) return n; auto x=n,y=(x+1)/2; while(y<x){ x=y; y=(x+n/x)/2; } return x; }
+		// The lesser of the two solutions first.
+		auto side=a<Rational(0)?one:-one,middle=-b/(Rational(2)*a),exact=root(whole);
+		if(exact*exact==whole){ foreach(way;[side,-side]){ r.u=middle+way*s*Rational(exact,BigInt(1))/(Rational(2)*a); if(r.u>=Rational(0)) return r.u<one; } return false; }
+		r.u=middle; r.D=Rational(whole,BigInt(1));
+		foreach(way;[side,-side]){ auto scale=BigInt(1); r.v=way*s/(Rational(2)*a); foreach(_;0..4){
+			scale*=100; auto x=root(whole*scale*scale); r.low=Rational(x,scale); r.high=Rational(x+1,scale);
+			auto least(Rational q){ auto y=q*r.low,z=q*r.high; return y<z?y:z; } auto most(Rational q){ auto y=q*r.low,z=q*r.high; return y<z?z:y; }
+			// The slope at the solution, a+b·√D.
+			Rational sa,sb,pa=one,pb; foreach(d,w;weights){ if(d){ auto k=w*Rational(cast(long)d); sa=sa+k*pa; sb=sb+k*pb; auto na=pa*r.u+r.D*pb*r.v,nb=pa*r.v+pb*r.u; pa=na; pb=nb; } }
+			if(r.u+least(r.v)>=Rational(0)&&r.u+most(r.v)<one&&sa+most(sb)<one) return true;
+		} }
+		return false;
+	}
 	private string literalProof(Rational q){ return "(Numeric.calculate_sound ξ n"~to!string(arena.real_(q).id)~" "~SourceCertificates.q(q)~" rfl)"; }
 	private bool axisVariable(uint id){ auto v=nodes[id]; return v.op==BoundOp.variable&&v.data==0; }
 	// A quotient by a term of degree one in the axis: a term that does not
@@ -15183,6 +15287,7 @@ final class Bindings{
 	// a parameter, the binder becomes a constant of their recurrence.
 	private size_t keptRecursions(uint id,uint index=0,uint depth=0){
 		auto q=nodes[id]; if(depth>64||!depends(at(id),index)) return 0;
+		if(q.op==BoundOp.distributionKernel){ auto of=pool.view(type(at(id))).fields[0]; if(of==scalarType(Sort.natural)||of==scalarType(Sort.integer)) return 1; }
 		if(q.op==BoundOp.fixed&&!indexedProduct(q.a)){
 			auto v=pool.view(type(at(id))); Sort sort;
 			if(pool.scalarSort(v.fields[0],sort)&&pool.scalarSort(v.fields[1],sort)) return 1;
@@ -31351,6 +31456,58 @@ final class Bindings{
 			}
 			return miss;
 		}
+		// A walk on the naturals that is over at 0, or on numbers that is over at c and
+		// below, whose value above is a sum of multiples of its values at the state below and
+		// at others not below its own, and whose value at the edge is a point mass: this point
+		// mass, with the weight x^n for the least x≥0 with x=∑ w·x^d, the probability to come
+		// down by one.
+		Result descendingWalk(BoundTerm t,uint depth){
+			auto miss=Result(uint.max,uint.max),n=node(t),nat=scalarType(Sort.natural); if(n.op!=BoundOp.distributionKernel||nodes[n.a].op!=BoundOp.lambda||nodes[nodes[n.a].a].op!=BoundOp.lambda) return miss;
+			auto source=at(n.a),fv=pool.view(type(at(node(source).a))); WalkEdge e; if(!walkEdge(nodes[n.a].a,e)) return miss;
+			// Only where it calls itself at its argument, or above.
+			bool climbs; uint fuel=256;
+			void look(uint x,uint f){
+				if(climbs||!fuel||!depends(at(x),f)) return; --fuel; auto q=nodes[x];
+				if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==f){
+					auto v=primitiveOp(q.b,Op.builtin)?arena.view(arena.at(nodes[q.b].data)).value:Builtin.addN; long o; climbs=v!=Builtin.subN&&!(v==Builtin.addZ&&integerLiteral(nodes[q.b].b,o)&&o<0); return;
+				}
+				foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) look(c,bindsVariable(q.op)?f+1:f);
+			}
+			look(nodes[nodes[n.a].a].a,1); if(!climbs) return miss;
+			auto outer=context(t),ck=push(push(outer,type(source)),type(t)),cn=push(ck,nat),none=arena.natural_(0),real_=arena.real_(0),whole=arena.number(Number(0),Sort.integer),sort=e.integer?Sort.integer:Sort.natural;
+			Term number(long k){ return arena.number(Number(k),sort); } BoundTerm stated(BoundTerm m,long k){ auto by=scalar(context(m),number(k)); return e.integer?primitive(arena.add(whole,whole,true),[embedded(m,Sort.integer),by]):primitive(arena.add(none,none,true),[m,by]); }
+			auto low=apply(lambda(lambda(apply(apply(variable(ck,1),variable(ck,0)),scalar(ck,number(e.bounded?e.at:0))))),source);
+			auto high=apply(lambda(lambda(lambda(apply(apply(variable(cn,2),variable(cn,1)),stated(variable(cn,0),e.bounded?e.at+1:1))))),source);
+			auto first=tryForward(low); if(first==uint.max||nodes[first].op!=BoundOp.lambda) return miss; auto base=nodes[nodes[first].a]; if(base.op!=BoundOp.distributionDirac||depends(at(base.a),0)) return miss;
+			auto rows=tryForward(high); if(rows==uint.max||nodes[rows].op!=BoundOp.lambda||nodes[nodes[rows].a].op!=BoundOp.lambda) return miss;
+			Rational[] weights; WalkRoot r; uint down,up; bool early; auto body=nodes[nodes[rows].a].a; auto coin=coinRows(body,e,down,up,early)&&(nodes[down].op!=BoundOp.scalar||!arena.isNumber(arena.at(nodes[down].data)));
+			if(!coin&&(!walkRows(body,e,weights)||!walkRoot(weights,r))) return miss;
+			BoundTerm lowered(BoundTerm x,uint by){ auto inside=context(x); BoundTerm[] values; foreach(i;0..contexts[inside.index].length) values~=i<by?bottom(outer,type(variable(inside,cast(uint)i))):variable(outer,cast(uint)i-by); return substitute(x,outer,values); }
+			auto cx=push(outer,fv.fields[0]),point=lowered(at(base.a),1),there=distribution(cx,BoundOp.distributionDirac,[raised(point,cx,1)]),state=variable(cx,0); BoundTerm test,stop=there,height=state,answer=there;
+			if(e.bounded){
+				test=primitive(arena.call(e.integer?Builtin.leZ:Builtin.leN,[number(0),number(0)]),[state,scalar(cx,number(e.at))]);
+				auto inside=context(at(nodes[nodes[n.a].a].a)),branch=nodes[nodes[nodes[n.a].a].a]; BoundTerm[] values=[state,bottom(cx,type(t))]; foreach(i;2..contexts[inside.index].length) values~=variable(cx,cast(uint)i-1);
+				stop=substitute(at(e.first?branch.b:branch.c),cx,values);
+				height=e.integer?primitive(arena.call(Builtin.floorN,[real_]),[embedded(primitive(arena.add(whole,whole,true),[state,scalar(cx,number(-e.at))]),Sort.real_)]):primitive(arena.call(Builtin.subN,[none,none]),[state,scalar(cx,number(e.at))]);
+			}else test=primitive(arena.not_(arena.boolean(false)),[primitive(arena.call(Builtin.nonzeroN,[none]),[state])]);
+			BoundTerm powers(BoundTerm x){ return distribution(cx,BoundOp.distributionScale,[primitive(arena.call(Builtin.powRN,[real_,none]),[x,height]),there]); }
+			uint[] reading;
+			if(coin){
+				// Weights q and p with parameters that add up to 1: 1 where p≤q, and q/p where
+				// not, and nothing above the edge where one of them is below 0.
+				auto q=lowered(at(down),2),p=lowered(at(up),2),total=primitive(arena.add(real_,real_,true),[q,p]); auto one=tryForward(total); Number v; if(one==uint.max||nodes[one].op!=BoundOp.scalar||!literalNumber(arena.at(nodes[one].data),v)||!v.one) return miss;
+				auto sum=visit(total,depth+1); if(sum.output!=one) return miss; auto x=raised(q,cx,1),y=raised(p,cx,1),zero=scalar(cx,real_); BoundTerm order(BoundTerm u,BoundTerm v){ return primitive(arena.le(real_,real_),[u,v]); }
+				answer=guard(primitive(arena.and_(arena.boolean(false),arena.boolean(false)),[order(zero,x),order(zero,y)]),conditional(order(y,x),there,powers(primitive(arena.mul(real_,real_,true),[x,primitive(arena.inv(real_),[y])]))));
+				reading=[q.id,p.id,sum.proof,early,one];
+			}else if(!r.sure){
+				BoundTerm literal(Rational q){ return scalar(cx,arena.real_(q)); } auto x=literal(r.u);
+				if(!r.v.zero) x=primitive(arena.add(real_,real_,true),[x,primitive(arena.mul(real_,real_,true),[literal(r.v),primitive(arena.call(Builtin.sqrtR,[real_]),[literal(r.D)])])]);
+				answer=powers(x);
+			}
+			auto a=visit(low,depth+1),b=visit(high,depth+1); if(a.output!=first||b.output!=rows) return miss;
+			auto shown=inheritHint(at(node(source).a),lambda(conditional(test,stop,answer))); massReadings~=[first,a.proof,rows,b.proof,point.id,height.id,answer.id]~reading;
+			return Result(shown.id,emit(BindingRule.descendingWalk,t.id,shown.id,uint.max,uint.max,cast(uint)(massReadings.length-1)));
+		}
 		// Expose finite masks across numeric embeddings, but commit this direction
 		// only when the resulting sum can immediately become a finite sum.
 		Result exposeSumMasks(BoundTerm t){
@@ -40119,7 +40276,8 @@ final class Bindings{
 							return Result(zero.id,uint.max);
 						}
 					}
-					auto mass=pointMassKernel(t,depth);
+					auto mass=domains&&steps<budget?descendingWalk(t,depth):Result(uint.max,uint.max);
+					if(mass.output==uint.max) mass=pointMassKernel(t,depth);
 					if(mass.output==uint.max) mass=pointMassRankedKernel(t);
 					if(mass.output!=uint.max){
 						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),mass.proof);
@@ -50836,6 +50994,7 @@ final class Bindings{
 		foreach(p;result.proofs) if(p.rule==BindingRule.maskSuccessor) stack~=result.massReadings[p.extra][0..4];
 		foreach(p;result.proofs) if(p.rule==BindingRule.chosenTest){ auto reading=result.massReadings[p.extra]; stack~=reading[1]; for(size_t k=3+reading[2];k<reading.length;k+=5) stack~=reading[k+3]; }
 		foreach(p;result.proofs) if(p.rule==BindingRule.seriesParts){ auto reading=result.massReadings[p.extra]; stack~=reading[1]; for(size_t k=2;k<reading.length;k+=4) stack~=reading[k+1..k+4]; }
+		foreach(p;result.proofs) if(p.rule==BindingRule.descendingWalk){ auto reading=result.massReadings[p.extra]; foreach(i,id;reading) if(!i||i==2||i>=4&&i<9||i==11) stack~=id; }
 		foreach(p;result.proofs) if(p.rule==BindingRule.rangeColumn) stack~=result.massReadings[p.extra][2..4];
 		// A sum of hypergeometric terms names its polynomials, what its factors read
 		// and the numbers 1 and -1.
@@ -55269,6 +55428,47 @@ final class Bindings{
 					}
 					auto top=at_(count-1),lead=arena.number(arena.at(nodes[top[2]].data)).re;
 					proof=".ofEq (fun ξ ρ => ((congrArg (fun (f : ℕ → Option ℝ) => Summation.value norm (some f)) (funext fun i => "~rows~")).trans ("~ns~"parts "~u~" (c := "~outside(top[2])~") ("~ns~"nonzero_literal "~literalProof(lead)~" rfl) "~to!string(top[0])~" ["~list~"] (of_decide_eq_true rfl))).trans "~sums~")"; break;
+				}
+				case BindingRule.descendingWalk:{
+					// The rows of the walk by its weights, and its least solution.
+					auto reading=result.massReadings[p.extra],fn=nodes[n.a].a,rows=nodes[nodes[reading[2]].a].a,shown=nodes[p.to].a; enum ns="Distribution.Atomic.Walk.";
+					Rational[] weights; WalkRoot r; WalkEdge e; bool coin=reading.length>7; enforce(walkEdge(fn,e)&&(coin||walkRows(rows,e,weights)&&walkRoot(weights,r)),"missing solution of a walk");
+					auto edge=e.bounded?e.integer?"int":"nat":"zero",at_=e.bounded?" "~to!string(e.at):""; if(e.bounded) at_=" ("~to!string(e.at)~")"; auto here="("~ns~"Edge."~edge~at_~")",sort=e.integer?Sort.integer:Sort.natural,law=ns~edge~"_";
+					string literal(uint t){ auto v=arena.number(arena.at(t)).re; return arena.sort(arena.at(t))==Sort.natural||arena.sort(arena.at(t))==Sort.integer?"("~to!string(v.numerator)~")":SourceCertificates.q(v); }
+					string sound(uint t){ return "(Numeric.calculate_sound ξ n"~to!string(t)~" "~literal(t)~" rfl)"; } string numeral(uint id){ return sound(nodes[id].data); } string number(long k){ return sound(arena.number(Number(k),sort).id); }
+					// The value at n+d as a call that the engine writes at another number.
+					string call(uint id,out size_t d){
+						uint by; enforce(walkState(id,e,d,by)); auto step=to!string(d); if(!e.bounded) return by==uint.max?"(rfl : k (n+0) = k (n+0))":"("~ns~"read_call k n "~step~" "~numeral(by)~" rfl)";
+						if(!e.integer) return by==uint.max?"("~law~"call_zero k n)":"("~law~"call k n "~step~" (c :="~at_~") "~numeral(by)~" rfl)";
+						string offset(uint x){ return arena.view(arena.at(nodes[x].data)).value==Builtin.addZ?"("~law~"plus "~offset(nodes[x].a)~" "~numeral(nodes[x].b)~")":by==uint.max?"("~law~"index n)":"("~law~"inside n "~numeral(by)~")"; }
+						return "("~law~"call k n "~step~" (c :="~at_~") "~offset(id)~" rfl)";
+					}
+					string shape(uint id,out string read_){
+						auto q=nodes[id]; string x; size_t d;
+						if(q.op==BoundOp.distributionAdd){ string y; auto l=shape(q.a,x),m=shape(q.b,y); read_="(congrArg₂ Distribution.addValue "~x~" "~y~")"; return "(.add "~l~" "~m~")"; }
+						string w; if(q.op==BoundOp.distributionScale){ w=SourceCertificates.q(arena.number(arena.at(nodes[q.a].data)).re); x=numeral(q.a); q=nodes[q.b]; }
+						auto y=call(q.b,d); read_=w.length?"("~ns~"read_scale "~x~" "~y~")":y; return (w.length?"(.call "~w:"(.plain")~" "~to!string(d)~")";
+					}
+					string one(uint id,string bound,TypeId type_){ return name(id)~".eval ξ (Binding.Env.cons (a := "~leanType(type_)~") (some "~bound~") ρ)"; }
+					auto kernel=types[nodes[fn].type],domain=pool.view(kernel).fields[0],element=leanType(pool.view(pool.view(kernel).fields[1]).fields[0]);
+					auto known="(fun k => "~ns~"at_state ("~law~"first "~number(e.bounded?e.at:0)~") (congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(reading[1])~" ξ ρ)) k))",steps_="(congrFun (Option.some.inj (congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(reading[3])~" ξ ρ)) k)) n)";
+					string read_; auto data=coin?"":shape(rows,read_);
+					if(coin){
+						size_t d; auto scaled(uint row,string w){ return "(congrArg (Distribution.scaleValue "~w~") "~call(nodes[nodes[row].b].b,d)~")"; } auto x="("~name(reading[7])~".eval ξ ρ)",y="("~name(reading[8])~".eval ξ ρ)";
+						read_="(congrArg₂ Distribution.addValue "~scaled(nodes[rows].a,reading[10]?x:y)~" "~scaled(nodes[rows].b,reading[10]?y:x)~")";
+					}
+					auto climb="(fun k n => "~ns~"at_state ("~law~"state n "~number(e.bounded?e.at+1:1)~" rfl) ("~steps_~".trans "~read_~"))";
+					auto low=e.bounded?"(fun k n h => "~law~(e.first?"over _ _ "~number(e.at):"over_turned _ _ "~number(e.at+1)~" rfl")~" h)":"("~ns~"low_zero (v := Distribution.diracValue ("~name(reading[4])~".eval ξ ρ)) "~known~")";
+					auto over="(fun n h => "~law~"over _ _ "~(e.bounded?number(e.at)~" ":"")~"h)",above="(fun n h => "~law~(e.bounded?"above_ _ _ "~number(e.at)~" ":"above _ _ ")~"h)";
+					auto height="(up := fun n => "~one(reading[5],"n",domain)~") (fun n h => "~(!e.bounded?"rfl":e.integer?law~"up "~number(-e.at)~" rfl h":law~"up "~number(e.at)~" h")~")";
+					auto common="(f := fun k => "~name(fn)~".eval ξ (Binding.Env.cons (a := "~leanType(kernel)~") (some k) ρ))"~(e.bounded?" (g := fun n => "~one(nodes[shown].b,"n",domain)~")":"")~" (G := fun n => "~one(shown,"n",domain)~") (a := ("~name(reading[4])~".eval ξ ρ : Option ("~element~" : Binding.Ty).denote))";
+					if(coin){
+						proof=".ofEq (fun ξ ρ => "~here~".by_coin "~common~" "~(reading[10]?"true":"false")~" (x := "~name(reading[7])~".eval ξ ρ) (y := "~name(reading[8])~".eval ξ ρ) (Numeric.calculate_sound ξ n"~to!string(nodes[reading[11]].data)~" (1 : ℚ) rfl) (Binding.Reduction.sound "~proofName(reading[9])~" ξ ρ) "~literalProof(Rational(0))~
+							" "~low~" "~known~" "~climb~" "~over~" "~height~" "~above~")"; break;
+					}
+					if(r.sure){ proof=".ofEq (fun ξ ρ => "~here~".surely "~common~" "~data~" "~low~" "~known~" "~climb~" rfl "~over~" "~above~")"; break; }
+					string value; if(r.v.zero) value="("~ns~"real_plain "~literalProof(r.u)~")"; else value="("~ns~"real_root (D := "~SourceCertificates.q(r.D)~") rfl "~literalProof(r.u)~" "~literalProof(r.v)~" "~literalProof(r.D)~")";
+					proof=".ofEq (fun ξ ρ => "~here~".below "~common~" "~data~" "~low~" "~known~" "~climb~" (D := "~SourceCertificates.q(r.D)~") (l := "~SourceCertificates.q(r.low)~") (h := "~SourceCertificates.q(r.high)~") (p := ("~SourceCertificates.q(r.u)~", "~SourceCertificates.q(r.v)~")) rfl "~over~" "~value~" "~height~" "~above~")"; break;
 				}
 				case BindingRule.powerSplit,BindingRule.powerScale:{ auto e=nodes[n.b]; auto sort=elementSort(types[n.type]); proof=".ofEq (fun ξ ρ => Summation.pow"~(sort==Sort.natural?"N":sort==Sort.integer?"Z":sort==Sort.rational?"Q":sort==Sort.real_?"R":"C")~(p.rule==BindingRule.powerSplit?"_split (":"_scale (")~name(n.a)~".eval ξ ρ) ("~name(e.a)~".eval ξ ρ) ("~name(e.b)~".eval ξ ρ))"; break; }
 				case BindingRule.sumChoose:{

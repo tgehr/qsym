@@ -198,6 +198,7 @@ import QSym.RecursionLinear
 import QSym.RecursionSpan
 import QSym.RecursionAffine
 import QSym.RecursionPascal
+import QSym.DistributionDescendingWalk
 import QSym.SeriesParts
 import QSym.ChosenTests
 import QSym.SeveralTests
