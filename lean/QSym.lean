@@ -99,6 +99,7 @@ import QSym.DistributionRange
 import QSym.Nested
 import QSym.GeometricLaw
 import QSym.GaussianConvolution
+import QSym.SymmetricMoment
 import QSym.MixedConvolution
 import QSym.MixedSection
 import QSym.ConditionalVariance
