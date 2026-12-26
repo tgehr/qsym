@@ -61,7 +61,7 @@ private enum BindingRule:ushort{
 	sumTailNonzero,
 	conditionalPoint,
 	symmetricMoment,
-	turningCases,fixedIterated,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	turningCases,fixedIterated,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -9084,6 +9084,24 @@ final class Bindings{
 	// variables that the test reads, as in the point of a draw, with
 	// coefficients that do not read them, as the moments of calls and the
 	// values of opaque functions elsewhere do; other products stay as they are.
+	// A product of a literal zero and a term that has a value where the variable
+	// 0 has one: the zero, or uint.max.
+	private uint zeroProduct(uint id,out bool right){
+		auto q=nodes[id]; if(q.op!=BoundOp.primitive||q.b==uint.max) return uint.max; auto v=arena.view(arena.at(q.data)); Sort s; if(!pool.scalarSort(types[q.type],s)||s==Sort.complex) return uint.max;
+		if(v.op!=Op.mul&&!(v.op==Op.builtin&&(v.value==Builtin.mulN||v.value==Builtin.mulZ||v.value==Builtin.mulQ))) return uint.max;
+		foreach(side;[false,true]){
+			auto z=side?q.b:q.a; if(nodes[z].op!=BoundOp.scalar||!arena.isNumber(arena.at(nodes[z].data))||!arena.number(arena.at(nodes[z].data)).zero||!alwaysThere(side?q.a:q.b,0)) continue;
+			right=side; return z;
+		}
+		return uint.max;
+	}
+	// The body of a function of a state with these products as zeros, outside of
+	// the functions in it.
+	private BoundTerm withoutZeros(BoundTerm t){
+		bool right; auto z=zeroProduct(t.id,right); if(z!=uint.max) return at(z); auto q=node(t); if(bindsVariable(q.op)||!depends(t,0)) return t;
+		BoundTerm[] children; bool changed; foreach(c;[q.a,q.b,q.c]) if(c!=uint.max){ children~=withoutZeros(at(c)); changed|=children[$-1].id!=c; }
+		return changed?rebuild(t,context(t),children):t;
+	}
 	private bool maskOneProduct(uint id,out BoundTerm next){
 		if(!primitiveOp(id,Op.mul)) return false;
 		auto q=nodes[id]; if(q.b==uint.max||q.c!=uint.max) return false;
@@ -37623,6 +37641,140 @@ final class Bindings{
 			r.first=tryForward(r.low); foreach(_;0..2){ if(r.first==uint.max||nodes[r.first].op!=BoundOp.lambda) return false; r.first=nodes[r.first].a; } if(depends(at(r.first),1)||containsFixed(r.first)) return false;
 			r.later=tryForward(r.high); foreach(_;0..3){ if(r.later==uint.max||nodes[r.later].op!=BoundOp.lambda) return false; r.later=nodes[r.later].a; } return !containsFixed(r.later);
 		}
+		// The readings of recursions on a counter and more by functions of the rest
+		// of one form at every counter, in massReadings, or uint.max.
+		Table!(uint,uint) familyReadings;
+		// For a recursion on a counter and numbers whose rows are polynomials of
+		// these numbers and of its values one below the counter at polynomials of
+		// them, none of those values times another: at every counter a sum of
+		// multiples of a few products of the numbers, whose factors are a recursion
+		// on the counter. The reading: that sum at the values of this recursion, the
+		// recursion, the sum as a function of the factors and the numbers, the rows
+		// at n+1 as one of n, the numbers and the function at n, the factors after n
+		// from those before, the first factors, and the proofs of the rows at 0 and
+		// at n+1, of the factors after a step, of the rows of the recursion at 0 and
+		// after it, and that it has a value everywhere.
+		uint[] familyReading(BoundTerm rows,uint depth){
+			uint[] none; CountedRows r; auto recursion=type(rows),fv=pool.view(recursion); Sort to,sort; if(!pool.scalarSort(fv.fields[1],to)||!countedRows(rows,r)) return none;
+			int level(Sort s) @safe{ switch(s){ case Sort.natural:return 0; case Sort.integer:return 1; case Sort.rational:return 2; case Sort.real_:return 3; default:return -1; } }
+			auto fields=stateFields(r.state); if(level(to)<0) return none; foreach(f;fields) if(!pool.scalarSort(f,sort)||level(sort)<0||level(sort)>level(to)) return none;
+			auto ctx=Scope(this,contexts[node(rows).context].parent),nat=scalarType(Sort.natural),value=fv.fields[1],rest_=r.rest,none_=arena.natural_(0); auto outer=cast(uint)contexts[ctx.index].length,size=r.size;
+			BoundTerm natural(Scope c,ulong k) @safe{ return scalar(c,arena.natural_(k)); } BoundTerm number(Scope c,uint k) @safe{ return scalar(c,arena.number(Number(k),to)); }
+			BoundTerm lifted(BoundTerm x,Scope c) @safe{ return raised(x,c,cast(uint)(contexts[c.index].length-contexts[context(x).index].length)); }
+			bool one(BoundTerm x) @safe{ return x==number(context(x),1); }
+			BoundTerm plus(BoundTerm x,BoundTerm y) @safe{ return x==BoundTerm.init?y:y==BoundTerm.init?x:primitive(scalarOperator(value,TensorOp.add),[x,y]); }
+			BoundTerm times(BoundTerm x,BoundTerm y) @safe{ return one(x)?y:one(y)?x:primitive(scalarOperator(value,TensorOp.mul),[x,y]); }
+			// Polynomials of the numbers: by the exponents of a product the parts of its
+			// factor, a free one and those of the values at the products so far.
+			alias Exponents=immutable(ubyte)[]; alias Parts=uint[]; alias Sums=Parts[Exponents];
+			auto cn=push(ctx,nat); Exponents plain=new immutable(ubyte)[size-1]; Exponents[] products;
+			void put(ref Sums p,Exponents k,size_t m,BoundTerm c) @safe{ uint[] cs; if(auto old=k in p) cs=(*old).dup; while(cs.length<=m) cs~=uint.max; cs[m]=cs[m]==uint.max?c.id:plus(at(cs[m]),c).id; p[k]=cs; }
+			bool multiplied(Sums x,Sums y,out Sums p) @safe{
+				if(x.length*y.length>64) return false;
+				foreach(j,as;x) foreach(k,bs;y){
+					auto e=j.dup; foreach(i,d;k){ if(e[i]+d>8) return false; e[i]+=d; }
+					foreach(m,a;as) foreach(n,b;bs) if(a!=uint.max&&b!=uint.max){ if(m&&n) return false; put(p,e.idup,m?m:n,times(at(a),at(b))); }
+				}
+				return true;
+			}
+			// A term of the rows without the numbers and the recursion, below k more
+			// binders, in the scope c of n below these.
+			BoundTerm moved(uint x,bool called,Scope c,uint k) @safe{
+				BoundTerm[] vs; foreach(j;0..k) vs~=variable(c,j); vs~=bottom(c,rest_); if(called) vs~=variable(c,k); vs~=bottom(c,recursion); foreach(i;0..outer) vs~=variable(c,k+1+i); return substitute(at(x),c,vs);
+			}
+			// Such a term, whose numbers are the variable k and the recursion, if any, the
+			// variable k+2, with sums over an index and integrals of such terms in it.
+			bool read(uint id,bool called,Scope c,uint k,out Sums p,uint nested=0) @safe{
+				if(nested>64) return false; Sort own; bool free(uint x) @safe{ return !depends(at(x),k)&&(!called||!depends(at(x),k+2)); }
+				if(free(id)){ if(!pool.scalarSort(types[nodes[id].type],own)||level(own)<0||level(own)>level(to)) return false; put(p,plain,0,embedded(moved(id,called,c,k),to)); return true; }
+				auto q=nodes[id]; auto i_=stateComponent(id,k); if(i_!=uint.max){ if(i_>=size-1) return false; auto e=plain.dup; e[i_]=1; put(p,e.idup,0,number(c,1)); return true; }
+				if(called&&q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+2){
+					// The numbers of the call, also where they are those of the row as they are.
+					auto at_=nodes[q.b]; uint[] us; if(at_.op!=BoundOp.pair&&at_.op!=BoundOp.vectorCons||nodes[at_.a].op!=BoundOp.variable||nodes[at_.a].data!=k+1) return false;
+					auto tail=at_.b; for(;nodes[tail].op==BoundOp.pair||nodes[tail].op==BoundOp.vectorCons;tail=nodes[tail].b) us~=nodes[tail].a;
+					if(us.length<size-1) foreach(i;0..size-1-us.length) us~=get(at(tail),natural(context(at(tail)),i)).id; if(us.length!=size-1) return false;
+					Sums[] parts; foreach(u;us){ Sums x; if(!read(u,called,c,k,x,nested+1)) return false; parts~=x; }
+					foreach(m,j;products){
+						Sums t; put(t,plain,m+1,number(c,1)); foreach(i,d;j) foreach(_;0..d){ Sums x; if(!multiplied(t,parts[i],x)) return false; t=x; }
+						foreach(e,cs;t) foreach(n,b;cs) if(b!=uint.max) put(p,e,n,at(b));
+					}
+					return true;
+				}
+				bool sum_=q.op==BoundOp.finiteSum&&nodes[q.a].op==BoundOp.lambda&&free(q.b),integral=to==Sort.real_&&q.op==BoundOp.distributionMass&&nodes[q.a].op==BoundOp.distributionWeight&&nodes[nodes[q.a].a].op==BoundOp.lambda&&free(nodes[q.a].b);
+				if(sum_||integral){
+					auto of=at(sum_?q.a:nodes[q.a].a); Sums x; if(!read(node(of).a,called,push(c,pool.view(type(of)).fields[0]),k+1,x,nested+1)) return false;
+					foreach(e,cs;x) foreach(m,b;cs) if(b!=uint.max){
+						auto terms=inheritHint(of,lambda(at(b))); put(p,e,m,sum_?finiteSum(terms,moved(q.b,called,c,k)):distribution(c,BoundOp.distributionMass,[distribution(c,BoundOp.distributionWeight,[terms,moved(nodes[q.a].b,called,c,k)])]));
+					}
+					return true;
+				}
+				if(q.op!=BoundOp.primitive) return false; auto v=arena.view(arena.at(q.data)); auto f=v.op==Op.builtin?v.value:uint.max;
+				if(f==Builtin.castNZ||f==Builtin.castZQ||f==Builtin.castQR) return read(q.a,called,c,k,p,nested+1);
+				if(v.op==Op.mask){
+					if(!free(q.a)) return false; Sums x; if(!read(q.b,called,c,k,x,nested+1)) return false;
+					foreach(e,cs;x) foreach(m,b;cs) if(b!=uint.max) put(p,e,m,primitive(arena.mask(arena.boolean(false),arena.number(Number(0),to)),[moved(q.a,called,c,k),at(b)])); return true;
+				}
+				ulong power; if(v.op==Op.pow) power=v.value; else if((f==Builtin.powNN||f==Builtin.powZN||f==Builtin.powQN||f==Builtin.powRN)&&naturalLiteral(q.b,power)){} else power=0;
+				if(power){ if(power>4) return false; Sums x; if(!read(q.a,called,c,k,x,nested+1)) return false; put(p,plain,0,number(c,1)); foreach(_;0..power){ Sums y; if(!multiplied(p,x,y)) return false; p=y; } return true; }
+				bool sum=v.op==Op.add||f==Builtin.addN||f==Builtin.addZ||f==Builtin.addQ,product=v.op==Op.mul||f==Builtin.mulN||f==Builtin.mulZ||f==Builtin.mulQ; if(!sum&&!product) return false;
+				Sums x,y; if(!read(q.a,called,c,k,x,nested+1)||!read(q.b,called,c,k,y,nested+1)) return false; if(product) return multiplied(x,y,p);
+				p=x; foreach(e,cs;y) foreach(m,b;cs) if(b!=uint.max) put(p,e,m,at(b)); return true;
+			}
+			Sums first,all; if(!read(r.first,false,cn,0,first)) return none;
+			uint degree(Exponents k) @safe{ uint d; foreach(e;k) d+=e; return d; }
+			bool before(Exponents x,Exponents y) @safe{ auto a=degree(x),b=degree(y); return a!=b?a>b:x>y; }
+			// The products that the rows need.
+			{ import std.algorithm:sort; auto ks=first.keys; sort!((x,y)=>before(x,y))(ks); products=ks; }
+			foreach(round;0..9){
+				all=null; if(!products.length||products.length>8||round==8||!read(r.later,true,cn,0,all)) return none;
+				bool grown; auto ks=all.keys; { import std.algorithm:sort; sort!((x,y)=>before(x,y))(ks); } foreach(k;ks){ bool there; foreach(x;products) there|=x==k; if(!there){ if(degree(k)>4) return none; products~=k; grown=true; } } if(!grown) break;
+			}
+			auto count=products.length; auto factors=count==1?value:pool.vector(value,count);
+			BoundTerm factor(BoundTerm w,size_t m) @safe{ return count==1?w:get(w,natural(context(w),m)); } BoundTerm gathered(Scope c,BoundTerm[] xs) @safe{ return count==1?xs[0]:tuple(c,xs,factors); }
+			// The sum for the factors w at the numbers v, the factors after n, and the
+			// first ones.
+			BoundTerm member(Scope c,BoundTerm w,BoundTerm v) @safe{
+				BoundTerm s; foreach(m,k;products){ auto t=factor(w,m); foreach(i,d;k) foreach(_;0..d) t=times(t,embedded(get(v,natural(c,i)),to)); s=plus(s,t); } return s;
+			}
+			auto cz=push(cn,factors); BoundTerm[] parts_,starts; BoundTerm[] outside=[natural(ctx,0)]; foreach(i;0..outer) outside~=variable(ctx,i);
+			foreach(k;products){
+				BoundTerm s; if(auto cs=k in all) foreach(m,b;*cs) if(b!=uint.max){ auto x=raised(at(b),cz,1); s=plus(s,m?times(x,factor(variable(cz,0),m-1)):x); } parts_~=s==BoundTerm.init?number(cz,0):s;
+				BoundTerm t; if(auto cs=k in first) if((*cs)[0]!=uint.max) t=at((*cs)[0]); starts~=t==BoundTerm.init?number(ctx,0):substitute(t,ctx,outside);
+			}
+			auto after=gathered(cz,parts_),start=gathered(ctx,starts);
+			BoundTerm afterIn(Scope c,BoundTerm n,BoundTerm w,uint from) @safe{ BoundTerm[] vs=[w,n]; foreach(i;0..outer) vs~=variable(c,from+i); return substitute(after,c,vs); }
+			// The rows at n+1 with the function of the numbers at n as the variable 0,
+			// where the numbers are the variable 1 and n is the variable 2.
+			auto simple=pool.function_(rest_,value); bool direct=true;
+			BoundTerm rowsIn(Scope c,uint from) @safe{
+				BoundTerm go(uint x,Scope d,uint k) @safe{
+					if(!depends(at(x),k+2)){ BoundTerm[] vs; foreach(j;0..k) vs~=variable(d,j); vs~=[variable(d,k+1),variable(d,k+2),bottom(d,recursion)]; foreach(i;0..outer) vs~=variable(d,k+from+i); return substitute(at(x),d,vs); }
+					auto q=nodes[x];
+					if(q.op==BoundOp.apply&&nodes[q.a].op==BoundOp.variable&&nodes[q.a].data==k+2){ if(depends(at(q.b),k+2)) direct=false; return apply(variable(d,k),direct?go(nodes[q.b].b,d,k):bottom(d,rest_)); }
+					if(q.op==BoundOp.lambda) return inheritHint(at(x),lambda(go(q.a,push(d,pool.view(types[q.type]).fields[0]),k+1))); if(bindsVariable(q.op)){ direct=false; return bottom(d,types[q.type]); }
+					BoundTerm[] children; foreach(y;[q.a,q.b,q.c]) if(y!=uint.max) children~=go(y,d,k); return rebuild(at(x),d,children);
+				}
+				return go(r.later,c,0);
+			}
+			auto cf=push(ctx,recursion),cv=push(cf,rest_),cw=push(push(cf,nat),rest_),ca=push(push(push(ctx,factors),nat),rest_);
+			auto rowsTerm=rowsIn(push(push(push(ctx,nat),rest_),simple),3); if(!direct) return none;
+			bool shown=true; uint same(BoundTerm x,BoundTerm y) @safe{ if(!shown) return uint.max; auto q=agreeing(x,y,depth); shown=q!=uint.max; return q; }
+			auto c0=push(cv,factors),c1=push(cw,simple),u1=push(cw,rest_),c2=push(ca,simple),u2=push(ca,rest_),b2=push(ca,factors);
+			uint[] proofs_=[same(r.low,lambda(lambda(apply(lambda(member(c0,variable(c0,0),variable(c0,1))),lifted(start,cv))))),
+				same(r.high,lambda(lambda(lambda(apply(lambda(rowsIn(c1,4)),lambda(apply(variable(u1,3),stateOf(r,variable(u1,2),variable(u1,0))))))))),
+				same(lambda(lambda(lambda(apply(lambda(rowsIn(c2,4)),lambda(member(u2,variable(u2,3),variable(u2,0))))))),lambda(lambda(lambda(apply(lambda(member(b2,variable(b2,0),variable(b2,1))),afterIn(ca,variable(ca,1),variable(ca,2),3))))))]; if(!shown) return none;
+			// The recursion of the factors.
+			auto cg=push(ctx,pool.function_(nat,factors)),cj=push(cg,nat),cy=push(cj,factors),j=variable(cj,0),earlier=primitive(arena.call(Builtin.subN,[none_,none_]),[j,natural(cj,1)]);
+			auto ends=primitive(arena.not_(arena.boolean(false)),[primitive(arena.nonzero(arena.integer(0)),[primitive(arena.call(Builtin.castNZ,[none_]),[j])])]);
+			auto loop=lambda(conditional(ends,lifted(start,cj),afterIn(cj,earlier,apply(variable(cj,1),earlier),2))),values=functionFixed(loop,false);
+			auto next_=primitive(arena.call(Builtin.addN,[none_,none_]),[j,natural(cj,1)]);
+			proofs_~=[same(lambda(apply(loop,natural(cg,0))),lambda(lifted(start,cg))),same(lambda(lambda(apply(lifted(loop,cj),next_))),lambda(lambda(apply(lambda(afterIn(cy,variable(cy,1),variable(cy,0),3)),apply(variable(cj,1),j))))),
+				same(lambda(defined(apply(lifted(values,cn),variable(cn,0)))),lambda(scalar(cn,arena.boolean(true))))]; if(!shown) return none;
+			auto cp=push(ctx,r.state),cq=push(cp,rest_),cx=push(cq,factors),p_=variable(cp,0); BoundTerm[] own; foreach(i;1..size) own~=get(p_,natural(cp,i)); auto others=r.paired?intern(BoundNode(BoundOp.rest,cp.index,typeId(rest_),p_.id)):tuple(cp,own,rest_);
+			auto next=inheritHint(rows,lambda(apply(lambda(apply(lambda(member(cx,variable(cx,0),variable(cx,1))),apply(lifted(values,cq),get(variable(cq,1),natural(cq,0))))),others))); auto solved=tryForward(next);
+			if(solved==uint.max||containsOpen(solved)||containsFixed(solved)) return none; auto cm=push(push(ctx,factors),rest_);
+			return [next.id,values.id,lambda(lambda(member(cm,variable(cm,1),variable(cm,0)))).id,lambda(lambda(lambda(rowsTerm))).id,lambda(lambda(after)).id,start.id]~proofs_;
+		}
 		// The readings of recursions on a counter and more by the iterates of the
 		// rest, in massReadings, or uint.max.
 		Table!(uint,uint) iteratedReadings;
@@ -39416,6 +39568,23 @@ final class Bindings{
 						}
 						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof);
 						return Result(next.id,uint.max);
+					}
+				}
+				// A recursion on a counter and numbers whose rows are polynomials of these
+				// and of its values one below the counter has one form at every counter,
+				// with factors that follow a recursion on it, where it is not solved as it
+				// is.
+				if(!unit&&domains&&stateFields(v.fields[0]).length>2&&!readAsItIs(fn.id)){
+					auto known=familyReadings.get(fn.id,uint.max-1);
+					if(known==uint.max-1){
+						known=uint.max; asTheyAre~=fn.id; scope(exit) asTheyAre=asTheyAre[0..$-1]; auto direct=tryForward(fn);
+						if(direct==uint.max||containsFixed(direct)){ auto reading=familyReading(at(node(fn).a),depth); if(reading.length){ massReadings~=reading; known=cast(uint)(massReadings.length-1); } }
+						found(familyReadings,fn.id,known);
+					}
+					if(known!=uint.max){
+						auto open=at(massReadings[known][0]),solved=visit(open,depth+1),next=at(solved.output),proof=emit(BindingRule.trans,fn.id,next.id,emit(BindingRule.fixedFamily,fn.id,open.id,uint.max,uint.max,known),solved.proof);
+						if(n.op==BoundOp.apply){ next=apply(next,at(n.b)); proof=emit(BindingRule.congr,t.id,next.id,proof,emit(BindingRule.refl,n.b,n.b)); }
+						++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),proof); return Result(next.id,uint.max);
 					}
 				}
 				// A recursion on a counter and more whose rows are its value one below
@@ -43774,6 +43943,11 @@ final class Bindings{
 						next=target; rule=BindingRule.maskGuardPath; predicateDomain=proved.proof; extra=code;
 					}
 				}
+			}
+			// A component of the state of a function, which is there, times zero.
+			if(next==BoundTerm.init&&steps<budget&&current.op==BoundOp.lambda){
+				auto state=pool.view(types[contexts[nodes[current.a].context].type]);
+				if(state.kind==TypeKind.tuple||state.kind==TypeKind.vector){ auto without=withoutZeros(at(current.a)); if(without.id!=current.a){ next=inheritHint(at(result.output),lambda(without)); rule=BindingRule.zeroProduct; } }
 			}
 			// So are the scalars under a test read where it holds, but not where the
 			// scalars are written in another form, with their products or their
@@ -48999,6 +49173,7 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedCycle){ auto r=result.massReadings[p.extra]; stack~=r[6]; for(size_t e=8;e<r.length;e+=6){ if(r[e+2]!=uint.max) stack~=r[e+2]; stack~=r[e+5]; } }
 			if(p.rule==BindingRule.fixedObserved) stack~=result.massReadings[p.extra][1..3];
 			if(p.rule==BindingRule.fixedIterated) stack~=result.massReadings[p.extra][1..4];
+			if(p.rule==BindingRule.fixedFamily) stack~=result.massReadings[p.extra][1..6];
 			if(p.rule==BindingRule.fixedMonomial){ auto r=result.massReadings[p.extra]; stack~=r[4..6+2*r[1]]; }
 			if(p.rule==BindingRule.fixedTotals){ auto r=result.massReadings[p.extra]; stack~=r[1..3]~r[4..6]; if(r[3]!=uint.max) stack~=r[3]; }
 			if(p.rule==BindingRule.fixedApp&&p.extra!=uint.max){ auto r=result.massReadings[p.extra]; stack~=r[r[0]==uint.max?1:4]; }
@@ -49852,6 +50027,7 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedCycle||p.rule==BindingRule.latticeWays||p.rule==BindingRule.latticeEdges) unrolled[p.from]=true;
 			if(p.rule==BindingRule.tensorStaged) unrolled[result.massReadings[p.extra][1]]=true;
 			if(p.rule==BindingRule.fixedMonomial){ auto r=result.massReadings[p.extra]; unrolled[p.from]=true; foreach(e;r[5+r[1]..6+2*r[1]]) unrolled[e]=true; }
+			if(p.rule==BindingRule.fixedFamily){ unrolled[p.from]=true; unrolled[result.massReadings[p.extra][1]]=true; }
 			if(p.rule==BindingRule.fixedIterated){ unrolled[p.from]=true; unrolled[result.massReadings[p.extra][3]]=true; }
 			if(p.rule==BindingRule.fixedStates) drawStep[result.massReadings[p.extra][$-1]]=true;
 			if(p.rule==BindingRule.fixedDrawSecond){
@@ -52716,6 +52892,25 @@ final class Bindings{
 			auto kept=accumulatorRows(nodes[nodes[source.id].a].a,fnType,target,reading,(string g,string x)=>"(congrFun (Option.some.inj (body"~src~" "~g~")) "~x~")");
 			return "(fixed"~src~").trans ((congrArg some (Accumulate.value_of_rows (rec"~src~") "~form.make~" "~form.counter~" "~form.accumulator~" Accumulate."~form.shape~"_state "~
 				kept.h~"\n    "~kept.zero~"\n    "~kept.below~"\n    "~kept.step~")).trans "~kept.target~".symm)";
+		}
+		// That the values H of a recursion on a counter and numbers, which its rows R
+		// take to themselves by `unfold`, are the sums of products whose factors a
+		// recursion on the counter has: the rows at 0 and after it, the factors after a
+		// step, and the recursion of these, by the reading of the family.
+		string familyProof(TypeId recursion,const(uint)[] r){
+			auto proofs_=r[6..$]; auto state=pool.view(recursion).fields[0],value=pool.view(recursion).fields[1]; auto fields=stateFields(state); auto rest_=pool.tuple(fields[1..$]); bool paired=pool.view(state).kind==TypeKind.tuple;
+			auto factors=pool.view(types[nodes[r[1]].type]).fields[1]; string S=leanType(state),V=leanType(rest_),D=leanType(value),W=leanType(factors),G=leanType(types[nodes[r[1]].type]),U=leanType(pool.function_(rest_,value)); enum ns="Recursion.Family.",N=".scalar .natural";
+			string at_(size_t i,string[] xs){ string h="(Binding.Reduction.sound "~proofName(proofs_[i])~" ξ ρ)"; foreach(x;xs) h="(congrFun (Option.some.inj "~h~") "~x~")"; return h; }
+			string den(string t){ return "("~t~" : Binding.Ty).denote"; } string cons(string t,string x,string e){ return "(Binding.Env.cons (a := "~t~") (some "~x~") "~e~")"; }
+			uint under(uint id,uint k){ foreach(_;0..k) id=nodes[id].a; return id; }
+			auto last=nodes[nodes[r[0]].a]; auto others=name(last.b)~".eval ξ "~cons(S,"s","ρ");
+			return "let X : ℕ → Option "~den(W)~" := fun x => Recursion.settle (fun n => Recursion.iterate (fun g => "~name(nodes[r[1]].a)~".eval ξ "~cons(G,"g","ρ")~") n x);\n"~
+				"    let L := fun (h : ℕ → Option "~den(W)~") (j : ℕ) => "~name(nodes[nodes[r[1]].a].a)~".eval ξ "~cons(N,"j",cons(G,"h","ρ"))~";\n"~
+				"    have values : some X = some (L X) := unroll"~to!string(r[1])~dimArg~" γ ξ ρ;\n"~
+				"    "~ns~"solution (H := H) (R := R) unfold (S := fun o v => Tensor."~(paired?"pairValue":"consValue")~" o (some v)) (E := fun (w : "~den(W)~") (v : "~den(V)~") => "~name(under(r[2],2))~".eval ξ "~cons(V,"v",cons(W,"w","ρ"))~")\n"~
+				"      (N := fun (g : "~den(V)~" → Option "~den(D)~") (m : ℕ) (v : "~den(V)~") => "~name(under(r[3],3))~".eval ξ "~cons(U,"g",cons(V,"v",cons(N,"m","ρ")))~") (X := X) (V := L) values (O := some 0) (I := some 1) rfl rfl (w := "~name(r[5])~".eval ξ ρ)\n"~
+				"      (Z := fun (m : ℕ) (w : "~den(W)~") => "~name(under(r[4],2))~".eval ξ "~cons(W,"w",cons(N,"m","ρ"))~") (c := fun s => "~(paired?"s.1":"s 0")~") (fun _ => rfl) (Q := fun s => "~others~") (fun s => "~(paired?"rfl":"Recursion.Iterated.whole"~to!string(fields.length-1)~" s")~")\n"~
+				"      (fun m => "~at_(5,["m"])~") (fun h v => "~at_(0,["h","v"])~") (fun h m v => "~at_(1,["h","m","v"])~") (fun w m v => "~at_(2,["w","m","v"])~") (fun g => "~at_(3,["g"])~") (fun g m => "~at_(4,["g","m"])~")";
 		}
 		// That an observation O of a random loop K is the polynomial in the
 		// accumulator that the rows T of its observations keep: K has its rows F,
@@ -57977,6 +58172,25 @@ final class Bindings{
 						"    Recursion.Lattice."~(edged?"edges":"solution")~" (H := H) (R := R) unfold "~(sort==Sort.real_?"rfl rfl":"AffineRecurrence.add"~letter~" AffineRecurrence.mul"~letter)~" (cast := "~cast_~") (pow := Functions.pow"~pow_~".apply) Recursion.choose_"~suffix~" Recursion.power_"~suffix~
 						" (A := "~v(r[1])~") (B := "~v(r[2])~")"~(edged?" "~there(6)~" "~there(7)~" (O := some 0) (I := some 1) rfl rfl (F := "~valued(r[3])~") (D := "~valued(r[4])~") (E := "~valued(r[5])~") "~everywhere(4)~" "~everywhere(5)~
 							" (fun h n => "~at_(0,["h","n"])~") (fun n => "~at_(1,["n"])~") (fun h m => "~at_(2,["h","m"])~") (fun h m n => "~at_(3,["h","m","n"])~"))":" (C := "~v(r[3])~") "~there(4)~" "~there(5)~" "~there(6)~" (O := some 0) (I := some 1) rfl rfl (fun h => "~at_(0,["h"])~") "~edge(1,r[4],"m")~" "~edge(2,r[5],"n")~" (fun h m n => "~at_(3,["h","m","n"])~"))"); break;
+				}
+				case BindingRule.zeroProduct:{
+					auto env="(Binding.Env.cons (a := "~leanType(types[contexts[nodes[n.a].context].type])~") (some z) ρ)";
+					string wrap(uint id) @safe{
+						auto q=nodes[id]; bool side;
+						if(zeroProduct(id,side)!=uint.max){
+							Sort s; pool.scalarSort(types[q.type],s); auto letter=s==Sort.natural?"N":s==Sort.integer?"Z":s==Sort.rational?"Q":"R";
+							return "(ZeroProducts."~(side?"right":"left")~" ZeroProducts.mul"~letter~" "~(s==Sort.rational?"ZeroProducts.zeroQ":s==Sort.real_?"ZeroProducts.zeroR":"rfl")~" "~transitionProof(side?q.a:q.b,env)~")";
+						}
+						if(withoutZeros(at(id)).id==id) return "rfl"; if(q.op==BoundOp.conditional) return "(Binding.conditional_congr "~wrap(q.a)~" "~wrap(q.b)~" "~wrap(q.c)~")";
+						return q.b==uint.max?"(congrArg "~valueOperation(q)~" "~wrap(q.a)~")":"(congrArg₂ "~valueOperation(q)~" "~wrap(q.a)~" "~wrap(q.b)~")";
+					}
+					proof=".lamPointwise (fun ξ ρ z => "~wrap(n.a)~")"; break;
+				}
+				case BindingRule.fixedFamily:{
+					auto state=leanType(pool.view(types[n.type]).fields[0]),value=leanType(pool.view(types[n.type]).fields[1]),whole=leanType(types[n.type]); string cons(string t,string x,string e){ return "(Binding.Env.cons (a := "~t~") (some "~x~") "~e~")"; }
+					proof=".ofEq (fun ξ ρ => let H : ("~state~" : Binding.Ty).denote → Option ("~value~" : Binding.Ty).denote := fun x => Recursion.settle (fun n => Recursion.iterate (fun g => "~name(n.a)~".eval ξ "~cons(whole,"g","ρ")~") n x);\n"~
+						"    let R := fun (h : ("~state~" : Binding.Ty).denote → Option ("~value~" : Binding.Ty).denote) (s : ("~state~" : Binding.Ty).denote) => "~name(nodes[n.a].a)~".eval ξ "~cons(state,"s",cons(whole,"h","ρ"))~";\n"~
+						"    have unfold : some H = some (R H) := unroll"~to!string(p.from)~dimArg~" γ ξ ρ;\n    "~familyProof(types[n.type],result.massReadings[p.extra])~")"; break;
 				}
 				case BindingRule.fixedIterated:{
 					// The rows at 0 and after it, and those of the recursion on the steps.
