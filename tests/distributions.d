@@ -93,10 +93,31 @@ private Case[] cases(){
 		return "(μ(f:ℕ×ℝ→Distribution(ℝ)).λ(n:ℕ×ℝ).if get(n,0)=0 then δ(get(n,1)) else addD("~
 			"scaleD(1/2,f((get(n,0)+1,"~payload~"))),scaleD(1/4,f((0,get(n,1))))))";
 	}
+	// Vary the response and the common likelihood independently. The
+	// numerator and denominator need not have the same product tree.
+	string reflected(string probe,string phase="x-y",string reverse="y-x",
+			string first="exp(-(x-3)^2)",string second="exp(-(y-3)^2)",string extra="",bool flip=false){
+		string integral(string test){
+			return "(∫dx "~first~"*λ[x]*(∫dy "~test~"*"~second~"*erfc("~phase~")*erfc("~reverse~")"~extra~"*λ[y]))";
+		}
+		return flip?"1/"~integral("1")~"*"~integral(probe):integral(probe)~"/"~integral("1");
+	}
 	auto counter=shift("0");
 	enum endless="(μ(d:Distribution(ℝ)).addD(δ(0),d))";
 	enum twoArms="(μ(d:Distribution(ℝ)).addD(scaleD(1/4,addD(δ(0),d)),scaleD(1/4,addD(d,δ(2)))))";
 	return [
+	Case("ReflectedProbeSimple",reflected("x"),"ℝ","3"),
+	Case("ReflectedProbeAffine",reflected("(2*x+3*y-7)"),"ℝ","8"),
+	Case("ReflectedProbeShifted",reflected("(y-x)","x-y+2","y-x+2","exp(-(x-3)^2)","exp(-3*(y-3)^2)"),"ℝ","0"),
+	Case("ReflectedProbeRational",reflected("(x+1/4)","x-y","y-x","exp(-2*(x-3/2)^2)","exp(-3*(y-3/2)^2)"),"ℝ","7/4"),
+	Case("ReflectedProbeTilted",reflected("y","2*x-y","y-2*x","exp(-2*(x-3/2)^2)"),"ℝ","3"),
+	Case("ReflectedProbeTwoPairs",reflected("(x-2*y+1)","x-y","y-x","exp(-(x-3)^2)","exp(-(y-3)^2)","*erfc(2*x+y-9)*erfc(9-2*x-y)"),"ℝ","-2"),
+	Case("ReflectedProbeCubicPhase",reflected("(x+2*y)","(x-y)^3","(y-x)^3"),"ℝ","9"),
+	Case("ReflectedProbeInverseFirst",reflected("y","x-y","y-x","exp(-(x-3)^2)","exp(-(y-3)^2)","",true),"ℝ","3"),
+	Case("ReflectedProbeRejectBias",reflected("x","x-y","x-y"),"ℝ",""),
+	Case("ReflectedProbeRejectCenter",reflected("y","x-y","y-x","exp(-(x-4)^2)"),"ℝ",""),
+	Case("ReflectedProbeRejectProduct",reflected("x*y"),"ℝ",""),
+	Case("ReflectedProbeRejectHole",reflected("(x/x)"),"ℝ","undefined(ℝ)"),
 	Case("BoundedChoiceMass","λ(n:ℕ).massD(rangeD(n,λ(i:ℕ).δ(i)))","ℕ→ℝ","λ(n:ℕ). (n:ℝ)"),
 	Case("BoundedChoiceMoment","λ(n:ℕ).massD(weightD(λ(j:ℕ).(j:ℝ),rangeD(n,λ(i:ℕ).δ(i))))","ℕ→ℝ","λ(n:ℕ). (n·(1/2·n-1/2):ℝ)"),
 	Case("BoundedChoiceMap","λ(n:ℕ).bindD(rangeD(n,λ(i:ℕ).δ(i)),λ(i:ℕ).δ(i+1))","ℕ→Distribution(ℕ)","λ(n:ℕ). rangeD(n,λ(i:ℕ). δ(i+1))"),
@@ -8234,6 +8255,8 @@ private void run(string directory){
 		enforce(roundTrip==settled,c.name~" round trip: "~settled~" -> "~roundTrip);
 		import std.string:indexOf;
 		auto certificate=s.exportCertificate(a,r);
+		if(c.name.indexOf("ReflectedProbe")==0)
+			enforce((certificate.indexOf("SymmetricIntegral.quotient ")>=0)==(c.name.indexOf("ReflectedProbeReject")!=0),c.name);
 		if(c.name.indexOf("FibreChart")==0||c.name.indexOf("FibreIntegral")==0)
 			enforce(certificate.indexOf("Distribution.FibreCertificate.real")>=0,c.name);
 		if(c.name.indexOf("Rechart")==0 || c.name=="UnwrapRealMissingScore")
