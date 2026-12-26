@@ -9,6 +9,7 @@ import QSym.OrderArithmetic
 import QSym.FlooredExtremes
 import QSym.FlooredTests
 import QSym.WholeValues
+import QSym.BalancedOrders
 import QSym.NestedExtremes
 import QSym.ConjugatePowers
 import QSym.TurningCases
@@ -15500,6 +15501,42 @@ theorem r_real_whole_integer (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.
   exact Value.refines_real_whole_integer v_x v_n v_a v_b v_c v_d v_g v_h hp0 hp1 hp2 hp3 hp4 hp5 hp6 hp7
 
 #qsym_check_axioms r_real_whole_integer
+
+theorem r_balanced_natural_le (v_l : Option (Ty.denote .integer)) (v_r : Option (Ty.denote .integer)) (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_l)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_y)))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_r)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))))))) (some true))
+    (hp1 : Value.Defined v_x)
+    (hp2 : Value.Defined v_y) :
+    Value.Refines (Functions.leZ.apply v_l v_r) (Functions.leN.apply v_x v_y) := qsym_cached% by
+  exact Value.refines_balanced_natural_le v_l v_r v_x v_y hp0 hp1 hp2
+
+#qsym_check_axioms r_balanced_natural_le
+
+theorem r_balanced_natural_lt (v_l : Option (Ty.denote .integer)) (v_r : Option (Ty.denote .integer)) (v_x : Option (Ty.denote .natural)) (v_y : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_l)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_y)))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_r)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_x)))))))) (some true))
+    (hp1 : Value.Defined v_x)
+    (hp2 : Value.Defined v_y) :
+    Value.Refines (Functions.ltZ.apply v_l v_r) (Functions.ltN.apply v_x v_y) := qsym_cached% by
+  exact Value.refines_balanced_natural_lt v_l v_r v_x v_y hp0 hp1 hp2
+
+#qsym_check_axioms r_balanced_natural_lt
+
+theorem r_balanced_integer_le (v_l : Option (Ty.denote .integer)) (v_r : Option (Ty.denote .integer)) (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_l)) (Functions.castQR.apply (Functions.castZQ.apply v_y))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_r)) (Functions.castQR.apply (Functions.castZQ.apply v_x))))))) (some true))
+    (hp1 : Value.Defined v_x)
+    (hp2 : Value.Defined v_y) :
+    Value.Refines (Functions.leZ.apply v_l v_r) (Functions.leZ.apply v_x v_y) := qsym_cached% by
+  exact Value.refines_balanced_integer_le v_l v_r v_x v_y hp0 hp1 hp2
+
+#qsym_check_axioms r_balanced_integer_le
+
+theorem r_balanced_integer_lt (v_l : Option (Ty.denote .integer)) (v_r : Option (Ty.denote .integer)) (v_x : Option (Ty.denote .integer)) (v_y : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_l)) (Functions.castQR.apply (Functions.castZQ.apply v_y))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_r)) (Functions.castQR.apply (Functions.castZQ.apply v_x))))))) (some true))
+    (hp1 : Value.Defined v_x)
+    (hp2 : Value.Defined v_y) :
+    Value.Refines (Functions.ltZ.apply v_l v_r) (Functions.ltZ.apply v_x v_y) := qsym_cached% by
+  exact Value.refines_balanced_integer_lt v_l v_r v_x v_y hp0 hp1 hp2
+
+#qsym_check_axioms r_balanced_integer_lt
 
 theorem r_natural_floor_difference (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
     (hp0 : Value.Refines (Functions.leN.apply v_m v_n) (some true))

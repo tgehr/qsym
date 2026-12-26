@@ -961,6 +961,12 @@ private Case[] cases(){
 		Case("WholeInteger","λ(n:ℕ).(floor(1/2*n*(n-3)):ℝ)","λ(n:ℕ). (1/2·n·(n-3):ℝ)"),
 		Case("WholeBoth","λ(m:ℕ).λ(n:ℕ).(floorN(1/4*m*(m+1)*n*(n+1)):ℝ)","λ(m:ℕ). λ(n:ℕ). (1/4·m·n·(m+1)·(n+1):ℝ)"),
 		Case("WholeKept","λ(n:ℕ).(floorN(1/3*n*(n+1)):ℝ)","λ(n:ℕ). (floorN(1/3·n·(n+1)):ℝ)"),
+		// Orders of differences.
+		Case("BalancedDifference","λ(k:ℕ).λ(m:ℕ).[0≤(m:ℤ)-(k:ℤ)]","λ(k:ℕ). λ(m:ℕ). [k≤m]"),
+		Case("BalancedStrict","λ(k:ℕ).λ(m:ℕ).[(m:ℤ)-(k:ℤ)<0]","λ(k:ℕ). λ(m:ℕ). [m<k]"),
+		Case("BalancedOffset","λ(k:ℕ).λ(m:ℕ).λ(n:ℕ).[(m:ℝ)-(k:ℝ)<(n:ℝ)+1]","λ(k:ℕ). λ(m:ℕ). λ(n:ℕ). [m≤n+k]"),
+		Case("BalancedIntegers","λ(k:ℤ).λ(m:ℤ).[2*m-k<3]","λ(k:ℤ). λ(m:ℤ). [2·m<k+3]"),
+		Case("BalancedKept","λ(k:ℤ).λ(m:ℤ).[m≤k+2]","λ(k:ℤ). λ(m:ℤ). [m≤k+2]"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

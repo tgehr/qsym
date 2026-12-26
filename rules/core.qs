@@ -2159,6 +2159,11 @@ lemma rational_whole_quotient(m:ℕ,k:ℕ,n:ℕ,a:ℕ,b:ℕ,c:ℕ,d:ℕ,g:ℕ,h:
 lemma rational_whole_integer(q:ℚ,n:ℕ,a:ℤ,b:ℤ,c:ℤ,d:ℤ,g:ℤ,h:ℤ):toℚ(floor(toℝ(q)))⇒q when toℝ(q)=toℝ(a)+toℝ(n)·(toℝ(b)+(toℝ(n)-1)·(1/2·toℝ(c)+(toℝ(n)-2)·(1/6·toℝ(d)+(toℝ(n)-3)·(1/24·toℝ(g)+(toℝ(n)-4)·(1/120·toℝ(h)))))),defined(n),defined(a),defined(b),defined(c),defined(d),defined(g),defined(h);
 lemma real_whole_natural(x:ℝ,n:ℕ,a:ℕ,b:ℕ,c:ℕ,d:ℕ,g:ℕ,h:ℕ):toℝ(floorN(x))⇒x when x=toℝ(a)+toℝ(n)·(toℝ(b)+(toℝ(n)-1)·(1/2·toℝ(c)+(toℝ(n)-2)·(1/6·toℝ(d)+(toℝ(n)-3)·(1/24·toℝ(g)+(toℝ(n)-4)·(1/120·toℝ(h)))))),defined(n),defined(a),defined(b),defined(c),defined(d),defined(g),defined(h);
 lemma real_whole_integer(x:ℝ,n:ℕ,a:ℤ,b:ℤ,c:ℤ,d:ℤ,g:ℤ,h:ℤ):toℝ(floor(x))⇒x when x=toℝ(a)+toℝ(n)·(toℝ(b)+(toℝ(n)-1)·(1/2·toℝ(c)+(toℝ(n)-2)·(1/6·toℝ(d)+(toℝ(n)-3)·(1/24·toℝ(g)+(toℝ(n)-4)·(1/120·toℝ(h)))))),defined(n),defined(a),defined(b),defined(c),defined(d),defined(g),defined(h);
+# An order of integers as that of two sums with the same difference.
+lemma balanced_natural_le(l:ℤ,r:ℤ,x:ℕ,y:ℕ):l≤r⇒x≤y when toℝ(l)+toℝ(y)=toℝ(r)+toℝ(x),defined(x),defined(y);
+lemma balanced_natural_lt(l:ℤ,r:ℤ,x:ℕ,y:ℕ):l<r⇒x<y when toℝ(l)+toℝ(y)=toℝ(r)+toℝ(x),defined(x),defined(y);
+lemma balanced_integer_le(l:ℤ,r:ℤ,x:ℤ,y:ℤ):l≤r⇒x≤y when toℝ(l)+toℝ(y)=toℝ(r)+toℝ(x),defined(x),defined(y);
+lemma balanced_integer_lt(l:ℤ,r:ℤ,x:ℤ,y:ℤ):l<r⇒x<y when toℝ(l)+toℝ(y)=toℝ(r)+toℝ(x),defined(x),defined(y);
 lemma natural_floor_difference(x:ℝ,n:ℕ,m:ℕ):floorN(x)⇒n sub m when m≤n,x=toℝ(n)-toℝ(m),defined(n),defined(m);
 rewrite natural_quotient_below(n:ℕ,d:ℕ):divN(n,d)<n⇒nonzeroN(n) when 2≤d,defined(d);
 # Orders of a natural and a quotient of naturals as signs of the differences of

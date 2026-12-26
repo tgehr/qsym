@@ -1258,6 +1258,26 @@ package final class Engine{
 		foreach(i,x;r.atoms) if(x==t.id){ r.counts[i]+=factor; return true; }
 		r.atoms~=t.id; r.counts~=factor; return true;
 	}
+	// A linear form's terms of one sign as a sum of these.
+	private Term signedSide(const Linear form,long sign,Sort s){
+		Term r; bool any;
+		foreach(i,y;form.atoms) if(form.counts[i]*sign>0){
+			auto c=form.counts[i]*sign,x=a.castTo(a.at(y),s),term=c==1?x:a.mul(a.number(Number(c),s),x); r=any?a.add(r,term):term; any=true;
+		}
+		if(form.number*sign>0||!any){ auto c=a.number(Number(form.number*sign>0?form.number*sign:0),s); r=any?a.add(r,c):c; }
+		return r;
+	}
+	private bool allNaturals(const Linear form){ foreach(i,y;form.atoms) if(form.counts[i]&&a.sort(a.at(y))!=Sort.natural) return false; return true; }
+	// An order of integers of which a side has a subtracted term reads that term
+	// on the other side, and is one of naturals where all terms are.
+	private bool balancedOrder(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(n.op!=Op.builtin||n.value!=Builtin.leZ&&n.value!=Builtin.ltZ) return false;
+		auto l=a.at(n.a),r=a.at(n.b); Linear left,right,form; if(!addLinear(l,1,left)||!addLinear(r,1,right)) return false;
+		bool subtracted; foreach(side;[left,right]) foreach(c;side.counts) subtracted|=c<0;
+		if(!subtracted||!addLinear(r,1,form)||!addLinear(l,-1,form)) return false;
+		bool naturals=allNaturals(form),strict=n.value==Builtin.ltZ; auto s=naturals?Sort.natural:Sort.integer;
+		return premised(naturals?strict?Law.balanced_natural_lt:Law.balanced_natural_le:strict?Law.balanced_integer_lt:Law.balanced_integer_le,[l,r,signedSide(form,-1,s),signedSide(form,1,s)],ctx,result,true);
+	}
 	// The floor of a difference of naturals in ℕ, of which the lesser is known,
 	// is their difference there, as that of n-1 where n is not zero.
 	private bool floorDifference(Term t,uint ctx,out Proof result){
@@ -2271,7 +2291,7 @@ package final class Engine{
 			if(unitPower(current,ctx,across)){
 				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}
-			if(!probe&&(floorDifference(current,ctx,across)||!keptFloors&&wholeValue(current,ctx,across))){
+			if(!probe&&(balancedOrder(current,ctx,across)||floorDifference(current,ctx,across)||!keptFloors&&wholeValue(current,ctx,across))){
 				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}
 			if(!probe&&joinAcross(current,ctx,across)){
