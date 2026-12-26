@@ -177,7 +177,17 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
     if (cumulative && report.lowerRay.proof.length) {
         auto ray = report.lowerRay;
         auto relation = "Distribution." ~ (ray.conditioned ? "ConditionalMean " : "RawIntegral ");
-        code ~= "\ntheorem cumulative" ~ args ~ " (t : ℝ) :\n    " ~ relation ~ (checked ? "(Distribution.bindValue " ~ input.run ~ " (some some))" : input.run) ~
+        if (law.componentMeans.length == 2) {
+            enum orthant = "Distribution.Cylinder.Orthant.";
+            string claim(string d) {
+                auto value = "(" ~ ray.lean ~ " x y)";
+                if (checked && ray.conditioned) return orthant ~ "Share " ~ d ~ " x y " ~ value;
+                auto sourceLaw = checked ? "(Distribution.bindValue " ~ d ~ " (some some))" : d;
+                return relation ~ sourceLaw ~ " (" ~ orthant ~ "test x y) " ~ value;
+            }
+            code ~= "\ntheorem cumulative" ~ args ~ " (x y : ℝ) :\n    " ~ claim(input.run) ~ " :=\n  " ~
+                proved("cumulative",&claim,null,"(" ~ ray.proof ~ ")") ~ "\n#qsym_check_axioms cumulative\n";
+        } else code ~= "\ntheorem cumulative" ~ args ~ " (t : ℝ) :\n    " ~ relation ~ (checked ? "(Distribution.bindValue " ~ input.run ~ " (some some))" : input.run) ~
             " (fun x => if (x:ℝ) ≤ t then 1 else 0)\n      (" ~ ray.lean ~ " t) :=\n  " ~
             proved("cumulative",(d) => relation ~ (checked ? "(Distribution.bindValue " ~ d ~ " (some some))" : d) ~ " (fun x => if (x:ℝ) ≤ t then 1 else 0) (" ~ ray.lean ~ " t)",
                 "((sourceSound γ ξ ρ).sample some)." ~ (ray.conditioned ? "expect" : "raw"),ray.proof) ~ "\n#qsym_check_axioms cumulative\n";

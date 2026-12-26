@@ -781,6 +781,22 @@ package Report cylinderRows(Arena a, FunctionResult result, bool markers, bool n
     law.componentMeans = means;
     law.mean = "(" ~ means.join(",") ~ (width == 1 ? ",)" : ")");
     auto report = Report(law,(markers ? "Marked" : "") ~ (normalize ? "ImageNormalized" : "ImageEq"),null,null,true);
+    // The successful density is already split at the bounds needed
+    // for lower orthants. Keep this projection separate from the law.
+    if (width == 2) {
+        import qsym.cylindercdf : Sweep;
+        auto sweep = Sweep(axes[0],axes[1]);
+        bool valid = true;
+        foreach (ref k; kinds) {
+            if (k.fails || (!k.drawn.length ? k.mass.zero : !k.joint.regions.length)) continue;
+            if (k.drawn.length != 2 ||
+                !sweep.include(k.whole,shownLeaf(k.joint.factors(factor)).factors(identity(2)))) {
+                valid = false;
+                break;
+            }
+        }
+        if (valid) report.lowerRay = sweep.result(normalize,markers,ts);
+    }
     report.terms = terms_;
     return report;
 }
@@ -841,4 +857,10 @@ private void ended(ref Grid g) {
     assert(!law(two("δ((x*y,x))"),false,true,"x,y").available && !law(two("δ((x,1/y))"),false,true,"x,y").available);
     assert(!law(draw("x","scaleD([2≤x],δ((x,1-x)))"),false,true,"x,y").available && !law(draw("x","δ((x,x))","exp(-t^2)"),false,true,"x,y").available);
     assert(!law(two("δ(x+y)")).available);
+    // Project full planar densities only when every cell has constant weight.
+    auto square = law(two("δ((x,y))"),false,true,"x,y");
+    assert(square.lowerRay.proof.length && square.pointView("x,y",true) ==
+        "(max(0,x)-max(0,x-1))·max(0,y)-(max(0,x)-max(0,x-1))·max(0,y-1)");
+    assert(!law(two("δ((x,y))","2*t*[0≤t∧t≤1]"),false,true,"x,y").lowerRay.available);
+    assert(!law(draw("x","δ((x,1-x))"),false,true,"x,y").lowerRay.available);
 }

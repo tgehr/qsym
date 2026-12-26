@@ -204,6 +204,16 @@ The density is one polynomial on each of the regions that are shown. Branches
 that return the same expressions have common cells. If there are too many of
 these, their densities are added up as they are.
 
+For two coordinates and a constant density on each cell, the same tree
+gives the probability below both thresholds. Each vertical strip contributes
+the difference between two integrated positive parts, one for each edge.
+Different strips can have different weights. Lean checks their order, the
+weight on every open strip and zero density outside the tree. A failed draw
+contributes only to the mass used for normalization. For example, with two
+independent unit uniform draws conditioned on `y ≤ x`, writing
+`d = max(0,x)-max(0,x-1)`, the joint CDF is
+`2·d·max(0,y)-max(0,y)^2+max(0,y-d)^2`.
+
 ## Normal draws
 
 A program can draw real numbers with exponentials of quadratic expressions
