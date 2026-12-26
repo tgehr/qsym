@@ -432,6 +432,7 @@ import QSym.IndexedStep
 import QSym.FillStep
 import QSym.DensityProduct
 import QSym.BinomialLaw
+import QSym.RangeWeights
 import QSym.BindingCases
 import QSym.GeometricImage
 import QSym.DistributionGraphTranslation

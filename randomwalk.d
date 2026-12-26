@@ -24,7 +24,11 @@ package Report walkReport(Arena a, FunctionResult r, bool checked, string axis, 
     WalkPlan plan;
     Term length;
     bool symbolic;
-    import qsym.binomialrange : binomialRange;
+    import qsym.binomialrange : binomialRange, reducedRange;
+    if (checked) {
+        auto reduced = reducedRange(a,b,application,axis,syntax);
+        if (reduced.available) return reduced;
+    }
     bool kernel = checked && binomialRange(a,b,application,length,q,parameter);
     if (kernel || forwardWalk(a,b,application,length,q,m,seed,jump,checked,parameter,drift,flipped,countdown)) {
         symbolic = parameter != uint.max;
@@ -117,7 +121,7 @@ package Report binaryLaw(string axis, string n, string N, Rational q, uint m, ui
     if (!m || !jump) return Report.init;
     if (!checked) {
         p = q.toString;
-        P = "(" ~ p ~ ")";
+        if (!P.length) P = "(" ~ p ~ ")";
     }
     auto original = n, originalLean = N;
     auto rank = rankWalk(plan,n,N);
