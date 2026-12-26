@@ -3356,8 +3356,8 @@ final class Bindings{
 		return null;
 	}
 	// The size of a scalar expression down to these leaves and its variables,
-	// with its embeddings or without. What reads none of the calls in it counts
-	// as the scalar simplifier writes it, if that is smaller.
+	// with its embeddings or without. A part that reads none of the calls in it, as
+	// large as it is, counts as the scalar simplifier writes it, if that is smaller.
 	private size_t scalarSize(uint id,const(uint)[] leaves,bool embeddings=false){
 		import std.algorithm.comparison:min; import std.algorithm.searching:canFind;
 		bool embedding(Node v){ return !embeddings&&v.op==Op.builtin&&(v.value==Builtin.castNZ||v.value==Builtin.castZQ||v.value==Builtin.castQR||v.value==Builtin.castRC); }
@@ -3365,12 +3365,14 @@ final class Bindings{
 		auto q=nodes[id]; if(q.op==BoundOp.scalar) return size(arena.at(q.data));
 		if(q.op!=BoundOp.primitive&&q.op!=BoundOp.guard||leaves.canFind(id)) return 3;
 		size_t n=q.op==BoundOp.guard||!embedding(arena.view(arena.at(q.data)));
-		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) n+=scalarSize(c,leaves,embeddings);
-		if(leaves.length&&n>1&&scalarTree(id)){
+		bool alone=leaves.length&&scalarTree(id);
+		foreach(c;[q.a,q.b,q.c]) if(c!=uint.max) n+=scalarSize(c,alone?null:leaves,embeddings);
+		if(alone&&n>1){
 			auto ctx=context(at(id)),fresh=freshScalarIndex(id); Term[] variables;
 			foreach(i;0..contexts[ctx.index].length){ Sort s; variables~=pool.scalarSort(type(variable(ctx,i)),s)?arena.variable(s,fresh+i):Term.init; }
 			auto t=variables.length?scalarBody(at(id),variables[0],variables[1..$]):Term.init;
-			if(t!=Term.init) try{ auto r=simplify(arena,t,Options(DensityMode.preserve,false)); if(!r.exhausted) n=min(n,size(r.output)); }catch(Exception){}
+			auto options=Options(DensityMode.preserve,false); options.maxRewrites=2048; options.maxAlgebraWork=32768;
+			if(t!=Term.init) try{ auto r=simplify(arena,t,options); if(!r.exhausted) n=min(n,size(r.output)); }catch(Exception){}
 		}
 		return n;
 	}
