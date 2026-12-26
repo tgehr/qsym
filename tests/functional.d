@@ -776,7 +776,7 @@ private Case[] cases(){
 		// Counts of a range from a bound with an offset on.
 		Case("RangeOffsetBelow","λ(k:ℕ).λ(m:ℕ).∑(x:ℕ).[x<m]*[k<x+2]","λ(k:ℕ). λ(m:ℕ). (floorN(m-floorN(k-1)):ℝ)"),
 		Case("RangeOffsetUpTo","λ(k:ℕ).λ(m:ℕ).∑(x:ℕ).[x<m]*[x+2≤k]","λ(k:ℕ). λ(m:ℕ). (floorN(min(m,floorN(k-1))):ℝ)"),
-		Case("RangeOffsetWeighted","λ(k:ℕ).λ(m:ℕ).∑(x:ℕ).[x<m]*([k≤x+3]*x)","λ(k:ℕ). λ(m:ℕ). floorN(floorN(m-floorN(k-3))·(1/2·floorN(m-floorN(k-3))-1/2))+floorN(m-floorN(k-3))·floorN(k-3)"),
+		Case("RangeOffsetWeighted","λ(k:ℕ).λ(m:ℕ).∑(x:ℕ).[x<m]*([k≤x+3]*x)","λ(k:ℕ). λ(m:ℕ). floorN(floorN(m-floorN(k-3))·(1/2·floorN(m-floorN(k-3))-1/2))+[k-3<m]·((m sub floorN(k-3))·floorN(k-3))"),
 		Case("RangeOffsetSymbolic","λ(j:ℕ).λ(k:ℕ).λ(m:ℕ).∑(x:ℕ).[x<m]*[x+j<k]","λ(j:ℕ). λ(k:ℕ). λ(m:ℕ). (floorN(min(m,floorN(k-j))):ℝ)"),
 		Case("RangeOffsetKept","λ(g:ℕ→ℝ).λ(k:ℕ).λ(m:ℕ).∑(x:ℕ).[x<m]*([k<x+2]*g(x))","λ(g:ℕ→ℝ). λ(k:ℕ). λ(m:ℕ). ∑(x:ℕ). [x<m]·([k<x+2]·g(x))"),
 		// Tests of rationals against numbers.
@@ -967,6 +967,17 @@ private Case[] cases(){
 		Case("BalancedOffset","λ(k:ℕ).λ(m:ℕ).λ(n:ℕ).[(m:ℝ)-(k:ℝ)<(n:ℝ)+1]","λ(k:ℕ). λ(m:ℕ). λ(n:ℕ). [m≤n+k]"),
 		Case("BalancedIntegers","λ(k:ℤ).λ(m:ℤ).[2*m-k<3]","λ(k:ℤ). λ(m:ℤ). [2·m<k+3]"),
 		Case("BalancedKept","λ(k:ℤ).λ(m:ℤ).[m≤k+2]","λ(k:ℤ). λ(m:ℤ). [m≤k+2]"),
+		// Orders and equations with floors in ℕ.
+		Case("FlooredRest","λ(k:ℕ).λ(m:ℕ).[k+floorN((m:ℝ)-(k:ℝ))=m]","λ(k:ℕ). λ(m:ℕ). [k≤m]"),
+		Case("FlooredRestOffset","λ(k:ℕ).λ(m:ℕ).[m≤2*k+1+floorN((m:ℝ)-2*(k:ℝ)-1)∧k+floorN((m:ℝ)-(k:ℝ))≤m]","λ(k:ℕ). λ(m:ℕ). [k≤m]"),
+		Case("FlooredRestInteger","λ(k:ℤ).λ(m:ℕ).[k+(floorN((m:ℝ)-(k:ℝ)):ℤ)=m]","λ(k:ℤ). λ(m:ℕ). [k≤m]"),
+		Case("FlooredZero","λ(k:ℕ).λ(m:ℕ).[floorN((m:ℝ)-(k:ℝ))=0]","λ(k:ℕ). λ(m:ℕ). [m≤k]"),
+		Case("FlooredNumber","λ(k:ℕ).λ(m:ℕ).[floorN((m:ℝ)-(k:ℝ))=2]","λ(k:ℕ). λ(m:ℕ). [m=k+2]"),
+		Case("FlooredBelow","λ(x:ℝ).λ(m:ℕ).[floorN(x)≤m]","λ(x:ℝ). λ(m:ℕ). [x<m+1]"),
+		Case("FlooredReaches","λ(x:ℝ).[2≤floorN(x)]","λ(x:ℝ). [2≤x]"),
+		Case("FlooredNone","λ(k:ℕ).λ(m:ℕ).[m≤k]*floorN((m:ℝ)-(k:ℝ))","λ(k:ℕ). λ(m:ℕ). 0"),
+		Case("FlooredSum","λ(k:ℕ).λ(m:ℕ).[k≤m]*(k+floorN((m:ℝ)-(k:ℝ))+1)","λ(k:ℕ). λ(m:ℕ). [k≤m]·(m+1)"),
+		Case("SuccessorInterval","λ(k:ℤ).λ(m:ℤ).[m<k+1∧k≤m]","λ(k:ℤ). λ(m:ℤ). [m=k]"),
 		Case("NestedPresentGuard","λ(n:ℕ).λ(a:ℕ).guard(defined(n),a)+n","λ(n:ℕ). λ(a:ℕ). a+n"),
 		Case("NestedPresentTwice","λ(x:ℝ).λ(n:ℕ).λ(b:𝔹).if b then guard(defined(x),n) else (λ(y:ℝ).n+1)(x)","λ(x:ℝ). λ(n:ℕ). λ(b:𝔹). [b]·n+[¬b]·(n+1)"),
 		Case("NestedPresentCall","λ(n:ℕ).λ(h:ℕ→ℕ).(λ(k:ℕ).h(k)+1)(n)","λ(n:ℕ). λ(h:ℕ→ℕ). h(n)+1")

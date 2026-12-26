@@ -1559,6 +1559,10 @@ rewrite natural_literal_closed_interval(x:ℕ,a:ℕ):(a≤x∧x≤a)⇒x=a when 
 rewrite natural_literal_closed_interval_right(x:ℕ,a:ℕ):(x≤a∧a≤x)⇒x=a when literal(a);
 rewrite integer_literal_closed_interval(x:ℤ,a:ℤ):(a≤x∧x≤a)⇒x=a when literal(a);
 rewrite integer_literal_closed_interval_right(x:ℤ,a:ℤ):(x≤a∧a≤x)⇒x=a when literal(a);
+rewrite natural_successor_interval(x:ℕ,a:ℕ,b:ℕ):(a≤x∧x<b)⇒x=a when b=a+1;
+rewrite natural_successor_interval_right(x:ℕ,a:ℕ,b:ℕ):(x<b∧a≤x)⇒x=a when b=a+1,defined(a);
+rewrite integer_successor_interval(x:ℤ,a:ℤ,b:ℤ):(a≤x∧x<b)⇒x=a when b=a+1;
+rewrite integer_successor_interval_right(x:ℤ,a:ℤ,b:ℤ):(x<b∧a≤x)⇒x=a when b=a+1,defined(a);
 rewrite natural_closed_interval(x:ℕ,a:ℕ):(a≤x∧x≤a)⇒x=a;
 rewrite natural_closed_interval_right(x:ℕ,a:ℕ):(x≤a∧a≤x)⇒x=a;
 rewrite integer_closed_interval(x:ℤ,a:ℤ):(a≤x∧x≤a)⇒x=a;
@@ -1943,6 +1947,14 @@ rewrite integer_floored_maximum_at_most(m:ℤ,n:ℤ,k:ℤ):floor(max(toℝ(m),to
 rewrite integer_floored_maximum_at_least(m:ℤ,n:ℤ,k:ℤ):k≤floor(max(toℝ(m),toℝ(n)))⇒k≤m∨k≤n;
 rewrite integer_floored_maximum_at_most_strict(m:ℤ,n:ℤ,k:ℤ):floor(max(toℝ(m),toℝ(n)))<k⇒m<k∧n<k;
 rewrite integer_floored_maximum_at_least_strict(m:ℤ,n:ℤ,k:ℤ):k<floor(max(toℝ(m),toℝ(n)))⇒k<m∨k<n;
+rewrite natural_floor_le(x:ℝ,n:ℕ):floorN(x)≤n⇒x<toℝ(n)+1;
+rewrite natural_floor_lt(x:ℝ,n:ℕ):floorN(x)<n⇒x<toℝ(n) when 1≤n;
+rewrite natural_lt_floor(x:ℝ,n:ℕ):n<floorN(x)⇒toℝ(n)+1≤x;
+rewrite natural_le_floor(x:ℝ,n:ℕ):n≤floorN(x)⇒toℝ(n)≤x when 1≤n;
+rewrite natural_le_floor_known(x:ℝ,n:ℕ):n≤floorN(x)⇒true when toℝ(n)≤x;
+rewrite natural_floor_lt_known(x:ℝ,n:ℕ):floorN(x)<n⇒false when toℝ(n)≤x;
+rewrite natural_floor_ne(x:ℝ,n:ℤ):toℤ(floorN(x))≠n⇒x<toℝ(n)∨toℝ(n)+1≤x when 1≤n;
+rewrite natural_floor_nonzero(x:ℝ):nonzeroN(floorN(x))⇒1≤x;
 rewrite natural_choice_minimum_turned(m:ℕ,n:ℕ):[n≤m]·n+[m<n]·m⇒floorN(min(toℝ(m),toℝ(n)));
 rewrite natural_choice_maximum_turned(m:ℕ,n:ℕ):[n≤m]·m+[m<n]·n⇒floorN(max(toℝ(m),toℝ(n)));
 rewrite natural_choice_minimum_literal_turned(n:ℕ,a:ℕ,b:ℕ,c:ℕ):[b≤n]·c+[n≤a]·n⇒floorN(min(toℝ(n),toℝ(c))) when literal(c),b=a+1,a≤c,c≤b,defined(c);
@@ -2164,6 +2176,19 @@ lemma balanced_natural_le(l:ℤ,r:ℤ,x:ℕ,y:ℕ):l≤r⇒x≤y when toℝ(l)+t
 lemma balanced_natural_lt(l:ℤ,r:ℤ,x:ℕ,y:ℕ):l<r⇒x<y when toℝ(l)+toℝ(y)=toℝ(r)+toℝ(x),defined(x),defined(y);
 lemma balanced_integer_le(l:ℤ,r:ℤ,x:ℤ,y:ℤ):l≤r⇒x≤y when toℝ(l)+toℝ(y)=toℝ(r)+toℝ(x),defined(x),defined(y);
 lemma balanced_integer_lt(l:ℤ,r:ℤ,x:ℤ,y:ℤ):l<r⇒x<y when toℝ(l)+toℝ(y)=toℝ(r)+toℝ(x),defined(x),defined(y);
+# The floor in ℕ of a difference beside what is subtracted: the greater of the two.
+lemma floored_rest_nonzero(d:ℤ,x:ℝ,a:ℤ,b:ℤ):d≠0⇒b<a when toℝ(d)=toℝ(a)+toℝ(floorN(x))-toℝ(b),x=toℝ(b)-toℝ(a),defined(x),defined(a),defined(b);
+lemma floored_rest_nonzero_negated(d:ℤ,x:ℝ,a:ℤ,b:ℤ):d≠0⇒b<a when -toℝ(d)=toℝ(a)+toℝ(floorN(x))-toℝ(b),x=toℝ(b)-toℝ(a),defined(x),defined(a),defined(b);
+lemma floored_rest_natural_le(l:ℕ,r:ℕ,x:ℝ,a:ℤ,b:ℤ):l≤r⇒a≤b when toℝ(l)-toℝ(r)=toℝ(a)+toℝ(floorN(x))-toℝ(b),x=toℝ(b)-toℝ(a),defined(x),defined(a),defined(b);
+lemma floored_rest_natural_lt(l:ℕ,r:ℕ,x:ℝ,a:ℤ,b:ℤ):l<r⇒b<a when toℝ(r)-toℝ(l)=toℝ(a)+toℝ(floorN(x))-toℝ(b),x=toℝ(b)-toℝ(a),defined(x),defined(a),defined(b);
+lemma floored_rest_natural_above(l:ℕ,r:ℕ,x:ℝ,a:ℤ,b:ℤ):l≤r⇒true when toℝ(r)-toℝ(l)=toℝ(a)+toℝ(floorN(x))-toℝ(b),x=toℝ(b)-toℝ(a),defined(x),defined(a),defined(b);
+lemma floored_rest_natural_below(l:ℕ,r:ℕ,x:ℝ,a:ℤ,b:ℤ):l<r⇒false when toℝ(l)-toℝ(r)=toℝ(a)+toℝ(floorN(x))-toℝ(b),x=toℝ(b)-toℝ(a),defined(x),defined(a),defined(b);
+lemma floored_rest_integer_le(l:ℤ,r:ℤ,x:ℝ,a:ℤ,b:ℤ):l≤r⇒a≤b when toℝ(l)-toℝ(r)=toℝ(a)+toℝ(floorN(x))-toℝ(b),x=toℝ(b)-toℝ(a),defined(x),defined(a),defined(b);
+lemma floored_rest_integer_lt(l:ℤ,r:ℤ,x:ℝ,a:ℤ,b:ℤ):l<r⇒b<a when toℝ(r)-toℝ(l)=toℝ(a)+toℝ(floorN(x))-toℝ(b),x=toℝ(b)-toℝ(a),defined(x),defined(a),defined(b);
+lemma floored_rest_integer_above(l:ℤ,r:ℤ,x:ℝ,a:ℤ,b:ℤ):l≤r⇒true when toℝ(r)-toℝ(l)=toℝ(a)+toℝ(floorN(x))-toℝ(b),x=toℝ(b)-toℝ(a),defined(x),defined(a),defined(b);
+lemma floored_rest_integer_below(l:ℤ,r:ℤ,x:ℝ,a:ℤ,b:ℤ):l<r⇒false when toℝ(l)-toℝ(r)=toℝ(a)+toℝ(floorN(x))-toℝ(b),x=toℝ(b)-toℝ(a),defined(x),defined(a),defined(b);
+lemma floored_rest_sum(t:ℕ,x:ℝ,a:ℕ,b:ℕ,c:ℕ):t⇒b+c when a≤b,toℝ(t)=toℝ(a)+toℝ(floorN(x))+toℝ(c),x=toℝ(b)-toℝ(a),defined(x),defined(a),defined(b),defined(c);
+lemma natural_floor_difference_none(x:ℝ,n:ℕ,m:ℕ):floorN(x)⇒0 when n≤m,x=toℝ(n)-toℝ(m),defined(x),defined(n),defined(m);
 lemma natural_floor_difference(x:ℝ,n:ℕ,m:ℕ):floorN(x)⇒n sub m when m≤n,x=toℝ(n)-toℝ(m),defined(n),defined(m);
 rewrite natural_quotient_below(n:ℕ,d:ℕ):divN(n,d)<n⇒nonzeroN(n) when 2≤d,defined(d);
 # Orders of a natural and a quotient of naturals as signs of the differences of

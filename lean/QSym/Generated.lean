@@ -10,6 +10,7 @@ import QSym.FlooredExtremes
 import QSym.FlooredTests
 import QSym.WholeValues
 import QSym.BalancedOrders
+import QSym.FlooredOrders
 import QSym.NestedExtremes
 import QSym.ConjugatePowers
 import QSym.TurningCases
@@ -11194,6 +11195,40 @@ theorem r_integer_literal_closed_interval_right (v_x : Option (Ty.denote .intege
 
 #qsym_check_axioms r_integer_literal_closed_interval_right
 
+theorem r_natural_successor_interval (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_b) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_a (some ((1) : ℕ)))))))) (some true)) :
+    Value.Refines (Value.and (Functions.leN.apply v_a v_x) (Functions.ltN.apply v_x v_b)) (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_a))))) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_successor_interval
+
+theorem r_natural_successor_interval_right (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_b) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply (Functions.addN.apply v_a (some ((1) : ℕ)))))))) (some true))
+    (hp1 : Value.Defined v_a) :
+    Value.Refines (Value.and (Functions.ltN.apply v_x v_b) (Functions.leN.apply v_a v_x)) (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_a))))) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_natural_successor_interval_right
+
+theorem r_integer_successor_interval (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_b (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.addZ.apply v_a (some ((1) : ℤ))))))) (some true)) :
+    Value.Refines (Value.and (Functions.leZ.apply v_a v_x) (Functions.ltZ.apply v_x v_b)) (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_a)))) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_successor_interval
+
+theorem r_integer_successor_interval_right (v_x : Option (Ty.denote .integer)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_b (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.addZ.apply v_a (some ((1) : ℤ))))))) (some true))
+    (hp1 : Value.Defined v_a) :
+    Value.Refines (Value.and (Functions.ltZ.apply v_x v_b) (Functions.leZ.apply v_a v_x)) (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply v_x (Functions.mulZ.apply (some ((-1) : ℤ)) v_a)))) := qsym_cached% by
+  cases v_x <;> cases v_a <;> cases v_b
+  all_goals qsym_rule
+
+#qsym_check_axioms r_integer_successor_interval_right
+
 theorem r_natural_closed_interval (v_x : Option (Ty.denote .natural)) (v_a : Option (Ty.denote .natural)) :
     Value.Refines (Value.and (Functions.leN.apply v_a v_x) (Functions.leN.apply v_x v_a)) (Value.not (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply v_x) (Functions.mulZ.apply (some ((-1) : ℤ)) (Functions.castNZ.apply v_a))))) := qsym_cached% by
   cases v_x <;> cases v_a
@@ -13936,6 +13971,59 @@ theorem r_integer_floored_maximum_at_least_strict (v_m : Option (Ty.denote .inte
 
 #qsym_check_axioms r_integer_floored_maximum_at_least_strict
 
+theorem r_natural_floor_le (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.leN.apply (Functions.floorN.apply v_x) v_n) (Value.lt v_x (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (some (((1) : Int) : ℝ)))) := qsym_cached% by
+  exact Value.refines_natural_floor_le v_x v_n
+
+#qsym_check_axioms r_natural_floor_le
+
+theorem r_natural_floor_lt (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply (some ((1) : ℕ)) v_n) (some true)) :
+    Value.Refines (Functions.ltN.apply (Functions.floorN.apply v_x) v_n) (Value.lt v_x (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n)))) := qsym_cached% by
+  exact Value.refines_natural_floor_lt v_x v_n hp0
+
+#qsym_check_axioms r_natural_floor_lt
+
+theorem r_natural_lt_floor (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) :
+    Value.Refines (Functions.ltN.apply v_n (Functions.floorN.apply v_x)) (Value.le (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (some (((1) : Int) : ℝ))) v_x) := qsym_cached% by
+  exact Value.refines_natural_lt_floor v_x v_n
+
+#qsym_check_axioms r_natural_lt_floor
+
+theorem r_natural_le_floor (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply (some ((1) : ℕ)) v_n) (some true)) :
+    Value.Refines (Functions.leN.apply v_n (Functions.floorN.apply v_x)) (Value.le (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_x) := qsym_cached% by
+  exact Value.refines_natural_le_floor v_x v_n hp0
+
+#qsym_check_axioms r_natural_le_floor
+
+theorem r_natural_le_floor_known (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_x) (some true)) :
+    Value.Refines (Functions.leN.apply v_n (Functions.floorN.apply v_x)) (some true) := qsym_cached% by
+  exact Value.refines_natural_le_floor_known v_x v_n hp0
+
+#qsym_check_axioms r_natural_le_floor_known
+
+theorem r_natural_floor_lt_known (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Value.le (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) v_x) (some true)) :
+    Value.Refines (Functions.ltN.apply (Functions.floorN.apply v_x) v_n) (some false) := qsym_cached% by
+  exact Value.refines_natural_floor_lt_known v_x v_n hp0
+
+#qsym_check_axioms r_natural_floor_lt_known
+
+theorem r_natural_floor_ne (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Functions.leZ.apply (some ((1) : ℤ)) v_n) (some true)) :
+    Value.Refines (Functions.nonzeroZ.apply (Functions.addZ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x)) (Functions.mulZ.apply (some ((-1) : ℤ)) v_n))) (Value.or (Value.lt v_x (Functions.castQR.apply (Functions.castZQ.apply v_n))) (Value.le (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_n)) (some (((1) : Int) : ℝ))) v_x)) := qsym_cached% by
+  exact Value.refines_natural_floor_ne v_x v_n hp0
+
+#qsym_check_axioms r_natural_floor_ne
+
+theorem r_natural_floor_nonzero (v_x : Option (Ty.denote .real)) :
+    Value.Refines (Functions.nonzeroN.apply (Functions.floorN.apply v_x)) (Value.le (some (((1) : Int) : ℝ)) v_x) := qsym_cached% by
+  exact Value.refines_natural_floor_nonzero v_x
+
+#qsym_check_axioms r_natural_floor_nonzero
+
 theorem r_natural_choice_minimum_turned (v_m : Option (Ty.denote .natural)) (v_n : Option (Ty.denote .natural)) :
     Value.Refines (Functions.addN.apply (Value.mask (Functions.leN.apply v_n v_m) v_n) (Value.mask (Functions.ltN.apply v_m v_n) v_m)) (Functions.floorN.apply (Functions.minR.apply (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))))) := qsym_cached% by
   exact Value.refines_natural_choice_minimum_turned v_m v_n
@@ -15537,6 +15625,140 @@ theorem r_balanced_integer_lt (v_l : Option (Ty.denote .integer)) (v_r : Option 
   exact Value.refines_balanced_integer_lt v_l v_r v_x v_y hp0 hp1 hp2
 
 #qsym_check_axioms r_balanced_integer_lt
+
+theorem r_floored_rest_nonzero (v_d : Option (Ty.denote .integer)) (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_d)) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_a)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_b)))))))) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_b)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_a)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_a)
+    (hp4 : Value.Defined v_b) :
+    Value.Refines (Functions.nonzeroZ.apply v_d) (Functions.ltZ.apply v_b v_a) := qsym_cached% by
+  exact Value.refines_floored_rest_nonzero v_d v_x v_a v_b hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_floored_rest_nonzero
+
+theorem r_floored_rest_nonzero_negated (v_d : Option (Ty.denote .integer)) (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_d))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_a)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_b)))))))) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_b)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_a)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_a)
+    (hp4 : Value.Defined v_b) :
+    Value.Refines (Functions.nonzeroZ.apply v_d) (Functions.ltZ.apply v_b v_a) := qsym_cached% by
+  exact Value.refines_floored_rest_nonzero_negated v_d v_x v_a v_b hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_floored_rest_nonzero_negated
+
+theorem r_floored_rest_natural_le (v_l : Option (Ty.denote .natural)) (v_r : Option (Ty.denote .natural)) (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_l))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_r))))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_a)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_b)))))))) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_b)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_a)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_a)
+    (hp4 : Value.Defined v_b) :
+    Value.Refines (Functions.leN.apply v_l v_r) (Functions.leZ.apply v_a v_b) := qsym_cached% by
+  exact Value.refines_floored_rest_natural_le v_l v_r v_x v_a v_b hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_floored_rest_natural_le
+
+theorem r_floored_rest_natural_lt (v_l : Option (Ty.denote .natural)) (v_r : Option (Ty.denote .natural)) (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_r))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_l))))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_a)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_b)))))))) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_b)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_a)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_a)
+    (hp4 : Value.Defined v_b) :
+    Value.Refines (Functions.ltN.apply v_l v_r) (Functions.ltZ.apply v_b v_a) := qsym_cached% by
+  exact Value.refines_floored_rest_natural_lt v_l v_r v_x v_a v_b hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_floored_rest_natural_lt
+
+theorem r_floored_rest_natural_above (v_l : Option (Ty.denote .natural)) (v_r : Option (Ty.denote .natural)) (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_r))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_l))))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_a)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_b)))))))) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_b)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_a)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_a)
+    (hp4 : Value.Defined v_b) :
+    Value.Refines (Functions.leN.apply v_l v_r) (some true) := qsym_cached% by
+  exact Value.refines_floored_rest_natural_above v_l v_r v_x v_a v_b hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_floored_rest_natural_above
+
+theorem r_floored_rest_natural_below (v_l : Option (Ty.denote .natural)) (v_r : Option (Ty.denote .natural)) (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_l))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_r))))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_a)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_b)))))))) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_b)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_a)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_a)
+    (hp4 : Value.Defined v_b) :
+    Value.Refines (Functions.ltN.apply v_l v_r) (some false) := qsym_cached% by
+  exact Value.refines_floored_rest_natural_below v_l v_r v_x v_a v_b hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_floored_rest_natural_below
+
+theorem r_floored_rest_integer_le (v_l : Option (Ty.denote .integer)) (v_r : Option (Ty.denote .integer)) (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_l)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_r)))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_a)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_b)))))))) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_b)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_a)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_a)
+    (hp4 : Value.Defined v_b) :
+    Value.Refines (Functions.leZ.apply v_l v_r) (Functions.leZ.apply v_a v_b) := qsym_cached% by
+  exact Value.refines_floored_rest_integer_le v_l v_r v_x v_a v_b hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_floored_rest_integer_le
+
+theorem r_floored_rest_integer_lt (v_l : Option (Ty.denote .integer)) (v_r : Option (Ty.denote .integer)) (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_r)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_l)))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_a)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_b)))))))) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_b)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_a)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_a)
+    (hp4 : Value.Defined v_b) :
+    Value.Refines (Functions.ltZ.apply v_l v_r) (Functions.ltZ.apply v_b v_a) := qsym_cached% by
+  exact Value.refines_floored_rest_integer_lt v_l v_r v_x v_a v_b hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_floored_rest_integer_lt
+
+theorem r_floored_rest_integer_above (v_l : Option (Ty.denote .integer)) (v_r : Option (Ty.denote .integer)) (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_r)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_l)))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_a)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_b)))))))) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_b)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_a)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_a)
+    (hp4 : Value.Defined v_b) :
+    Value.Refines (Functions.leZ.apply v_l v_r) (some true) := qsym_cached% by
+  exact Value.refines_floored_rest_integer_above v_l v_r v_x v_a v_b hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_floored_rest_integer_above
+
+theorem r_floored_rest_integer_below (v_l : Option (Ty.denote .integer)) (v_r : Option (Ty.denote .integer)) (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .integer)) (v_b : Option (Ty.denote .integer))
+    (hp0 : Value.Refines (Value.not (Value.nonzero (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_l)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_r)))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_a)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x))))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_b)))))))) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply v_b)) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply v_a)))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_a)
+    (hp4 : Value.Defined v_b) :
+    Value.Refines (Functions.ltZ.apply v_l v_r) (some false) := qsym_cached% by
+  exact Value.refines_floored_rest_integer_below v_l v_r v_x v_a v_b hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_floored_rest_integer_below
+
+theorem r_floored_rest_sum (v_t : Option (Ty.denote .natural)) (v_x : Option (Ty.denote .real)) (v_a : Option (Ty.denote .natural)) (v_b : Option (Ty.denote .natural)) (v_c : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_a v_b) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_t))) (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_a))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply (Functions.floorN.apply v_x))))) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_c)))))))) (some true))
+    (hp2 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_b))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_a))))))))) (some true))
+    (hp3 : Value.Defined v_x)
+    (hp4 : Value.Defined v_a)
+    (hp5 : Value.Defined v_b)
+    (hp6 : Value.Defined v_c) :
+    Value.Refines v_t (Functions.addN.apply v_b v_c) := qsym_cached% by
+  exact Value.refines_floored_rest_sum v_t v_x v_a v_b v_c hp0 hp1 hp2 hp3 hp4 hp5 hp6
+
+#qsym_check_axioms r_floored_rest_sum
+
+theorem r_natural_floor_difference_none (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
+    (hp0 : Value.Refines (Functions.leN.apply v_n v_m) (some true))
+    (hp1 : Value.Refines (Value.not (Value.nonzero (Value.add v_x (Value.mul (some (((-1) : Int) : ℝ)) (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_n))) (Value.mul (some (((-1) : Int) : ℝ)) (Functions.castQR.apply (Functions.castZQ.apply (Functions.castNZ.apply v_m))))))))) (some true))
+    (hp2 : Value.Defined v_x)
+    (hp3 : Value.Defined v_n)
+    (hp4 : Value.Defined v_m) :
+    Value.Refines (Functions.floorN.apply v_x) (some ((0) : ℕ)) := qsym_cached% by
+  exact Value.refines_natural_floor_difference_none v_x v_n v_m hp0 hp1 hp2 hp3 hp4
+
+#qsym_check_axioms r_natural_floor_difference_none
 
 theorem r_natural_floor_difference (v_x : Option (Ty.denote .real)) (v_n : Option (Ty.denote .natural)) (v_m : Option (Ty.denote .natural))
     (hp0 : Value.Refines (Functions.leN.apply v_m v_n) (some true))

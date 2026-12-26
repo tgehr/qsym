@@ -1278,6 +1278,45 @@ package final class Engine{
 		bool naturals=allNaturals(form),strict=n.value==Builtin.ltZ; auto s=naturals?Sort.natural:Sort.integer;
 		return premised(naturals?strict?Law.balanced_natural_lt:Law.balanced_natural_le:strict?Law.balanced_integer_lt:Law.balanced_integer_le,[l,r,signedSide(form,-1,s),signedSide(form,1,s)],ctx,result,true);
 	}
+	// An order or an equation of k+floorN(m-k), the greater of k and m, and m, for
+	// sums of integers, by that of k and m.
+	private bool flooredRest(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(n.op!=Op.builtin) return false;
+		auto f=cast(Builtin)n.value; if(f!=Builtin.leN&&f!=Builtin.ltN&&f!=Builtin.leZ&&f!=Builtin.ltZ&&f!=Builtin.nonzeroZ) return false;
+		bool one=f==Builtin.nonzeroZ,natural=f==Builtin.leN||f==Builtin.ltN,strict=f==Builtin.ltN||f==Builtin.ltZ; auto l=a.at(n.a);
+		Linear form; if(!addLinear(l,1,form)||!one&&!addLinear(a.at(n.b),-1,form)) return false;
+		foreach(i,id;form.atoms){
+			auto c=form.counts[i]; if(c!=1&&c!=-1) continue;
+			auto v=a.view(a.at(id)); if(v.op!=Op.builtin||v.value!=Builtin.floorN) continue;
+			auto x=a.at(v.a); Linear inner; if(!addLinear(x,1,inner)||inner.number!=-c*form.number) continue;
+			bool same=true; foreach(j,y;inner.atoms) same&=a.sort(a.at(y))==Sort.natural||a.sort(a.at(y))==Sort.integer;
+			foreach(j,y;form.atoms) if(j!=i){ long other; foreach(k,z;inner.atoms) if(z==y) other=inner.counts[k]; same&=other==-c*form.counts[j]; }
+			foreach(j,y;inner.atoms) if(inner.counts[j]){ bool found; foreach(k,z;form.atoms) found|=z==y; same&=found; }
+			if(!same) continue;
+			auto less=signedSide(inner,-1,Sort.integer),more=signedSide(inner,1,Sort.integer);
+			auto law=one?c>0?Law.floored_rest_nonzero:Law.floored_rest_nonzero_negated:
+				natural?strict?c>0?Law.floored_rest_natural_below:Law.floored_rest_natural_lt:c>0?Law.floored_rest_natural_le:Law.floored_rest_natural_above:
+				strict?c>0?Law.floored_rest_integer_below:Law.floored_rest_integer_lt:c>0?Law.floored_rest_integer_le:Law.floored_rest_integer_above;
+			if(premised(law,(one?[l]:[l,a.at(n.b)])~[x,less,more],ctx,result,true)) return true;
+		}
+		return false;
+	}
+	// A sum of naturals with k+floorN(m-k) among its terms, where k≤m is known, by m.
+	private bool flooredSum(Term t,uint ctx,out Proof result){
+		auto n=a.view(t); if(!ctx||n.op!=Op.builtin||n.value!=Builtin.addN) return false;
+		Linear form; if(!addLinear(t,1,form)) return false;
+		foreach(i,id;form.atoms){
+			auto v=a.view(a.at(id)); if(form.counts[i]<1||v.op!=Op.builtin||v.value!=Builtin.floorN) continue;
+			auto x=a.at(v.a); Linear inner; if(!addLinear(x,1,inner)||!allNaturals(inner)) continue;
+			auto rest=form; rest.counts=form.counts.dup; --rest.counts[i]; bool enough=true;
+			if(inner.number<0){ rest.number+=inner.number; enough=rest.number>=0; }
+			foreach(j,y;inner.atoms) if(inner.counts[j]<0){ bool found; foreach(k,z;form.atoms) if(z==y){ rest.counts[k]+=inner.counts[j]; found=rest.counts[k]>=0; } enough&=found; }
+			if(!enough) continue;
+			auto less=signedSide(inner,-1,Sort.natural),more=signedSide(inner,1,Sort.natural);
+			if(go(a.call(Builtin.leN,[less,more]),ctx).after==a.boolean(true)&&premised(Law.floored_rest_sum,[t,x,less,more,signedSide(rest,1,Sort.natural)],ctx,result,true)) return true;
+		}
+		return false;
+	}
 	// The floor of a difference of naturals in ℕ, of which the lesser is known,
 	// is their difference there, as that of n-1 where n is not zero.
 	private bool floorDifference(Term t,uint ctx,out Proof result){
@@ -1293,9 +1332,10 @@ package final class Engine{
 			if(form.number*sign>0||!any){ auto c=a.natural_(form.number*sign>0?form.number*sign:0); r=any?a.call(Builtin.addN,[r,c]):c; }
 			return r;
 		}
-		auto more=side(1),less=side(-1); if(a.isNumber(less)&&a.number(less).re.zero||a.isNumber(more)) return false;
-		if(go(a.call(Builtin.leN,[less,more]),ctx).after!=a.boolean(true)) return false;
-		return premised(Law.natural_floor_difference,[x,more,less],ctx,result);
+		auto more=side(1),less=side(-1); if(a.isNumber(less)&&a.number(less).re.zero) return false;
+		if(!a.isNumber(more)&&go(a.call(Builtin.leN,[less,more]),ctx).after==a.boolean(true)) return premised(Law.natural_floor_difference,[x,more,less],ctx,result);
+		// Where the other is known to be the lesser, the floor is 0.
+		return go(a.call(Builtin.leN,[more,less]),ctx).after==a.boolean(true)&&premised(Law.natural_floor_difference_none,[x,more,less],ctx,result);
 	}
 	// The floor of a polynomial in naturals with whole values, or a quotient of
 	// naturals that is one, is that polynomial in ℚ or ℝ: its coefficients in the
@@ -2291,7 +2331,7 @@ package final class Engine{
 			if(unitPower(current,ctx,across)){
 				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}
-			if(!probe&&(balancedOrder(current,ctx,across)||floorDifference(current,ctx,across)||!keptFloors&&wholeValue(current,ctx,across))){
+			if(!probe&&(flooredRest(current,ctx,across)||flooredSum(current,ctx,across)||balancedOrder(current,ctx,across)||floorDifference(current,ctx,across)||!keptFloors&&wholeValue(current,ctx,across))){
 				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}
 			if(!probe&&joinAcross(current,ctx,across)){

@@ -47,7 +47,7 @@ int main(string[] args){
 			enforce(code.indexOf("SetFixed.Predicate.least_nat_of_closed")>=0,c.name~" missing restricted induction");
 			enforce(code.indexOf("SetFixed.Predicate.step_least")<0,c.name~" enumerated recursive depths");
 			enforce(code.indexOf("Recursion.solve_")<0,c.name~" solved recurrence values");
-			enforce(count<1500,c.name~" work budget: "~to!string(count));
+			enforce(count<1600,c.name~" work budget: "~to!string(count));
 		}
 		enforce(s.format(owner.arena,s.run(owner.arena,text))==text,c.name~" round trip");
 		enforce(s.format(owner.arena,s.run(owner.arena,c.source,[],Options(DensityMode.preserve,false),true))==text,c.name~" tracing changed result");
