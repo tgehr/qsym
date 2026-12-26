@@ -968,7 +968,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--markers", "--lean", proof, rows) == (
         "λ(n:ℕ). ∏(i<n). (([0≤x[i]∧x[i]<1]·x[i]+[1≤x[i]∧x[i]≤2]·(-x[i]+2))·λ[x[i]])")
     code = proof.read_text(encoding="utf-8")
-    assert "Rows.Fills.loop" in code and "Agrees.marked_image_normalized" in code and not FORBIDDEN.search(code)
+    assert "Rows.Fills.loop" in code and "Draws.marked_image_normalized" in code and not FORBIDDEN.search(code)
     assert observe("--markers", "--lean", proof, "--expectation", rows) == "λ(n:ℕ). [1 for i in 0..n]"
     assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
     # A function that writes an entry behind the row that it returned for the

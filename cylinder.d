@@ -520,6 +520,7 @@ package struct Reading {
     Bindings b;
     OpenEvaluation e;
     string[] draws; // the names of the variables, the outermost first
+    size_t outside; // variables that are drawn outside of this program
     private bool functions;
     private uint budget = 2048;
     private enum limit = 64; // of results
@@ -532,6 +533,8 @@ package struct Reading {
     string tame = "hF";
     /// What a call of a bound function stands for, with what follows it.
     Node delegate(uint, Next) @safe call;
+    /// Something that is done with every program from where it begins.
+    Node delegate(scope Node delegate() @safe) @safe around;
     /// Truth values can be comparisons of the parameters.
     bool withComparisons;
     /// Numbers of exact sorts can depend on variables.
@@ -862,7 +865,7 @@ package struct Reading {
 
     // A real variable, in whose scope something is read.
     private Node scoped(scope Node delegate(string, OpenValue) @safe f) {
-        auto x = text("x",draws.length), atoms = e.reals.atoms.length;
+        auto x = text("x",outside+draws.length), atoms = e.reals.atoms.length;
         auto value = e.realVariable(x);
         draws ~= x;
         auto y = f(x,value);
@@ -940,6 +943,9 @@ package struct Reading {
     Node run(uint id, Next next) {
         if (!budget) return Node.init;
         --budget;
+        return around is null ? step(id,next) : around(() => step(id,next));
+    }
+    private Node step(uint id, Next next) {
         auto n = node(id);
         switch (n.op) {
             case BoundOp.distributionDirac: return point(n.a,next);
