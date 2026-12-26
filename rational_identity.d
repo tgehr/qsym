@@ -16,6 +16,9 @@ package struct PowerRelation { size_t first,second; bool reduced; Term exponent;
 package class Checker {
  Arena a; Arithmetic ring; Term[] conditions; Polynomial[] predicates,equalities,nonzeros,factors;
  PowerAtom[] atoms; uint branch; Fraction[uint] memo;
+ // Whether a polynomial in naturals with a positive constant and no negative
+ // coefficient counts as nonzero.
+ bool grounds;
  this(Arena arena){a=arena;ring=new Arithmetic(a);}
  bool same(Polynomial p,Polynomial q){
   if(p.length!=q.length)return false;
@@ -79,7 +82,7 @@ package class Checker {
   p=reduce(p);if(!p.length)return false;
   if(p.length==1&&p.keys[0].length==0)return true;
   p=monic(p);foreach(q;nonzeros)if(same(p,monic(reduce(q))))return true;
-  uint[] variables;return positive(p,variables);
+  uint[] variables;return grounds&&positive(p,variables);
  }
  Fraction constant(Number n){return Fraction(ring.constant(n));}
  Fraction clean(Fraction f){f.numerator=reduce(f.numerator);if(!f.numerator.length)f.denominator=null;return f;}
@@ -387,7 +390,7 @@ package bool nonzeroRootAtom(Arena a,Term t){
  if(!literalRootAtom(a,t))return false;auto v=a.number(a.viewChild(t,0)).re;
  return v>Rational(0)&&(a.view(t).value==Builtin.sqrtR||v!=Rational(1));
 }
-bool rationalIdentityZero(Arena a,Term input,out Term[] conditions){
- try{auto checker=new Checker(a);if(!checker.check(input))return false;conditions=checker.conditions;return true;}
+bool rationalIdentityZero(Arena a,Term input,out Term[] conditions,bool grounds=false){
+ try{auto checker=new Checker(a);checker.grounds=grounds;if(!checker.check(input))return false;conditions=checker.conditions;return true;}
  catch(Limit e){return false;}
 }

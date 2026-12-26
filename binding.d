@@ -32082,7 +32082,7 @@ final class Bindings{
 			ScalarDomain[] checks;
 			bool checkRational(Term term){
 				Term[] cases;
-				if(!rationalIdentityZero(arena,term,cases))return false;
+				if(!rationalIdentityZero(arena,term,cases,fractional))return false;
 				auto check=ScalarDomain.init;check.input=term;check.variable=index;check.sort=Sort.natural;
 				check.rational=true;check.rationalConditions=cases;
 				checks~=check;return true;

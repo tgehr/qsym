@@ -67,7 +67,7 @@ private class Branch {
   guards=knownGuards;
   output=out_;a=out_.a;input=source;bits=branch;prefix="branch"~to!string(branch)~"_";
   naturals=naturalValues;
-  checker=new Checker(a);enforce(checker.collect(input),"unsupported rational conditions");
+  checker=new Checker(a);checker.grounds=true;enforce(checker.collect(input),"unsupported rational conditions");
   checker.begin(bits);
   foreach(i,p;checker.predicates){
    parameters~=" (h"~to!string(i)~" : value "~guardValuation()~" "~output.poly(p)~(bits&(1u<<i)?" ≠ 0)":" = 0)");
@@ -447,7 +447,7 @@ private class Branch {
 }
 
 string exportRationalCertificate(Arena a,Term input,Term[] conditions){
- auto output=new AlgebraExporter(a,input,"QSym.RationalCertificate"),check=new Checker(a);
+ auto output=new AlgebraExporter(a,input,"QSym.RationalCertificate"),check=new Checker(a);check.grounds=true;
  enforce(check.collect(input)&&check.conditions==conditions,"rational condition mismatch");
  auto naturals=new Naturals(output);
  GuardProofs guards;
