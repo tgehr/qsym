@@ -715,6 +715,11 @@ private Case[] cases(){
 		Case("FamilyTwoCalls","μ(f:ℕ→ℝ→ℝ→ℝ).λ(n:ℕ).λ(a:ℝ).λ(b:ℝ).if n=0 then b else f(n sub 1)(a+1)(b+a)/2+f(n sub 1)(a)(b)/2","λ(n:ℕ). λ(a:ℝ). λ(b:ℝ). a·(1/2)·n+b+1/8·n^2-1/8·n"),
 		Case("FamilyKept","μ(f:ℕ→ℕ→ℕ→ℕ).λ(n:ℕ).λ(a:ℕ).λ(b:ℕ).if n=0 then b else f(n sub 1)(a+n)(b*a)","λ(n:ℕ). λ(a:ℕ). λ(b:ℕ). (μ(f:ℕ^3→ℕ). λ(p:ℕ^3). [(get(p,0))=0]·(get(p,2))+[(get(p,0))≠0]·f((get(p,0)) sub 1,(get(p,1))+(get(p,0)),(get(p,2))·(get(p,1))))(n,a,b)"),
 		Case("WholeBelowCountdown","λ(c:ℕ).λ(a:ℕ).λ(b:ℕ).(μ(X:ℕ→ℕ^2).λ(j:ℕ).if j=0 then (a,b) else (get(X(j sub 1),0)+(c sub j)+1,get(X(j sub 1),1)+get(X(j sub 1),0)))(c)","λ(c:ℕ). λ(a:ℕ). λ(b:ℕ). (divN(c+c^2,2)+a,floorN(b+c·(1/3·c^2-1/3)+c·a))",false),
+		// Observations of random loops with several accumulators.
+		Case("LoopStatesMean","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→ℝ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).λ(b:ℝ).if n=0 then δ(b) else addD(scaleD(1/2,f(n sub 1)(a+1)(b+a)),scaleD(1/2,f(n sub 1)(a)(b))))(n)(0)(0)))","λ(n:ℕ). (1/8·n^2-1/8·n:ℝ)"),
+		Case("LoopStatesMass","λ(p:ℝ).λ(n:ℕ).λ(a:ℕ).λ(b:ℕ).massD((μ(f:ℕ→ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).λ(b:ℕ).if n=0 then δ(b) else addD(scaleD(p,f(n sub 1)(a+1)(b+a)),scaleD(1-p,f(n sub 1)(a)(b+1))))(n)(a)(b))","λ(p:ℝ). λ(n:ℕ). λ(a:ℕ). λ(b:ℕ). (1:ℝ)"),
+		Case("LoopStatesNaturals","λ(n:ℕ).λ(a:ℕ).λ(b:ℕ).massD(weightD(λ(x:ℕ).x,(μ(f:ℕ→ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).λ(b:ℕ).if n=0 then δ(b) else addD(scaleD(1/3,f(n sub 1)(a+1)(b+a)),scaleD(2/3,f(n sub 1)(a)(b+1))))(n)(a)(b)))","λ(n:ℕ). λ(a:ℕ). λ(b:ℕ). (1/3·a·n+b+1/18·n^2+11/18·n:ℝ)"),
+		Case("LoopStatesUniform","λ(n:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ→ℝ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).λ(b:ℝ).if n=0 then δ(b) else bindD(weightD(λ(u:ℝ).[0≤u∧u≤1],lebesgueD()),λ(u:ℝ).f(n sub 1)(a+u)(b+a)))(n)(0)(0)))","λ(n:ℕ). (n·(1/4·n-1/4):ℝ)"),
 		Case("AccumulatorAffine","μ(f:ℕ×ℝ→ℝ).λ(p:ℕ×ℝ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,2*get(p,1)+1))","λ(p:ℕ×ℝ). ((get(p,1))+1)·2^(get(p,0))-1"),
 		Case("AccumulatorNatural","μ(f:ℕ×ℕ→ℕ).λ(p:ℕ×ℕ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)+2))","λ(p:ℕ^2). (get(p,1))+2·(get(p,0))"),
 		Case("AccumulatorInteger","μ(f:ℕ×ℤ→ℤ).λ(p:ℕ×ℤ).if get(p,0)=0 then get(p,1) else f((get(p,0) sub 1,get(p,1)-3))","λ(p:ℕ×ℤ). (get(p,1))-3·(get(p,0))"),

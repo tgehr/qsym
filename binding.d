@@ -61,7 +61,7 @@ private enum BindingRule:ushort{
 	sumTailNonzero,
 	conditionalPoint,
 	symmetricMoment,
-	turningCases,fixedIterated,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
+	turningCases,loopObserved,fixedIterated,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
 private struct InvariantEmission { uint step,seed,rate; PreservedField seedProof,rateProof; bool guarded; }
@@ -2388,25 +2388,33 @@ final class Bindings{
 		auto body=nodes[f.a]; bool zeroFirst; s.value=Sort.real_;
 		if(body.op!=BoundOp.conditional||!counterTest(body.a,s.counter,zeroFirst)) return false;
 		s.test=body.a; s.base=zeroFirst?body.b:body.c; s.step=zeroFirst?body.c:body.b;
-		if(depends(at(s.base),1)||!depends(at(s.step),1)) return false;
-		bool ends(uint x,uint k){
-			if(!depends(at(x),k+1)) return true;
-			auto q=nodes[x];
-			switch(q.op){
-				case BoundOp.apply:{
-					if(nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=k+1) return false;
-					auto args=stateElements(q.b,2); if(args.length!=2||depends(at(args[1]),k+1)||!primitiveOp(args[0],Op.builtin)) return false;
-					auto down=nodes[args[0]]; ulong one;
-					return arena.view(arena.at(down.data)).value==Builtin.subN&&stateComponent(down.a,k)==0&&naturalLiteral(down.b,one)&&one==1;
-				}
-				case BoundOp.distributionAdd:return ends(q.a,k)&&ends(q.b,k);
-				case BoundOp.distributionScale,BoundOp.guard:return !depends(at(q.a),k+1)&&ends(q.b,k);
-				case BoundOp.conditional:return !depends(at(q.a),k+1)&&ends(q.b,k)&&ends(q.c,k);
-				case BoundOp.distributionBind:return !depends(at(q.a),k+1)&&nodes[q.b].op==BoundOp.lambda&&ends(nodes[q.b].a,k+1);
-				default:return false;
+		return !depends(at(s.base),1)&&depends(at(s.step),1)&&endsBelow(s.step,0,2);
+	}
+	// Whether a row of a recursion on a counter and more ends in calls one below
+	// the counter, with the recursion below k functions and the state. Of a size,
+	// the calls write the components of their states.
+	private bool endsBelow(uint x,uint k,size_t size=0){
+		if(!depends(at(x),k+1)) return true;
+		auto q=nodes[x];
+		switch(q.op){
+			case BoundOp.apply:{
+				if(nodes[q.a].op!=BoundOp.variable||nodes[q.a].data!=k+1||size&&stateElements(q.b,size).length!=size) return false;
+				auto s=nodes[q.b]; if(s.op!=BoundOp.pair&&s.op!=BoundOp.vectorCons||depends(at(s.b),k+1)||!primitiveOp(s.a,Op.builtin)) return false;
+				auto down=nodes[s.a]; ulong one;
+				return arena.view(arena.at(down.data)).value==Builtin.subN&&stateComponent(down.a,k)==0&&naturalLiteral(down.b,one)&&one==1;
 			}
+			case BoundOp.distributionAdd:return endsBelow(q.a,k,size)&&endsBelow(q.b,k,size);
+			case BoundOp.distributionScale,BoundOp.guard:return !depends(at(q.a),k+1)&&endsBelow(q.b,k,size);
+			case BoundOp.conditional:return !depends(at(q.a),k+1)&&endsBelow(q.b,k,size)&&endsBelow(q.c,k,size);
+			case BoundOp.distributionBind:return !depends(at(q.a),k+1)&&nodes[q.b].op==BoundOp.lambda&&endsBelow(nodes[q.b].a,k+1,size);
+			default:return false;
 		}
-		return ends(s.step,0);
+	}
+	// Whether the rows of a random recursion on a counter and more do.
+	private bool countedCalls(uint fnId){
+		auto f=nodes[fnId]; if(f.op!=BoundOp.lambda) return false; auto ty=pool.view(type(at(fnId))),state=pool.view(ty.fields[0]);
+		if(pool.view(ty.fields[1]).kind!=TypeKind.distribution||state.kind!=TypeKind.tuple&&(state.kind!=TypeKind.vector||!state.dimension.constant)) return false;
+		auto fields=stateFields(ty.fields[0]); return fields.length>=2&&fields[0]==scalarType(Sort.natural)&&depends(at(f.a),1)&&endsBelow(f.a,0);
 	}
 	// The observation, by the operations of a mass in the scope `home`, of a
 	// row x of such a loop, as a row of the observations of its calls: in the
@@ -36075,6 +36083,42 @@ final class Bindings{
 			auto next=apply(at(massReadings[massReadings[known][0]][0]),at(call.b));
 			return Result(next.id,emit(BindingRule.loopPolynomial,t.id,next.id,uint.max,uint.max,known));
 		}
+		// The mass or a moment of a random loop on a counter and more as the recursion
+		// that the observations of its rows are, where this has a closed form, or as
+		// the family of functions that they keep, also where the recursion is none, as
+		// with its calls in integrals. In massReadings: that recursion or that family,
+		// the proof that the observation of the row of the loop, for any function, is
+		// that row of the observations of the function, those rows, and the reading of
+		// the family.
+		Table!(uint,uint) observedLoops; uint[] delegate(BoundTerm,uint) @safe familyLater;
+		Result loopObserved(BoundTerm t,uint depth_){
+			auto miss=Result(uint.max,uint.max); uint[] ops;
+			auto call=nodes[observationInput(node(t).a,ops)]; if(call.op!=BoundOp.apply) return miss;
+			auto loop=at(call.a),op=node(loop).op;
+			if(op!=BoundOp.distributionKernel&&op!=BoundOp.fixed||!countedCalls(recursionRows(loop.id))) return miss;
+			auto ctx=context(t),fn=recursionRows(loop.id),callback=type(loop),state=pool.view(callback).fields[0],values=pool.function_(state,scalarType(Sort.real_));
+			BoundTerm under(BoundTerm x,Scope c,uint by){ uint[] indices; foreach(i;0..depth(ctx)) indices~=i+by; return rename(x,c,indices); }
+			auto at_=push(ctx,state),key=lambda(observedMass(apply(under(loop,at_,1),variable(at_,0)),ops,1)).id;
+			auto known=observedLoops.get(key,uint.max-1);
+			if(known==uint.max-1){
+				known=uint.max; observedLoops.set(key,known); auto search=forwardSearch;
+				auto observations=inheritHint(at(fn),lambda(observedRow(nodes[fn].a,ops,ctx,push(push(ctx,values),state),0))),target=admittedFixed(observations,false); uint family=uint.max;
+				if(target!=BoundTerm.init){ auto solved=tryForward(target); if(solved==uint.max||containsFixed(solved)||containsOpen(solved)||observes(solved)) target=BoundTerm.init; }
+				if(target==BoundTerm.init&&stateFields(state).length>2){ auto reading=familyLater(observations,depth_); if(reading.length){ massReadings~=reading; family=cast(uint)(massReadings.length-1); target=at(reading[0]); } }
+				if(target!=BoundTerm.init){
+					auto cK=push(push(push(ctx,callback),scalarType(Sort.natural)),pool.tuple(stateFields(state)[1..$])),cy=push(cK,state);
+					auto place=intern(BoundNode(pool.view(state).kind==TypeKind.tuple?BoundOp.pair:BoundOp.vectorCons,cK.index,typeId(state),variable(cK,1).id,variable(cK,0).id));
+					auto left=lambda(lambda(lambda(observedMass(apply(apply(under(lambda(at(fn)),cK,3),variable(cK,2)),place),ops,3))));
+					auto right=lambda(lambda(lambda(apply(apply(under(lambda(observations),cK,3),lambda(observedMass(apply(variable(cy,3),variable(cy,0)),ops,4))),place))));
+					auto same=agreeingLater(left,right,depth_+1);
+					if(same!=uint.max){ massReadings~=[target.id,same,observations.id,family]; known=cast(uint)(massReadings.length-1); forwardSearch=search; }
+				}
+				observedLoops.set(key,known);
+			}
+			if(known==uint.max) return miss;
+			auto next=apply(at(massReadings[known][0]),at(call.b));
+			return Result(next.id,emit(BindingRule.loopObserved,t.id,next.id,uint.max,uint.max,known));
+		}
 		// Read below, where a normal form that a search found can be reached.
 		Result delegate(BoundTerm,uint) @safe movedMassLater,walkMassLater,stateMassLater;
 		Result recursiveMass(BoundTerm t,uint depth){
@@ -36091,6 +36135,7 @@ final class Bindings{
 			if(observed.output==uint.max) observed=closedKernelMass(t);
 			if(observed.output==uint.max) observed=keptMass(t);
 			if(observed.output==uint.max) observed=loopMass(t,depth);
+			if(observed.output==uint.max) observed=loopObserved(t,depth);
 			if(observed.output==uint.max) observed=movedMassLater(t,depth);
 			if(observed.output==uint.max&&lastReadings) observed=stateMassLater(t,depth);
 			if(observed.output==uint.max&&lastReadings) observed=walkMassLater(t,depth);
@@ -37356,6 +37401,17 @@ final class Bindings{
 			if(q.op!=BoundOp.guard||!strictGuardAt(x,value,true,true)) return x;
 			proof=emit(BindingRule.guardStrict,x,value.id,uint.max,uint.max,2); return value.id;
 		}
+		// A term with the tests of numbers in front of the embeddings of what they
+		// test, under functions and operations.
+		Result testsFirst(uint x) @safe{
+			auto q=nodes[x]; auto same=Result(x,uint.max); if(q.op!=BoundOp.lambda&&q.op!=BoundOp.primitive&&q.op!=BoundOp.guard) return same;
+			auto l=testsFirst(q.a),r=q.b==uint.max?Result(uint.max,uint.max):testsFirst(q.b); auto next=at(x); uint proof=uint.max; uint shown(Result c){ return c.proof==uint.max?emit(BindingRule.refl,c.output,c.output):c.proof; }
+			if(l.output!=q.a||r.output!=q.b){ next=q.op==BoundOp.lambda?inheritHint(at(x),lambda(at(l.output))):rebuild(at(x),context(at(x)),q.b==uint.max?[at(l.output)]:[at(l.output),at(r.output)]); proof=emit(BindingRule.congr,x,next.id,shown(l),q.b==uint.max?uint.max:shown(r)); }
+			auto n=node(next); if(!primitiveOp(next.id,Op.builtin)||!primitiveOp(n.a,Op.mask)) return Result(next.id,proof); auto cast_=arena.view(arena.at(n.data)).value; if(cast_<Builtin.castNZ||cast_>Builtin.castRC) return Result(next.id,proof);
+			auto m=nodes[n.a],value=primitive(arena.at(n.data),[at(m.b)]),inner=testsFirst(value.id); auto mask=arena.mask(arena.boolean(false),arena.number(Number(0),elementSort(type(next))));
+			auto step=primitive(mask,[at(m.a),value]); auto first=emit(BindingRule.sumCastMask,next.id,step.id); proof=proof==uint.max?first:emit(BindingRule.trans,x,step.id,proof,first); if(inner.output==value.id) return Result(step.id,proof);
+			auto last=primitive(mask,[at(m.a),at(inner.output)]); return Result(last.id,emit(BindingRule.trans,x,last.id,proof,emit(BindingRule.congr,step.id,last.id,emit(BindingRule.refl,m.a,m.a),inner.proof)));
+		}
 		uint agreeing(BoundTerm x,BoundTerm y,uint depth) @safe{
 			// Functions with a truth value among their arguments, at both of these.
 			uint atTruths(uint f,uint g) @safe{
@@ -37374,7 +37430,14 @@ final class Bindings{
 					if(q!=uint.max) between=emit(BindingRule.converse,plain,g,q); if(p!=uint.max) between=between==uint.max?p:emit(BindingRule.trans,f,g,p,between);
 				}else if(strictPolynomialsAgree(f,g)) between=emit(BindingRule.strictSame,f,g);
 				else if(termReordering(f,g,"ρ").length) between=emit(BindingRule.reordered,f,g);
-				else{ between=atTruths(f,g); if(between==uint.max) between=equalSides(f,g,depth); if(between==uint.max) return uint.max; }
+				else{
+					// Up to the places of tests and embeddings.
+					auto l=testsFirst(f),r=testsFirst(g);
+					if((l.output!=f||r.output!=g)&&(l.output==r.output||termReordering(l.output,r.output,"ρ").length)){
+						between=l.output==r.output?uint.max:emit(BindingRule.reordered,l.output,r.output); if(l.proof!=uint.max) between=between==uint.max?l.proof:emit(BindingRule.trans,f,r.output,l.proof,between);
+						if(r.proof!=uint.max){ auto back=emit(BindingRule.converse,r.output,g,r.proof); between=between==uint.max?back:emit(BindingRule.trans,f,g,between,back); }
+					}
+					if(between==uint.max) between=atTruths(f,g); if(between==uint.max) between=equalSides(f,g,depth); if(between==uint.max) return uint.max; }
 			}
 			auto l=reaching(x,f,depth+1),r=reaching(y,g,depth+1); if(l.output!=f||r.output!=g) return uint.max;
 			auto back=emit(BindingRule.converse,g,y.id,r.proof); if(between!=uint.max) back=emit(BindingRule.trans,f,y.id,between,back);
@@ -37801,6 +37864,7 @@ final class Bindings{
 			if(solved==uint.max||containsOpen(solved)||containsFixed(solved)) return none; auto cm=push(push(ctx,factors),rest_);
 			return [next.id,values.id,lambda(lambda(member(cm,variable(cm,1),variable(cm,0)))).id,lambda(lambda(lambda(rowsTerm))).id,lambda(lambda(after)).id,start.id]~proofs_;
 		}
+		familyLater=(BoundTerm rows,uint depth) @safe =>familyReading(rows,depth);
 		// The readings of recursions on a counter and more by the iterates of the
 		// rest, in massReadings, or uint.max.
 		Table!(uint,uint) iteratedReadings;
@@ -49212,6 +49276,7 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedIterated) stack~=result.massReadings[p.extra][1..4];
 			if(p.rule==BindingRule.rangeWithin) stack~=result.massReadings[p.extra];
 			if(p.rule==BindingRule.fixedFamily) stack~=result.massReadings[p.extra][1..6];
+			if(p.rule==BindingRule.loopObserved&&result.massReadings[p.extra][3]!=uint.max) stack~=result.massReadings[p.extra][2]~result.massReadings[result.massReadings[p.extra][3]][1..6];
 			if(p.rule==BindingRule.fixedMonomial){ auto r=result.massReadings[p.extra]; stack~=r[4..6+2*r[1]]; }
 			if(p.rule==BindingRule.fixedTotals){ auto r=result.massReadings[p.extra]; stack~=r[1..3]~r[4..6]; if(r[3]!=uint.max) stack~=r[3]; }
 			if(p.rule==BindingRule.fixedApp&&p.extra!=uint.max){ auto r=result.massReadings[p.extra]; stack~=r[r[0]==uint.max?1:4]; }
@@ -50065,6 +50130,7 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedCycle||p.rule==BindingRule.latticeWays||p.rule==BindingRule.latticeEdges) unrolled[p.from]=true;
 			if(p.rule==BindingRule.tensorStaged) unrolled[result.massReadings[p.extra][1]]=true;
 			if(p.rule==BindingRule.fixedMonomial){ auto r=result.massReadings[p.extra]; unrolled[p.from]=true; foreach(e;r[5+r[1]..6+2*r[1]]) unrolled[e]=true; }
+			if(p.rule==BindingRule.loopObserved&&result.massReadings[p.extra][3]!=uint.max) unrolled[result.massReadings[result.massReadings[p.extra][3]][1]]=true;
 			if(p.rule==BindingRule.fixedFamily){ unrolled[p.from]=true; unrolled[result.massReadings[p.extra][1]]=true; }
 			if(p.rule==BindingRule.fixedIterated){ unrolled[p.from]=true; unrolled[result.massReadings[p.extra][3]]=true; }
 			if(p.rule==BindingRule.fixedStates) drawStep[result.massReadings[p.extra][$-1]]=true;
@@ -52950,6 +53016,44 @@ final class Bindings{
 				"      (Z := fun (m : ℕ) (w : "~den(W)~") => "~name(under(r[4],2))~".eval ξ "~cons(W,"w",cons(N,"m","ρ"))~") (c := fun s => "~(paired?"s.1":"s 0")~") (fun _ => rfl) (Q := fun s => "~others~") (fun s => "~(paired?"rfl":"Recursion.Iterated.whole"~to!string(fields.length-1)~" s")~")\n"~
 				"      (fun m => "~at_(5,["m"])~") (fun h v => "~at_(0,["h","v"])~") (fun h m v => "~at_(1,["h","m","v"])~") (fun w m v => "~at_(2,["w","m","v"])~") (fun g => "~at_(3,["g"])~") (fun g m => "~at_(4,["g","m"])~")";
 		}
+		// An observation by the operations of a mass, as a function of the value d of
+		// a distribution, and that it is missing where that is.
+		string observationOf(const(uint)[] ops,TypeId distribution_,out string missing){
+			string observed="d"; missing="rfl";
+			foreach_reverse(id;ops){
+				auto op=nodes[id]; bool weight=op.op==BoundOp.distributionWeight; auto f="("~name(weight?op.a:op.b)~".eval ξ ρ)",operation=valueOperation(op);
+				string on(string d){ return weight?"("~operation~" "~f~" "~d~")":"("~operation~" "~d~" "~f~")"; }
+				missing="((congrArg (fun d => "~on("d")~") "~missing~").trans "~(weight?"(Distribution.weight_missing _)":"(rfl : "~on("none")~" = none)")~")"; observed=on(observed);
+			}
+			missing="((congrArg Distribution.massValue "~missing~").trans Distribution.mass_missing)";
+			return "(fun (d : Option ("~leanType(distribution_)~" : Binding.Ty).denote) => Distribution.massValue "~observed~")";
+		}
+		// That an observation O of a random loop K on a counter and more is the
+		// recursion with the rows T of its observations: these read it, as the rows F
+		// of K read that, below the counter of their state only.
+		string loopObservedProof(BoundTerm source,const(uint)[] reading){
+			uint[] ops; auto call=nodes[observationInput(node(source).a,ops)],loop=at(call.a); auto callback=type(loop),state=pool.view(callback).fields[0],values=types[nodes[reading[2]].type]; bool paired=pool.view(state).kind==TypeKind.tuple;
+			string denote(TypeId t){ return "("~leanType(t)~" : Binding.Ty).denote"; }
+			string cons(TypeId t,string v,string env){ return "(Binding.Env.cons (a := "~leanType(t)~") (some "~v~") "~env~")"; }
+			string delegate(uint,string,string,uint) @safe agrees;
+			string called(uint x,string S,string D,uint k) @safe{ return "(Accumulate.below_"~(paired?"paired":"consed")~" f g _ ih "~agrees(nodes[nodes[x].b].b,S,D,k)~")"; }
+			agrees=(uint x,string S,string D,uint k)=>congruence(x,S,D,k,(uint y)=>y,&called);
+			// The rows read the recursion below their counter only.
+			string step(uint rows,TypeId recursion){ return "(fun (g : "~denote(recursion)~") (x : "~denote(state)~") => "~name(nodes[rows].a)~".eval ξ "~cons(state,"x",cons(recursion,"g","ρ"))~")"; }
+			string reads(uint rows,TypeId recursion,string named){
+				return "(show Distribution.Atomic.ReadsLower (fun (x : "~denote(state)~") => "~(paired?"x.1":"x ⟨0, Nat.succ_pos _⟩")~") "~named~" from fun x f g ih => "~
+					agrees(nodes[rows].a,cons(state,"x",cons(recursion,"f","ρ")),cons(state,"x",cons(recursion,"g","ρ")),0)~")";
+			}
+			string missing; auto O=observationOf(ops,pool.view(callback).fields[1],missing);
+			// The rows at the counter n and the rest v.
+			string at_(string n,string v){ return "(congrFun (Option.some.inj (congrFun (Option.some.inj (congrFun (Option.some.inj (Binding.Reduction.sound "~proofName(reading[1])~" ξ ρ)) k)) "~n~")) "~v~")"; }
+			auto linear=paired?"(fun k x => "~at_("x.1","x.2")~")":"(fun k => Accumulate.at_consed (P := fun x => observe (F k x) = T (fun y => observe (k y)) x) (fun n v => "~at_("n","v")~"))";
+			auto ranked="(Distribution.Atomic.ranked_"~(node(loop).op==BoundOp.distributionKernel?"functionValue":"fixedValue")~" readsF)",start="("~name(call.b)~".eval ξ ρ)";
+			auto text="let F := "~step(recursionRows(loop.id),callback)~";\n    let T := "~step(reading[2],values)~";\n    let observe := "~O~";\n    let readsF := "~reads(recursionRows(loop.id),callback,"F")~";\n    ";
+			if(reading[3]==uint.max) return text~"let readsT := "~reads(reading[2],values,"T")~";\n    Accumulate.observed_at observe "~missing~" "~ranked~" (Distribution.Atomic.ranked_fixedValue readsT)\n    (Accumulate.observed_ranked readsF readsT observe "~linear~") "~start;
+			return text~"let H := fun x => observe (Distribution.Atomic.rankedValue _ F x);\n    let R := T;\n    have unfold : some H = some (R H) := congrArg some (funext fun x => (congrArg observe (Distribution.Atomic.rankedValue_unfold readsF x)).symm.trans ("~linear~" (Distribution.Atomic.rankedValue _ F) x));\n    "~
+				"Accumulate.observed_at observe "~missing~" "~ranked~" rfl (fun x => congrFun (Option.some.inj ("~familyProof(values,result.massReadings[reading[3]])~")) x) "~start;
+		}
 		// That an observation O of a random loop K is the polynomial in the
 		// accumulator that the rows T of its observations keep: K has its rows F,
 		// as these read it below the counter of their state only.
@@ -52968,18 +53072,12 @@ final class Bindings{
 			auto reads="(show Distribution.Atomic.ReadsLower "~form.counter~" "~F~" from fun x f g ih => "~agrees(nodes[fn].a,cons(state,"x",cons(callback,"f","ρ")),cons(state,"x",cons(callback,"g","ρ")),0)~")";
 			auto K="(Distribution.Atomic.rankedValue "~form.counter~" "~F~")",kernel=node(loop).op==BoundOp.distributionKernel;
 			// The observation, which is missing where the distribution is.
-			string observed="d",missing="rfl";
-			foreach_reverse(id;ops){
-				auto op=nodes[id]; bool weight=op.op==BoundOp.distributionWeight; auto f="("~name(weight?op.a:op.b)~".eval ξ ρ)",operation=valueOperation(op);
-				string on(string d){ return weight?"("~operation~" "~f~" "~d~")":"("~operation~" "~d~" "~f~")"; }
-				missing="((congrArg (fun d => "~on("d")~") "~missing~").trans "~(weight?"(Distribution.weight_missing _)":"(rfl : "~on("none")~" = none)")~")"; observed=on(observed);
-			}
-			auto O="(fun (d : Option "~denote(pool.view(callback).fields[1])~") => Distribution.massValue "~observed~")";
+			string missing; auto O=observationOf(ops,pool.view(callback).fields[1],missing);
 			auto alike=termReordering(result.proofs[loopReading[1]].to,result.proofs[loopReading[2]].to,"ρ"); enforce(alike.length,"rows of observations");
 			string sound(uint q){ return "(Binding.Reduction.sound "~proofName(q)~" ξ ρ)"; }
 			auto linear="(fun k n s => congrFun (Option.some.inj (congrFun (Option.some.inj (congrFun (Option.some.inj ("~sound(loopReading[1])~".trans ("~alike~".trans "~sound(loopReading[2])~".symm))) k)) n)) s)";
 			auto kept=accumulatorRows(nodes[observations].a,values,nodes[target].a,reading,(string g,string x)=>"(@rfl _ "~rowsAt(observations,values,g,x)~")");
-			return "let reads := "~reads~"\n    Accumulate.observed_at "~O~" ((congrArg Distribution.massValue "~missing~").trans Distribution.mass_missing)\n    (Distribution.Atomic.ranked_"~(kernel?"functionValue":"fixedValue")~" reads) "~kept.target~
+			return "let reads := "~reads~"\n    Accumulate.observed_at "~O~" "~missing~"\n    (Distribution.Atomic.ranked_"~(kernel?"functionValue":"fixedValue")~" reads) "~kept.target~
 				"\n    (Accumulate.observed "~K~" "~F~" (Distribution.Atomic.rankedValue_unfold reads) "~O~" "~T~" "~form.make~" "~form.counter~" "~form.accumulator~" Accumulate."~form.shape~"_state\n    "~linear~" "~
 				kept.h~"\n    "~kept.zero~"\n    "~kept.below~"\n    "~kept.step~") ("~name(call.b)~".eval ξ ρ)";
 		}
@@ -54441,6 +54539,7 @@ final class Bindings{
 						" "~hF~" "~hF2~" "~hFF~" "~hbody~" "~checks~")";
 					break;
 				}
+				case BindingRule.loopObserved:stepPrefix~="set_option maxHeartbeats 4000000 in\n"; proof=".ofEq (fun ξ ρ => "~loopObservedProof(at(p.from),result.massReadings[p.extra])~")"; break;
 				case BindingRule.loopPolynomial:stepPrefix~="set_option maxHeartbeats 4000000 in\n"; proof=".ofEq (fun ξ ρ => "~loopProof(at(p.from),p.to,result.massReadings[p.extra])~")"; break;
 				case BindingRule.accumulatorPolynomial:stepPrefix~="set_option maxHeartbeats 4000000 in\n"; proof=".ofEq (fun ξ ρ => "~accumulatorProof(at(p.from),p.to,result.massReadings[p.extra])~")"; break;
 				case BindingRule.fixedKept:proof=".ofEq (fun ξ ρ => "~keptProof(at(p.from),result.massReadings[p.extra],n.op==BoundOp.distributionKernel?"Distribution.Atomic.functionValue_kept":"Recursion.fixed_kept")~")"; break;

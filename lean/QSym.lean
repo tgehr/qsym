@@ -243,6 +243,7 @@ import QSym.RecursionComponents
 import QSym.RecursionKept
 import QSym.AffineComparison
 import QSym.RecursionLoop
+import QSym.RecursionLoopStates
 import QSym.RecursionShift
 import QSym.RecursionGuard
 import QSym.RecursionPeel
