@@ -1203,6 +1203,20 @@ private void checkForms(){
 	auto r=s.run(a,"bindD(lebesgueD(),λ(x:ℝ).δ(x+1))");
 	auto original=s.format(a,r);
 	enforce(s.formatAt(a,r,"x")=="(∫(x1:ℝ). (δ(x1+1)[x])·(λ[x1]))");
+	// Retaining a draw exposes the graph on the named coordinates.
+	// A hidden source or a partial field still needs its integral.
+	void graph(string body,string expected){
+		auto d=s.run(a,"bindD(lebesgueD(),λ(x:ℝ)."~body~")");
+		auto before=s.format(a,d);
+		enforce(s.formatAt(a,d,"r[i]")==expected);
+		enforce(s.format(a,d)==before);
+	}
+	graph("δ(x,x)","λ[r[i]₁]·δ(r[i]₁)[r[i]₂]");
+	graph("δ(x,x+1,x*x)","λ[r[i]₁]·δ(r[i]₁+1)[r[i]₂]·δ(r[i]₁^2)[r[i]₃]");
+	graph("δ(x,0<x)","λ[r[i]₁]·δ(0<r[i]₁)[r[i]₂]");
+	graph("bindD(lebesgueD(),λ(y:ℝ).δ(x,y,x+y))","λ[r[i]₁]·λ[r[i]₂]·δ(r[i]₁+r[i]₂)[r[i]₃]");
+	graph("δ(x,x⁻¹)","(∫(x:ℝ). (δ(x,x⁻¹)[r[i]])·(λ[x]))");
+	graph("δ(x+1,x*x)","(∫(x:ℝ). (δ(x+1,x^2)[r[i]])·(λ[x]))");
 	enforce(s.format(a,r)==original);
 	enforce(s.formatAt(a,s.run(a,"δ(3)"),"r")=="δ(3)[r]");
 	enforce(s.formatAt(a,s.run(a,"zeroD(ℝ)"),"r")=="0");
