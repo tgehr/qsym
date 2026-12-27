@@ -3,7 +3,7 @@ module qsym.readable;
 import qsym.binding : Bindings, BoundOp;
 import qsym.functional : FunctionResult;
 import qsym.types : TypeKind;
-import qsym.ir : Arena, Builtin, Op, Sort, suffix;
+import qsym.ir : Arena, Builtin, builtinInfo, Op, Sort, suffix;
 import qsym.proof : leanConstructor, leanRegion;
 import qsym.syntax_stack : withSyntaxStack;
 import std.array : join, replicate;
@@ -278,6 +278,11 @@ private struct Printer {
                 foreach (i; fields) items ~= child(i,0);
                 return wrap("vector " ~ b.leanType(domain()) ~ " [" ~ items.join(", ") ~ "]");
             case BoundOp.pair: return call("pair");
+            case BoundOp.first: return call("first");
+            case BoundOp.rest: return call("rest");
+            case BoundOp.get: return call("getV");
+            case BoundOp.guard: return call("guardV");
+            case BoundOp.defined: return call("definedV");
             case BoundOp.distributionDirac: return call("δ");
             case BoundOp.distributionScale:
                 auto w = b.node(b.at(n.a));
@@ -349,9 +354,8 @@ private struct Printer {
                             case Builtin.expR: return call("expR");
                             case Builtin.addN, Builtin.addZ, Builtin.addQ: return sum();
                             case Builtin.mulN, Builtin.mulZ, Builtin.mulQ: return product();
-                            default: break;
+                            default: return call(builtinInfo(cast(Builtin)op.value).code);
                         }
-                        break;
                     case Op.add: if (op.sort == Sort.real_) return sum(); break;
                     case Op.mul: if (op.sort == Sort.real_) return product(); break;
                     case Op.pow:

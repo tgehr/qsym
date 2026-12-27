@@ -89,6 +89,10 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, "--expectation", law) == "2"
     code = proof.read_text(encoding="utf-8")
     assert "#qsym_check_axioms expected" in code
+    # The program is written with the names of its operations.
+    assert observe("--lean", proof, "bindD(addD(δ((1:ℕ)),δ((3:ℕ))),λ(i:ℕ).δ(if i<2 then 2*i else i sub 1))") == "δ(2)[x]"
+    assert "maskN (ltN (useVar x) (nat 2)) (nat 2 * useVar x)" in proof.read_text(encoding="utf-8")
+    assert observe("--lean", proof, "--expectation", law) == "2"
     observe("--lean", proof, "--expectation", "δ((true,()))", error="expectation")
     observe("--lean", proof, "--lean", proof, law, error="duplicate")
     assert proof.read_text(encoding="utf-8") == code
