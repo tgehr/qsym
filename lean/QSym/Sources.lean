@@ -64,6 +64,12 @@ theorem Draws.goes {rest' : β → Option (D α)} (A : Draws d rest fail S) (h :
 theorem Draws.through {rest : γ → Option (D α)} {p : β → γ} (A : Draws d (fun x => rest (p x)) fail S) : Draws d rest fail (S.through p) := fun T _ u h hT hu => A T _ u h (fun v => hT (p v)) hu
 theorem Draws.same (h : d = d') (A : Draws d' rest fail S) : Draws d rest fail S := by subst h; exact A
 theorem Draws.nothing {rest : Unit → Option (D α)} (h : d = rest ()) : Draws d rest fail .nothing := fun _ _ _ _ hT _ => by subst h; exact hT ()
+
+/-- A program returns `out` of what `S` draws, or it fails with `fail`. If it cannot fail, its results can be real numbers, and only tests count that have a value for all of them. -/
+def Returns (d : Option (D α)) (out : β → α) (fail : Option α) (S : Source β) : Prop :=
+  ∀ (T : α → Option ℝ) (f : β → ℝ) (u : ℝ), S.tame f u → (fail = none → ∀ a, ∃ v, T a = some v) → (∀ v, T (out v) = some (f v)) → (∀ a ∈ fail, T a = some u) → Obs d T (S.test f u)
+theorem Draws.returns {out : β → α} (F : Draws d (fun x => some (.dirac (out x))) fail S) : Returns d out fail S := fun T f u h _ hT hu => F T f u h hT hu
+theorem Returns.same {out : β → α} (h : d = d') (F : Returns d' out fail S) : Returns d out fail S := by subst h; exact F
 end
 
 /-! Programs that get what others return. -/

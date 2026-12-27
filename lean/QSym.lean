@@ -516,7 +516,6 @@ import QSym.StateProjection
 import QSym.PathSummary
 import QSym.Projected
 import QSym.ContinuousOrder
-import QSym.UniformOrder
 import QSym.GaussianIntervalLaw
 import QSym.MaskProduct
 import QSym.GaussianTrial
@@ -525,7 +524,6 @@ import QSym.DiscardedEvent
 import QSym.ArchIntegral
 import QSym.CappedIntegral
 import QSym.Bernstein
-import QSym.Extrema
 import QSym.DistributionGraphQuotient
 import QSym.ScoreException
 import QSym.JointFactors
@@ -594,6 +592,8 @@ import QSym.Sources
 import QSym.SourceLaw
 import QSym.RowLoop
 import QSym.RowLaw
+import QSym.Folds
+import QSym.Extremes
 import QSym.RowScan
 import QSym.RowValue
 import QSym.RoundKernels

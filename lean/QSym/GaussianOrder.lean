@@ -82,21 +82,6 @@ theorem integrateScore {p q l r : ℝ → ℝ} {k : ℝ → ℝ → ℝ}
     integral_add G H, integral_add left right, integral_integral_swap (f := h) hi]
   simp_rw [gl,hr']
 
-theorem integrate {p q l r : ℝ → ℝ} {k : ℝ → ℝ → ℝ}
-    (hp : Integrable p) (hq : Integrable q)
-    (s : Set (ℝ × ℝ)) (hs : MeasurableSet s)
-    (hk : ∀ x y, (x,y) ∈ s → k x y = x)
-    (ht : ∀ x y, (x,y) ∉ s → k x y = y)
-    (hl : ∀ x, (∫ y in {y | (x,y) ∈ s}, q y) = l x)
-    (hr : ∀ y, (∫ x in {x | (x,y) ∉ s}, p x) = r y)
-    (f : ℝ → ℝ) (hf : Measurable f) (hb : ∃ C, ∀ x, ‖f x‖ ≤ C) :
-    draws p q k f = partialIntegral volume (fun x => some ((p x*l x + q x*r x) * f x)) := by
-  have pf : Integrable (fun x => p x*f x) :=
-    (hp.bdd_mul hf.aestronglyMeasurable hb).congr (Filter.Eventually.of_forall fun x => mul_comm _ _)
-  have qf : Integrable (fun y => q y*f y) :=
-    (hq.bdd_mul hf.aestronglyMeasurable hb).congr (Filter.Eventually.of_forall fun y => mul_comm _ _)
-  exact integrateScore hp hq s hs hk ht hl hr f pf qf
-
 end QSym.Distribution.Selector
 
 namespace QSym.Distribution.Gaussian.Order
@@ -106,90 +91,6 @@ def rank (upper : Bool) (x y : ℝ) := if upper then max x y else min x y
 
 def chance (upper : Bool) (m v x : ℝ) :=
   if upper then cdf m v x else 1 - cdf m v x
-
-def density (upper : Bool) (m v n w x : ℝ) :=
-  pdf m v x * chance upper n w x + pdf n w x * chance upper m v x
-
-def Draws (top : Bool) (m v n w : ℝ) (d : Option (D ℝ)) :=
-  ∀ f : ℝ → ℝ, (d.bind fun a => integrate a (fun y => some (f y))) =
-    Selector.draws (pdf m v) (pdf n w) (rank top) f
-
-theorem observe (top : Bool) (m v n w : ℝ) (hv : 0 < v) (hw : 0 < w)
-    {d : Option (D ℝ)}
-    (test : Draws top m v n w d) :
-    BoundedNormalized d (Convolution.law (density top m v n w)) := by
-  unfold Draws at test
-  refine ⟨1, one_pos, ?_, ?_⟩
-  · unfold massValue
-    rw [test]
-    unfold Selector.draws
-    simp only [mul_one, Convolution.partial_of_integrable (integrable n hw), integral n hw,
-      Value.mul_one_right]
-    rw [Convolution.partial_of_integrable (integrable m hv), integral m hv]
-  intro f hf hb
-  rw [integrate_scaleValue, inv_one, Value.mul_one_left, test]
-  change _ = partialIntegral volume (fun x => some (density top m v n w x * f x))
-  unfold density
-  cases top
-  · refine Selector.integrate (integrable m hv) (integrable n hw)
-      {z | z.1 < z.2} (measurableSet_lt measurable_fst measurable_snd)
-      (fun x y h => min_eq_left (le_of_lt h))
-      (fun x y h => min_eq_right (le_of_not_gt h)) ?_ ?_ f hf hb
-    · exact fun x => Partition.upper n hw x
-    · intro y
-      simp only [mem_setOf_eq, not_lt]
-      change (∫ x in Ici y, pdf m v x) = 1 - cdf m v y
-      rw [integral_Ici_eq_integral_Ioi, Partition.upper m hv y]
-  · refine Selector.integrate (integrable m hv) (integrable n hw)
-      {z | z.2 < z.1} (measurableSet_lt measurable_snd measurable_fst)
-      (fun x y h => max_eq_left (le_of_lt h))
-      (fun x y h => max_eq_right (le_of_not_gt h)) ?_ ?_ f hf hb
-    · intro x
-      change (∫ y in Iio x, pdf n w y) = cdf n w x
-      rw [← integral_Iic_eq_integral_Iio, lower n hw x]
-    · intro y
-      simp only [mem_setOf_eq, not_lt]
-      exact lower m hv y
-
-theorem independent (top : Bool) (m v n w : ℝ)
-    {p : ℝ → Option ℝ} {q : ℝ → ℝ → Option ℝ} {k : ℝ → ℝ → Option (D ℝ)}
-    (hp : ∀ x, p x = some (pdf m v x)) (hq : ∀ x y, q x y = some (pdf n w y))
-    (hk : ∀ x y, k x y = some (.dirac (rank top x y))) :
-    Draws top m v n w (GraphFibre.realBindValue (weightValue (some p) lebesgueValue) (some fun x =>
-      GraphFibre.realBindValue (weightValue (some (q x)) lebesgueValue) (some (k x))))
-    := by
-  intro f
-  rw [Convolution.weight_law hp, Convolution.applyLaw]
-  simp_rw [fun x => Convolution.weight_law (hq x), Convolution.applyLaw, hk]
-  rfl
-
-private theorem test_bind {α β : Type} (d : Option (D α)) (k : α → Option (D β)) (f : β → Option ℝ) :
-    (bindValue d (some k)).bind (fun b => integrate b f) =
-      d.bind (fun a => integrate a (fun x => (k x).bind (fun b => integrate b f))) := by
-  cases d with
-  | none => rfl
-  | some d => exact integrate_bind d k f
-
-/-- An intermediate tuple, vector or other deterministic value does not
-require changing the source order to recognize the same selector. -/
-theorem packed {α : Type} (top : Bool) (m v n w : ℝ)
-    {p : ℝ → Option ℝ} {q : ℝ → ℝ → Option ℝ} {pair : ℝ → ℝ → Option (D α)}
-    {k : α → Option (D ℝ)}
-    (hp : ∀ x, p x = some (pdf m v x)) (hq : ∀ x y, q x y = some (pdf n w y))
-    (hk : ∀ x y, bindValue (pair x y) (some k) = some (.dirac (rank top x y))) :
-    Draws top m v n w (GraphFibre.realBindValue
-      (bindValue (weightValue (some p) lebesgueValue) (some fun x =>
-        bindValue (weightValue (some (q x)) lebesgueValue) (some (pair x)))) (some k))
-    := by
-  intro f
-  rw [Convolution.weight_law hp, GraphFibre.realBind_total]
-  simp_rw [fun x => Convolution.weight_law (hq x)]
-  simp_rw [test_bind]
-  simp_rw [fun x y => (test_bind (pair x y) k (fun z => some (f z))).symm, hk]
-  rfl
-
-theorem second {α : Type} (x : α) (xs : Fin 1 → α) :
-    Fin.cases (motive := fun _ : Fin 2 => α) x xs 1 = xs 0 := rfl
 
 /-- The winner's improvement over the first draw, as a function of the
 difference of the two values. -/
@@ -342,45 +243,5 @@ theorem centered_density {v : ℝ} (hv : 0 < v) :
   rw [mul_pow, inv_pow, Real.sq_sqrt (by positivity), Real.sq_sqrt (by positivity)]
   field_simp
   ring
-
-theorem observe_mean (top : Bool) (m v n w : ℝ) (hv : 0 < v) (hw : 0 < w)
-    {d : Option (D ℝ)} {a : ℝ} (he : m + gainMean top (n-m) (v+w) = a)
-    (test : Draws top m v n w d) :
-    ConditionalMean d (fun x => x) a := by
-  subst a
-  refine ⟨1, one_pos, ?_, ?_⟩
-  · unfold massValue
-    rw [test (fun _ => 1)]
-    unfold Selector.draws
-    simp only [mul_one, Convolution.partial_of_integrable (integrable n hw), integral n hw,
-      Value.mul_one_right]
-    rw [Convolution.partial_of_integrable (integrable m hv), integral m hv]
-  rw [test (fun x => x), mean_draws top m n hv hw, one_mul]
-
-macro "qsym_gauss_order " top:term:max m:term:max v:term:max n:term:max w:term:max : tactic => `(tactic| (
-  qsym_gauss_eval
-  first
-  | apply observe $top $m $v $n $w (by norm_num) (by norm_num)
-  | apply observe_mean $top $m $v $n $w (by norm_num) (by norm_num)
-    · first
-      | rfl
-      | simp only [gainMean, positiveMean, sub_self, centered_density (v := $v + $w) (by norm_num)]
-        norm_num [sub_eq_add_neg]
-  first
-  | apply independent $top $m $v $n $w
-  | apply packed $top $m $v $n $w
-  · intro x
-    qsym_gauss_weight
-  · intro x y
-    qsym_gauss_weight
-  intro x y
-  norm_num [rank, max_def, min_def, Bool.cond_eq_ite, Binding.conditionalValue, Value.lt, Value.le, Value.not,
-    Readable.vector, Readable.nilV, Readable.consV, Tensor.getValue, Tensor.nilValue, Tensor.consValue, Tensor.pairValue,
-    Binding.Expr.eval, Binding.Env.cons, bindValue, bind, diracValue]
-  all_goals try simp only [second, Fin.cases_zero]
-  all_goals try split_ifs
-  all_goals first | rfl | (simp <;> intros <;> linarith) | (intros; linarith)
-))
-
 
 end QSym.Distribution.Gaussian.Order

@@ -363,9 +363,11 @@ package struct Several {
         auto x = run(r,(Reading* r, OpenValue[] vs, scope string delegate(string) @safe) {
             Found f;
             foreach (v; vs) { f.values ~= v.value; f.deepest ~= deepest(r,v); }
+            size_t i;
+            while (i < found.length && found[i] != f) ++i;
+            if (i == found.length) found ~= f;
             Leaf l;
-            l.label = [text(found.length)];
-            found ~= f;
+            l.label = [text(i)];
             return Node("#" ~ l.label[0] ~ "#","-",[l]);
         });
         debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("several: ",x.known," ",found); foreach (i, v; visits) stderr.writeln("  visit ",i," count ",v.count," depth ",v.depth," leaves ",v.leaves.length," ",v.term.length > 300 ? v.term[0 .. 300] : v.term); }(); }

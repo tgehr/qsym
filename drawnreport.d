@@ -571,7 +571,7 @@ package struct Chain {
             }
             images = " " ~ measurable(left,keep,places);
         }
-        terms.law = "(" ~ ns ~ "Draws." ~ (markers ? "marked_" : "") ~ (finite ? "" : normalize ? "image_" : "image") ~ (normalize ? "normalized" : finite ? "total" : "") ~ images ~ " " ~ drawn ~ "\n      " ~ lawful ~ " " ~ spelled ~ ")";
+        terms.law = "(" ~ ns ~ "Returns." ~ (markers ? "marked_" : "") ~ (finite ? "" : normalize ? "image_" : "image") ~ (normalize ? "normalized" : finite ? "total" : "") ~ images ~ " " ~ drawn ~ ".returns\n      " ~ lawful ~ " " ~ spelled ~ ")";
         if (!mean) return r;
 
         // The means of all numbers.
@@ -596,7 +596,7 @@ package struct Chain {
             }
             auto score = p.row is null ? "(fun t => (" ~ m.law.score ~ ") " ~ u.unit.place ~ ")" : row ? "(" ~ place ~ ")" : "(fun t => " ~ place ~ " " ~ u.unit.place ~ ")";
             claims ~= (p.row is null ? "" : "∀ i : Fin " ~ argument(p.row.N) ~ ", ") ~ "Distribution." ~ (normalize ? "ConditionalMean " : "RawIntegral ") ~ (markers ? "(Distribution.bindValue @d@ (some some))" : "@d@") ~ " " ~ score ~ " (" ~ ave ~ (p.row is null ? "" : " i") ~ ")";
-            proofs ~= (p.row is null ? "" : "fun i => ") ~ ns ~ "Draws." ~ (markers ? "marked_" : "") ~ (normalize ? "mean" : "raw") ~ " (evaluated γ ξ ρ) _ " ~
+            proofs ~= (p.row is null ? "" : "fun i => ") ~ ns ~ "Returns." ~ (markers ? "marked_" : "") ~ (normalize ? "mean" : "raw") ~ " (evaluated γ ξ ρ).returns _ " ~
                 among(n,u.part,p.mean(u.value),(string x) => p.number(u.value,x),(size_t k) => parts[k].carrier,(size_t k) => parts[k].massive);
         }
         if (row) {

@@ -459,14 +459,10 @@ Report observeFinite(ref FunctionResult input, scope Report delegate(ref Functio
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
     debug(cells) if (syntax !is null) { import std.stdio : stderr; () @trusted { try stderr.writeln("query: ",(*syntax).format(a,result)); catch (Exception e) stderr.writeln("query"); }(); }
-    if (!markers && !errorOnly) {
-        import qsym.continuousorder : countedOrder;
-        auto candidate = result;
-        auto foldOrder = countedOrder(a,candidate,normalize);
-        if (foldOrder.available && (!mean || foldOrder.law.mean.length)) {
-            result = candidate;
-            return foldOrder;
-        }
+    if (!errorOnly && syntax !is null) {
+        import qsym.extremes : extremeReport;
+        auto extreme = extremeReport(a,result,markers,normalize,syntax,mean);
+        if (extreme.available && (!mean || extreme.law.mean.length)) return extreme;
     }
     // The ordered product is exact in any context. A terminal observation
     // can have a stronger analytic theorem directly on the transition
@@ -592,9 +588,6 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (paired.available) return paired;
     }
     if (normalize && !mean && !errorOnly && !markers) {
-        import qsym.continuousorder : continuousOrder;
-        auto ranked = continuousOrder(a,result);
-        if (ranked.available) return ranked;
         auto scaled = normalizedScale(a,result,axis);
         if (scaled.available) return scaled;
     }

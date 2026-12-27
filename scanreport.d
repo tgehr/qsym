@@ -211,14 +211,14 @@ package struct LongRow {
         terms.definitions = code;
         terms.claim = ns ~ "Draws @answer@ (fun x : " ~ carrier ~ " => " ~ returned(value) ~ ") " ~ (p.markers ? "(some Distribution.Presentation.zero)" : "none") ~ "\n      " ~ sources;
         terms.evaluation = proof;
-        auto through = "(" ~ ns ~ "Draws.through (p := fun x : " ~ carrier ~ " => " ~ value ~ ") (rest := fun x => " ~ returned("x") ~ ")\n      (evaluated γ ξ ρ))", mass = joined(ns ~ "both",(size_t k) => p.parts[k].massive);
-        terms.law = "(" ~ ns ~ "Draws." ~ (p.markers ? "marked_" : "") ~ (p.normalize ? "normalized" : "total") ~ " " ~ through ~ "\n      (" ~ source ~ "Law.settled " ~ mass ~ " " ~ value ~ ") " ~ ns ~ "Spelled.same)";
+        auto through = "(" ~ ns ~ "Draws.through (p := fun x : " ~ carrier ~ " => " ~ value ~ ") (rest := fun x => " ~ returned("x") ~ ")\n      (evaluated γ ξ ρ)).returns", mass = joined(ns ~ "both",(size_t k) => p.parts[k].massive);
+        terms.law = "(" ~ ns ~ "Returns." ~ (p.markers ? "marked_" : "") ~ (p.normalize ? "normalized" : "total") ~ " " ~ through ~ "\n      (" ~ source ~ "Law.settled " ~ mass ~ " " ~ value ~ ") " ~ ns ~ "Spelled.same)";
         if (!p.mean) return r;
         law.mean = shown;
         law.score = truth ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
         r.leanMean = truth ? shown : sort == Sort.real_ ? value : "(" ~ value ~ " : ℝ)";
         terms.meanClaim = "Distribution." ~ (p.normalize ? "ConditionalMean " : "RawIntegral ") ~ (p.markers ? "(Distribution.bindValue @d@ (some some))" : "@d@") ~ " (" ~ law.score ~ ") (@mean@)";
-        terms.mean = "(" ~ ns ~ "Draws." ~ (p.markers ? "marked_" : "") ~ (p.normalize ? "mean" : "raw") ~ " " ~ through ~ " _\n      (" ~ source ~ "Mean.settled (γ := " ~ carrier ~ ") (S := " ~ sources ~ ") " ~ mass ~ " " ~ r.leanMean ~ "))";
+        terms.mean = "(" ~ ns ~ "Returns." ~ (p.markers ? "marked_" : "") ~ (p.normalize ? "mean" : "raw") ~ " " ~ through ~ " _\n      (" ~ source ~ "Mean.settled (γ := " ~ carrier ~ ") (S := " ~ sources ~ ") " ~ mass ~ " " ~ r.leanMean ~ "))";
         return r;
     }
 
@@ -250,9 +250,9 @@ package struct LongRow {
         terms.definitions = code;
         terms.claim = claim;
         terms.evaluation = proof;
-        auto through = "(" ~ ns ~ "Draws.through (p := fun x : " ~ carrier ~ " => " ~ over(p.result.value) ~ ") (rest := fun x => " ~ returned("x") ~ ")\n      (evaluated γ ξ ρ))";
+        auto through = "(" ~ ns ~ "Draws.through (p := fun x : " ~ carrier ~ " => " ~ over(p.result.value) ~ ") (rest := fun x => " ~ returned("x") ~ ")\n      (evaluated γ ξ ρ)).returns";
         auto entries = joined(ns ~ "spliced_law (p := fun _ => " ~ each.literal ~ ")",(size_t k) => "(entry" ~ p.parts[k].marks[0] ~ "_law ξ)");
-        terms.law = "(" ~ ns ~ "Draws." ~ (p.markers ? "marked_" : "") ~ (finite ? "" : p.normalize ? "image_" : "image") ~ (p.normalize ? "normalized" : finite ? "total" : "") ~ (finite ? "" : " measurable_id") ~ " " ~ through ~
+        terms.law = "(" ~ ns ~ "Returns." ~ (p.markers ? "marked_" : "") ~ (finite ? "" : p.normalize ? "image_" : "image") ~ (p.normalize ? "normalized" : finite ? "total" : "") ~ (finite ? "" : " measurable_id") ~ " " ~ through ~
             "\n      (" ~ source ~ "Like.rows " ~ list ~ " " ~ like ~ " " ~ entries ~ ") " ~ ns ~ "Spelled.same)";
         auto m = &each.report;
         if (!p.mean || !m.law.mean.length || !p.parts.all!(x => x.laws[0].report.leanMean == m.leanMean) || renameWord(m.leanMean,"j","") != m.leanMean) return r;
@@ -261,7 +261,7 @@ package struct LongRow {
         law.score = m.law.score;
         auto score = ns ~ "place (β := " ~ p.parts[0].drawn.parts[0].carrier ~ ") (" ~ law.score ~ ") i.val";
         terms.meanClaim = "∀ i : Fin " ~ argument(N) ~ ", Distribution." ~ (p.normalize ? "ConditionalMean " : "RawIntegral ") ~ (p.markers ? "(Distribution.bindValue @d@ (some some))" : "@d@") ~ " (" ~ score ~ ") ((@mean@) i)";
-        terms.mean = "(fun i => " ~ ns ~ "Draws." ~ (p.markers ? "marked_" : "") ~ (p.normalize ? "mean" : "raw") ~ " (evaluated γ ξ ρ) _\n      (" ~ source ~ "Like.places " ~ list ~ " " ~ like ~ " i.isLt " ~
+        terms.mean = "(fun i => " ~ ns ~ "Returns." ~ (p.markers ? "marked_" : "") ~ (p.normalize ? "mean" : "raw") ~ " (evaluated γ ξ ρ).returns _\n      (" ~ source ~ "Like.places " ~ list ~ " " ~ like ~ " i.isLt " ~
             joined(ns ~ "spliced_mean (a := fun _ => " ~ m.leanMean ~ ")",(size_t k) => "(entry" ~ p.parts[k].marks[0] ~ "_mean ξ)") ~ "))";
         return r;
     }
@@ -408,7 +408,7 @@ package struct LongRow {
         terms.claim = claim;
         terms.evaluation = proof;
         // The value is what the machine says of the entries, or of the first ones.
-        auto through = "(" ~ ns ~ "Draws.through (p := fun x : " ~ carrier ~ " => " ~ value ~ ") (rest := fun x => " ~ returned("x") ~ ")\n      (evaluated γ ξ ρ))";
+        auto through = "(" ~ ns ~ "Draws.through (p := fun x : " ~ carrier ~ " => " ~ value ~ ") (rest := fun x => " ~ returned("x") ~ ")\n      (evaluated γ ξ ρ)).returns";
         // The same weights as quotients of natural numbers.
         string cast_(string x) { return x == "0" ? "Nat.cast_zero" : x == "1" ? "Nat.cast_one" : "Nat.cast_ofNat"; }
         auto den = text(weight.denominator);
@@ -421,13 +421,13 @@ package struct LongRow {
         auto entries = joined(ns ~ "spliced_law (p := fun _ => " ~ p.parts[0].laws[0].literal ~ ")",(size_t k) => "(entry" ~ p.parts[k].marks[0] ~ "_law ξ)");
         auto lawful = text("(",source,"Like.scanned",left ? "_first" : ""," ",list," ",like," (",scan.letters is null ? scan.event : text("Distribution.Automaton.sought ",scan.many),")",left ? text(" ",left) : ""," ",same(rest)," ",same(weight),left ? " " ~ c.sum : "",
             " ",entries,"\n      (",c.term,"))");
-        terms.law = "(" ~ ns ~ "Draws." ~ (p.markers ? "marked_" : "") ~ (p.normalize ? "normalized" : "total") ~ " " ~ through ~ "\n      " ~ lawful ~ " " ~ ns ~ "Spelled.same)";
+        terms.law = "(" ~ ns ~ "Returns." ~ (p.markers ? "marked_" : "") ~ (p.normalize ? "normalized" : "total") ~ " " ~ through ~ "\n      " ~ lawful ~ " " ~ ns ~ "Spelled.same)";
         if (!p.mean) return r;
         law.mean = hit;
         law.score = "fun x => if x then 1 else 0";
         r.leanMean = c.value;
         terms.meanClaim = "Distribution." ~ (p.normalize ? "ConditionalMean " : "RawIntegral ") ~ (p.markers ? "(Distribution.bindValue @d@ (some some))" : "@d@") ~ " (" ~ law.score ~ ") (@mean@)";
-        terms.mean = "(" ~ ns ~ "Draws." ~ (p.markers ? "marked_" : "") ~ (p.normalize ? "mean" : "raw") ~ " " ~ through ~ " _\n      (" ~ source ~ "Law.mean_bit " ~ lawful ~ " " ~ c.complement ~ "))";
+        terms.mean = "(" ~ ns ~ "Returns." ~ (p.markers ? "marked_" : "") ~ (p.normalize ? "mean" : "raw") ~ " " ~ through ~ " _\n      (" ~ source ~ "Law.mean_bit " ~ lawful ~ " " ~ c.complement ~ "))";
         return r;
     }
 }

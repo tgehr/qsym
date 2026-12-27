@@ -3,9 +3,32 @@
 module qsym.loopbody;
 
 import qsym.binding : Bindings, BoundNode, BoundOp;
-import qsym.ir : Sort;
+import qsym.ir : Arena, Number, Rational, Sort, Term;
+import qsym.openvalue : OpenEvaluation;
+import std.algorithm : canFind;
 
 @safe:
+
+/// Natural numbers in the conditions at the top of a loop that do not depend on
+/// its state. One of them can be the number of its rounds.
+package Term[] bounds(Arena a, Bindings b, uint inside) {
+    Term[] all;
+    void numbers(Term t) {
+        Number n;
+        if (a.sort(t) == Sort.natural) { if (!all.canFind(t)) all ~= t; }
+        else if (b.literalNumber(t,n)) { if (n.im.zero && n.re.integral && n.re > Rational(0)) numbers(a.number(n,Sort.natural)); }
+        else foreach (i; 0 .. a.view(t).arity) numbers(a.viewChild(t,i));
+    }
+    BoundNode node(uint i) { return i == uint.max ? BoundNode.init : b.node(b.at(i)); }
+    void visit(uint id) {
+        Term t;
+        if (OpenEvaluation(a,b,null,null).closedTerm(id,t)) { numbers(t); return; }
+        auto n = node(id);
+        if (n.op == BoundOp.primitive) foreach (x; [n.a,n.b]) if (x != uint.max) visit(x);
+    }
+    for (auto n = node(inside); n.op == BoundOp.conditional; n = node(n.c)) visit(n.a);
+    return all;
+}
 
 /// The proof for a law in which the variable at this place is the function that
 /// is called. There is none if it is used in another way.
