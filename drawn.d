@@ -116,6 +116,17 @@ package struct Drawn {
         } else program.everywhere = false;
         return true;
     }
+    /// Every value is the number of its label.
+    void numbered() {
+        values = null;
+        foreach (i, ref v; outcomes) {
+            v = OpenEvaluation.literal(Q(cast(long)i),Sort.natural);
+            values[text("(true, ",i,")")] = v;
+        }
+        type = b.scalarType(Sort.natural);
+        carrier = "ℕ";
+        making = "(fun v => (v.getD 0 (false, 0)).2.toNat)";
+    }
     /// A proof that uses the numbers which the program depends on.
     static string over(Reading* r, string proof) {
         return (r.parameters.length ? "letI : RealTerm.Values := .of [" ~ r.parameters.join(", ") ~ "]\n        " : "") ~ proof;

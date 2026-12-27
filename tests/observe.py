@@ -1133,6 +1133,33 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--nonormalize", f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if x<y then δ(x) else zeroD(ℝ)))") == "([0≤x∧x≤1]·(-x+1))·λ[x]"
     assert observe("--nonormalize", f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if x<y then δ(x) else δ(y)))") == "([0≤x∧x≤1]·(2·(-x+1)))·λ[x]"
 
+    # Loops with finitely many states. A number that is kept is on one side of a
+    # third, and parts of a state can change with the number of the round. Rounds
+    # can return a result or fail, and other programs can go on with a result.
+    looped = lambda state, result, body, first: f"(μ₀(k:{state}→Distribution({result})).λ(s:{state}).{body})({first})"
+    drawing = lambda x, rest: f"bindD({unit},λ({x}:ℝ).{rest})"
+    coin = lambda yes, no: f"bindD(addD(scaleD(1/3,δ(true)),scaleD(2/3,δ(false))),λ(b:𝔹).if b then {yes} else {no})"
+    flipping = lambda result, value: drawing("x", looped("ℕ×𝔹×ℝ", result, f"if get(s,0)=0 then δ({value}) else if get(s,2)<1/3 then " +
+        drawing("y", "k((get(s,0) sub 1,¬get(s,1),y))") + " else k((get(s,0) sub 1,get(s,1),get(s,2)))", "(12,false,x)"))
+    third = lambda result, value, last: looped("ℕ×ℕ", result, "if get(s,0)<20 then " +
+        coin(f"if get(s,1)=2 then {value} else k((get(s,0)+1,get(s,1)+1))", "k((get(s,0)+1,0))") + f" else {last}", "(0,0)")
+    for flags, source, law, average in (
+            ((), flipping("𝔹", "get(s,1)"), "132860/531441·δ(true)[x]+398581/531441·δ(false)[x]", "132860/531441"),
+            ((), flipping("ℝ", "[get(s,1)]*(9/2)"), "398581/531441·δ(0)[x]+132860/531441·δ(9/2)[x]", "66430/59049"),
+            ((), looped("ℤ×ℕ", "ℕ", "if get(s,0)<500 then " + coin("k((get(s,0)+1,floorN(get(s,0))+1))", "k((get(s,0)+1,2*floorN(get(s,0))))") + " else δ(get(s,1))", "(3,0)"),
+             "1/3·δ(500)[x]+2/3·δ(998)[x]", "832"),
+            ((), third("ℕ", "δ(7)", "δ(get(s,1))"),
+             "1451788672/3486784401·δ(0)[x]+6138880/43046721·δ(1)[x]+56770624/1162261467·δ(2)[x]+1367434577/3486784401·δ(7)[x]", "10409915063/3486784401"),
+            (("--markers",), third("Distribution(ℕ)", "δ(zeroD(ℕ))", "δ(δ(get(s,1)))"),
+             "1451788672/3486784401·δ(0)[x]+6138880/43046721·δ(1)[x]+56770624/1162261467·δ(2)[x]", "13091766/33114841"),
+            ((), f"bindD({third('ℕ', 'zeroD(ℕ)', 'δ(get(s,1))')},λ(r:ℕ).{drawing('u', 'δ(u+r)')})",
+             "([0≤x∧x<1]·(22684198/33114841)+[1≤x∧x<2]·(7769520/33114841)+[2≤x∧x≤3]·(2661123/33114841))·λ[x]", "59298373/66229682")):
+        assert observe(*flags, "--lean", proof, source) == law, observe(*flags, source)
+        code = proof.read_text(encoding="utf-8")
+        assert "Chained.loop" in code and not FORBIDDEN.search(code)
+        assert observe(*flags, "--expectation", "--lean", proof, source) == average, observe(*flags, "--expectation", source)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
     # Sums of draws and of programs that test a draw have one step function,
     # beside points and failures.
     low = f"bindD({unit},λ(x:ℝ).if x<1/2 then δ(x) else zeroD(ℝ))"

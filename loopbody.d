@@ -65,3 +65,46 @@ package string keeps(Bindings b, uint id, uint place) {
         default: return null;
     }
 }
+
+/// The same about the values of the law, where `h` says that the function has
+/// more of them. The rules are those of `LoopBody.Stays`.
+package string stays(Bindings b, uint id, uint place, string h) {
+    bool reads(uint x, uint at) { return b.depends(b.at(x),at); }
+    if (!reads(id,place)) return ".refl";
+    BoundNode node(uint i) { return b.node(b.at(i)); }
+    string rule(string name, string[] xs...) {
+        foreach (x; xs) {
+            if (!x.length) return null;
+            name ~= " " ~ x;
+        }
+        return "(" ~ name ~ ")";
+    }
+    string part(uint x) { return stays(b,x,place,h); }
+    string under(uint x) { auto p = stays(b,x,place+1,h); return p.length ? "(fun _ => " ~ p ~ ")" : null; }
+    auto n = node(id);
+    enum called = "Distribution.Rows.stays_called";
+    switch (n.op) {
+        case BoundOp.apply:
+            auto f = node(n.a);
+            if (reads(n.b,place)) return null;
+            if (f.op == BoundOp.lambda) return rule(called,under(f.a));
+            return f.op == BoundOp.variable && f.data == place ? rule(called,h) : null;
+        case BoundOp.distributionBind:
+            auto k = node(n.b), needs = k.op == BoundOp.sequence;
+            if (needs) {
+                if (reads(k.a,place)) return null;
+                k = node(k.b);
+            }
+            if (k.op != BoundOp.lambda) return null;
+            auto real_ = b.typePool.view(b.type(b.at(id))).fields[0] == b.scalarType(Sort.real_);
+            auto p = rule(real_ ? ".real" : ".bind",part(n.a),under(k.a));
+            return needs ? rule(real_ ? ".after_real" : ".after",p) : p;
+        case BoundOp.distributionAdd: return rule(".add",part(n.a),part(n.b));
+        case BoundOp.distributionScale: return reads(n.a,place) ? null : rule(".scale",part(n.b));
+        case BoundOp.distributionWeight: return reads(n.a,place) ? null : rule(".weight",part(n.b));
+        case BoundOp.guard: return reads(n.a,place) ? null : rule(".guard",part(n.b));
+        case BoundOp.conditional: return reads(n.a,place) ? null : rule(".choose",part(n.b),part(n.c));
+        case BoundOp.sequence: return reads(n.a,place) ? null : rule(".seq",part(n.b));
+        default: return null;
+    }
+}

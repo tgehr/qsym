@@ -100,6 +100,11 @@ theorem steady (g : Label → ℝ) : Tame fun v _ => g v := ⟨fun _ => measurab
 
 /-- Where a loop is called, its tests are known. -/
 theorem called {g : ι → Option (D α)} {x : Option ι} {a : ι} {T : α → Option ℝ} {u : Option ℝ} (hx : x = some a) (h : Obs (g a) T u) : Obs ((some g).bind fun g => x.bind g) T u := by subst hx; exact h
+/-- What follows a draw, if something needs a value before. -/
+theorem first {γ β : Type} {l : Option (D γ)} {x : Option β} {b : β} {k : Option (γ → Option (D α))} {T : α → Option ℝ} {u : Option ℝ} (hx : x = some b) (h : Obs (bindValue l k) T u) :
+    Obs (bindValue l (x.bind fun _ => k)) T u := by subst hx; exact h
+theorem first_real {γ β : Type} {l : Option (D γ)} {x : Option β} {b : β} {k : Option (γ → Option (D ℝ))} {T : ℝ → Option ℝ} {u : Option ℝ} (hx : x = some b) (h : Obs (GraphFibre.realBindValue l k) T u) :
+    Obs (GraphFibre.realBindValue l (x.bind fun _ => k)) T u := by subst hx; exact h
 /-- The value of a test for a failure, if there is one. -/
 theorem failing {T : α → Option ℝ} {a : α} {u : Option ℝ} (h : T a = u) : ∀ c ∈ some a, T c = u := fun c hc => by cases hc; exact h
 theorem unfailing {T : α → Option ℝ} {u : Option ℝ} : ∀ c ∈ (none : Option α), T c = u := fun c hc => by cases hc
