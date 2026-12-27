@@ -46,6 +46,27 @@ private Artifact[] run(){
 	foreach(i;0..8) sharedBody=b.primitive(plus,[sharedBody,sharedBody]);
 	check("SharedBody",b.apply(b.lambda(sharedBody),two),a.natural_(512));
 	enforce(artifacts[$-1].code.length<50_000,"expanded a shared binding proof");
+	// A large closure crosses several binders. Only the innermost term
+	// actually needs a shifted copy. Its size must not multiply by the
+	// number of scopes crossed when building the transformed DAG.
+	{
+		auto large=sharedBody;
+		foreach(i;0..48) large=b.primitive(plus,[large,large]);
+		auto callback=b.lambda(large);
+		enum depth=32;
+		auto nested=sf;
+		foreach(i;0..depth) nested=b.push(nested,nat);
+		auto body=b.apply(b.variable(nested,depth),b.variable(nested,0));
+		foreach(i;0..depth) body=b.lambda(body);
+		auto before=b.scalar(s,a.natural_(71001)).id;
+		auto result=b.substitute(body,s,[callback]);
+		auto after=b.scalar(s,a.natural_(71002)).id;
+		enforce(after-before<256,"captured callback replicated at intermediate scopes");
+		auto target=s; foreach(i;0..depth) target=b.push(target,nat);
+		auto applied=b.apply(b.rename(callback,target,[]),b.variable(target,0));
+		foreach(i;0..depth) applied=b.lambda(applied);
+		enforce(result==applied,"captured callback given the wrong scope");
+	}
 	auto openBody=b.primitive(plus,[x,y]);
 	foreach(i;0..8) openBody=b.primitive(plus,[openBody,openBody]);
 	check("SharedUnderLambda",b.apply(b.lambda(b.lambda(openBody)),two));

@@ -9011,16 +9011,17 @@ final class Bindings{
 		}
 		return visit(term);
 	}
-	// Every lifted environment weakens its entries through the same new
-	// binder. Variables shift directly, other entries share the renamed DAG.
-	private BoundTerm weakenOne(BoundTerm value,Scope inner){
+	// Lift a captured term to an extension of its original scope in one
+	// renaming. Both scopes determine the shift, even for dependent types.
+	private BoundTerm weakenTo(BoundTerm value,Scope inner){
 		auto n=node(value);
-		assert(contexts[inner.index].parent==n.context);
-		if(n.op==BoundOp.variable) return variable(inner,n.data+1);
+		auto shift=contexts[inner.index].length-contexts[n.context].length;
+		if(!shift) return value;
+		if(n.op==BoundOp.variable) return variable(inner,n.data+shift);
 		auto key=(cast(ulong)inner.index<<32)|value.id,old=weakened.get(key,uint.max);
 		if(old!=uint.max) return at(old);
 		auto indices=new uint[contexts[n.context].length];
-		foreach(i,ref index;indices) index=cast(uint)i+1;
+		foreach(i,ref index;indices) index=cast(uint)i+shift;
 		auto outTerm=rename(value,inner,indices);
 		weakened.set(key,outTerm.id);
 		return outTerm;
@@ -9032,27 +9033,33 @@ final class Bindings{
 		foreach(i,value;values){
 			enforce(context(value)==target&&type(value)==pool.map(type(variable(context(term),cast(uint)i)),&mapped),"substitution type mismatch");
 		}
+		// Crossing a binder does not force the entire environment. Only
+		// occurrences in the term or its types demand a lifted entry.
 		Table!(uint,uint) memo;
-		BoundTerm visit(BoundTerm t){
+		BoundTerm visit(BoundTerm t,Scope here,uint under){
 			auto old=memo.get(t.id,uint.max); if(old!=uint.max) return at(old);
+			BoundTerm lookup(uint i){
+				if(i<under) return variable(here,i);
+				enforce(i-under<values.length,"unbound substituted variable");
+				return weakenTo(values[i-under],here);
+			}
+			Dimension field(uint i){ return dimension(lookup(i)); }
 			auto n=node(t); BoundTerm result;
-			if(n.op==BoundOp.variable) result=values[n.data];
+			if(n.op==BoundOp.variable) result=lookup(n.data);
 			else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
-				auto inner=push(target,pool.map(types[contexts[nodes[n.a].context].type],&mapped));
-				auto lifted=new BoundTerm[values.length+1];
-				lifted[0]=variable(inner,0);
-				foreach(i,value;values) lifted[i+1]=weakenOne(value,inner);
-				auto body=substitute(at(n.a),inner,lifted); result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):movedFixed(body));
+				auto inner=push(here,pool.map(types[contexts[nodes[n.a].context].type],&field));
+				auto body=visit(at(n.a),inner,under+1);
+				result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):movedFixed(body));
 			}else{
 				BoundTerm[] children;
-				if(n.a!=uint.max) children~=visit(at(n.a));
-				if(n.b!=uint.max) children~=visit(at(n.b));
-				if(n.c!=uint.max) children~=visit(at(n.c));
-				result=rebuild(t,target,children,&mapped);
+				if(n.a!=uint.max) children~=visit(at(n.a),here,under);
+				if(n.b!=uint.max) children~=visit(at(n.b),here,under);
+				if(n.c!=uint.max) children~=visit(at(n.c),here,under);
+				result=rebuild(t,here,children,&field);
 			}
 			memo.set(t.id,result.id); return result;
 		}
-		return visit(term);
+		return visit(term,target,0);
 	}
 	private BoundTerm substituteArgument(BoundTerm body,BoundTerm argument){
 		auto target=context(argument); enforce(context(body)==push(target,type(argument)),"argument context mismatch");
@@ -37932,6 +37939,7 @@ final class Bindings{
 			return split;
 		}
 		uint consumingFunctions;
+		bool stagingCallback;
 		// The scopes of the summands of series. A test there that an argument is
 		// in the domain of a function and does not read the index stays, as its
 		// guard is one of the series, whose rules read the value under it.
@@ -40331,14 +40339,44 @@ final class Bindings{
 		Table!(uint,uint) branchReadings;
 		// The products over a range that have no closed form that was found.
 		Table!(uint,bool) openProducts;
+		// A bind that consumes a callback supplies its arguments later. At
+		// a concrete index unfold the factory directly, before pointwise
+		// analysis tries to normalize all the open callbacks in its body.
+		Result stagedAt(BoundTerm t,uint depth,ref RewriteFrame[] chain){
+			auto miss=Result(uint.max,uint.max);
+			if(!consumingFunctions||!domains||compactRows||steps>=budget||depth>=128||
+					fixedSteps>=64||!callbackIteration(t.id)) return miss;
+			auto n=node(t),f=at(n.a),ctx=context(t);
+			if(histories.get(node(f).a,uint.max)!=uint.max) return miss;
+			auto index=visit(at(n.b),depth+1);
+			ulong count;
+			if(!naturalLiteral(index.output,count)||count>32||steps>=budget) return miss;
+			auto argument=at(index.output),app=apply(f,argument);
+			if(expensiveCallback(app.id,budget)) return miss;
+			auto premise=emit(BindingRule.congr,t.id,app.id,emit(BindingRule.refl,n.a,n.a),index.proof);
+			BoundTerm[] env=[f];
+			foreach(i;0..contexts[ctx.index].length) env~=variable(ctx,i);
+			auto fn=substitute(at(node(f).a),ctx,env);
+			auto next=beta(at(node(fn).a),argument);
+			++steps; ++fixedSteps; stagingCallback=true;
+			chain~=RewriteFrame(t.id,app.id,premise,emit(BindingRule.fixedApp,app.id,next.id));
+			return Result(next.id,uint.max);
+		}
 		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
-			if(preservesIterate(t.id)||integration!=IntegrationLevel.full&&deferred(t.id))
+			// Keep a staged callback opaque even when beta reduction
+			// exposes it. Ordinary function values can still normalize.
+			if(stagingCallback&&nodes[t.id].op==BoundOp.lambda||
+					preservesIterate(t.id)||integration!=IntegrationLevel.full&&deferred(t.id))
 				return Result(t.id,emit(BindingRule.refl,t.id,t.id));
 			enforce(depth<512,depthExceeded);
 			auto old=memo.get(t.id,Result(uint.max,uint.max)); if(old.output!=uint.max) return old;
 			if(active.get(t.id,false)){ exhausted=true; return Result(t.id,emit(BindingRule.refl,t.id,t.id)); }
 			active.set(t.id,true);
 			auto n=node(t); Result result;
+			if(consumingFunctions&&n.op==BoundOp.apply){
+				auto stage=stagedAt(t,depth,chain);
+				if(stage.output!=uint.max) return stage;
+			}
 			if(n.op==BoundOp.summation&&nodes[n.a].op==BoundOp.lambda) summandScopes.set(nodes[nodes[n.a].a].context,true);
 			// Try a shared decision before unfolding the recurrence at the
 			// supplied argument. Normalization may expose more such uses.
@@ -46100,6 +46138,8 @@ final class Bindings{
 		// first traversal. Rebuild exactly the same transitivity proofs and
 		// memo entries once the last term in this chain has a result.
 		Result normalizeChain(BoundTerm t,uint depth){
+			auto outerStage=stagingCallback;
+			scope(exit) stagingCallback=outerStage;
 			auto parent=tupleCall;
 			++stackDepth;
 			scope(exit){ --stackDepth; tupleCall=parent; }
