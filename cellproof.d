@@ -6,6 +6,7 @@ module qsym.cellproof;
 
 import qsym.cellintegral : Integral;
 import qsym.celltree : Writer;
+import qsym.chains : Loops;
 import qsym.collected : outcomeType;
 import qsym.cylinder : Leaf, Node, Reading;
 import qsym.drawdata : Definitions;
@@ -224,16 +225,19 @@ package struct NumberProgram {
     Data gate;                    // That is said under this condition. Without it everything fails, or there is nothing.
     bool shutFails;
 
-    static bool of(Arena a, FunctionResult result, bool markers, out NumberProgram p) {
+    static bool of(Arena a, FunctionResult result, bool markers, out NumberProgram p, out Definitions definitions) {
         auto b = result.bindings;
         if (b is null || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_)) return false;
         string[] parameters;
         for (;;) {
-            auto r = Reading(a,b);
+            auto r = new Reading(a,b); // It has a pointer to itself while it reads.
             r.withFunctions;
             r.parameters = parameters;
+            auto loops = new Loops(r,result.reduction.output.id);
+            r.call = &loops.run;
             auto x = r.program(result.reduction.output.id,markers);
-            if (ordered(r,parameters)) return read(x,markers,r.parameters,p);
+            definitions = loops.definitions;
+            if (ordered(*r,parameters)) return read(x,markers,r.parameters,p);
         }
     }
     // The parameters are in the order in which they were declared. Otherwise it is read again.
@@ -246,15 +250,18 @@ package struct NumberProgram {
     }
     /// The same for finitely many results: truth values, numbers of exact sorts, constants, and tuples of them.
     /// The results can have rows in them, if there is a reader for these.
-    static bool finite(Arena a, FunctionResult result, bool markers, out NumberProgram p, out OpenValue[string] values, out Reading done, WrittenRows* rows = null) {
+    static bool finite(Arena a, FunctionResult result, bool markers, out NumberProgram p, out OpenValue[string] values, out Reading done, out Definitions definitions, WrittenRows* rows = null) {
         auto b = result.bindings;
         if (b is null || !b.integrateContinuous() && !b.integrateDiscrete() || outcomeType(result,markers) == TypeId.init) return false;
         string[] parameters;
+        Loops* loops;
         for (;;) {
             auto r = new Reading(a,b); // It has a pointer to itself while it reads.
             r.withFunctions;
             r.withConstants = true;
             r.parameters = parameters;
+            loops = new Loops(r,result.reduction.output.id);
+            r.call = &loops.run;
             values = null;
             if (rows !is null) {
                 rows.r = r;
@@ -265,6 +272,7 @@ package struct NumberProgram {
             if (!ordered(*r,parameters)) continue;
             if (!read(x,markers,r.parameters,p) || !values.length) return false;
             done = *r;
+            definitions = loops.definitions;
             p.everywhere = !markers;
             if (rows !is null) {
                 // The results are in a list.
@@ -492,6 +500,9 @@ private struct Compact {
         }
     }
 }
+
+/// Whether all integrals of a program exist for this reason.
+package bool compact(string program) { return Compact(new Sums).of(Data.read(program)); }
 
 /// `Term.growth` and `Piece.growth`: the power of the variables like which this
 /// can grow, or -1 where none is known.

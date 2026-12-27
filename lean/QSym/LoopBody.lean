@@ -177,6 +177,16 @@ theorem seq {v : Option β} (h : Stays x y) : Stays (v.bind fun _ => x) (v.bind 
   cases v with
   | none => cases he
   | some _ => exact h t r he
+/-- What follows a draw can need a value first. -/
+theorem after {v : Option γ} {d d' : Option (D β)} {k k' : Option (β → Option (D α))} (h : Stays (bindValue d k) (bindValue d' k')) : Stays (bindValue d (v.bind fun _ => k)) (bindValue d' (v.bind fun _ => k')) := fun t r he => by
+  cases v with
+  | none => cases d <;> cases he
+  | some _ => exact h t r he
+theorem after_real {v : Option γ} {d d' : Option (D β)} {k k' : Option (β → Option (D ℝ))} (h : Stays (GraphFibre.realBindValue d k) (GraphFibre.realBindValue d' k')) :
+    Stays (GraphFibre.realBindValue d (v.bind fun _ => k)) (GraphFibre.realBindValue d' (v.bind fun _ => k')) := fun t r he => by
+  cases v with
+  | none => cases d <;> cases he
+  | some _ => exact h t r he
 end Stays
 
 /-! Programs that call a function. -/

@@ -1369,7 +1369,7 @@ struct OpenEvaluation {
         if (!stride.one) x = combined(false,numeral(stride,s),x,s);
         return origin.zero ? x : combined(true,numeral(origin,s),x,s);
     }
-    private OpenValue numeral(Rational q, Sort s) {
+    package OpenValue numeral(Rational q, Sort s) {
         auto y = literal(q,s);
         y.value = q < Rational(0) || !q.integral ? "(" ~ q.toString ~ ")" : q.toString;
         return y;
@@ -1381,14 +1381,14 @@ struct OpenEvaluation {
         return w;
     }
     // A sum or a product of values as they are written.
-    private OpenValue combined(bool sum, OpenValue y, OpenValue z, Sort s) {
+    package OpenValue combined(bool sum, OpenValue y, OpenValue z, Sort s) {
         auto w = OpenValue.number(Kind.exact,sum ? reals.added(y.form,z.form) : reals.multiplied(y.form,z.form),"-");
         w.value = y.value ~ (sum ? " + " : " * ") ~ z.value;
         w.reading = "((" ~ castOf(s) ~ (sum ? "_add" : "_mul") ~ " _ _).trans (congrArg₂ (fun p q : ℝ => p " ~ (sum ? "+" : "*") ~ " q) " ~ y.reading ~ " " ~ z.reading ~ "))";
         return w;
     }
     // A number of one exact sort as one of another.
-    private OpenValue embedding(RealForm form, string value, string reading, Sort from, Sort to) {
+    package OpenValue embedding(RealForm form, string value, string reading, Sort from, Sort to) {
         import std.algorithm.searching : canFind;
         auto x = OpenValue.number(Kind.exact,form,"-");
         x.value = value;
@@ -1411,7 +1411,8 @@ struct OpenEvaluation {
         if (auto y = form.poly.key in differences) return embedding(y.form,y.value,y.reading,Sort.natural,s);
         OpenValue constant = numeral(Rational(0),s);
         foreach (p; form.poly.parts) {
-            if (s != Sort.rational && !p.factor.integral || s == Sort.natural && p.factor < Rational(0)) return none;
+            if (s != Sort.rational && !p.factor.integral) return none;
+            if (s == Sort.natural && p.factor < Rational(0)) return difference(form);
             auto t = p.factor.one && p.monomial.length ? none : numeral(p.factor,s);
             foreach (x; p.monomial) {
                 Exact y;
@@ -1430,6 +1431,23 @@ struct OpenEvaluation {
         return constant.form.value.zero ? sum : combined(true,sum,constant,s);
     }
 
+    // A difference of natural numbers which is not negative, as is known.
+    private OpenValue difference(RealForm form) {
+        OpenValue none;
+        auto least = given.length ? surely(Bound.least,form) : null;
+        if (!least.length) return none;
+        Polynomial up = Polynomial.number(Rational(0)), down = up;
+        foreach (p; form.poly.parts) {
+            if (p.factor < Rational(0)) down.parts ~= Polynomial.Part(p.monomial,-p.factor);
+            else up.parts ~= p;
+        }
+        auto x = written(reals.summed(up),Sort.natural), y = written(reals.summed(down),Sort.natural);
+        if (!x.known || !y.known) return none;
+        auto z = OpenValue.number(Kind.exact,form,"-");
+        z.value = argument(x.value) ~ " - " ~ argument(y.value);
+        z.reading = "(Known.difference " ~ x.reading ~ " " ~ y.reading ~ " " ~ least ~ " " ~ reals.equal(form,reals.subtracted(x.form,y.form)) ~ ")";
+        return z;
+    }
     private OpenValue inverse(OpenValue x) {
         auto y = OpenValue.number(Kind.exact,reals.inverted(x.form),"-");
         y.value = "(" ~ argument(x.value) ~ ")⁻¹";
@@ -1481,6 +1499,7 @@ struct OpenEvaluation {
             return y.length ? "(Known.cons " ~ x ~ " " ~ y ~ ")" : null;
         }
         auto x = term(id);
+        if (x.kind == Kind.truth) return x.kind == target.kind && x.value.length && x.value == target.value ? x.proof : null;
         if (x.kind != target.kind || !x.plain || !x.form.poly.known || x.form.poly.key != target.form.poly.key) return null;
         if (x.kind == Kind.real_) return shown(x,target.form);
         if (x.kind != Kind.exact) return null;

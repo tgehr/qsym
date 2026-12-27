@@ -427,8 +427,6 @@ import QSym.FlatObservation
 import QSym.BranchKnowledge
 import QSym.GuardedPoint
 import QSym.UniformPartition
-import QSym.TransitionTable
-import QSym.RefreshTable
 import QSym.ImageDensity
 import QSym.MixtureObservation
 import QSym.ErrorFunctionBasis
@@ -515,7 +513,6 @@ import QSym.SummationChoose
 import QSym.PowerOffsets
 import QSym.SummationOffset
 import QSym.StateProjection
-import QSym.PathSummary
 import QSym.Projected
 import QSym.ContinuousOrder
 import QSym.GaussianIntervalLaw
@@ -597,6 +594,7 @@ import QSym.RowLoop
 import QSym.RowLaw
 import QSym.Folds
 import QSym.Extremes
+import QSym.Chains
 import QSym.RowScan
 import QSym.RowValue
 import QSym.RoundKernels

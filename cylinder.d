@@ -533,6 +533,8 @@ package struct Reading {
     string tame = "hF";
     /// What a call of a bound function stands for, with what follows it.
     Node delegate(uint, Next) @safe call;
+    /// Told of a condition that is not on the draws, on which something depends.
+    void delegate(Data) @safe undecided;
     /// Something that is done with every program from where it begins.
     Node delegate(scope Node delegate() @safe) @safe around;
     /// Truth values can be comparisons of the parameters.
@@ -584,7 +586,7 @@ package struct Reading {
         auto t = spelled(e.reals.atoms[i]);
         return t.known ? overDraws(t) : parameter(e.reals.atoms[i].expression);
     }
-    private string list() {
+    package string list() {
         string[] xs;
         foreach_reverse (x; draws) xs ~= x;
         return "[" ~ xs.join(", ") ~ "]";
@@ -642,7 +644,7 @@ package struct Reading {
             auto x = apart(c,yes,no,rule);
             if (x.known) return x;
         }
-        if (!data.known) return Node.init;
+        if (!data.known) { if (undecided !is null) undecided(c); return Node.init; }
         Leaf.Factor[2] cases_;
         foreach (i, ref x; cases_) if (!factor(when(i ? Data.of(".not",data) : data),x)) return Node.init;
         auto h = text("h",depth);
@@ -849,6 +851,7 @@ package struct Reading {
         if (c.known && e.needed.length) { needed = c; return false; }
         if (c.known) {
             auto test = overDraws(c);
+            if (!test.known && undecided !is null) undecided(c);
             if (!budget || !test.known) return false;
             --budget;
             auto h = text("h",depth);
@@ -1047,9 +1050,22 @@ package struct Reading {
                 })));
             case BoundOp.distributionBind:
                 auto k = node(n.b);
+                string first;
+                if (k.op == BoundOp.sequence) {
+                    // Something that needs a value before the rest goes on.
+                    OpenValue x;
+                    Data c;
+                    if (!value(k.a,x,c)) return Node.init;
+                    if (c.head.length) return either(c,() => run(id,next));
+                    if (valued || x.absent || !x.value.length) return Node.init;
+                    first = x.proof;
+                    k = node(k.b);
+                }
                 if (k.op != BoundOp.lambda) return Node.init;
                 auto here = e.variables;
-                return onAxis(id,"real ",next,rule("bind",run(n.a,after((OpenValue v) => within(here ~ OpenEvaluation.bound(v),() => run(k.a,next))))));
+                auto y = onAxis(id,"real ",next,rule("bind",run(n.a,after((OpenValue v) => within(here ~ OpenEvaluation.bound(v),() => run(k.a,next))))));
+                if (y.known && first.length) y.proof = "(Distribution.Rounds.first" ~ (b.typePool.view(b.type(b.at(id))).fields[0] == b.scalarType(Sort.real_) ? "_real " : " ") ~ first ~ " " ~ y.proof ~ ")";
+                return y;
             case BoundOp.apply:
                 if (node(n.a).op == BoundOp.lambda) {
                     // A function that is written out.

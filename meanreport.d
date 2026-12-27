@@ -4,6 +4,7 @@
 module qsym.meanreport;
 
 import qsym.cellproof : Certificate, NumberProgram, Part, Shares, mul, quotient;
+import qsym.drawdata : Definitions;
 import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena;
@@ -92,8 +93,10 @@ private Report none(ref Certificate e) {
 /// The mean alone.
 Report meanReport(Arena a, FunctionResult result, bool markers, bool normalize) {
     NumberProgram p;
-    if (!NumberProgram.of(a,result,markers,p) || p.parameters.length) return Report.init;
+    Definitions definitions;
+    if (!NumberProgram.of(a,result,markers,p,definitions) || p.parameters.length) return Report.init;
     auto e = Certificate(new Sums);
+    e.definitions = definitions;
     Shares shares;
     if (normalize && !markers && !Shares.of(e,p,true,shares)) return none(e);
     Mean mean;

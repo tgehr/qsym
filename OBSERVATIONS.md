@@ -570,6 +570,25 @@ What a function of the last number is worth is found one round after the other i
 every number that it can keep. [Extremes.lean](lean/QSym/Extremes.lean) has the densities
 and the means.
 
+## Loops with finitely many states
+
+If it is written out how many rounds there are, a loop can draw anything in its rounds, as
+long as this only leads to finitely many states. A state consists of truth values and
+numbers, which can also change with the number of the round, as `2*i+1` does. Real numbers
+that were drawn before can be kept if they are only compared with constants. Then there is
+a state for every side on which they can be:
+
+```sh
+build/qsym observe 'bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(x:ℝ).(μ₀(k:ℕ×𝔹×ℝ→Distribution(𝔹)).λ(s:ℕ×𝔹×ℝ).if get(s,0)=0 then δ(get(s,1)) else if get(s,2)<1/3 then bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(y:ℝ).k((get(s,0) sub 1,¬get(s,1),y))) else k((get(s,0) sub 1,get(s,1),get(s,2))))((12,false,x)))'
+# 132860/531441·δ(true)[x]+398581/531441·δ(false)[x]
+```
+
+A round can return a result or fail, and programs can stand in front of the loop and behind
+it. There can be up to 1000 rounds and 64 states. The certificate says for each state what a
+round draws there, and where this leads. The weights after the last round are natural
+numbers over one denominator, which Lean finds by computation.
+[Chains.lean](lean/QSym/Chains.lean) has the theorem.
+
 ## Rows that a loop fills
 
 A loop can write one entry of a row in every round, append one, or be a function

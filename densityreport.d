@@ -308,7 +308,8 @@ private bool signed(Arena a, Bindings b, uint id) {
 /// integrals, unless their mass is not known (`plain`).
 Report densityReport(Arena a, FunctionResult result, bool markers, bool normalize, const(Parameter)[] variables = null, bool mean = false, bool plain = false) {
     NumberProgram p;
-    if (!NumberProgram.of(a,result,markers,p)) return Report.init;
+    Definitions definitions;
+    if (!NumberProgram.of(a,result,markers,p,definitions)) return Report.init;
     auto b = result.bindings;
     if (!p.parameters.length) {
         if (!plain && b.node(result.reduction.output).op == BoundOp.distributionWeight && !signed(a,b,result.reduction.output.id)) return Report.init;
@@ -317,7 +318,7 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         if (p.leaves.all!(l => p.fails(l) || l.results[0].closed)) return choiceReport(a,result,markers,normalize,null,false,true);
     }
     Report shaped(Profile profile) {
-        return Cases.of(a,b,p,variables,normalize,(q,ref e,ref shown) => densityOf(a,b,q,normalize,e,shown,profile),"ℝ",Definitions.init,mean);
+        return Cases.of(a,b,p,variables,normalize,(q,ref e,ref shown) => densityOf(a,b,q,normalize,e,shown,profile),"ℝ",definitions,mean);
     }
     // The same proof must work for the more compact form. Keep the
     // ordinary report if the comparison cuts or the new identity fail.
