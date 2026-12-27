@@ -15,6 +15,45 @@ import std.exception:enforce;
 import std.string:replace;
 @safe:
 
+/// A bind spine ending in a total tuple that keeps every draw. Each
+/// retained field can name the draw in the rest of the kernel. Other
+/// fields remain conditional point masses, even if they use a draw twice.
+private struct RetainedFields {
+	BoundTerm[] draws, fields;
+	size_t[] slots;
+
+	bool read(Bindings b, BoundTerm d) {
+		auto n=b.node(d);
+		while(n.op==BoundOp.distributionBind){
+			auto k=b.node(b.at(n.b));
+			if(k.op!=BoundOp.lambda) return false;
+			draws~=b.at(n.a);
+			n=b.node(b.at(k.a));
+		}
+		if(!draws.length||n.op!=BoundOp.distributionDirac) return false;
+		auto point=b.node(b.at(n.a));
+		while(point.op==BoundOp.vectorCons||point.op==BoundOp.pair){
+			fields~=b.at(point.a);
+			point=b.node(b.at(point.b));
+		}
+		if((point.op!=BoundOp.vectorNil&&point.op!=BoundOp.unit)||fields.length<2||!b.totalCell(b.at(n.a))) return false;
+		// Read the coordinates from left to right. Choose the first
+		// occurrence of a draw and retain the original order of the binds.
+		foreach(i,x;fields){
+			auto value=b.node(x);
+			auto left=draws.length-slots.length;
+			if(left&&value.op==BoundOp.variable&&value.data==left-1) slots~=i;
+			else foreach(j;0..left) if(b.depends(x,cast(uint)j)) return false;
+		}
+		return slots.length==draws.length;
+	}
+
+	static string suffix(size_t i){
+		immutable string[10] digits=["₀","₁","₂","₃","₄","₅","₆","₇","₈","₉"];
+		return (i<10?"":suffix(i/10))~digits[i%10];
+	}
+}
+
 /// Share a unary call's parentheses with a type ascription or a tuple.
 /// Keep nested tuples grouped. Only Dirac can elide an outer Unit.
 string unaryCall(string callee,string argument){
@@ -790,7 +829,7 @@ struct FunctionSyntax{
 		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes,names,coordinate,reserved,binder));
 		if(result.scalarOnly||result.lowered) return scalar.format(a,result.scalar.output);
 		auto b=result.bindings;
-		Table!(string,bool) free;
+		Table!(string,bool) free, rowCoordinates;
 		Table!(uint,bool) seen;
 		void collectFree(BoundTerm t){
 			if(seen.get(t.id,false)) return; seen.set(t.id,true); auto n=b.node(t);
@@ -827,7 +866,7 @@ struct FunctionSyntax{
 			if(!preferred.length) preferred="x";
 			string name=preferred; uint index;
 			for(;;){
-				bool used=free.get(name,false);
+				bool used=free.get(name,false)||rowCoordinates.get(name,false);
 				foreach(v;locals) if(v==name) used=true;
 				if(!used) return name; name=preferred~to!string(++index);
 			}
@@ -936,6 +975,8 @@ struct FunctionSyntax{
 				// An ordered measure product is display syntax, not a scalar
 				// parser input. Preserve the whole coefficient as a factor.
 				import std.string : indexOf;
+				foreach(name;names)
+					if(rowCoordinates.get(name,false)&&text.indexOf(name)>=0) return "("~text~")";
 				if(text.indexOf("∏(")>=0) return "("~text~")";
 				auto p=Parser(text).parseRawExpression();
 				// A product in coefficient position parses on the left. A
@@ -1047,7 +1088,7 @@ struct FunctionSyntax{
 							}
 							return false;
 						}
-						bool atomic=numericLiteral(weight)||singleBracket(weight);
+						bool atomic=numericLiteral(weight)||(!rowCoordinates.get(axis,false)&&singleBracket(weight));
 						return (atomic?weight:"("~weight~")")~"·"~nested(q.b);
 					}
 					case BoundOp.distributionPushforwardOn:{
@@ -1070,6 +1111,39 @@ struct FunctionSyntax{
 					}
 					case BoundOp.distributionBind,BoundOp.distributionIntegral:{
 						auto fn=b.at(q.op==BoundOp.distributionBind?q.b:q.a),f=b.node(fn);
+						// Named coordinates permit a graph presentation of the
+						// same bind. No independence of the fields is assumed.
+						RetainedFields kept;
+						bool available(){
+							if(!coordinate.length||q.op!=BoundOp.distributionBind||!kept.read(b,d)) return false;
+							foreach(i;0..kept.fields.length){
+								auto dest=axis~RetainedFields.suffix(i+1);
+								if(free.get(dest,false)) return false;
+								foreach(name;names) if(dest==name) return false;
+							}
+							return true;
+						}
+						if(available()){
+							import std.array : join;
+							string[] factors;
+							auto scopeNames=names;
+							foreach(i;kept.slots)
+								scopeNames=[axis~RetainedFields.suffix(i+1)]~scopeNames;
+							size_t next;
+							foreach(i,x;kept.fields){
+								auto dest=axis~RetainedFields.suffix(i+1);
+								rowCoordinates.set(dest,true);
+								if(next<kept.slots.length&&kept.slots[next]==i){
+									auto env=scopeNames[kept.draws.length-next..$];
+									factors~=form(kept.draws[next],dest,env,level+1,true);
+									++next;
+								}else{
+									auto valueAt=render(x,scopeNames,depth+level+1,b.type(x));
+									factors~=unaryCall("δ",valueAt)~"["~dest~"]";
+								}
+							}
+							return grouped(factors.join("·"));
+						}
 						if(q.op==BoundOp.distributionBind && f.op==BoundOp.lambda){
 							auto row=b.node(b.at(f.a));
 							if(row.op==BoundOp.conditional && b.depends(b.at(row.a),0)){
@@ -1379,7 +1453,9 @@ struct FunctionSyntax{
 			sort!((x,y)=>b.node(b.at(x.id)).data>b.node(b.at(y.id)).data)(variables);
 			foreach(v;variables){
 				memo.set(v.id,a.variable(v.sort,cast(uint)printer.variables.length).id);
-				printer.variables~=Parameter(v.text,v.sort);
+				// A compound target such as r[i]₁ is a single bound operand.
+				auto token=rowCoordinates.get(v.text,false)?placeholder(v.text):v.text;
+				printer.variables~=Parameter(token,v.sort);
 			}
 			auto totalVariables=printer.variables.length;
 			foreach(group;[opaque,sums]){
