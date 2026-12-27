@@ -588,19 +588,38 @@ build/qsym observe 'λ(n:ℕ).bindD(addD(scaleD(1/3,δ((1:ℤ))),scaleD(2/3,δ((
 A row is a pair of its length and a function that is not defined behind the end. If the
 function goes on there, the pair is no row, and there is no such report.
 
-## Searching an independent row
+## Loops that read a row
 
-A Boolean append loop or recursive countdown can describe a product
-without constructing its exponentially many possible rows. For either checked
-product followed by a fixed-word search, the terminal observer
-checks the slice bounds, all lookup offsets and domains, the equality
-tests, the advance, and the two branch results. It then uses the same
-overlap-aware automaton as [the table command](README.md#finite-state-observations).
-The proof relates the signed loop to a list search, checks the suffix
-invariant for every state and bit, and verifies the matrix expression or
-its exact rational value. No search-specific inference is needed in the
-source language.
+A loop can read a row that was drawn before it, one entry in every round. If it only
+remembers one of finitely many things, it is an automaton that reads the entries. Its law is
+a power of a matrix, where the exponent is the length of the row. This loop looks for two
+entries in a row that are true:
 
-A half-open loop from 0 to n-m+1 includes the final complete window of
-length m. With upper bound n-m and m positive, the same search runs on
-the input without its last bit. For an empty input that prefix stays empty.
+```sh
+build/qsym observe --markers 'λ(n:ℕ).bindD((μ₀(k:ℕ→Distribution(ℕ×(ℕ→𝔹))).λ(m:ℕ).if m=0 then δ((0,λ(i:ℕ).undefined(𝔹))) else bindD(k(m sub 1),λ(r:ℕ×(ℕ→𝔹)).bindD(addD(scaleD(1/3,δ(true)),scaleD(2/3,δ(false))),λ(b:𝔹).δ((get(r,0)+1,λ(i:ℕ).guard(i<get(r,0)+1,if i<get(r,0) then get(r,1)(i) else b))))))(n),λ(r:ℕ×(ℕ→𝔹)).(μ(k:ℕ×ℤ→Distribution(Distribution(𝔹))).λ(s:ℕ×ℤ).if get(s,0)<get(r,0) then if get(r,1)(get(s,0)) then if get(s,1)=1 then δ(δ(true)) else k((get(s,0)+1,1)) else k((get(s,0)+1,0)) else δ(δ(false)))((0,0)))'
+# λ(n:ℕ). (1-get(((2,1,0),(2,0,1),(0,0,3))^n@(0,0,1),0)/3^n)·δ(0)[x]+get(((2,1,0),(2,0,1),(0,0,3))^n@(0,0,1),0)/3^n·δ(1)[x]
+```
+
+Loops of these forms have such reports, too:
+
+- An entry adds one to a number or takes one from it, and the loop stops below a barrier.
+  At the end the number can have to be a certain one. The law is that of such walks.
+- Every entry changes a number in the same way in all rounds, and the loop returns what
+  becomes of it. The law is that of a loop that draws the entries itself.
+- The loop looks for a word in the row. The places at which it looks begin at 0 and can end
+  before the last one at which the word has place. The word can be written out, or it can be
+  another row, which was drawn before. Then the lengths of both have to be numbers.
+- The loop takes the first entry away from the row in every round, and does not count.
+- Several rows are joined, and the loop reads the entries of all of them. They must have
+  the same law. The joined row can also be the result.
+
+The rows can have hundreds of entries. Then the program is not written out for all of them,
+and neither is the certificate. If a program does not use what it draws, its result is a point.
+
+For every state of the automaton the certificate says what the loop does if there is no entry
+left, and what it does for each value of the next one. By
+[RowScan.lean](lean/QSym/RowScan.lean) the loop then returns what the automaton says of the
+list of the entries, and [JoinedRows.lean](lean/QSym/JoinedRows.lean) puts independent rows
+together. The rest is a statement on independent letters, as in
+[the table command](README.md#finite-state-observations).
+[RandomWord.lean](lean/QSym/RandomWord.lean) has the sum over all words that can be drawn.

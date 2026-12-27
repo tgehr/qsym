@@ -123,6 +123,12 @@ theorem goes_no (ht : t = .conditional p a b) (hp : p.evalDirect ξ ρ = some fa
   subst ht; show Binding.conditionalValue (p.evalDirect ξ ρ) _ _ = _; rw [hp]; exact h
 theorem goes_guard (ht : t = .binary Binding.guardValue p a) (hp : p.evalDirect ξ ρ = some true) (h : a.evalDirect ξ ρ = x) : t.evalDirect ξ ρ = x := by
   subst ht; show Binding.guardValue (p.evalDirect ξ ρ) _ = _; rw [hp]; exact h
+/-- A function that is written out gets this value. -/
+theorem goes_with {t : Binding.Expr Γ B} {k : Binding.Expr (A :: Γ) B} {x : Binding.Expr Γ A} {v : A.denote} (ht : t = .app (.lam k) x) (hx : x.evalDirect ξ ρ = some v) :
+    t.evalDirect ξ ρ = k.evalDirect ξ (Binding.Env.cons (some v) ρ) := by
+  subst ht
+  show ((some fun v => k.evalDirect ξ (Binding.Env.cons (some v) ρ)).bind fun f => (x.evalDirect ξ ρ).bind f) = _
+  rw [hx]; rfl
 end
 
 /-! Variables that a term does not read. -/

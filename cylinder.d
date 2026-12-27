@@ -9,7 +9,7 @@ import qsym.binding : Bindings, BoundNode, BoundOp, BoundTerm;
 import qsym.collected : Points, outcomeType;
 import qsym.drawdata : Definitions;
 import qsym.functional : FunctionResult;
-import qsym.ir : Arena, Rational, Sort;
+import qsym.ir : Arena, Builtin, Op, Rational, Sort;
 import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.partitionreport : FiniteDraw;
 import qsym.realdata : Bound, Data, isParameter, nonnegative, parameter, spelled;
@@ -627,6 +627,11 @@ package struct Reading {
         return x;
     }
     package size_t depth; // of the conditions
+    /// A condition holds from here on.
+    package void know(Data c, string proof) {
+        assume(c,true,proof);
+        if (functions) e.given ~= OpenEvaluation.Given(c.toString,true,proof);
+    }
     // Both cases of a condition. There can be nothing where it does not hold.
     private Node split(Data c, scope Node delegate(string) @safe yes, scope Node delegate(string) @safe no, string rule) {
         auto data = overDraws(c);
@@ -673,6 +678,17 @@ package struct Reading {
         if (c.head == ".and" || c.head == ".or" || c.head == ".not") foreach (x; c.args) { auto y = onParameters(x); if (y.known) return y; }
         return Data.init;
     }
+    debug(cells) string dumped(uint id, uint depth) {
+        if (id == uint.max) return "";
+        auto n = node(id);
+        if (n.op == BoundOp.scalar) { auto v = a.view(a.at(n.data)); return text("scalar(",v.op," ",v.value,v.arity ? text(" … ",v.arity) : "",")"); }
+        if (n.op == BoundOp.variable) return text("#",n.data);
+        if (!depth) return "…";
+        string x = n.op == BoundOp.primitive ? text(a.view(a.at(n.data)).op == Op.builtin ? text(cast(Builtin)a.view(a.at(n.data)).value) : text(a.view(a.at(n.data)).op)) : text(n.op);
+        x ~= "(";
+        foreach (i, c; [n.a,n.b,n.c]) if (c != uint.max) x ~= (i ? "," : "") ~ dumped(c,depth-1);
+        return x ~ ")";
+    }
     // A term, or a condition on which something in it depends. That it has a
     // value can depend on a condition on the parameters.
     package OpenValue term(uint id, ref Data c) {
@@ -680,7 +696,7 @@ package struct Reading {
         e.budget = 4096; // for every reading of its own
         auto x = e.term(id);
         if (x.known) return x;
-        debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("not read: ",b.at(id)," blocked ",e.blocked," needed ",e.needed," where ",e.where," budget ",e.budget," given ",e.given); }(); }
+        debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("not read: ",dumped(id,6)," blocked ",e.blocked," needed ",e.needed," where ",e.where," budget ",e.budget," given ",e.given); }(); }
         auto needed = e.needed.length ? onParameters(Data.read(e.needed)) : Data.init;
         if (needed.known) c = needed;
         else {
@@ -702,8 +718,10 @@ package struct Reading {
             case BoundOp.distributionDirac:
                 OpenValue y;
                 if (!value(n.a,y,c)) return false;
+                // What a loop is does not follow from its proof.
+                auto f = node(n.a), rule = e.loops !is null && f.op == BoundOp.apply && node(f.a).op == BoundOp.fixed ? "Distribution.Rows.returns" : "Known.dirac";
                 x = y.absent ? OpenValue.missing("(Known.missing Distribution.diracValue " ~ y.proof ~ ")") :
-                    law("(Distribution.Presentation.dirac " ~ OpenEvaluation.argument(y.value) ~ ")","(Known.dirac " ~ y.proof ~ ")",[y]);
+                    law("(Distribution.Presentation.dirac " ~ OpenEvaluation.argument(y.value) ~ ")","(" ~ rule ~ " " ~ y.proof ~ ")",[y]);
                 return true;
             case BoundOp.pair:
                 if (e.rows !is null) {

@@ -125,7 +125,7 @@ theorem cells_done_of (p : γ → β) {r : ℕ → Option β} {n : ℕ} (h : ∀
 /-! Loops. -/
 
 /-- The body `B` of a loop `m` times in itself, where `g` stands for the calls that are left. -/
-def stage (B : ℕ → (ι → Option (D α)) → ι → Option (D α)) (g : ι → Option (D α)) : ℕ → ι → Option (D α)
+def stage {δ : Type} (B : ℕ → (ι → Option δ) → ι → Option δ) (g : ι → Option δ) : ℕ → ι → Option δ
   | 0 => g
   | m + 1 => B m (stage B g m)
 
@@ -158,9 +158,9 @@ variable [Nonempty β] {Γ : List Binding.Ty} {A C : Binding.Ty} {ξ : Env} {ρ 
   {p : Binding.Expr Γ (.distribution C)} {i : Binding.Expr Γ A}
 
 /-- A loop that calls itself. The program `e` behind it gets the state `after` for the rows. -/
-theorem Fills.loop {b e : Binding.Expr (A :: .arrow A (.distribution C) :: Γ) (.distribution C)}
+theorem Fills.loop {b e : Binding.Expr (A :: .arrow A (.distribution C) :: Γ) (.distribution C)} {σ : ℕ → (ℕ → β) → A.denote} {after : γ → A.denote}
     {G : Option ((A.denote → Option (D C.denote)) → Option (A.denote → Option (D C.denote))) → Option (A.denote → Option (D C.denote))} (hG : LoopBody.Recursive G)
-    (hp : p = .app (.unary G (.lam (.lam b))) i) (σ : ℕ → (ℕ → β) → A.denote) (after : γ → A.denote) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω))
+    (hp : p = .app (.unary G (.lam (.lam b))) i) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω))
     (F : Fills (fun _ g s => LoopBody.body b ξ ρ g s) σ (fun ω => e.evalDirect ξ (Binding.Env.cons (some (after (make (first n ω)))) (Binding.Env.cons none ρ))) fail n E) (calls : LoopBody.Keeps 1 A C b) :
     Draws (p.evalDirect ξ ρ) (fun r => e.evalDirect ξ (Binding.Env.cons (some (after r)) (Binding.Env.cons none ρ))) fail (.fill n E make) := by
   intro T f u ok hT hu
@@ -192,8 +192,14 @@ theorem same_next {d : Option (D β)} {k l : β → Option (D α)} (h : ∀ a, k
 theorem same_next_real {d : Option (D β)} {k l : β → Option (D ℝ)} (h : ∀ a, k a = l a) : GraphFibre.realBindValue d (some k) = GraphFibre.realBindValue d (some l) := by rw [funext h]
 theorem same_cases {δ : Type} {p : Option Bool} {x x' y y' : Option δ} (h : x = x') (h' : y = y') : Binding.conditionalValue p x y = Binding.conditionalValue p x' y' := by rw [h, h']
 theorem same_function_of {δ ε : Type} {k l : δ → Option ε} (h : ∀ a, k a = l a) : some k = some l := congrArg some (funext h)
+theorem same_scale {w : Option ℝ} {d d' : Option (D α)} (h : d = d') : scaleValue w d = scaleValue w d' := by rw [h]
+theorem same_weight {f : Option (α → Option ℝ)} {d d' : Option (D α)} (h : d = d') : weightValue f d = weightValue f d' := by rw [h]
+theorem same_guard {δ : Type} {p : Option Bool} {x x' : Option δ} (h : x = x') : Binding.guardValue p x = Binding.guardValue p x' := by rw [h]
 theorem same_seq {δ ε : Type} {x x' : Option δ} {y y' : Option ε} (h : x = x') (h' : y = y') : (x.bind fun _ => y) = x'.bind fun _ => y' := by rw [h, h']
-theorem follows {δ ε : Type} {x : Option δ} {a : δ} {y : Option ε} (h : x = some a) : (x.bind fun _ => y) = y := by subst h; rfl
+/-- The body of the loop, if the value below is known. -/
+theorem at_value {Γ : List Binding.Ty} {A C : Binding.Ty} {ξ : Env} {ρ : Binding.Env Γ} {t e : Binding.Expr Γ (.arrow A (.distribution C))} {b : Binding.Expr (A :: Γ) (.distribution C)} {g : A.denote → Option (D C.denote)}
+    (ht : t = .seq e (.lam b)) (h : e.evalDirect ξ ρ = some g) : t.evalDirect ξ ρ = some fun s => b.evalDirect ξ (Binding.Env.cons (some s) ρ) := by
+  subst ht; show (e.evalDirect ξ ρ).bind _ = _; rw [h]; rfl
 /-- The loop behind this value is called. -/
 theorem recalls {ι : Type} {g : ι → Option (D α)} {i : Option ℕ} {m : ℕ} {x : Option ι} {a : ι} {T : α → Option ℝ} {u : Option ℝ} (hi : i = some m) (hx : x = some a) (h : Obs (g a) T u) :
     Obs (((some fun _ : ℕ => some g).bind fun f => i.bind f).bind fun f => x.bind f) T u := by subst hi hx; exact h
@@ -244,8 +250,8 @@ theorem Counts.defined {p : Binding.Expr Γ (.scalar .bool)} (hp : p = .defined 
   subst hp
   show Binding.definedValue ((Binding.Expr.app (.unary Recursion.fixedValue (.lam (.lam c)) : Binding.Expr Γ (.arrow (.scalar .natural) (.arrow A (.distribution C)))) N).evalDirect ξ ρ) = some true
   rw [Counts.value rfl hN h]; rfl
-theorem Fills.counted {q : Binding.Expr Γ (.arrow A (.distribution C))} {e : Binding.Expr (A :: .scalar .natural :: .arrow (.scalar .natural) (.arrow A (.distribution C)) :: Γ) (.distribution C)} (hp : p = .app q i) (hq : q = .app (.unary Recursion.fixedValue (.lam (.lam c))) N) (hN : N.evalDirect ξ ρ = some M)
-    (enough : n < M) (h : Counts c ξ ρ B) (σ : ℕ → (ℕ → β) → A.denote) (after : γ → A.denote) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω))
+theorem Fills.counted {q : Binding.Expr Γ (.arrow A (.distribution C))} {e : Binding.Expr (A :: .scalar .natural :: .arrow (.scalar .natural) (.arrow A (.distribution C)) :: Γ) (.distribution C)} {σ : ℕ → (ℕ → β) → A.denote} {after : γ → A.denote} (hp : p = .app q i) (hq : q = .app (.unary Recursion.fixedValue (.lam (.lam c))) N) (hN : N.evalDirect ξ ρ = some M)
+    (enough : n < M) (h : Counts c ξ ρ B) (hs : ∀ ω, i.evalDirect ξ ρ = some (σ 0 ω))
     (F : Fills B σ (fun ω => e.evalDirect ξ (Binding.Env.cons (some (after (make (first n ω)))) (Binding.Env.cons none (Binding.Env.cons none ρ)))) fail n E) :
     Draws (p.evalDirect ξ ρ) (fun r => e.evalDirect ξ (Binding.Env.cons (some (after r)) (Binding.Env.cons none (Binding.Env.cons none ρ)))) fail (.fill n E make) := by
   intro T f u ok hT hu
@@ -300,14 +306,14 @@ theorem Grows.stage [Nonempty β] {B : (ℕ → Option (D α)) → ℕ → Optio
     rw [hr ω _ t fun v => hT _, hz]; rfl
 
 /-- Such a recursion for a number. -/
-theorem Grows.counted [Nonempty β] {Γ : List Binding.Ty} {C : Binding.Ty} {ξ : Env} {ρ : Binding.Env Γ} {rest : γ → Option (D C.denote)} {fail : Option C.denote} {n : ℕ} {E : ℕ → Source β} {make : List β → γ}
+theorem Grows.counted [Nonempty β] {Γ : List Binding.Ty} {C : Binding.Ty} {ξ : Env} {ρ : Binding.Env Γ} {result : γ → C.denote} {fail : Option C.denote} {n : ℕ} {E : ℕ → Source β} {make : List β → γ}
     {p : Binding.Expr Γ (.distribution C)} {N : Binding.Expr Γ (.scalar .natural)} {b : Binding.Expr (.scalar .natural :: .arrow (.scalar .natural) (.distribution C) :: Γ) (.distribution C)}
     {G : Option ((ℕ → Option (D C.denote)) → Option (ℕ → Option (D C.denote))) → Option (ℕ → Option (D C.denote))} (hG : LoopBody.Recursive G)
-    (hp : p = .app (.unary G (.lam (.lam b))) N) (hN : N.evalDirect ξ ρ = some n) (out : ℕ → (ℕ → β) → C.denote) (hl : ∀ ω, some (.dirac (out n ω)) = rest (make (first n ω))) (F : Grows (LoopBody.body b ξ ρ) out fail n E) (calls : LoopBody.Keeps 1 (.scalar .natural) C b) :
-    Draws (p.evalDirect ξ ρ) rest fail (.fill n E make) := by
+    (hp : p = .app (.unary G (.lam (.lam b))) N) (hN : N.evalDirect ξ ρ = some n) (out : ℕ → (ℕ → β) → C.denote) (hl : ∀ ω, out n ω = result (make (first n ω))) (F : Grows (LoopBody.body b ξ ρ) out fail n E) (calls : LoopBody.Keeps 1 (.scalar .natural) C b) :
+    Draws (p.evalDirect ξ ρ) (fun r => some (.dirac (result r))) fail (.fill n E make) := by
   intro T t u ok hT hu
   exact LoopBody.tested calls hG hp hN (F.stage (fun l => Recursion.iterate (fun g => some fun s => LoopBody.body b ξ ρ g s) l) (fun _ => rfl) n le_rfl T _ u
-    (fun ω => by have h := hT (make (first n ω)); rw [← hl ω] at h; exact h) hu ok fun _ => Classical.choice inferInstance)
+    (fun ω => (congrArg T (hl ω)).trans (hT (make (first n ω)))) hu ok fun _ => Classical.choice inferInstance)
 
 /-- A row without draws. Its entries are programs that return one value. -/
 theorem certain [Nonempty β] {d : Option (D α)} {out : (Fin 1 → ℕ → Option β) → α} {fail : Option α} {n : ℕ} {E : ℕ → Source β} {g : ℕ → Option β} (v : ℕ → β) (hd : d = some (.dirac (out ![g])))

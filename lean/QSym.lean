@@ -552,6 +552,7 @@ import QSym.Sources
 import QSym.SourceLaw
 import QSym.RowLoop
 import QSym.RowLaw
+import QSym.RowScan
 import QSym.RowValue
 import QSym.RoundKernels
 

@@ -237,12 +237,14 @@ struct RealTerms {
     // The embedding of a literal of an exact sort.
     private RealForm cast_(LeanTerm t) {
         auto type = t.token.strip;
+        // A variable that is known already.
+        if (t.args[0].kind == LeanTerm.Kind.name) if (auto i = "((" ~ t.args[0].token ~ " : " ~ type ~ ") : ℝ)" in indices) return at(*i);
         RealTerms closed;
         auto x = closed.read(t.args[0]);
         if (closed.atoms.length || !x.number) return atom(t.key,t.text,null);
         auto sort = type == "ℕ" ? "nat" : type == "ℤ" ? "int" : "rat";
         enforce(sort != "rat" || type == "ℚ","no exact number: " ~ t.text);
-        return RealForm.numeral(t.text,"(." ~ sort ~ " (" ~ x.value.toString ~ "))",x.value);
+        return RealForm.numeral(t.text,sort == "nat" ? "(.nat " ~ x.value.toString ~ ")" : "(." ~ sort ~ " (" ~ x.value.toString ~ "))",x.value);
     }
 
     private static bool known(string f) {
@@ -257,7 +259,7 @@ struct RealTerms {
         if (key !in indices) {
             string sign;
             if (f == "Real.exp") sign = "(Real.exp_pos _)";
-            else if (f == "Real.sqrt" && x.positive) sign = "(Real.sqrt_pos.2 " ~ positive(x) ~ ")";
+            else if (f == "Real.sqrt" && x.positive) sign = "(Real.sqrt_pos.2 " ~ only(x).positive(x) ~ ")";
             atom(key,expression.length ? expression : "(" ~ f ~ " " ~ grouped(x.expression) ~ ")",sign);
             atoms[$-1].name = f;
             atoms[$-1].argument = x;
@@ -294,8 +296,8 @@ struct RealTerms {
         return named(e,e,null,"(Nat.cast_nonneg " ~ i ~ ")","index",RealForm.init,i);
     }
     RealForm power(RealForm q, string i) {
-        auto least = q.positive ? null : ordered(rationalForm(Rational(0)),q,false);
-        return named("power" ~ written(q) ~ " " ~ i,"(" ~ grouped(q.expression) ~ " ^ " ~ i ~ ")",q.positive ? "(pow_pos " ~ positive(q) ~ " " ~ i ~ ")" : null,
+        auto known = only(q), least = q.positive ? null : known.ordered(rationalForm(Rational(0)),q,false);
+        return named("power" ~ written(q) ~ " " ~ i,"(" ~ grouped(q.expression) ~ " ^ " ~ i ~ ")",q.positive ? "(pow_pos " ~ known.positive(q) ~ " " ~ i ~ ")" : null,
             least.length ? "(pow_nonneg " ~ least ~ " " ~ i ~ ")" : null,"power",q,i);
     }
     RealForm factorial(string i) {
@@ -344,6 +346,20 @@ struct RealTerms {
         if (atoms.length <= first) return;
         atoms = atoms[0 .. first].dup;
         foreach (key; indices.keys) if (indices[key] >= first) indices.remove(key);
+    }
+
+    // What is known of the atoms that this reads, without the others. Those can
+    // belong to a scope that ends, and the sign of an atom stays.
+    private RealTerms only(RealForm x) {
+        import std.array : split;
+        import std.conv : parse;
+        RealTerms y;
+        foreach (part; x.term.split("(.atom ")[1 .. $]) {
+            auto i = parse!size_t(part);
+            while (y.atoms.length <= i) y.atoms ~= Atom("0");
+            y.atoms[i] = atoms[i];
+        }
+        return y;
     }
 
     /// The argument of an atom that is a function of one.
@@ -418,7 +434,7 @@ struct RealTerms {
         // Its evaluator still proves the operand nonzero before using
         // Known.inv.
         if (!x.monomial) {
-            auto sign = above(x);
+            auto sign = only(x).above(x);
             return named("inv" ~ written(x),inverse,sign.length ? "(inv_pos.mpr " ~ sign ~ ")" : null,null,"inverse",x);
         }
         return RealForm(inverse,"(.inv " ~ x.term ~ ")",x.number,x.number ? x.value.inverse : Rational.init,x.positive,x.poly.inverse,x.constant);

@@ -132,6 +132,7 @@ package struct Cases {
         auto shown = Shown(a,b);
         if (!p.parameters.length) {
             auto e = Certificate(new Sums);
+            e.definitions = definitions;
             return run(p,e,shown);
         }
         // They are variables of the scalar language.

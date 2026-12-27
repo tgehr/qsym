@@ -6,6 +6,7 @@
 module qsym.rowloop;
 
 import qsym.binding : Bindings, BoundNode, BoundOp;
+import qsym.countdown : Countdown;
 import qsym.cylinder : Next, Node, Reading;
 import qsym.drawn : Drawn, Several;
 import qsym.evidence : one;
@@ -17,6 +18,7 @@ import qsym.parameters : Cases;
 import qsym.realdata : Data;
 import qsym.realterm : RealForm, RealTerms, rationalForm;
 import qsym.rowproduct : lengthNames;
+import qsym.rowread : Row;
 import qsym.rowvalue : isRow;
 import qsym.sharedproof : withNames;
 import qsym.types : TypeId, TypeKind;
@@ -47,6 +49,8 @@ package struct Fill {
     /// Variables for an evaluation, which has numbers of its own.
     alias Variables = OpenValue[] delegate(ref OpenEvaluation) @safe;
     Variables outer;         // those around it
+    /// Another program reads the entries. Then the places are numbers below the length in Lean.
+    Row* reads;
 
     string n, N;             // the length, as it is shown and for Lean
     Term count;
@@ -54,10 +58,10 @@ package struct Fill {
     Several drawn;           // for one place
     string proof;            // that the loop draws these entries and goes on
     uint rest = uint.max;    // the program behind it. Without one the row is returned.
-    string recursion_;       // that the function of a loop which counts down has a value
 
-    private uint input, inside, fuel = uint.max, recursion;
+    private uint input, inside;
     private bool kernel, counted;
+    private Countdown down;  // if it is asked for a number of rounds
     private bool grows;      // The row is as long as the number of rounds that are over.
     private bool headed;     // A function of the length writes behind the row that it returns for one less.
     private TypeId type;     // of the state
@@ -121,14 +125,10 @@ package struct Fill {
         auto app = node(id), f = app.op == BoundOp.apply ? node(app.a) : BoundNode.init;
         input = app.b;
         if (f.op == BoundOp.apply) {
-            // The function for a number that counts down.
-            auto m = node(f.a).op == BoundOp.fixed ? node(node(f.a).a) : BoundNode.init, c = m.op == BoundOp.lambda ? node(m.a) : BoundNode.init;
-            auto s = c.op == BoundOp.conditional ? node(c.c) : BoundNode.init, l = s.op == BoundOp.sequence ? node(s.b) : BoundNode.init;
-            if (l.op != BoundOp.lambda || node(c.b).op != BoundOp.lambda || node(node(c.b).a).op != BoundOp.distributionZero) return false;
+            down = Countdown(b);
+            if (!down.open(app.a) || down.points) return false;
             counted = true;
-            recursion = m.a;
-            fuel = f.b;
-            inside = l.a;
+            inside = down.inside;
         } else {
             kernel = f.op == BoundOp.distributionKernel;
             if (!kernel && f.op != BoundOp.fixed) return false;
@@ -162,6 +162,7 @@ package struct Fill {
     // There can be entries of these types.
     private bool drawable() {
         drawn = Several(a,b,syntax);
+        if (reads !is null && arrays.length > 1) return false;
         foreach (x; arrays) if (!Drawn(a,b,syntax).of(x.type)) return false;
         return true;
     }
@@ -175,12 +176,14 @@ package struct Fill {
     }
     /// The function in Lean that puts the rows together.
     string make() const {
+        if (reads !is null) return ns ~ "placed";
         string[] xs;
         foreach (k, _; arrays) xs ~= ns ~ "entries" ~ (arrays.length == 1 ? "" : " (xs.map fun x : " ~ drawn.carrier ~ " => " ~ entry(k,"x") ~ ")");
         return arrays.length == 1 ? xs[0] : "(fun xs : List " ~ drawn.carrier ~ " => (" ~ xs.join(", ") ~ "))";
     }
     /// The type of the functions.
     string made() const {
+        if (reads !is null) return "(Fin " ~ argument(N) ~ " → " ~ drawn.parts[0].carrier ~ ")";
         string[] xs;
         foreach (k, _; arrays) xs ~= "(Fin 1 → ℕ → Option " ~ drawn.parts[drawn.part(k)].carrier ~ ")";
         auto y = xs[$-1];
@@ -199,6 +202,10 @@ package struct Fill {
         if (!lengthNames(a,count,*syntax,lengths,n,N)) return false;
         auto all_ = evaluation(new RealTerms).exactly(count);
         N = all_.value;
+        if (reads !is null) {
+            auto n = count;
+            *reads = Row(reads.name,(ref OpenEvaluation e) => e.exactly(n),arrays[0].type,["(List.ofFn " ~ reads.name ~ ")"],"rfl");
+        }
         return all_.known;
     }
 
@@ -331,7 +338,6 @@ package struct Fill {
     /* States. */
 
     private OpenValue[] around(ref OpenEvaluation e) { return outer is null ? null : outer(e); }
-    private size_t outside() { auto e = OpenEvaluation(a,b,new RealTerms,null); return around(e).length; }
     private enum At { first, round, next, last }
     private OpenEvaluation evaluation(RealTerms* reals) {
         auto e = OpenEvaluation(a,b,reals,null);
@@ -558,15 +564,7 @@ package struct Fill {
 
     private void enter(Reading* r, At at) {
         auto s = OpenEvaluation.bound(state(rank(r.e,at),others(r.e,at,"ω"))), g = OpenEvaluation.functionVariable("g");
-        r.e.variables = around(r.e) ~ g ~ (counted ? [below(r.e)] : null) ~ s;
-    }
-    // The number of a loop that counts down.
-    private static OpenValue below(ref OpenEvaluation e) {
-        auto m = e.exactVariable("m",Sort.natural);
-        m.form = e.reals.added(m.form,rationalForm(Q(1)));
-        m.value = "(m + 1)";
-        m.reading = "(Nat.cast_succ m)";
-        return OpenEvaluation.bound(m);
+        r.e.variables = around(r.e) ~ g ~ (counted ? [Countdown.below(r.e)] : null) ~ s;
     }
     // The state of a call, as it is behind this round, and what was written in the rows.
     private string following(Reading* r, uint id, out OpenValue[] vs) {
@@ -603,18 +601,12 @@ package struct Fill {
         if (counted) {
             auto k = node(f);
             if (k.op != BoundOp.apply) return false;
-            index = lower(r.e,k.b);
+            index = Countdown.lower(r.e,k.b);
             f = k.a;
             if (!index.length) return false;
         }
         auto g = r.e.term(f);
         return g.kind == Kind.function_ && g.value == "g";
-    }
-    // `m sub 1`
-    private static string lower(ref OpenEvaluation e, uint id, string name = "m") {
-        auto m = e.exactVariable(name,Sort.natural), x = e.term(id);
-        if (x.kind != Kind.exact || !x.plain || x.form.poly.key != m.form.poly.key) return null;
-        return "(Known.exactly Nat.cast_injective " ~ x.proof ~ " rfl " ~ e.reals.equal(x.form,m.form) ~ ")";
     }
     private Node called(Reading* r, uint id, Next next) {
         auto n = node(id);
@@ -648,6 +640,7 @@ package struct Fill {
     private alias over = Drawn.over;
     // Behind the rows there is nothing.
     private string done() {
+        if (reads !is null) return "(" ~ ns ~ "cells_placed " ~ (arrays[0].value.absent ? "(fun _ _ => rfl)" : "(fun _ hn => if_neg (Nat.not_lt.2 hn))") ~ " ω)";
         string[] xs;
         foreach (k, ref x; arrays) xs ~= "(" ~ ns ~ (arrays.length == 1 ? "cells_done " : "cells_done_of (fun x : " ~ drawn.carrier ~ " => " ~ entry(k,"x") ~ ") ") ~ (x.value.absent ? "(fun _ _ => rfl)" : "(fun _ hn => if_neg (Nat.not_lt.2 hn))") ~ " ω)";
         auto y = xs[$-1];
@@ -659,6 +652,11 @@ package struct Fill {
 
     // The row as a value, where this is its function.
     private OpenValue whole_(ref OpenEvaluation e, string f) {
+        if (reads !is null && f != "c'") {
+            if (f == reads.name) return reads.whole(e);
+            auto x = new Row(f,reads.size,reads.type);
+            return x.whole(e);
+        }
         auto g = OpenValue.passed("(" ~ f ~ " 0)","rfl"), x = OpenValue.list([g]);
         g.kind = Kind.function_;
         x.parts = [g];
@@ -685,7 +683,7 @@ package struct Fill {
             return x.length ? "(" ~ ns ~ "goes_" ~ way ~ " rfl " ~ p.proof ~ " " ~ x ~ ")" : null;
         }
         rest = id;
-        return "(" ~ ns ~ "leaves" ~ (counted ? "_counted" : "") ~ " rfl (congrArg (fun c => " ~ behind(r.e,"c").value ~ ") " ~ done ~ "))";
+        return "(" ~ ns ~ "leaves" ~ (counted ? "_counted" : "") ~ " rfl (congrArg (fun c' => " ~ behind(r.e,"c'").value ~ ") " ~ done ~ "))";
     }
 
     /* A recursion that writes behind what it returns for the number below. */
@@ -694,12 +692,12 @@ package struct Fill {
     private string behindCall; // the program behind the call
     private Node before(Reading* r, uint id, Next next) {
         auto n = node(id);
-        auto index = lower(r.e,n.b,"j");
+        auto index = Countdown.lower(r.e,n.b,"j");
         auto g = r.e.term(n.a);
         if (!index.length || g.kind != Kind.function_ || g.value != "g") return Node.init;
         auto x = next.run(marks(row(r.e,At.round,0,"ω")));
         if (!x.known) return x;
-        auto fails = ns ~ "nothing";
+        auto fails = ns ~ "none_fails";
         if (marked) {
             auto z = next.run(Reading.law("(Distribution.Presentation.zero : Distribution.D (" ~ ns ~ "Row " ~ drawn.parts[0].carrier ~ "))",null,null));
             if (z.term != Drawn.failed) return Node.init;
@@ -767,8 +765,8 @@ package struct Fill {
         auto e = evaluation(new RealTerms);
         auto N_ = e.evaluates(input,e.exactly(count));
         if (!N_.length) return fail("the number");
-        proof = "(" ~ ns ~ "Grows.counted " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl " ~ N_ ~ " (fun n ω => " ~ mark ~ " (n, ![" ~ ns ~ "cells (fun _ => none) n ω]))" ~
-            "\n      (fun ω => congrArg (fun c => some (.dirac (" ~ mark ~ " (" ~ N ~ ", c)))) " ~ done ~ ")" ~
+        proof = "(" ~ ns ~ "Grows.counted (result := fun c : " ~ made ~ " => " ~ mark ~ " (" ~ N ~ ", " ~ (reads !is null ? "![" ~ ns ~ "held c]" : "c") ~ "))\n      " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl " ~ N_ ~ " (fun n ω => " ~ mark ~ " (n, ![" ~ ns ~ "cells (fun _ => none) n ω]))" ~
+            "\n      (fun ω => congrArg (fun c => " ~ mark ~ " (" ~ N ~ ", c)) " ~ done ~ ")" ~
             "\n      ⟨fun g ω => " ~ start ~ ",\n      fun j hj g T u U failed before =>\n        " ~ over(drawn.reading,withNames(round.proof)) ~ "⟩ " ~ called ~ ")";
         return true;
     }
@@ -839,99 +837,17 @@ package struct Fill {
         if (!called.length) return fail("the calls");
         auto fills = "⟨fun m g ω => " ~ stop ~ ",\n      fun j hj m g ω T f u tame next failed =>\n        " ~ drawn.proof ~ "⟩";
         auto last = evaluation(new RealTerms);
-        auto states = sigma ~ "\n      (fun c => " ~ behind(last,"c").value ~ ")", start = "(fun ω => " ~ together(starts) ~ ")";
         // The type of the states does not follow from the first arguments.
-        auto stateType = "(A := " ~ b.leanType(type) ~ ")";
+        auto states = "(A := " ~ b.leanType(type) ~ ") (σ := " ~ sigma ~ ")\n      (after := fun c : " ~ made ~ " => " ~ behind(last,"c").value ~ ")", start = "(fun ω => " ~ together(starts) ~ ")";
         if (counted) {
-            string counts;
-            if (!steps(counts)) return fail("the recursion");
-            proof = "(" ~ ns ~ "Fills.counted " ~ stateType ~ " rfl rfl " ~ enough ~ "\n      " ~ counts ~ "\n      " ~ states ~ "\n      " ~ start ~ "\n      " ~ fills ~ ")";
-            recursion_ = "(" ~ ns ~ "Counts.defined rfl " ~ started ~ "\n      " ~ counts ~ ")";
-        } else proof = "(" ~ ns ~ "Fills.loop " ~ stateType ~ " " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl\n      " ~ states ~ "\n      " ~ start ~ "\n      " ~ fills ~ "\n      " ~ called ~ ")";
+            auto enough = down.read(() => evaluation(new RealTerms)) ? down.enough(() => evaluation(new RealTerms),(ref OpenEvaluation e) => e.exactly(count)) : null;
+            if (!enough.length) return fail("the recursion");
+            proof = "(" ~ ns ~ "Fills.counted " ~ states ~ " rfl rfl " ~ down.started ~ "\n      " ~ enough ~ "\n      " ~ down.steps ~ "\n      " ~ start ~ "\n      " ~ fills ~ ")";
+        } else proof = "(" ~ ns ~ "Fills.loop " ~ states ~ " " ~ (kernel ? "(.inl rfl)" : "(.inr rfl)") ~ " rfl\n      " ~ start ~ "\n      " ~ fills ~ "\n      " ~ called ~ ")";
         return true;
     }
     string mark() { return marked ? "Distribution.Presentation.dirac" : "(fun x => x)"; }
     string failure() { return marked ? "(some Distribution.Presentation.zero)" : "none"; }
-
-    /* A recursion on natural numbers that has the loop as its values. */
-
-    private string started, enough;
-    private bool steps(out string all) {
-        // The number at the start is enough.
-        auto e = evaluation(new RealTerms);
-        auto x = e.term(fuel);
-        if (x.kind != Kind.exact || !x.plain) return false;
-        auto y = x.value.length && x.reading.length ? x : e.written(x.form,Sort.natural);
-        if (!y.known) return false;
-        started = "(Known.exactly Nat.cast_injective " ~ x.proof ~ " " ~ y.reading ~ " " ~ e.reals.equal(x.form,y.form) ~ ")";
-        auto n = e.exactly(count), d = e.reals.subtracted(e.reals.subtracted(x.form,n.form),rationalForm(Q(1)));
-        auto least = e.reals.ordered(RealForm.numeral("0",".zero",Q(0)),d,false);
-        if (!least.length) return false;
-        enough = started ~ "\n      (" ~ ns ~ "enough " ~ n.reading ~ " " ~ y.reading ~ " " ~ e.reals.equal(x.form,y.form) ~ " " ~ least ~ ")";
-        // What the function is for zero, and for other numbers.
-        auto c = node(recursion);
-        auto z = evaluation(new RealTerms);
-        z.variables ~= [OpenValue.init] ~ OpenEvaluation.bound(natural(z,At.first));
-        auto none = z.term(c.a);
-        auto f = evaluation(new RealTerms);
-        f.variables ~= [OpenEvaluation.functionVariable("k"),below(f)];
-        auto some = f.term(c.a);
-        auto s = node(c.c);
-        auto g = evaluation(new RealTerms);
-        g.variables ~= [OpenEvaluation.functionVariable("(fun _ : ℕ => some g)"),below(g)];
-        auto call = node(s.a);
-        auto index = call.op == BoundOp.apply && node(call.a).op == BoundOp.variable && node(call.a).data == 1 ? lower(g,call.b) : null;
-        if (!none.holds || !some.fails || !index.length) return false;
-        auto same = congruent(c.c,f);
-        if (!same.length) return false;
-        all = "⟨fun k => Known.chosen_true _ " ~ none.proof ~ " rfl,\n      fun k m => " ~ rule("same_cases","rfl " ~ same) ~ ",\n      fun g m => Known.chosen_false _ " ~ some.proof ~ " (" ~ ns ~ "follows (Known.called rfl " ~ index ~ "))⟩";
-        return true;
-    }
-    private static string rule(string name, string x) { return "(" ~ ns ~ name ~ " " ~ x ~ ")"; }
-    // The same value for a function that has the value at `m` everywhere, if it is only asked for this one.
-    private string congruent(uint id, ref OpenEvaluation e) {
-        auto place = cast(uint)(e.variables.length-1-outside);
-        bool depends(uint x) { return b.depends(b.at(x),place); }
-        if (!depends(id)) return "rfl";
-        auto n = node(id);
-        string under(uint x) {
-            e.variables ~= OpenValue.init;
-            scope(exit) e.variables.length--;
-            return congruent(x,e);
-        }
-        string two(string name, uint x, uint y) {
-            auto p = congruent(x,e), q = p.length ? congruent(y,e) : null;
-            return q.length ? rule(name,p ~ " " ~ q) : null;
-        }
-        string wrapped(string name, string p) { return p.length ? "(" ~ name ~ " " ~ p ~ ")" : null; }
-        switch (n.op) {
-            case BoundOp.apply:
-                auto f = node(n.a);
-                if (f.op == BoundOp.variable && f.data == place) {
-                    auto index = depends(n.b) ? null : lower(e,n.b);
-                    return index.length ? rule("same_index",index) : null;
-                }
-                return depends(n.b) ? null : wrapped(ns ~ "same_function",congruent(n.a,e));
-            case BoundOp.sequence: return two("same_seq",n.a,n.b);
-            case BoundOp.lambda:
-                auto p = under(n.a);
-                return p.length ? rule("same_function_of","(fun _ => " ~ p ~ ")") : null;
-            case BoundOp.conditional: return depends(n.a) ? null : two("same_cases",n.b,n.c);
-            case BoundOp.distributionBind:
-                auto k = node(n.b);
-                if (k.op != BoundOp.lambda || depends(n.a)) return null;
-                auto real_ = b.typePool.view(b.type(b.at(id))).fields[0] == b.scalarType(Sort.real_) ? "_real" : "";
-                auto p = under(k.a);
-                return p.length ? rule("same_next" ~ real_,"(fun _ => " ~ p ~ ")") : null;
-            case BoundOp.distributionAdd:
-                auto p = congruent(n.a,e), q = p.length ? congruent(n.b,e) : null;
-                return q.length ? "(congrArg₂ Distribution.addValue " ~ p ~ " " ~ q ~ ")" : null;
-            case BoundOp.distributionScale: return depends(n.a) ? null : wrapped(rounds ~ "same_scale",congruent(n.b,e));
-            case BoundOp.distributionWeight: return depends(n.a) ? null : wrapped(rounds ~ "same_weight",congruent(n.b,e));
-            case BoundOp.guard: return depends(n.a) ? null : wrapped(rounds ~ "same_guard",congruent(n.b,e));
-            default: return null;
-        }
-    }
 
     /* The numbers that an entry depends on. */
 

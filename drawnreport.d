@@ -4,6 +4,7 @@
 /// it and those of the parts.
 module qsym.drawnreport;
 
+import qsym.countdown : Countdown;
 import qsym.binding : Bindings, BoundNode, BoundOp;
 import qsym.collected : outcomeType;
 import qsym.cylinder : Leaf, Next, Node, Reading;
@@ -15,7 +16,10 @@ import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.report : ObservedTerms, Report, renameWord;
 import qsym.realdata : Data;
 import qsym.realterm : RealTerms;
+import qsym.passage : Passage, Unit;
 import qsym.rowloop : Fill;
+import qsym.rowread : Row, Rows;
+import qsym.rowscan : Scan;
 import qsym.rowvalue : carrierOf, hasRows, isRow;
 import qsym.sharedproof : withNames;
 import qsym.spec : Parameter;
@@ -28,7 +32,7 @@ import std.conv : text;
 
 private alias Kind = OpenValue.Kind;
 private alias argument = OpenEvaluation.argument;
-private enum ns = "Distribution.Rows.", queue = ns ~ "Queue.", source = ns ~ "Source.";
+private enum ns = "Distribution.Rows.", source = ns ~ "Source.";
 
 private bool fail(string why) {
     debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("drawn: ",why); }(); }
@@ -37,7 +41,7 @@ private bool fail(string why) {
 
 /// Something that is drawn on its own: the entries of rows, or values that do
 /// not depend on each other. In Lean it is a tuple of these.
-private struct Part {
+package struct Part {
     Fill* row;       // the loop that fills the rows
     Several values;  // without one
     string name;     // of the tuple
@@ -122,7 +126,7 @@ private string projected(string path) {
     return x.length ? x : "measurable_id";
 }
 // The place of one of `n` things in a tuple, of which the first ones are not there.
-private string place(size_t n, size_t k, string x, size_t from = 0) {
+package string place(size_t n, size_t k, string x, size_t from = 0) {
     foreach (_; from .. k) x ~= ".2";
     return k+1 < n ? x ~ ".1" : x;
 }
@@ -155,191 +159,117 @@ private string keeping(size_t n, size_t i, bool normalize, scope bool delegate(s
     auto rest = all(and,law);
     return "(" ~ source ~ "Law.first" ~ f ~ law(i) ~ " " ~ rest ~ " " ~ one(rest,all(ns ~ "both",mass)) ~ ")";
 }
-/// A number, a truth value or a row in a value, with its place as it is shown and in Lean.
-private struct Unit {
-    OpenValue value;
-    TypeId type;
-    string axis, place;
-    bool moves; // It depends on what is drawn.
-}
-
-private struct Chain {
-    Arena a;
-    Bindings b;
+package struct Chain {
+    Passage way;
+    alias way this;
     FunctionSyntax* syntax;
     bool markers, normalize, mean;
     Part[] parts;
     OpenValue result; // without a marker
-    Term[] lengths;   // of rows, with certificates that they are defined
+    /// What the program returns is said of a row, whose entries it reads.
+    bool reads;
+    Scan* scan;
+    /// Or it returns this one, which consists of several others.
+    Row* joined;
 
-    private BoundNode node(uint i) { return i == uint.max ? BoundNode.init : b.node(b.at(i)); }
-    private TypeId typeOf(uint id) { return b.typePool.view(b.type(b.at(id))).fields[0]; }
-    private Reading* reading(Variables variables) {
-        auto r = new Reading(a,b);
-        r.withFunctions;
-        r.withNumbers = true;
-        r.e.lengths = lengths;
-        if (variables !is null) r.e.variables = variables(r.e);
-        return r;
-    }
-    private OpenEvaluation evaluation() {
-        auto e = OpenEvaluation(a,b,new RealTerms,null);
-        e.lengths = lengths;
-        return e;
+    private alias Variables = Passage.Variables;
+    private alias Value = Passage.Value;
+    private alias State = Passage.State;
+    static Chain* of(Arena a, Bindings b, FunctionSyntax* syntax, bool markers, bool normalize, bool mean) {
+        auto x = new Chain(Passage(a,b),syntax,markers,normalize,mean);
+        x.way.guarded = &x.has;
+        x.way.computed = &x.computed;
+        x.way.rows = new Rows(b);
+        return x;
     }
 
-    /* What a program does before it draws something, and between that. */
-
-    // Every evaluation has numbers of its own.
-    private alias Variables = Fill.Variables;
-    private alias Value = OpenValue delegate(ref OpenEvaluation) @safe;
-    private static struct Frame { uint id; Variables variables; }
-    private static struct State {
-        uint id = uint.max;    // the program
-        Variables variables;
-        Value value;           // or what it has returned
-        Frame[] next;          // the programs that get this, the last one first
-    }
-    // The same value over the numbers of another evaluation.
-    private Value kept(Reading* r, OpenValue v, TypeId type) {
-        if (v.kind == Kind.law && v.parts.length) {
-            auto inside = kept(r,v.parts[0],b.typePool.view(type).fields[0]);
-            return (ref OpenEvaluation e) => law(inside(e));
+    // A loop that only reads a row.
+    private Scan.Stage* stage;
+    private uint scanned = uint.max;
+    private bool computed(uint id, Variables variables, out Value value, out string proof) {
+        if (!reads) return false;
+        if (stage is null) if (auto x = Scan.Stage.of(way,id,variables)) {
+            stage = x;
+            proof = x.proof;
+            value = (ref OpenEvaluation e) => law(OpenEvaluation.functionVariable(Countdown.staged));
+            return true;
         }
-        return (ref OpenEvaluation e) => visit(v,type,"","",(Unit u) => again(r,e,u.value,u.type));
-    }
-    private OpenValue again(Reading* r, ref OpenEvaluation e, OpenValue x, TypeId type) {
-        Sort s;
-        with (Kind) switch (x.kind) {
-            case exact:
-                if (x.form.number && b.typePool.scalarSort(type,s)) return OpenEvaluation.literal(x.form.value,s);
-                if (auto t = x.form.expression in r.e.closedTerms) return e.exactly(*t);
-                return OpenValue.passed(x.value,"rfl");
-            case real_: x.form = e.reals.read(x.form.expression); return x;
-            case pair:
-                // The length of a row.
-                auto y = x;
-                y.parts = [again(r,e,x.parts[0],b.scalarType(Sort.natural)),x.parts[1]];
-                return y;
-            default: return x;
+        // Joined rows turn up when the loop is read.
+        bool[string] tried;
+        Row* another() {
+            foreach_reverse (r; rows.all) if (r.name !in tried) return r;
+            return null;
         }
-    }
-    private static OpenValue law(OpenValue x) { return Reading.law("(Distribution.Presentation.dirac " ~ argument(x.value) ~ ")","rfl",[x]); }
-    // A loop was read already, because a condition in front of it says that it has a value.
-    private Fill* known;
-    private uint knownId = uint.max;
-
-    // The programs that do not call others.
-    private bool loops(uint id) {
-        bool[uint] seen;
-        bool visit(uint i) {
-            if (i == uint.max || i in seen) return false;
-            seen[i] = true;
-            auto n = node(i);
-            if (n.op == BoundOp.fixed || n.op == BoundOp.distributionKernel) return true;
-            if (n.op == BoundOp.scalar) return false;
-            return visit(n.a) || visit(n.b) || visit(n.c);
+        if (scan is null) for (auto r = another; r !is null; r = another) {
+            tried[r.name] = true;
+            auto x = new Scan(way,r);
+            x.stage = stage;
+            if (!x.read(id,variables)) continue;
+            scan = x;
+            scanned = id;
+            break;
         }
-        return visit(id);
+        if (scan is null || id != scanned) return false;
+        proof = scan.proof;
+        value = (ref OpenEvaluation e) => scan.whole;
+        return true;
     }
-    // Every step has the proof that the program behind it is the same.
-    private bool goes(ref State s, ref string[] steps) {
-        foreach (_; 0 .. 1024) {
-            void passed(Value v, string proof) {
-                auto f = s.next[$-1];
-                steps ~= "(" ~ queue ~ "passed " ~ proof ~ ")";
-                s = State(f.id,(ref OpenEvaluation e) => (f.variables is null ? null : f.variables(e)) ~ OpenEvaluation.bound(v(e)),null,s.next[0 .. $-1]);
-            }
-            void step(string proof, uint id) {
-                steps ~= s.next.length ? "(" ~ queue ~ "same " ~ proof ~ ")" : proof;
-                s.id = id;
-            }
-            if (s.id == uint.max) {
-                if (!s.next.length) return true;
-                passed(s.value,"rfl");
-                continue;
-            }
-            auto n = node(s.id);
-            auto r = reading(s.variables);
-            Data c;
-            switch (n.op) {
-                case BoundOp.distributionDirac, BoundOp.variable:
-                    OpenValue x;
-                    if (!r.value(s.id,x,c) || c.known || x.kind != Kind.law || !x.parts.length) return false;
-                    auto v = kept(r,x.parts[0],typeOf(s.id));
-                    if (s.next.length) passed(v,x.proof);
-                    else {
-                        steps ~= x.proof;
-                        s = State(uint.max,null,v);
-                    }
-                    break;
-                case BoundOp.conditional:
-                    auto p = r.term(n.a,c);
-                    if (!p.holds && !p.fails) return true;
-                    step("(" ~ ns ~ "goes_" ~ (p.holds ? "yes" : "no") ~ " rfl " ~ p.proof ~ " rfl)",p.holds ? n.b : n.c);
-                    break;
-                case BoundOp.guard:
-                    auto p = r.term(n.a,c);
-                    auto proof = p.holds ? p.proof : has(n.a,n.b,s.variables);
-                    if (!proof.length) return true;
-                    step("(" ~ ns ~ "goes_guard rfl " ~ proof ~ " rfl)",n.b);
-                    break;
-                case BoundOp.distributionBind:
-                    auto k = node(n.b);
-                    // A law that is known already is a point.
-                    auto draws = node(n.a).op != BoundOp.variable && node(n.a).op != BoundOp.distributionDirac;
-                    if (k.op != BoundOp.lambda || typeOf(s.id) == b.scalarType(Sort.real_) || draws && !loops(s.id)) return true;
-                    // Lean does not find the type of the results of the whole program.
-                    steps ~= "(" ~ queue ~ "opened " ~ (s.next.length ? "" : "(B := " ~ b.leanType(typeOf(s.id)) ~ ") (K := .done) ") ~ "rfl)";
-                    s.next ~= Frame(k.a,s.variables);
-                    s.id = n.a;
-                    break;
-                default: return true;
-            }
+    // The rest of the program can also compare a row with a word.
+    private bool compares(State s) {
+        if (!reads || !way.still || scan !is null) return false;
+        foreach_reverse (r; rows.all) {
+            auto x = new Scan(way,r);
+            if (!x.compares(s,markers ? 2 : 1)) continue;
+            scan = x;
+            return true;
         }
         return false;
     }
-    // That a loop which counts down has a value, if the condition is this one.
+    // That a recursion on the number of rounds has a value, if the condition is this one.
     private string has(uint condition, uint id, Variables variables) {
         while (node(id).op == BoundOp.distributionBind) id = node(id).a;
         auto d = node(condition), f = node(id).op == BoundOp.apply ? node(id).a : uint.max, k = node(f), s = node(d.a);
         if (f == uint.max || !(d.op == BoundOp.defined && d.a == f || d.op == BoundOp.member && s.op == BoundOp.domain && s.a == k.a && d.b == k.b)) return null;
-        auto x = loop(id,variables);
-        if (x is null || !x.recursion_.length) return null;
-        known = x;
-        knownId = id;
-        return d.op == BoundOp.member ? x.recursion_.replace("Counts.defined","Counts.asked") : x.recursion_;
+        auto down = Countdown(b);
+        if (!down.open(f) || down.points || !down.read(() { auto e = evaluation; if (variables !is null) e.variables = variables(e); return e; })) return null;
+        return down.present(d.op == BoundOp.member);
     }
     private Fill* loop(uint id, Variables variables) {
-        if (id == knownId) return known;
         TypeId unused;
         auto first = Fill(a,b,syntax);
         first.marked = b.typePool.view(typeOf(id)).kind == TypeKind.distribution;
         first.outer = variables;
         first.lengths = lengths;
+        if (reads) first.reads = new Row("r" ~ digits(parts.length+1));
         if (!first.open(id)) { fail("another loop"); return null; }
         foreach (n; first.counts) {
             auto f = new Fill;
             *f = first;
+            if (reads) f.reads = new Row(first.reads.name);
             if (!f.read(n)) continue;
             lengths = f.lengths;
             return f;
         }
         return null;
     }
-    private static string chained(string[] steps) {
-        auto x = steps[$-1];
-        foreach_reverse (y; steps[0 .. $-1]) x = "(Eq.trans " ~ y ~ "\n      " ~ x ~ ")";
-        return x;
-    }
-
     /* What is drawn. */
 
     /// The proof that the program draws the parts from here on, and returns the
     /// result. Or it returns this without another draw.
-    private string draws(State s, out bool still) {
+    string draws(State s, out bool still) {
         string[] steps;
-        if (!goes(s,steps)) { fail("a value"); return null; }
+        if (reads && parts.length) {
+            // From here on nothing is drawn.
+            bool certain_ = s.id == uint.max || certain(s.id);
+            foreach (f; s.next) certain_ = certain_ && certain(f.id);
+            way.still = certain_;
+        }
+        if (!goes(s,steps)) {
+            if (!compares(s)) { fail("a value"); return null; }
+            steps ~= scan.proof;
+            auto x = OpenValue.passed(scan.value,"rfl");
+            s = State(uint.max,null,markers ? (ref OpenEvaluation e) => law(x) : (ref OpenEvaluation e) => x);
+        }
         if (s.id == uint.max) {
             auto e = evaluation;
             auto v = s.value(e);
@@ -349,6 +279,12 @@ private struct Chain {
             }
             result = v;
             still = true;
+            if (reads && scan is null) foreach (r; rows.all) if (r.lists.length > 1 && r.is_(v)) {
+                joined = r;
+                result = OpenValue.passed("(" ~ ns ~ "row " ~ r.list ~ ")","rfl");
+                steps ~= "(congrArg (fun v => some (Distribution.Presentation.dirac " ~ (markers ? "(Distribution.Presentation.dirac v)" : "v") ~ ")) (" ~ ns ~ "row_joined " ~ r.listed ~ "))";
+                break;
+            }
             return steps.length ? chained(steps) : "rfl";
         }
         Part p;
@@ -374,6 +310,7 @@ private struct Chain {
             if (!x.length) { fail("the value of a part"); return null; }
         }
         parts ~= p;
+        if (p.row !is null && p.row.reads !is null) rows.all ~= p.row.reads;
         if (s.next.length) {
             auto fails = "" ~ ns ~ "none_fails";
             if (marked) {
@@ -399,26 +336,6 @@ private struct Chain {
         return steps.length ? "(" ~ ns ~ "Draws.same " ~ chained(steps) ~ "\n      " ~ x ~ ")" : x;
     }
 
-    // The numbers, truth values and rows in a value, and the same with others in their places.
-    private OpenValue visit(OpenValue v, TypeId type, string axis, string place, scope OpenValue delegate(Unit) @safe f) {
-        TypeId unused;
-        auto t = b.typePool.view(type);
-        bool several = t.kind == TypeKind.tuple && v.kind == Kind.pair || t.kind == TypeKind.vector && v.kind == Kind.row;
-        if (!several || isRow(b,type,unused)) return f(Unit(v,type,axis,place));
-        size_t n;
-        OpenValue one(OpenValue x, string at) {
-            auto i = n++;
-            return visit(x,t.fields[t.kind == TypeKind.tuple ? i : 0],text("get(",axis,",",i,")"),at,f);
-        }
-        // The last part of a tuple is a vector.
-        OpenValue from(OpenValue x, string at) {
-            if (x.kind == Kind.pair) { auto y = one(x.parts[0],at ~ ".1"); return OpenValue.tuple(y,from(x.parts[1],at ~ ".2")); }
-            OpenValue[] ys;
-            foreach (i, y; x.parts) ys ~= one(y,text("(",at," ",i,")"));
-            return OpenValue.list(ys);
-        }
-        return from(v,place);
-    }
     // A program without loops. There are values in what it returns that are not always the same.
     private string value(State s, bool marked, ref Part p, out Value returned) {
         auto type = typeOf(s.id);
@@ -497,7 +414,7 @@ private struct Chain {
 
     /* The report. */
 
-    private static string digits(size_t n) {
+    static string digits(size_t n) {
         string x;
         foreach (c; text(n)) { auto i = 3*(c-'0'); x ~= "₀₁₂₃₄₅₆₇₈₉"[i .. i+3]; }
         return x;
@@ -740,7 +657,7 @@ package Report drawnReport(Arena a, FunctionResult result, bool markers, bool no
     auto type = outcomeType(result,markers);
     if (type == TypeId.init || rows && !hasRows(b,type)) return Report.init;
     if (!rows && b.typePool.view(type).kind != TypeKind.tuple && b.typePool.view(type).kind != TypeKind.vector) return Report.init;
-    auto p = new Chain(a,b,syntax,markers,normalize,mean);
+    auto p = Chain.of(a,b,syntax,markers,normalize,mean);
     return p.report(result.reduction.output.id,type,axis);
 }
 

@@ -1,15 +1,17 @@
 module qsym.report;
 
 import qsym.binding : BindingResult, BoundOp, BoundTerm;
-import qsym.collected : Collected, collected, checkedCollected;
+import qsym.collected : Collected, collected, checkedCollected, outcomeType;
 import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena, Term;
 import qsym.nested : observeNested;
 import qsym.product : productCollected;
 import qsym.statistics : Statistics;
 import qsym.realterm : Closed;
+import qsym.rowvalue : hasRows;
 import qsym.spec : Parameter;
 import qsym.scoreprobe : ObservationProbe, totalSupport;
+import qsym.types : TypeId, TypeKind;
 
 /// A symbolic test retains one atom or rejects the observation. Distinguish
 /// proving the test total from proving the atom has unit mass.
@@ -408,8 +410,26 @@ private Report presentMarginals(Arena a, FunctionResult r, Report rows) {
 /// expansion and use its proof only together with a successful report.
 Report observeFinite(ref FunctionResult input, scope Report delegate(ref FunctionResult) observe,
                      bool allowPaths = true) {
+    if (input.exhausted && input.bindings !is null && !input.lowered) {
+        // A program with rows that are too long to be written out keeps the loops for them.
+        auto compact = input;
+        if (compact.bindings.compactFiniteRows(compact.reduction)) {
+            auto report = observeFinite(compact,observe,allowPaths);
+            if (report.available) { input = compact; return report; }
+        }
+    }
     auto alternative = input;
     auto report = observe(input);
+    if (report.available && !report.tactics && report.law.atoms.length > 8 && !input.exhausted && !input.lowered && input.bindings !is null) {
+        // Many rows can be the product of a few laws, if they are not written out.
+        auto compact = input;
+        auto pool = input.bindings.typePool, type = outcomeType(input,false);
+        if (type != TypeId.init && pool.view(type).kind == TypeKind.distribution) type = pool.view(type).fields[0];
+        if (type != TypeId.init && hasRows(input.bindings,type) && compact.bindings.compactFiniteRows(compact.reduction,0,true)) {
+            auto shorter = observe(compact);
+            if (shorter.available && !shorter.tactics && !shorter.law.atoms.length) { input = compact; return shorter; }
+        }
+    }
     if (report.available && !report.tactics || alternative.bindings is null || alternative.lowered || alternative.exhausted)
         return report;
     // The first report is kept if it has tactics, and the others have some, too.
@@ -420,8 +440,10 @@ Report observeFinite(ref FunctionResult input, scope Report delegate(ref Functio
         input = candidate;
         return true;
     }
-    auto choices = alternative;
+    auto choices = alternative, loops = alternative;
     if (alternative.bindings.expandFiniteChoices(alternative.reduction) && found(alternative)) return report;
+    // Rows that were written out can be simpler as loops.
+    if (loops.bindings.compactFiniteRows(loops.reduction,0,true) && found(loops)) return report;
     // Changing a bind over a mixture can expose the outcomes needed
     // by this observation. Only commit the new trace with its report.
     if (choices.bindings.exposeChoices(choices.reduction) && found(choices)) return report;
@@ -469,6 +491,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.drawnreport : drawnReport;
         auto drawn = drawnReport(a,result,markers,normalize,syntax,axis,mean);
         if (drawn.available && (!mean || drawn.law.mean.length)) return drawn;
+        import qsym.scanreport : scanReport;
+        auto scanned = scanReport(a,result,markers,normalize,syntax,axis,mean);
+        if (scanned.available && (!mean || scanned.law.mean.length)) return scanned;
         import qsym.rowproduct : rowProduct;
         auto rows = rowProduct(a,result,axis,normalize,*syntax,markers,mean);
         if (rows.available && (!mean || rows.meanFromLaw) && (!errorOnly || rows.relation != "Factored"))
@@ -479,6 +504,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         auto alternative = result;
         if (markers && result.bindings !is null && !result.exhausted && !result.lowered &&
             result.bindings.compactFiniteRows(alternative.reduction)) {
+            scanned = scanReport(a,alternative,markers,normalize,syntax,axis,mean);
+            if (scanned.available && (!mean || scanned.law.mean.length)) {
+                result.reduction = alternative.reduction;
+                return scanned;
+            }
             rows = rowProduct(a,alternative,axis,normalize,*syntax,markers,mean);
             if (rows.available && (!mean || rows.meanFromLaw) && (!errorOnly || rows.relation != "Factored")) {
                 result.reduction = alternative.reduction;
