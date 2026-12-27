@@ -2032,7 +2032,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto cells = cylinderReport(a,result,false,true);
     if (cells.available) return cells;
     import qsym.densityreport : densityReport;
-    auto density = densityReport(a,result,false,true);
+    auto density = densityReport(a,result,false,true,axis);
     if (density.available) return density;
     import qsym.gaussianradius : gaussianRadius;
     auto radius = gaussianRadius(a,result);
@@ -2476,7 +2476,7 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto cells = cylinderReport(a,result,false,false);
             if (cells.available) return cells;
             import qsym.densityreport : densityReport;
-            auto density = densityReport(a,result,false,false);
+            auto density = densityReport(a,result,false,false,axis);
             if (density.available) return density;
             import qsym.mellin : productDensity;
             auto product = productDensity(a,result,syntax,false);

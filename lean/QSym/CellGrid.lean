@@ -400,13 +400,22 @@ def exist (e : Program) : Option (List Drawn) → Bool
   | none => e.compact
   | some Ts => (e.steady Ts).isSome
 
-private theorem summed_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {Es : Option (List Drawn)} (he : exist e Es = true)
+/-- Definedness of a continuation for every value of its input. Each
+    successive draw has finite mass independently of the preceding draws. -/
+theorem defined {F : Label → (ℕ → ℝ) → ℝ} {t : ℝ → Option ℝ} {e : Program} {xs : List ℝ}
+    (Ds : List Drawn) (hf : Mild F) (pos : e.nonneg = true) (hs : (e.steady Ds).isSome = true)
+    (h : ∀ a, t a = e.test F (a :: xs)) (a : ℝ) : ∃ y, t a = some y :=
+  (Option.isSome_iff_exists.1 hs).elim fun _ he =>
+    ⟨_, (h a).trans (Program.test_total e _ ((steady_spec (Program.positive pos) he).1 hf))⟩
+#qsym_check_axioms defined
+
+private theorem summed_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : MildReads make d e []) (pos : e.nonneg = true) {Es : Option (List Drawn)} (he : exist e Es = true)
     {Ts : List Tree} {N : Option Names} {M : Term} {ns : List Note} (hm : weighs (known ns) .one (wholes e) Ts N M = true) : massValue d = some (M.denote []) := by
   have fine : e.Fine one := by
     cases Es with
     | none => exact Program.fine mild_one.tame e he
     | some Ts => obtain ⟨Us, h⟩ := Option.isSome_iff_exists.1 he; exact (steady_spec (Program.positive pos) h).1 mild_one
-  have t := (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).trans (Program.test_total e [] fine)
+  have t := (hd (fun _ => some 1) one mild_one fun _ _ => rfl).trans (Program.test_total e [] fine)
   refine (show massValue d = _ from t).trans (congrArg some ?_)
   have w := (weighs_spec (known_holds ns) hm).1
   rw [show Term.denote [] .one = 1 from rfl, one_mul] at w
@@ -429,13 +438,13 @@ def Mass.shows (hs : List Fact) (e : Program) (M : Term) : Mass → Bool
     | none => false
   | .summed Es Ts N => exist e Es && weighs hs .one (wholes e) Ts N M
 
-theorem mass_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {ns : List Note} {M : Term} :
+theorem mass_value {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : MildReads make d e []) (pos : e.nonneg = true) {ns : List Note} {M : Term} :
     ∀ {W : Mass}, W.shows (known ns) e M = true → massValue d = some (M.denote [])
   | .drawn Ds N, h => by
     replace h : (match e.mass Ds with | some x => x.1.agrees (known ns) N M | none => false) = true := h
     split at h
     · rename_i x hx
-      exact ((hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).trans (mass_spec (Program.positive pos) hx [])).trans (congrArg some (Term.agrees_value (known_holds ns) h))
+      exact ((hd (fun _ => some 1) one mild_one fun _ _ => rfl).trans (mass_spec (Program.positive pos) hx [])).trans (congrArg some (Term.agrees_value (known_holds ns) h))
     · cases h
   | .summed Es Ts N, h => summed_value hd pos (Bool.and_eq_true_iff.1 h).1 (Bool.and_eq_true_iff.1 h).2
 
@@ -447,26 +456,51 @@ private theorem factor_value (h : (c.times M).agrees (known ns) N' .one = true) 
   have := Term.agrees_value (known_holds ns) h
   rwa [Term.times_value] at this
 
-theorem report {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
+namespace BoundedTests
+theorem report {d : Option (D ℝ)} (hd : MildReads number d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
     (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = []) (hy : dense (known ns) c x.moving y G = true) (hb : massive (known ns) c x.staying ts bs = true)
     (hc : (c.times M).agrees (known ns) N' .one = true) : BoundedNormalized d (some (Uniform.Sweep.law y (visible bs))) :=
   density_report hd pos (mass_value hd pos hm) h none_ (dense_spec (known_holds ns) hy) (massive_spec (known_holds ns) hb) (factor_value hc)
 
-theorem raw {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
+theorem raw {d : Option (D ℝ)} (hd : MildReads number d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
     (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = []) (hy : dense (known ns) .one x.moving y G = true) (hb : massive (known ns) .one x.staying ts bs = true) :
     BoundedEq d (some (Uniform.Sweep.law y (visible bs))) :=
   density_raw hd pos (mass_value hd pos hm) h none_ (dense_spec (known_holds ns) hy) (massive_spec (known_holds ns) hb) rfl
 
-theorem marked_report {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
+theorem marked_report {d : Option (D (D ℝ))} (hd : MildReads (flagged number) d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
     (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x) (hy : dense (known ns) c x.moving y G = true) (hb : massive (known ns) c x.staying ts bs = true)
     (hp : weighs (known ns) c x.failing t.1 t.2 p = true) (hc : (c.times M).agrees (known ns) N' .one = true) :
     MarkedBoundedNormalized d (withFailure (some (Uniform.Sweep.law y (visible bs))) (p.denote [])) :=
   marked_density_report hd pos (mass_value hd pos hm) h (dense_spec (known_holds ns) hy) (massive_spec (known_holds ns) hb) (weighs_spec (known_holds ns) hp).1 (factor_value hc)
 
-theorem marked_raw {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
+theorem marked_raw {d : Option (D (D ℝ))} (hd : MildReads (flagged number) d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
     (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x) (hy : dense (known ns) .one x.moving y G = true) (hb : massive (known ns) .one x.staying ts bs = true)
     (hp : weighs (known ns) .one x.failing t.1 t.2 p = true) : MarkedBoundedEq d (withFailure (some (Uniform.Sweep.law y (visible bs))) (p.denote [])) :=
   marked_density_raw hd pos (mass_value hd pos hm) h (dense_spec (known_holds ns) hy) (massive_spec (known_holds ns) hb) (weighs_spec (known_holds ns) hp).1 rfl
+end BoundedTests
+
+-- Retain the stronger input for compact programs and their moment proofs.
+theorem report {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
+    (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = []) (hy : dense (known ns) c x.moving y G = true) (hb : massive (known ns) c x.staying ts bs = true)
+    (hc : (c.times M).agrees (known ns) N' .one = true) : BoundedNormalized d (some (Uniform.Sweep.law y (visible bs))) :=
+  BoundedTests.report hd.mild pos hm h none_ hy hb hc
+
+theorem raw {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
+    (h : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = []) (hy : dense (known ns) .one x.moving y G = true) (hb : massive (known ns) .one x.staying ts bs = true) :
+    BoundedEq d (some (Uniform.Sweep.law y (visible bs))) :=
+  BoundedTests.raw hd.mild pos hm h none_ hy hb
+
+theorem marked_report {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
+    (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x) (hy : dense (known ns) c x.moving y G = true) (hb : massive (known ns) c x.staying ts bs = true)
+    (hp : weighs (known ns) c x.failing t.1 t.2 p = true) (hc : (c.times M).agrees (known ns) N' .one = true) :
+    MarkedBoundedNormalized d (withFailure (some (Uniform.Sweep.law y (visible bs))) (p.denote [])) :=
+  BoundedTests.marked_report hd.mild pos hm h hy hb hp hc
+
+theorem marked_raw {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hm : W.shows (known ns) e M = true)
+    (h : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x) (hy : dense (known ns) .one x.moving y G = true) (hb : massive (known ns) .one x.staying ts bs = true)
+    (hp : weighs (known ns) .one x.failing t.1 t.2 p = true) : MarkedBoundedEq d (withFailure (some (Uniform.Sweep.law y (visible bs))) (p.denote [])) :=
+  BoundedTests.marked_raw hd.mild pos hm h hy hb hp
+
 end
 #qsym_check_axioms report
 #qsym_check_axioms raw

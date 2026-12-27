@@ -8,7 +8,7 @@ module qsym.densityreport;
 
 import qsym.binding : BindingResult, Bindings, BoundOp, BoundTerm, Scope;
 import qsym.cellintegral : Cells, Integral;
-import qsym.clipprofile : Profile;
+import qsym.endpointprofile : Shape;
 import qsym.celltree : Writer, up;
 import qsym.collected : outcomeType;
 import qsym.cylinder : Leaf, Reading;
@@ -377,7 +377,7 @@ private struct Density {
 
     /// The integrals have the factor `c`. If this is a product of roots, it is
     /// a part of the values.
-    static bool of(ref Certificate e, .Part[] ds, Data c, out Density d, Profile profile) {
+    static bool of(ref Certificate e, .Part[] ds, Data c, out Density d, Shape profile) {
         auto a = e.a;
         Integral[] is_;
         foreach (x; ds) is_ ~= new Integral(a,x.w,x.n+1);
@@ -441,7 +441,7 @@ private struct Density {
             if (i && !x.range.hi.infinite) e.closed.need(Bound.above,ends[i].minus(ends[i-1]));
         }
         // Use the candidate for every cell identity, including the two tails.
-        if (profile.display.length) d.data = profile.piece();
+        if (profile.display.length) d.data = profile.piece;
         string[] all;
         string named(string s) { return e.definitions.brief("grid","Distribution.Cells.Grid",s); }
         foreach (x; cells) {
@@ -596,13 +596,18 @@ private struct Shown {
 
 /// The report on a program whose results are numbers, or successes that are
 /// marked.
-Report densityReport(Arena a, FunctionResult result, bool markers, bool normalize) {
+Report densityReport(Arena a, FunctionResult result, bool markers, bool normalize, string axis = null) {
     // The same proof must work for the more compact form. Keep the
     // ordinary report if the comparison cuts or the new identity fail.
-    auto initial = fromPieces(a,result,markers,normalize,Profile.init);
+    auto initial = fromPieces(a,result,markers,normalize,Shape.init);
     if (!markers && initial.law.literal.length && initial.law.display.length) {
         import qsym.sectionprofile : clippedSections;
-        auto profile = clippedSections(a,result);
+        import qsym.clipprofile : Profile;
+        import qsym.mixedreport : smoothEndpoints;
+        auto p = clippedSections(a,result);
+        auto profile = p.display.length ?
+            Shape(p.display,null,p.literal(),Profile.ns,"List (RealTerm.Term × " ~ Profile.ns ~ "Edge)",
+                p.list(),p.piece(),p.cuts) : smoothEndpoints(a,result,axis);
         if (profile.display.length && profile.display.length < initial.law.display.length) {
             auto compact = fromPieces(a,result,markers,normalize,profile);
             if (compact.law.literal.length) return compact;
@@ -611,11 +616,25 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
     return initial;
 }
 
-private Report fromPieces(Arena a, FunctionResult result, bool markers, bool normalize, Profile profile) {
+private Report fromPieces(Arena a, FunctionResult result, bool markers, bool normalize, Shape profile) {
     auto b = result.bindings, ctx = b is null ? Scope.init : b.empty();
     if (b is null || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_)) return Report.init;
     auto r = Reading(a,b);
-    r.withFunctions;
+    auto e = Certificate(new Sums);
+    bool boundedTests;
+    r.withFunctions((string term, string args, size_t k) {
+        auto tail = Data.read(term);
+        if (Compact(new Sums).of(tail)) return "Distribution.Cylinder.Obs.defined" ~ args ~ " hF rfl";
+        // Only the draws in this continuation need independent masses.
+        // The argument of the continuation is already in scope.
+        auto c = Certificate(new Sums);
+        c.definitions = e.definitions;
+        string[] ds;
+        if (!c.steady(tail,k,ds)) return string.init;
+        e.definitions = c.definitions;
+        boundedTests = true;
+        return "Distribution.Cells.defined" ~ args ~ " [" ~ ds.join(", ") ~ "] hM rfl rfl";
+    });
     auto p = r.program(result.reduction.output.id,markers);
     if (!p.known || !p.leaves.length) return Report.init;
     foreach (l; p.leaves) if (l.k > 12) return Report.init; // as many integrals are too much
@@ -662,7 +681,6 @@ private Report fromPieces(Arena a, FunctionResult result, bool markers, bool nor
         moving ~= d;
     }
     if (!moving.length) return Report.init;
-    auto e = Certificate(new Sums);
     Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("cells: ",e.failure); }(); } return Report.init; }
 
     // The mass, by those of the draws or as a sum of integrals that all exist.
@@ -770,14 +788,14 @@ private Report fromPieces(Arena a, FunctionResult result, bool markers, bool nor
     auto mass = e.definitions.add("mass","Distribution.Cells.Mass","." ~ how);
     auto terms = new ObservedTerms;
     terms.definitions = e.definitions.code;
-    terms.claim = ns ~ "Reads (" ~ ns ~ (markers ? "flagged " ~ ns ~ "number" : "number") ~ ") @answer@ " ~ name ~ " []";
-    terms.evaluation = "(fun t F hF ht =>\n    " ~ p.proof ~ ")";
-    terms.law = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ (normalize ? " (c := " ~ c.toString ~ ")" : "") ~ " (M := " ~ M.toString ~
+    terms.claim = ns ~ (boundedTests ? "MildReads (" : "Reads (") ~ ns ~ (markers ? "flagged " ~ ns ~ "number" : "number") ~ ") @answer@ " ~ name ~ " []";
+    terms.evaluation = (boundedTests ? "(fun t F hM ht => let hF := hM.tame\n    " : "(fun t F hF ht =>\n    ") ~ p.proof ~ ")";
+    terms.law = "(Distribution.Cells." ~ (boundedTests ? "BoundedTests." : "") ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ (normalize ? " (c := " ~ c.toString ~ ")" : "") ~ " (M := " ~ M.toString ~
         ") (y := some " ~ shape ~ ") (bs := [" ~ atoms.join(", ") ~ "]) (x := " ~ parts ~ ") (fs := [" ~ fates.join(", ") ~ "])" ~ (markers ? " (p := " ~ lost.toString ~ ")" : "") ~
         "\n    (ns := " ~ facts ~ ") (W := " ~ mass ~ ") (G := " ~ grid ~ ") (ts := [" ~ pointTrees.join(", ") ~ "])" ~
         (markers ? " (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~ (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~
         "\n    (evaluated γ ξ ρ) rfl rfl rfl" ~ (markers ? "" : " rfl") ~ " rfl rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
-    if (Compact(new Sums).of(program)) {
+    if (!boundedTests && Compact(new Sums).of(program)) {
         Leaf[] kept;
         foreach (l; p.leaves) if (!markers || l.label.length) kept ~= l;
         Mean mean;
@@ -790,10 +808,11 @@ private Report fromPieces(Arena a, FunctionResult result, bool markers, bool nor
         }
     }
     if (profile.display.length) {
-        const pn = Profile.ns;
+        auto pn = profile.ns;
         law.display = profile.display;
-        law.literal = profile.literal();
-        auto xs = e.definitions.add("clipped","List (RealTerm.Term × " ~ pn ~ "Edge)",profile.list());
+        law.literal = profile.literal;
+        if (profile.density.length) law.density = profile.density;
+        auto xs = e.definitions.add(profile.density.length ? "differences" : "clipped",profile.type,profile.argument);
         terms.definitions = e.definitions.code;
         terms.law = text("(",pn,normalize ? "norm " : "raw ",xs," (y := ",shape,") rfl ",terms.law,")");
     }

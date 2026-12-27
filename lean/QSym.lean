@@ -587,6 +587,7 @@ import QSym.RangeIntegral
 import QSym.CellTree
 import QSym.CellGrid
 import QSym.ClipProfile
+import QSym.EndpointDifferences
 import QSym.CellMean
 
 #qsym_check_library

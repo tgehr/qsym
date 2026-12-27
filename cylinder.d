@@ -519,6 +519,7 @@ package struct Reading {
     OpenEvaluation e;
     string[] draws; // the names of the variables, the outermost first
     private bool functions;
+    private string delegate(string, string, size_t) @safe totality;
     private uint budget = 2048;
     private enum limit = 64; // of results
     private static struct Case { Data condition; bool holds; string proof; }
@@ -532,7 +533,10 @@ package struct Reading {
         e.signs = true;
     }
     /// Read functions in weights, conditions and results, and draws without bounds.
-    void withFunctions() { functions = e.functions = true; }
+    void withFunctions(string delegate(string, string, size_t) @safe defined) {
+        functions = e.functions = true;
+        totality = defined;
+    }
     private BoundNode node(uint id) { return b.node(b.at(id)); }
     private TypeKind kind(uint id) { return b.typePool.view(b.type(b.at(id))).kind; }
 
@@ -835,14 +839,20 @@ package struct Reading {
         e.variables = before;
         return x;
     }
-    // What follows a value, which is defined for every real number if the
-    // draws in it are bounded.
+    // To read a real bind we need the continuation for every input.
+    // Polynomial cylinders have compact support locally. Other readers
+    // can supply a certificate of integrability over the remaining draws.
     private Next after(Node delegate(OpenValue) @safe run) {
         return Next(run,() {
             auto xs = list;
             return scoped((string name, OpenValue v) {
                 auto y = run(v);
-                if (y.known) y.proof = "(" ~ ns ~ "Obs.defined (e := " ~ y.term ~ ") (xs := " ~ xs ~ ") hF rfl (fun " ~ name ~ " => " ~ y.proof ~ "))";
+                if (!y.known) return y;
+                auto args = " (e := " ~ y.term ~ ") (xs := " ~ xs ~ ")";
+                auto h = totality is null ? ns ~ "Obs.defined" ~ args ~ " hF rfl" :
+                    totality(y.term,args,draws.length);
+                if (!h.length) return Node.init;
+                y.proof = "(" ~ h ~ " (fun " ~ name ~ " => " ~ y.proof ~ "))";
                 return y;
             }).proof;
         });

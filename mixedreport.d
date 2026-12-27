@@ -2,6 +2,7 @@ module qsym.mixedreport;
 
 import qsym.binding : BoundNode, BoundOp;
 import qsym.collected : Collected;
+import qsym.endpointprofile : Shape;
 import qsym.functional : FunctionResult;
 import qsym.gaussianreport : Gaussian, returnsSum, weight, kernel;
 import qsym.orbit : Reader;
@@ -87,7 +88,7 @@ private struct Family {
     /// errorPair in DistributionErrorIntegral builds consecutive
     /// primitives of erf. Keep its coefficients in the two bases erf(x)
     /// and exp(-x²)/√π to avoid duplicating either previous expression.
-    private string differences(Rational location, string axis, out string grouped) {
+    private string differences(Rational location, string axis, out string grouped, scope Shape* candidate) {
         import qsym.splinereport : vertexSum;
         import std.algorithm : min, max;
         import std.array : join;
@@ -147,7 +148,29 @@ private struct Family {
         }
         auto offset = location.zero ? "" : location < Rational(0) ?
             "+" ~ (-location).toString : "-" ~ location.toString;
-        return prefix ~ vertexSum("@axis@" ~ offset,boxes,axis,&primitive);
+        auto pdf = prefix ~ vertexSum("@axis@" ~ offset,boxes,axis,&primitive);
+        if (candidate !is null) {
+            import qsym.realdata : Data;
+            import qsym.endpointprofile : endpointSum = differences;
+            Data fn(string name, Data t) { return Data.of(".fn",Data(name),t); }
+            auto radical = fn(".sqrt",Data.number(width));
+            auto mult = Data.number(scale);
+            if ((order % 2) && root.length) mult = mult.times(radical);
+            auto arg = Data.atom(0);
+            if (root.length) arg = arg.over(radical);
+            Data poly(Rational[] cs) {
+                Data value = Data(".zero");
+                foreach_reverse (c; cs) value = value.times(arg).plus(Data.number(c));
+                return value;
+            }
+            auto square = Data.of(".pow",arg,Data("2"));
+            auto bell = fn(".exp",square.negated).over(fn(".sqrt",fn(".pi",Data(".zero"))));
+            auto kernel = poly(p).times(fn(".erf",arg)).plus(poly(q).times(bell));
+            Data[] ws;
+            foreach (b; boxes) ws ~= Data.number(b.width);
+            *candidate = endpointSum(pdf,mult,Data.atom(0).minus(Data.number(location)),kernel,ws);
+        }
+        return pdf;
     }
 
     /// Repeated endpoint differences of the normal CDF. The scalar
@@ -155,7 +178,7 @@ private struct Family {
     string density(Rational location, string used, out string grouped) {
         // Only the two initial primitives have no recurrence. Keep the
         // direct scalar simplifier for those, the finite sum otherwise.
-        if (shifts.length > 2) return differences(location,used,grouped);
+        if (shifts.length > 2) return differences(location,used,grouped,null);
         import qsym.ir : Builtin, Session, Sort, Term;
         import qsym.simplify : simplify;
         import qsym.spec : Parameter;
@@ -320,6 +343,27 @@ package struct GaussianPlan {
 }
 
 package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianPlan plan, bool state = false) {
+    Shift[] unused;
+    return affinePlan!false(a,result,id,plan,unused,state);
+}
+
+// Read the same affine continuation whether the Gaussian is the
+// first draw, the last one, or has an affine conditional mean.
+// This supplies a candidate, never a separate proof of the law.
+package Shape smoothEndpoints(Arena a, FunctionResult result, string axis) {
+    GaussianPlan plan;
+    Shift[] shifts;
+    if (!affinePlan!true(a,result,result.reduction.output.id,plan,shifts,false) ||
+        plan.image.variance.zero || shifts.length <= 2) return Shape.init;
+    auto candidate = new Shape;
+    auto family = Family(plan.image.variance,shifts);
+    string grouped;
+    family.differences(plan.image.mean,axis,grouped,candidate);
+    return *candidate;
+}
+
+private bool affinePlan(bool endpoints)(Arena a, FunctionResult result, uint id,
+        out GaussianPlan plan, out Shift[] shifts, bool state) {
     import qsym.randomwalkchecked : Walk;
     import std.string : replace;
     auto b = result.bindings;
@@ -332,6 +376,7 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianP
         Rational variance;
         string proof;
         bool sampled;
+        Shift[] shifts;
     }
     bool visit(uint current, uint depth, out Row row) {
         // The state is an extra affine coordinate outside the local draws.
@@ -345,20 +390,29 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianP
         uint scoreSlot(uint i) { return coordinate(i,depth+1); }
         auto dimensions = depth + state;
         auto n = node(current);
+        static if (endpoints) {
+            Interval box;
+            if (interval(a,b,current,box)) {
+                row.center.slope = new Rational[dimensions];
+                row.shifts ~= Shift(box,Rational(1));
+                return true;
+            }
+        }
         if (n.op == BoundOp.distributionWeight) {
             if (node(n.a).op != BoundOp.lambda || node(n.b).op != BoundOp.distributionLebesgue)
                 return false;
             Gaussian g;
             auto center = new Affine;
             if (!kernel(a,b,node(node(n.a).a),g,dimensions+1,center,&scoreSlot)) return false;
-            row = Row(*center,g.variance,"apply " ~ ns ~
+            static if (endpoints) row = Row(*center,g.variance);
+            else row = Row(*center,g.variance,"apply " ~ ns ~
                 "normal (by norm_num)\nintro z\nqsym_gauss_weight",true);
             return true;
         }
         if (n.op == BoundOp.distributionDirac) {
             if (b.typePool.view(b.type(b.at(n.a))).kind != TypeKind.real_ ||
                 !reader.affine(n.a,dimensions,row.center,false,&valueSlot)) return false;
-            row.proof = "apply " ~ ns ~ "point\n" ~
+            static if (!endpoints) row.proof = "apply " ~ ns ~ "point\n" ~
                 "norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply] <;> ring_nf <;> rfl";
             return true;
         }
@@ -367,7 +421,11 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianP
         if (!visit(n.a,depth,draw) || !visit(node(n.b).a,depth+1,body)) return false;
         auto c = body.center.slope[0];
         auto offset = drop(body.center);
-        row.proof = "refine " ~ ns ~ "realCompose " ~ formula(draw.center,dimensions) ~ " " ~ literal(draw.variance) ~
+        static if (endpoints) {
+            row.shifts = body.shifts;
+            if (!c.zero) foreach (step; draw.shifts)
+                row.shifts ~= Shift(step.range,c*step.factor);
+        } else row.proof = "refine " ~ ns ~ "realCompose " ~ formula(draw.center,dimensions) ~ " " ~ literal(draw.variance) ~
             " " ~ literal(c) ~ " " ~ formula(offset,dimensions) ~ " " ~ literal(body.variance) ~
             " (by norm_num) (by norm_num) (by ring) (by ring) ?_ ?_\n" ~
             "· " ~ draw.proof.replace("\n","\n  ") ~
@@ -379,6 +437,7 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianP
     }
     Row row;
     if (!visit(id,0,row)) return false;
+    static if (endpoints) shifts = row.shifts;
     plan = GaussianPlan(Gaussian(row.center.offset,row.variance),row.proof,row.sampled);
     if (state) {
         plan.slope = row.center.slope[0];
