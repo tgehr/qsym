@@ -12,7 +12,7 @@ import qsym.drawn : Drawn, Several;
 import qsym.evidence : one;
 import qsym.functional : FunctionSyntax;
 import qsym.ir : Arena, Number, Op, Rational, Sort, Term;
-import qsym.loopbody : keeps;
+import qsym.loopbody : bounds, keeps;
 import qsym.openvalue : OpenEvaluation, OpenValue;
 import qsym.parameters : Cases;
 import qsym.realdata : Data;
@@ -90,19 +90,6 @@ package struct Fill {
     // A term without variables that are bound here.
     private bool closedTerm(uint id, out Term t) { return OpenEvaluation(a,b,null,null).closedTerm(id,t); }
 
-    // Natural numbers in a condition that do not depend on the state.
-    private void numbersIn(Term t, ref Term[] all) {
-        Number n;
-        if (a.sort(t) == Sort.natural) { if (!all.canFind(t)) all ~= t; }
-        else if (b.literalNumber(t,n)) { if (n.im.zero && n.re.integral && n.re > Q(0)) numbersIn(a.number(n,Sort.natural),all); }
-        else foreach (i; 0 .. a.view(t).arity) numbersIn(a.viewChild(t,i),all);
-    }
-    private void bounds(uint id, ref Term[] all) {
-        Term t;
-        if (closedTerm(id,t)) { numbersIn(t,all); return; }
-        auto n = node(id);
-        if (n.op == BoundOp.primitive) foreach (x; [n.a,n.b]) if (x != uint.max) bounds(x,all);
-    }
     /// How long the row can be: it has this length from the beginning, or grows until a test of the loop fails.
     Term[] counts() {
         Term first;
@@ -115,10 +102,7 @@ package struct Fill {
         }
         Number number;
         grows = b.literalNumber(first,number) && number.re.zero;
-        if (!grows) return [first];
-        Term[] all;
-        for (auto n = node(inside); n.op == BoundOp.conditional; n = node(n.c)) bounds(n.a,all);
-        return all;
+        return grows ? bounds(a,b,inside) : [first];
     }
 
     bool open(uint id) {

@@ -792,6 +792,36 @@ private string equal(string x, string y) {
     auto l = r.read(x), t = r.read(y);
     return "(RealTerm.equal_radical " ~ Radicals.of(r).arguments ~ " " ~ l.term ~ " " ~ t.term ~ " rfl)";
 }
+/// The mean and the variance, if a weight is the density of a normal law, and
+/// the proof for this. The weight is an expression in `x`, and data in the proof.
+package string bell(string weight, out Rational mean, out Rational variance) {
+    import qsym.openvalue : gaussianWeight;
+    auto reals = new RealTerms;
+    reals.read("x");
+    auto w = reals.read(weight);
+    if (!w.monomial) return null;
+    // The coefficients of the exponent, and what stands before the exponential.
+    Rational[3] c;
+    auto factor = w.poly.parts[0];
+    factor.monomial = null;
+    size_t found;
+    foreach (m; w.poly.parts[0].monomial) {
+        auto y = reals.atoms[m.variable/2];
+        if (y.name != "Real.exp") { factor.monomial ~= m; continue; }
+        if (m.variable & 1 || m.exponent != 1 || !y.argument.poly.known) return null;
+        ++found;
+        foreach (p; y.argument.poly.parts) {
+            if (p.monomial.length > 1 || p.monomial.length && (p.monomial[0].variable || p.monomial[0].exponent > 2)) return null;
+            c[p.monomial.length ? p.monomial[0].exponent : 0] = p.factor;
+        }
+    }
+    if (found != 1 || c[2] >= Rational(0)) return null;
+    variance = (Rational(-2)*c[2]).inverse;
+    mean = c[1]*variance;
+    Amount all;
+    if (c[0] != c[2]*mean*mean || !Amount.of(*reals,Polynomial([factor],true),Rational(2)*variance,1,Rational(0),all) || !all.isOne) return null;
+    return gaussianWeight(reals,w,(whole) => "(congrArg some " ~ reals.equal(w,whole) ~ ")",mean,variance);
+}
 private string positive(string x) {
     RealTerms r;
     r.verbatim = true;

@@ -635,9 +635,14 @@ package struct Reading {
     // Both cases of a condition. There can be nothing where it does not hold.
     private Node split(Data c, scope Node delegate(string) @safe yes, scope Node delegate(string) @safe no, string rule) {
         auto data = overDraws(c);
-        // It reads something else than the draws, or it is still open where it is known.
-        if (!data.known || depth == 100) return Node.init;
+        // It is still open where it is known.
+        if (depth == 100) return Node.init;
         foreach (k; e.given) if (k.condition == c.toString) return Node.init;
+        if (beside && no !is null) {
+            auto x = apart(c,yes,no,rule);
+            if (x.known) return x;
+        }
+        if (!data.known) return Node.init;
         Leaf.Factor[2] cases_;
         foreach (i, ref x; cases_) if (!factor(when(i ? Data.of(".not",data) : data),x)) return Node.init;
         auto h = text("h",depth);
@@ -654,6 +659,20 @@ package struct Reading {
         y.term = "(.choose " ~ data.toString ~ " " ~ l.term ~ " " ~ r.term ~ ")";
         y.proof = "(" ~ rules ~ rule ~ " (fun " ~ h ~ " => " ~ l.proof ~ ")" ~ (no is null ? "" : " (fun " ~ h ~ " => " ~ r.proof ~ ")") ~ ")";
         return y;
+    }
+    /// Conditions can read other numbers than the draws and the parameters, if
+    /// the program is the same in both cases.
+    bool beside;
+    private Node apart(Data c, scope Node delegate(string) @safe yes, scope Node delegate(string) @safe no, string rule) {
+        auto h = text("h",depth);
+        Node[2] both;
+        foreach (i, ref x; both) {
+            x = under(c,!i,h,() => i ? no(h) : yes(h));
+            if (!x.known) return x;
+        }
+        if (!valued && both[0].term != both[1].term) return Node.init;
+        if (!rule.startsWith("choose ")) rule = "split " ~ c.toString ~ " (xs := " ~ e.reals.list ~ ")";
+        return Node(both[0].term,"(" ~ rules ~ (valued ? "" : "beside_") ~ rule ~ " (fun " ~ h ~ " => " ~ both[0].proof ~ ") (fun " ~ h ~ " => " ~ both[1].proof ~ "))",both[0].leaves);
     }
     // The cases of a value that depends on a condition.
     package Node either(Data c, scope Node delegate() @safe again) {

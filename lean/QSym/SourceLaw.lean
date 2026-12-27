@@ -253,38 +253,38 @@ private theorem shrunk {d : Option (D α)} {t : α → ℝ} {z v : ℝ} (hz : z 
   exact congrArg some (inv_mul_cancel_left₀ hz v)
 
 /-- The program and the law for a test of the results. -/
-private theorem compared {all : Bool} {d : Option (D α)} {out : Ω → γ} {mark : γ → α} {fail : Option α} {law : Option (D γ)} (F : Draws d (fun x => some (.dirac (mark (out x)))) fail S) {z : ℝ} (H : S.Has all z p)
+private theorem compared {all : Bool} {d : Option (D α)} {out : Ω → γ} {mark : γ → α} {fail : Option α} {law : Option (D γ)} (F : Returns d (fun x => mark (out x)) fail S) {z : ℝ} (H : S.Has all z p)
     (s : Spelled p out law) {t : α → ℝ} {u : ℝ} (hu : ∀ a ∈ fail, t a = u) (ht : Fine all fun x => t (mark (out x))) :
     ∃ v, Obs law (fun x => some (t (mark x))) (some v) ∧ Obs d (fun x => some (t x)) (some (z * v)) := by
   obtain ⟨v, hv, e⟩ := H.test _ ht u
   refine ⟨v, (s fun x => some (t (mark x))).trans hv, ?_⟩
   rw [← e]
-  exact F _ _ u (H.tame _ ht u) (fun _ => rfl) fun a ha => congrArg some (hu a ha)
-private theorem mass {all : Bool} {d : Option (D α)} {out : Ω → α} {fail : Option α} (F : Draws d (fun x => some (.dirac (out x))) fail S) {z : ℝ} (H : S.Has all z p) (one : massValue p = some 1) : massValue d = some z := by
+  exact F _ _ u (H.tame _ ht u) (fun _ _ => ⟨_, rfl⟩) (fun _ => rfl) fun a ha => congrArg some (hu a ha)
+private theorem mass {all : Bool} {d : Option (D α)} {out : Ω → α} {fail : Option α} (F : Returns d out fail S) {z : ℝ} (H : S.Has all z p) (one : massValue p = some 1) : massValue d = some z := by
   obtain ⟨v, hv, e⟩ := H.test (fun _ => 1) (.constant 1) 1
   obtain rfl : v = 1 := Option.some.inj (hv.symm.trans one)
   rw [mul_one] at e
-  exact (F (fun _ => some 1) _ 1 (H.tame _ (.constant 1) 1) (fun _ => rfl) fun _ _ => rfl).trans e
+  exact (F (fun _ => some 1) _ 1 (H.tame _ (.constant 1) 1) (fun _ _ => ⟨_, rfl⟩) (fun _ => rfl) fun _ _ => rfl).trans e
 private theorem alone {t : α → ℝ} {b : α} : ∀ a ∈ some b, t a = t b := fun _ h => by cases h; rfl
 private theorem no_failure {a : α} {Q : Prop} : a ∈ (none : Option α) → Q := fun h => by cases h
 
 variable {out : Ω → γ} {law : Option (D γ)}
-theorem Draws.normalized {d : Option (D γ)} (F : Draws d (fun x => some (.dirac (out x))) none S) (H : S.Law true false p) (s : Spelled p out law) : Normalized d law := by
+theorem Returns.normalized {d : Option (D γ)} (F : Returns d out none S) (H : S.Law true false p) (s : Spelled p out law) : Normalized d law := by
   obtain ⟨one, z, hz, H⟩ := H
   refine ⟨z, hz.1, mass F H (one rfl), fun f => ?_⟩
   obtain ⟨v, h, k⟩ := compared (mark := fun x => x) (t := f) (u := 0) F H s (fun _ h => no_failure h) fun e => Bool.noConfusion e
   exact (shrunk hz.1.ne' k).trans h.symm
-theorem Draws.marked_normalized {d : Option (D (D γ))} (F : Draws d (fun x => some (.dirac (.dirac (out x)))) (some .zero) S) (H : S.Law true false p) (s : Spelled p out law) : Normalized d (withFailure law 0) := by
+theorem Returns.marked_normalized {d : Option (D (D γ))} (F : Returns d (fun x => .dirac (out x)) (some .zero) S) (H : S.Law true false p) (s : Spelled p out law) : Normalized d (withFailure law 0) := by
   obtain ⟨one, z, hz, H⟩ := H
   refine ⟨z, hz.1, mass F H (one rfl), fun f => ?_⟩
   obtain ⟨v, h, k⟩ := compared (mark := .dirac) (t := f) F H s alone fun e => Bool.noConfusion e
   exact (shrunk hz.1.ne' k).trans (marked h).symm
-theorem Draws.total {d : Option (D γ)} (F : Draws d (fun x => some (.dirac (out x))) none S) (H : S.Law true true p) (s : Spelled p out law) : TotalEq d law := fun f => by
+theorem Returns.total {d : Option (D γ)} (F : Returns d out none S) (H : S.Law true true p) (s : Spelled p out law) : TotalEq d law := fun f => by
   obtain ⟨-, z, hz, H⟩ := H
   obtain rfl := hz.2 rfl
   obtain ⟨v, h, k⟩ := compared (mark := fun x => x) (t := f) (u := 0) F H s (fun _ h => no_failure h) fun e => Bool.noConfusion e
   exact (k.trans (congrArg some (one_mul v))).trans h.symm
-theorem Draws.marked_total {d : Option (D (D γ))} (F : Draws d (fun x => some (.dirac (.dirac (out x)))) (some .zero) S) (H : S.Law true true p) (s : Spelled p out law) : TotalEq d (withFailure law 0) := fun f => by
+theorem Returns.marked_total {d : Option (D (D γ))} (F : Returns d (fun x => .dirac (out x)) (some .zero) S) (H : S.Law true true p) (s : Spelled p out law) : TotalEq d (withFailure law 0) := fun f => by
   obtain ⟨-, z, hz, H⟩ := H
   obtain rfl := hz.2 rfl
   obtain ⟨v, h, k⟩ := compared (mark := .dirac) (t := f) F H s alone fun e => Bool.noConfusion e
@@ -296,23 +296,23 @@ include m
 
 private theorem fine {t : γ → ℝ} (h : Measurable t) (b : ∃ C, ∀ x, ‖t x‖ ≤ C) : Fine false fun x => t (out x) := fun _ => ⟨h.comp m, b.imp fun _ hC _ => hC _⟩
 
-theorem Draws.image_normalized {d : Option (D γ)} (F : Draws d (fun x => some (.dirac (out x))) none S) (H : S.Law false false p) (s : Spelled p out law) : ImageNormalized d law := by
+theorem Returns.image_normalized {d : Option (D γ)} (F : Returns d out none S) (H : S.Law false false p) (s : Spelled p out law) : ImageNormalized d law := by
   obtain ⟨one, z, hz, H⟩ := H
   refine ⟨z, hz.1, mass F H (one rfl), fun f hf hb => ?_⟩
   obtain ⟨v, h, k⟩ := compared (mark := fun x => x) (t := f) (u := 0) F H s (fun _ h => no_failure h) (fine m hf hb)
   exact (shrunk hz.1.ne' k).trans h.symm
-theorem Draws.marked_image_normalized {d : Option (D (D γ))} (F : Draws d (fun x => some (.dirac (.dirac (out x)))) (some .zero) S) (H : S.Law false false p) (s : Spelled p out law) :
+theorem Returns.marked_image_normalized {d : Option (D (D γ))} (F : Returns d (fun x => .dirac (out x)) (some .zero) S) (H : S.Law false false p) (s : Spelled p out law) :
     MarkedImageNormalized d (withFailure law 0) := by
   obtain ⟨one, z, hz, H⟩ := H
   refine ⟨z, hz.1, mass F H (one rfl), fun f hf hb => ?_⟩
   obtain ⟨v, h, k⟩ := compared (mark := .dirac) (t := f) F H s alone (fine (t := fun x => f (.dirac x)) m hf hb)
   exact (shrunk hz.1.ne' k).trans (marked h).symm
-theorem Draws.image {d : Option (D γ)} (F : Draws d (fun x => some (.dirac (out x))) none S) (H : S.Law false true p) (s : Spelled p out law) : ImageEq d law := fun f hf hb => by
+theorem Returns.image {d : Option (D γ)} (F : Returns d out none S) (H : S.Law false true p) (s : Spelled p out law) : ImageEq d law := fun f hf hb => by
   obtain ⟨-, z, hz, H⟩ := H
   obtain rfl := hz.2 rfl
   obtain ⟨v, h, k⟩ := compared (mark := fun x => x) (t := f) (u := 0) F H s (fun _ h => no_failure h) (fine m hf hb)
   exact (k.trans (congrArg some (one_mul v))).trans h.symm
-theorem Draws.marked_image {d : Option (D (D γ))} (F : Draws d (fun x => some (.dirac (.dirac (out x)))) (some .zero) S) (H : S.Law false true p) (s : Spelled p out law) : MarkedImageEq d (withFailure law 0) := fun f hf hb => by
+theorem Returns.marked_image {d : Option (D (D γ))} (F : Returns d (fun x => .dirac (out x)) (some .zero) S) (H : S.Law false true p) (s : Spelled p out law) : MarkedImageEq d (withFailure law 0) := fun f hf hb => by
   obtain ⟨-, z, hz, H⟩ := H
   obtain rfl := hz.2 rfl
   obtain ⟨v, h, k⟩ := compared (mark := .dirac) (t := f) F H s alone (fine (t := fun x => f (.dirac x)) m hf hb)
@@ -545,26 +545,26 @@ end
 
 section
 variable {S : Source Ω} {out : Ω → α} {m : ℝ}
-private theorem observed {exact : Bool} {d : Option (D γ)} {mark : α → γ} {fail : Option γ} (F : Draws d (fun x => some (.dirac (mark (out x)))) fail S) {g : α → ℝ} (M : S.Mean exact (fun x => g (out x)) m) {T : γ → Option ℝ} (hT : ∀ x, T (mark x) = some (g x)) {u : ℝ}
-    (hu : ∀ a ∈ fail, T a = some u) {T' : γ → Option ℝ} (h1 : ∀ x, T' (mark x) = some 1) {u' : ℝ} (hu' : ∀ a ∈ fail, T' a = some u') : ∃ z, Fits exact z ∧ Obs d T' (some z) ∧ Obs d T (some (z * m)) := by
+private theorem observed {exact : Bool} {d : Option (D γ)} {mark : α → γ} {fail : Option γ} (F : Returns d (fun x => mark (out x)) fail S) {g : α → ℝ} (M : S.Mean exact (fun x => g (out x)) m) {T : γ → Option ℝ} (hT : ∀ x, T (mark x) = some (g x)) {u : ℝ}
+    (hu : ∀ a ∈ fail, T a = some u) {T' : γ → Option ℝ} (h1 : ∀ x, T' (mark x) = some 1) {u' : ℝ} (hu' : ∀ a ∈ fail, T' a = some u') (total : fail = none → ∀ a, (∃ v, T a = some v) ∧ ∃ v, T' a = some v) : ∃ z, Fits exact z ∧ Obs d T' (some z) ∧ Obs d T (some (z * m)) := by
   obtain ⟨z, h, M⟩ := M
   refine ⟨z, h.1, ?_, ?_⟩
-  · have e := F T' (fun _ => 1) u' (h.2 1 u').1 (fun x => h1 (out x)) hu'
+  · have e := F T' (fun _ => 1) u' (h.2 1 u').1 (fun e a => (total e a).2) (fun x => h1 (out x)) hu'
     rw [(h.2 1 u').2, one_mul] at e; exact e
-  · have e := F T (fun x => 1 * g (out x)) u (M 1 u).1 (fun x => (hT (out x)).trans (congrArg some (one_mul _).symm)) hu
+  · have e := F T (fun x => 1 * g (out x)) u (M 1 u).1 (fun e a => (total e a).1) (fun x => (hT (out x)).trans (congrArg some (one_mul _).symm)) hu
     rw [(M 1 u).2, one_mul] at e; exact e
-theorem Draws.mean {d : Option (D α)} (F : Draws d (fun x => some (.dirac (out x))) none S) (g : α → ℝ) (M : S.Mean false (fun x => g (out x)) m) : ConditionalMean d g m := by
-  obtain ⟨z, hz, a, b⟩ := observed (mark := fun x => x) (T := fun x => some (g x)) (T' := fun _ => some 1) (u := 0) (u' := 0) F M (fun _ => rfl) (fun _ h => no_failure h) (fun _ => rfl) fun _ h => no_failure h
+theorem Returns.mean {d : Option (D α)} (F : Returns d out none S) (g : α → ℝ) (M : S.Mean false (fun x => g (out x)) m) : ConditionalMean d g m := by
+  obtain ⟨z, hz, a, b⟩ := observed (mark := fun x => x) (T := fun x => some (g x)) (T' := fun _ => some 1) (u := 0) (u' := 0) F M (fun _ => rfl) (fun _ h => no_failure h) (fun _ => rfl) (fun _ h => no_failure h) fun _ _ => ⟨⟨_, rfl⟩, _, rfl⟩
   exact ⟨z, hz.1, a, b⟩
-theorem Draws.raw {d : Option (D α)} (F : Draws d (fun x => some (.dirac (out x))) none S) (g : α → ℝ) (M : S.Mean true (fun x => g (out x)) m) : RawIntegral d g m := by
-  obtain ⟨z, hz, a, b⟩ := observed (mark := fun x => x) (T := fun x => some (g x)) (T' := fun _ => some 1) (u := 0) (u' := 0) F M (fun _ => rfl) (fun _ h => no_failure h) (fun _ => rfl) fun _ h => no_failure h
+theorem Returns.raw {d : Option (D α)} (F : Returns d out none S) (g : α → ℝ) (M : S.Mean true (fun x => g (out x)) m) : RawIntegral d g m := by
+  obtain ⟨z, hz, a, b⟩ := observed (mark := fun x => x) (T := fun x => some (g x)) (T' := fun _ => some 1) (u := 0) (u' := 0) F M (fun _ => rfl) (fun _ h => no_failure h) (fun _ => rfl) (fun _ h => no_failure h) fun _ _ => ⟨⟨_, rfl⟩, _, rfl⟩
   obtain rfl := hz.2 rfl
   exact b.trans (congrArg some (one_mul _))
-theorem Draws.marked_mean {d : Option (D (D α))} (F : Draws d (fun x => some (.dirac (.dirac (out x)))) (some .zero) S) (g : α → ℝ) (M : S.Mean false (fun x => g (out x)) m) : ConditionalMean (bindValue d (some some)) g m := by
-  obtain ⟨z, hz, a, b⟩ := observed (mark := .dirac) (T := fun e => integrate e fun x => some (g x)) (T' := fun e => integrate e fun _ => some 1) (u := 0) (u' := 0) F M (fun _ => rfl) (fun _ h => by cases h; rfl) (fun _ => rfl) fun _ h => by cases h; rfl
+theorem Returns.marked_mean {d : Option (D (D α))} (F : Returns d (fun x => .dirac (out x)) (some .zero) S) (g : α → ℝ) (M : S.Mean false (fun x => g (out x)) m) : ConditionalMean (bindValue d (some some)) g m := by
+  obtain ⟨z, hz, a, b⟩ := observed (mark := .dirac) (T := fun e => integrate e fun x => some (g x)) (T' := fun e => integrate e fun _ => some 1) (u := 0) (u' := 0) F M (fun _ => rfl) (fun _ h => by cases h; rfl) (fun _ => rfl) (fun _ h => by cases h; rfl) fun e => by cases e
   exact ⟨z, hz.1, (MixtureObservation.bind_test d some _).trans a, (MixtureObservation.bind_test d some _).trans b⟩
-theorem Draws.marked_raw {d : Option (D (D α))} (F : Draws d (fun x => some (.dirac (.dirac (out x)))) (some .zero) S) (g : α → ℝ) (M : S.Mean true (fun x => g (out x)) m) : RawIntegral (bindValue d (some some)) g m := by
-  obtain ⟨z, hz, a, b⟩ := observed (mark := .dirac) (T := fun e => integrate e fun x => some (g x)) (T' := fun e => integrate e fun _ => some 1) (u := 0) (u' := 0) F M (fun _ => rfl) (fun _ h => by cases h; rfl) (fun _ => rfl) fun _ h => by cases h; rfl
+theorem Returns.marked_raw {d : Option (D (D α))} (F : Returns d (fun x => .dirac (out x)) (some .zero) S) (g : α → ℝ) (M : S.Mean true (fun x => g (out x)) m) : RawIntegral (bindValue d (some some)) g m := by
+  obtain ⟨z, hz, a, b⟩ := observed (mark := .dirac) (T := fun e => integrate e fun x => some (g x)) (T' := fun e => integrate e fun _ => some 1) (u := 0) (u' := 0) F M (fun _ => rfl) (fun _ h => by cases h; rfl) (fun _ => rfl) (fun _ h => by cases h; rfl) fun e => by cases e
   obtain rfl := hz.2 rfl
   exact ((MixtureObservation.bind_test d some _).trans b).trans (congrArg some (one_mul _))
 end
@@ -611,18 +611,18 @@ theorem Source.raw_mean (s : sure e = true) {g : β → ℝ} {m : ℝ} (tame : �
 theorem Source.Mean.within {e' : Program} [K : Knowledge] [S : @Sound (.of values) K] (reached : e.pruned = e') {exact : Bool} {g : β → ℝ} {m : ℝ} (h : (Source.of values e' make).Mean exact g m) : (Source.of values e make).Mean exact g m := by
   rw [← Source.of_pruned reached]; exact h
 end
-#qsym_check_axioms Draws.normalized
-#qsym_check_axioms Draws.marked_normalized
-#qsym_check_axioms Draws.total
-#qsym_check_axioms Draws.marked_total
-#qsym_check_axioms Draws.image_normalized
-#qsym_check_axioms Draws.marked_image_normalized
-#qsym_check_axioms Draws.image
-#qsym_check_axioms Draws.marked_image
-#qsym_check_axioms Draws.mean
-#qsym_check_axioms Draws.marked_mean
-#qsym_check_axioms Draws.raw
-#qsym_check_axioms Draws.marked_raw
+#qsym_check_axioms Returns.normalized
+#qsym_check_axioms Returns.marked_normalized
+#qsym_check_axioms Returns.total
+#qsym_check_axioms Returns.marked_total
+#qsym_check_axioms Returns.image_normalized
+#qsym_check_axioms Returns.marked_image_normalized
+#qsym_check_axioms Returns.image
+#qsym_check_axioms Returns.marked_image
+#qsym_check_axioms Returns.mean
+#qsym_check_axioms Returns.marked_mean
+#qsym_check_axioms Returns.raw
+#qsym_check_axioms Returns.marked_raw
 #qsym_check_axioms Source.Law.and
 #qsym_check_axioms Source.Law.nothing
 #qsym_check_axioms Source.Law.pair

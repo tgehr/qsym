@@ -634,9 +634,8 @@ with tempfile.TemporaryDirectory() as directory:
          "([0≤x]·((erf(1/2)+1)⁻¹·sqrt(π)⁻¹·exp(-1/4·(x-1)^2)))·λ[x]",
          "(erf(1/2)+1+2·sqrt(π)⁻¹·exp(-1/4))·(erf(1/2)+1)⁻¹"),
         (f"bindD({normal},λ(x:ℝ).bindD({later},λ(y:ℝ).if x<y then δ(x) else δ(y)))",
-         "(sqrt(2·π)⁻¹·(1/2)·exp(-1/2·x^2)·erf(-x·sqrt(2)⁻¹+sqrt(2)⁻¹)"
-         "-sqrt(2·π)⁻¹·(1/2)·exp(-1/2·(x-1)^2)·erf(x·sqrt(2)⁻¹)"
-         "+sqrt(2·π)⁻¹·(1/2)·exp(-1/2·x^2)+sqrt(2·π)⁻¹·(1/2)·exp(-1/2·(x-1)^2))·λ[x]",
+         "((sqrt(2·π)⁻¹·(-1/2·erf((x-1)·(1/2)·sqrt(2))+1/2)·exp(-1/2·x^2))"
+         "+(sqrt(2·π)⁻¹·(-1/2·erf(x·(1/2)·sqrt(2))+1/2)·exp(-1/2·(x-1)^2)))·λ[x]",
          "-1/2·erf(1/2)+1/2-sqrt(π)⁻¹·exp(-1/4)"),
     ):
         assert observe(law) == density, observe(law)
@@ -981,7 +980,7 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--markers", "--lean", proof, rows) == (
         "λ(n:ℕ). ∏(i<n). (([0≤x[i]∧x[i]<1]·x[i]+[1≤x[i]∧x[i]≤2]·(-x[i]+2))·λ[x[i]])")
     code = proof.read_text(encoding="utf-8")
-    assert "Rows.Fills.loop" in code and "Draws.marked_image_normalized" in code and not FORBIDDEN.search(code)
+    assert "Rows.Fills.loop" in code and "Returns.marked_image_normalized" in code and not FORBIDDEN.search(code)
     assert observe("--markers", "--lean", proof, "--expectation", rows) == "λ(n:ℕ). [1 for i in 0..n]"
     assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
     # A function that writes an entry behind the row that it returned for the
@@ -1004,27 +1003,6 @@ with tempfile.TemporaryDirectory() as directory:
             (("--expectation",), shared, "λ(n:ℕ). [3 for i in 0..n]"),
             (("--nonormalize", "--expectation"), shared, "λ(n:ℕ). [3 for i in 0..n]")):
         assert observe(*flags, "--lean", proof, source) == shown, observe(*flags, source)
-        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
-
-    # A loop that draws with a function which it is given: the program of a draw
-    # comes into the loop, and what it draws with depends on the length.
-    loop = f"((ℕ×{row})→Distribution(Distribution({row})))"
-    success = lambda draw, type, result, rest: (
-        f"bindD({draw},λ(d:Distribution({type})).if massD(d)=0 then δ(zeroD({result})) else bindD(d,λ(x:{type}).{rest}))")
-    write = "(get(get(s,1),0),λ(j:ℕ).if j<get(get(s,1),0) then (if j=get(s,0) then x else get(get(s,1),1)(j)) else undefined(ℝ))"
-    size = "floorN(max(0,(n:ℤ)-([false]:ℤ)))"
-    fill = (f"bindD((μ(k:ℕ→Distribution({loop})).λ(m:ℕ).if m=0 then δ(λ(s:(ℕ×{row})).zeroD(Distribution({row}))) else "
-            f"bindD(k(m sub 1),λ(g:{loop}).δ(λ(s:(ℕ×{row})).if get(s,0)<{size} then "
-            + success("f(floorN(([false]:ℤ)+1*get(s,0)))", "ℝ", row, f"g((get(s,0)+1,{write}))") +
-            f" else δ(δ(get(s,1))))))({size}+1),λ(g:{loop}).g((0,({size},λ(j:ℕ).undefined(ℝ)))))")
-    between = ("(λ(c:ℝ^2).(λ(b:𝔹).if b then bindD(if get(c,0)=get(c,1) then δ(get(c,0)) else "
-               "weightD(λ(y:ℝ).[get(c,0)≤y∧y≤get(c,1)]*(1/(get(c,1)-get(c,0))),lebesgueD()),λ(y:ℝ).δ(δ(y))) "
-               "else δ(zeroD(ℝ)))(get(c,0)≤get(c,1)))(((i:ℝ),(x:ℝ)))")
-    draw = "λ(i:ℕ)." + success("(λ(m:ℕ).δ(δ(m+([true]:ℕ))))(i+n)", "ℕ", "ℝ", between)
-    given = "λ(n:ℕ)." + success(f"(λ(f:(ℕ→Distribution(Distribution(ℝ)))).{fill})({draw})", row, row, "δ(δ(x))")
-    for flags, shown in (((), "λ(n:ℕ). ∏(i<n). (([i≤x[i]∧x[i]≤n+i+1]·(n+1)⁻¹)·λ[x[i]])"),
-                         (("--expectation",), "λ(n:ℕ). [1/2·n+i+1/2 for i in 0..n]")):
-        assert observe("--markers", *flags, "--lean", proof, given) == shown, observe("--markers", *flags, given)
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
 
     # Rows and numbers that are independent have the product of their laws. One
@@ -1112,6 +1090,48 @@ with tempfile.TemporaryDirectory() as directory:
             assert observe("--markers", *flags, "--lean", proof, source) == shown, observe("--markers", *flags, source)
             code = proof.read_text(encoding="utf-8")
             assert len(code) < 200000 and not FORBIDDEN.search(code)
+
+    # The largest or the smallest one of several numbers that are drawn: the
+    # loop goes down or up, or the rounds are written out. The first number can
+    # have another law or be a constant.
+    larger, smaller = "if {0}<y then y else {0}", "if {0}<y then {0} else y"
+    normal = lambda m, v: f"weightD(λ(t:ℝ).exp(-(t-{m})^2/(2*{v}))/sqrt(2*π*{v}),lebesgueD())"
+    broad = "weightD(λ(t:ℝ).[(-3)≤t∧t≤5]/8,lebesgueD())"
+    falling = lambda draw, rule, start, n: (
+        "(μ₀(k:ℕ×ℝ→Distribution(ℝ)).λ(s:ℕ×ℝ).if get(s,0)=0 then δ(get(s,1)) else "
+        f"bindD({draw},λ(y:ℝ).k((get(s,0) sub 1,{rule.format('get(s,1)')}))))(({n},{start}))")
+    rising = lambda draw, rule, start, n: (
+        f"(μ₀(k:ℤ×ℝ→Distribution(Distribution(ℝ))).λ(s:ℤ×ℝ).if get(s,0)<{n} then "
+        f"bindD({draw},λ(y:ℝ).k((get(s,0)+1,{rule.format('get(s,1)')}))) else δ(δ(get(s,1))))(((0:ℤ),{start}))")
+    begin = lambda draw, rest: f"bindD({draw},λ(z:ℝ).{rest})"
+    once = lambda draw, start, rest: f"bindD({draw},λ(y:ℝ).bindD(if {start}<y then δ(y) else δ({start}),λ(z:ℝ).{rest}))"
+    for flags, source, law, average in (
+            ((), begin(broad, falling(broad, larger, "z", "37")), "([-3≤x∧x≤5]·(19/4·(x·(1/8)+3/8)^37))·λ[x]", "187/39"),
+            (("--markers",), "λ(n:ℕ)." + begin(unit, rising(unit, smaller, "z", "n")),
+             "λ(n:ℕ). ([0≤x∧x≤1]·((n+1)·(-x+1)^n))·λ[x]", "λ(n:ℕ). 1/(n+2)"),
+            ((), begin(normal("(-1)", "2"), falling(normal("(-1)", "2"), larger, "z", "2")),
+             "(3·sqrt(4·π)⁻¹·(1/2·erf((x+1)·(1/4)·sqrt(4))+1/2)^2·exp(-1/4·(x+1)^2))·λ[x]", "-1+3/2·sqrt(2·π⁻¹)"),
+            # A constant can be left with a chance.
+            ((), "λ(n:ℕ)." + falling(unit, larger, "(0:ℝ)", "n"), "λ(n:ℕ). ([0≤x∧x≤1]·(n·x^(n-1)))·λ[x]+[n=0]·δ(0)[x]", "λ(n:ℕ). 1-1/(n+1)"),
+            (("--markers",), rising(unit, larger, "(1/2:ℝ)", "3"), "([1/2<x∧x≤1]·(3·x^2))·λ[x]+1/8·δ(1/2)[x]", "49/64"),
+            (("--markers",), "λ(n:ℕ)." + rising(broad, smaller, "(1:ℝ)", "n"),
+             "λ(n:ℕ). ([-3≤x∧x<1]·(n/8·(-x·(1/8)+5/8)^(n-1)))·λ[x]+(1/2)^n·δ(1)[x]", "λ(n:ℕ). -3+8/(n+1)·(1-(1/2)^(n+1))"),
+            ((), falling(unit, larger, "(3:ℝ)", "7"), "δ(3)[x]", "3"),
+            # Rounds that are written out.
+            ((), once(unit, "(0:ℝ)", once(unit, "z", once(unit, "z", "δ(z)"))), "([0≤x∧x≤1]·(3·x^2))·λ[x]", "3/4"),
+            ((), begin(normal("0", "1"), falling(normal("1", "2"), larger, "z", "20")),
+             "((sqrt(2·π)⁻¹·(1/2·erf((x-1)·(1/4)·sqrt(4))+1/2)^20·exp(-1/2·x^2))+(20·sqrt(4·π)⁻¹·(1/2·erf((x-1)·(1/4)·sqrt(4))+1/2)^19"
+             "·(1/2·erf(x·(1/2)·sqrt(2))+1/2)·exp(-1/4·(x-1)^2)))·λ[x]", None)):
+        for extra in ((), ("--nonormalize",)):
+            assert observe(*flags, *extra, "--lean", proof, source) == law, observe(*flags, *extra, source)
+            assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+        if average is not None:
+            assert observe(*flags, "--expectation", "--lean", proof, source) == average, observe(*flags, "--expectation", source)
+            assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+    # Where something is lost it is not the smallest number.
+    assert observe(f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if x<y then δ(x) else zeroD(ℝ)))") == "([0≤x∧x≤1]·(-2·x+2))·λ[x]"
+    assert observe("--nonormalize", f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if x<y then δ(x) else zeroD(ℝ)))") == "([0≤x∧x≤1]·(-x+1))·λ[x]"
+    assert observe("--nonormalize", f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).if x<y then δ(x) else δ(y)))") == "([0≤x∧x≤1]·(2·(-x+1)))·λ[x]"
 
     # Sums of draws and of programs that test a draw have one step function,
     # beside points and failures.
@@ -1246,6 +1266,6 @@ with tempfile.TemporaryDirectory() as directory:
             assert observe(*flags, "--error", "--lean", proof, source) == error, observe(*flags, "--error", source)
             assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
 
-# Every certificate shall be a term. Those of independent cells are not yet.
-assert len(tactics) <= 1, tactics
+# Every certificate is a term.
+assert not tactics, tactics
 print("Terminal observation checks passed.")

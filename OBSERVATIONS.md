@@ -538,6 +538,28 @@ every integral that this series has, its mass and its mean among them. For a
 test that changes sign the sum over several indices can also have a value
 where the single series does not converge, and the report leaves that open.
 
+## The largest or the smallest number
+
+A loop can draw a number in every round and keep the largest one, or the smallest one.
+The numbers are uniform between two rational bounds, or they have a normal law. There can
+be a parameter for how many there are. The first one comes from a draw of its own, which
+can have another law, or it is a constant. Then the constant can be left with a
+probability:
+
+```sh
+build/qsym observe 'λ(n:ℕ).(μ₀(k:ℕ×ℝ→Distribution(ℝ)).λ(s:ℕ×ℝ).if get(s,0)=0 then δ(get(s,1)) else bindD(weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD()),λ(y:ℝ).k((get(s,0) sub 1,if get(s,1)<y then y else get(s,1)))))((n,1/2))'
+# λ(n:ℕ). ([1/2<x∧x≤1]·(n·x^(n-1)))·λ[x]+(1/2)^n·δ(1/2)[x]
+```
+
+The rounds can also be written out one after the other, and the loop can count up. There
+is a mean for all uniform numbers. For normal numbers there is one if two or three of them
+are drawn from the same law and nothing else is compared with them.
+
+What a function of the last number is worth is found one round after the other in
+[Folds.lean](lean/QSym/Folds.lean). A certificate says that the loop does such a round for
+every number that it can keep. [Extremes.lean](lean/QSym/Extremes.lean) has the densities
+and the means.
+
 ## Rows that a loop fills
 
 A loop can write one entry of a row in every round, append one, or be a function
