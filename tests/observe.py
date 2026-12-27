@@ -1002,6 +1002,27 @@ with tempfile.TemporaryDirectory() as directory:
         assert observe(*flags, "--lean", proof, source) == shown, observe(*flags, source)
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
 
+    # A loop that draws with a function which it is given: the program of a draw
+    # comes into the loop, and what it draws with depends on the length.
+    loop = f"((ℕ×{row})→Distribution(Distribution({row})))"
+    success = lambda draw, type, result, rest: (
+        f"bindD({draw},λ(d:Distribution({type})).if massD(d)=0 then δ(zeroD({result})) else bindD(d,λ(x:{type}).{rest}))")
+    write = "(get(get(s,1),0),λ(j:ℕ).if j<get(get(s,1),0) then (if j=get(s,0) then x else get(get(s,1),1)(j)) else undefined(ℝ))"
+    size = "floorN(max(0,(n:ℤ)-([false]:ℤ)))"
+    fill = (f"bindD((μ(k:ℕ→Distribution({loop})).λ(m:ℕ).if m=0 then δ(λ(s:(ℕ×{row})).zeroD(Distribution({row}))) else "
+            f"bindD(k(m sub 1),λ(g:{loop}).δ(λ(s:(ℕ×{row})).if get(s,0)<{size} then "
+            + success("f(floorN(([false]:ℤ)+1*get(s,0)))", "ℝ", row, f"g((get(s,0)+1,{write}))") +
+            f" else δ(δ(get(s,1))))))({size}+1),λ(g:{loop}).g((0,({size},λ(j:ℕ).undefined(ℝ)))))")
+    between = ("(λ(c:ℝ^2).(λ(b:𝔹).if b then bindD(if get(c,0)=get(c,1) then δ(get(c,0)) else "
+               "weightD(λ(y:ℝ).[get(c,0)≤y∧y≤get(c,1)]*(1/(get(c,1)-get(c,0))),lebesgueD()),λ(y:ℝ).δ(δ(y))) "
+               "else δ(zeroD(ℝ)))(get(c,0)≤get(c,1)))(((i:ℝ),(x:ℝ)))")
+    draw = "λ(i:ℕ)." + success("(λ(m:ℕ).δ(δ(m+([true]:ℕ))))(i+n)", "ℕ", "ℝ", between)
+    given = "λ(n:ℕ)." + success(f"(λ(f:(ℕ→Distribution(Distribution(ℝ)))).{fill})({draw})", row, row, "δ(δ(x))")
+    for flags, shown in (((), "λ(n:ℕ). ∏(i<n). (([i≤x[i]∧x[i]≤n+i+1]·(n+1)⁻¹)·λ[x[i]])"),
+                         (("--expectation",), "λ(n:ℕ). [1/2·n+i+1/2 for i in 0..n]")):
+        assert observe("--markers", *flags, "--lean", proof, given) == shown, observe("--markers", *flags, given)
+        assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
     # Rows and numbers that are independent have the product of their laws. One
     # loop can fill several rows. What is not returned is left out.
     whole = "(ℕ×(ℕ→ℤ))"
