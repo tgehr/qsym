@@ -8,6 +8,7 @@ module qsym.densityreport;
 
 import qsym.binding : BindingResult, Bindings, BoundOp, BoundTerm, Scope;
 import qsym.cellintegral : Cells, Integral;
+import qsym.clipprofile : Profile;
 import qsym.celltree : Writer, up;
 import qsym.collected : outcomeType;
 import qsym.cylinder : Leaf, Reading;
@@ -376,11 +377,16 @@ private struct Density {
 
     /// The integrals have the factor `c`. If this is a product of roots, it is
     /// a part of the values.
-    static bool of(ref Certificate e, .Part[] ds, Data c, out Density d) {
+    static bool of(ref Certificate e, .Part[] ds, Data c, out Density d, Profile profile) {
         auto a = e.a;
         Integral[] is_;
         foreach (x; ds) is_ ~= new Integral(a,x.w,x.n+1);
-        auto grid = new Cells(a,is_);
+        Sum[] thresholds;
+        foreach (cut; profile.cuts) {
+            auto difference = a.read(cut,1);
+            if (!difference.zero) thresholds ~= difference;
+        }
+        auto grid = new Cells(a,is_,thresholds);
         auto cells = grid.cells;
         if (!cells.length) return e.fail("no density: " ~ grid.trouble);
         auto factor = a.read(c,0);
@@ -434,6 +440,8 @@ private struct Density {
             a.at = null;
             if (i && !x.range.hi.infinite) e.closed.need(Bound.above,ends[i].minus(ends[i-1]));
         }
+        // Use the candidate for every cell identity, including the two tails.
+        if (profile.display.length) d.data = profile.piece();
         string[] all;
         string named(string s) { return e.definitions.brief("grid","Distribution.Cells.Grid",s); }
         foreach (x; cells) {
@@ -589,6 +597,21 @@ private struct Shown {
 /// The report on a program whose results are numbers, or successes that are
 /// marked.
 Report densityReport(Arena a, FunctionResult result, bool markers, bool normalize) {
+    // The same proof must work for the more compact form. Keep the
+    // ordinary report if the comparison cuts or the new identity fail.
+    auto initial = fromPieces(a,result,markers,normalize,Profile.init);
+    if (!markers && initial.law.literal.length && initial.law.display.length) {
+        import qsym.sectionprofile : clippedSections;
+        auto profile = clippedSections(a,result);
+        if (profile.display.length && profile.display.length < initial.law.display.length) {
+            auto compact = fromPieces(a,result,markers,normalize,profile);
+            if (compact.law.literal.length) return compact;
+        }
+    }
+    return initial;
+}
+
+private Report fromPieces(Arena a, FunctionResult result, bool markers, bool normalize, Profile profile) {
     auto b = result.bindings, ctx = b is null ? Scope.init : b.empty();
     if (b is null || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_)) return Report.init;
     auto r = Reading(a,b);
@@ -689,7 +712,8 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         return true;
     }
     Density density;
-    if (!Density.of(e,moving,c,density)) return none;
+    if (profile.display.length && points.length) return none;
+    if (!Density.of(e,moving,c,density,profile)) return none;
     string[] atoms, masses, pointTrees;
     Data[] weights;
     foreach (i, ref x; points) {
@@ -764,6 +788,14 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
             law.mean = s.read(mean.value,0).number(q) ? q.toString : formula(mean.value);
             report.leanMean = mean.value.written(null);
         }
+    }
+    if (profile.display.length) {
+        const pn = Profile.ns;
+        law.display = profile.display;
+        law.literal = profile.literal();
+        auto xs = e.definitions.add("clipped","List (RealTerm.Term × " ~ pn ~ "Edge)",profile.list());
+        terms.definitions = e.definitions.code;
+        terms.law = text("(",pn,normalize ? "norm " : "raw ",xs," (y := ",shape,") rfl ",terms.law,")");
     }
     report.relation = (markers ? "Marked" : "") ~ (normalize ? "BoundedNormalized" : "BoundedEq");
     report.indexed = true;
