@@ -8944,7 +8944,7 @@ final class Bindings{
 			case BoundOp.equal:return equal(args[0],args[1]);
 			case BoundOp.typeValue:return typeValue(target,mapped(n.data));
 			case BoundOp.bottom:return bottom(target,mapped(n.type));
-			case BoundOp.fixed:return inheritHint(t,functionFixed(args[0],false));
+			case BoundOp.fixed:return inheritHint(t,movedFixed(args[0]));
 			case BoundOp.finiteSum:return finiteSum(args[0],args[1]);
 			case BoundOp.summation:return summation(args[0]);
 			case BoundOp.limit:return limit(args[0],n.data!=0);
@@ -8958,6 +8958,15 @@ final class Bindings{
 			case BoundOp.apply:return apply(args[0],args[1]);
 			case BoundOp.sequence:return sequence(args[0],args[1]);
 		}
+	}
+	// What becomes of a recursion if its rows are the same ones in another
+	// form, or have other terms in the place of the variables around it. It
+	// has the same values, or those that substitution gives them. What
+	// admitted it is a bounded search, or one that is not done while a mass is
+	// observed, and may not find that again for these rows.
+	private BoundTerm movedFixed(BoundTerm body){
+		auto result=admittedFixed(body,false); if(result!=BoundTerm.init) return result;
+		auto n=node(body); return intern(BoundNode(BoundOp.fixed,contexts[n.context].parent,n.type,body.id));
 	}
 	BoundTerm rename(BoundTerm term,Scope target,uint[] indices){
 		check(term); check(target); auto ctx=node(term).context;
@@ -8974,7 +8983,7 @@ final class Bindings{
 			else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
 				uint[] lifted=[0]; foreach(index;indices) lifted~=index+1;
 				auto body=rename(at(n.a),push(target,pool.map(types[contexts[nodes[n.a].context].type],&mapped)),lifted);
-				result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
+				result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):movedFixed(body));
 			}else{
 				BoundTerm[] children;
 				if(n.a!=uint.max) children~=visit(at(n.a));
@@ -9017,7 +9026,7 @@ final class Bindings{
 				auto lifted=new BoundTerm[values.length+1];
 				lifted[0]=variable(inner,0);
 				foreach(i,value;values) lifted[i+1]=weakenOne(value,inner);
-				auto body=substitute(at(n.a),inner,lifted); result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
+				auto body=substitute(at(n.a),inner,lifted); result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):movedFixed(body));
 			}else{
 				BoundTerm[] children;
 				if(n.a!=uint.max) children~=visit(at(n.a));
@@ -15149,7 +15158,7 @@ final class Bindings{
 				if(mentions(arena.at(n.data))) result=restoreBody(arena.at(n.data),context(t),argument,depth);
 			}else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
 				auto body=visit(at(n.a),depth+1);
-				if(body.id!=n.a) result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
+				if(body.id!=n.a) result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):movedFixed(body));
 			}else{
 				BoundTerm[] children; bool changed;
 				foreach(c;[n.a,n.b,n.c]) if(c!=uint.max){ auto child=visit(at(c),depth); changed|=child.id!=c; children~=child; }
@@ -15247,7 +15256,7 @@ final class Bindings{
 				}
 			}else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
 				auto body=visit(at(n.a));
-				if(body.id!=n.a) result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
+				if(body.id!=n.a) result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):movedFixed(body));
 			}else{
 				BoundTerm[] children; bool changed;
 				foreach(c;[n.a,n.b,n.c]) if(c!=uint.max){ auto child=visit(at(c)); changed|=child.id!=c; children~=child; }
@@ -15278,7 +15287,7 @@ final class Bindings{
 				if(mentions(arena.at(n.data))) result=restore(arena.at(n.data),context(t),depth);
 			}else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
 				auto body=visit(at(n.a),depth+1);
-				if(body.id!=n.a) result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
+				if(body.id!=n.a) result=inheritHint(t,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):movedFixed(body));
 			}else{
 				BoundTerm[] children; bool changed;
 				foreach(c;[n.a,n.b,n.c]) if(c!=uint.max){ auto child=visit(at(c),depth); changed|=child.id!=c; children~=child; }
@@ -25984,7 +25993,7 @@ final class Bindings{
 						auto x=replaced(arena.at(n.data)); if(x!=arena.at(n.data)) result=scalar(context(u),x);
 					}else if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed){
 						auto body=visit(at(n.a));
-						if(body.id!=n.a) result=inheritHint(u,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):functionFixed(body,false));
+						if(body.id!=n.a) result=inheritHint(u,n.op==BoundOp.lambda?lambda(body):n.op==BoundOp.set?set(body):movedFixed(body));
 					}else{
 						BoundTerm[] children; bool changed;
 						foreach(c;[n.a,n.b,n.c]) if(c!=uint.max){ auto child=visit(at(c)); changed|=child.id!=c; children~=child; }
