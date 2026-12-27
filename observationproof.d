@@ -145,7 +145,8 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
     // Parametric observations state the failure share inside the
     // relation and take the successful law itself as the last argument.
     import std.algorithm.searching : startsWith;
-    auto parametric = report.relation.startsWith("Parametric.Observed ");
+    auto parametric = report.relation.startsWith("Parametric.Observed ") ||
+        report.relation.startsWith("GeoPoint.Observed ") || report.relation.startsWith("GeoPoint.Raw ");
     auto shown = empty ? "Distribution.zeroValue" :
         checked && !parametric ? "(Distribution.withFailure " ~ displayed ~ " " ~ failure ~ ")" : displayed;
     auto code = evaluated ? finite.declarations : report.terms.definitions;

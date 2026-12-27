@@ -222,7 +222,9 @@ private struct Moments {
 // Read expressions on a constant outcome of a geometric sum. Keep the
 // parameter-domain proof independent of the number and order of outputs.
 private struct Point {
-    Term[] coordinates;
+    Term[] coordinates; // may be reassociated to prove the denominators positive
+    Term[] original;    // exact expression trees required by the terminal proof
+    uint[] orders;
     bool vector, conditionalMean, conditionalVariance;
     enum Gate { unrestricted, closed, valid }
     Gate gate;
@@ -246,6 +248,55 @@ private struct Point {
         auto r = a.view(a.at(n.b));
         if (r.op == Op.inv) return l ~ "/" ~ child(r.a,true);
         return l ~ (lean ? "*" : "·") ~ child(n.b);
+    }
+}
+
+// A closed outer rate check lets the kernel reduce the positive-rate test
+// to a pole test. Read this fact only at that gate. A score carries its
+// original numerator and denominator for independent replay in Lean.
+private struct Readout {
+    Arena a;
+    Term p;
+    uint count;
+    enum ns = "Distribution.GeoPoint.Readout.";
+
+    string formula(Term t, ref uint fuel) {
+        if (!fuel) return null;
+        --fuel;
+        if (t == p) return ".var";
+        auto n = a.view(t);
+        if (n.op == Op.realLit) return text("(.int (",n.value,"))");
+        if (n.op != Op.pow && n.op != Op.add && n.op != Op.mul) return null;
+        if (n.op != Op.pow && n.arity != 2) return null;
+        auto x = formula(a.at(n.a),fuel);
+        if (!x.length) return null;
+        if (n.op == Op.pow) return n.value >= 0 && n.value <= 64 ? text("(.pow ",x," ",n.value,")") : null;
+        auto y = formula(a.at(n.b),fuel);
+        return y.length ? text(n.op == Op.add ? "(.add " : "(.mul ",x," ",y,")") : null;
+    }
+
+    string coordinate(Term t, uint order, string rate) {
+        auto n = a.view(t);
+        if (n.op != Op.mul || n.arity != 2) return null;
+        bool flip = a.view(a.at(n.a)).op == Op.inv;
+        auto inv = a.view(a.at(flip ? n.a : n.b));
+        if (inv.op != Op.inv) return null;
+        auto base = a.at(inv.a);
+        long power = 1;
+        if (a.view(base).op == Op.pow) {
+            power = a.view(base).value;
+            if (power < 2 || power > 8) return null;
+            base = a.at(a.view(base).a);
+        }
+        uint fuel = 256;
+        auto x = formula(a.at(flip ? n.b : n.a),fuel), y = formula(base,fuel);
+        if (!x.length || !y.length) return null;
+        auto gap = count ? a.sub(a.real_(1),a.pow(a.sub(a.real_(1),p),count)) : p;
+        auto ar = new Arithmetic(a);
+        Polynomial left, right;
+        if (!ar.parse(gap,left) || !ar.parse(base,right) || left != right) return null;
+        return text("(",ns,"fraction ",rate," ",count," ",order," ",x," ",y," ",
+            power," ",flip," rfl rfl)");
     }
 }
 
@@ -285,7 +336,8 @@ private struct Series {
         if (observation != Term.init)
             point.gate = observation == valid ? Point.Gate.valid : Point.Gate.closed;
         auto ratio = node(factor.b);
-        if (constant(outer.a) != valid || constant(ratio.a) != q || !variable(ratio.b,0)) return false;
+        bool pole = point.gate == Point.Gate.closed && constant(outer.a) == a.nonzero(p);
+        if ((!pole && constant(outer.a) != valid) || constant(ratio.a) != q || !variable(ratio.b,0)) return false;
         if (bound && !variable(success(scale.b),0)) return false;
 
         auto id = bound ? body : scale.b;
@@ -329,6 +381,24 @@ private struct Series {
         }
         if (row.op != BoundOp.conditional || !implied(constant(row.a),true) ||
             (lo && !boundary) || !failure(row.b)) return false;
+        if (pole) {
+            // This proof replays a direct sum over the chosen prefix.
+            // Do not transplant a nonzero test across a bind or assume
+            // unverified continuation guards were discharged.
+            if (bound || lo || count > 64 || constant(row.a) != bad || success(row.c) == absent)
+                return false;
+            auto retained = node(scale.b);
+            if (count) {
+                uint end;
+                auto test = node(retained.a);
+                if (!builtin(retained.a,Builtin.leN) || !variable(test.a,0) ||
+                    !natural(test.b,end) || end != count-1 ||
+                    node(retained.c).op != BoundOp.distributionZero) return false;
+                retained = node(retained.b);
+            }
+            if (retained.op != BoundOp.conditional || retained.a != row.a ||
+                retained.c != row.c) return false;
+        }
         id = row.c;
         // A checked continuation can add another guard or test the
         // nonzero mass of an earlier guard. Follow only established facts.
@@ -359,6 +429,7 @@ private struct Series {
             if (value == Term.init || a.sort(value) != Sort.real_) return false;
             auto mask = a.view(value);
             if (mask.op == Op.mask) {
+                if (pole) return false;
                 if (!implied(a.at(mask.a),false) && a.at(mask.a) != valid) return false;
                 value = a.at(mask.b);
             }
@@ -374,12 +445,21 @@ private struct Series {
             if (node(result).op != BoundOp.vectorNil) return false;
         } else if (!collect(result)) return false;
 
+        if (pole) point.original = point.coordinates.dup;
         if (count > 0 && count <= 64) {
             moments.gap = a.sub(one,a.pow(q,cast(uint)count));
             moments.ar = new Arithmetic(a);
             try {
                 foreach (ref v; point.coordinates) v = moments.factors(v,count);
             } catch (Limit e) { return false; }
+        }
+        if (pole) {
+            foreach (v; point.coordinates) {
+                if (moments.matches(v,lo,count)) point.orders ~= 1u;
+                else if (moments.matches(v,lo,count,true)) point.orders ~= 2u;
+                else point.orders ~= 0u;
+            }
+            return point.orders.length != 0;
         }
         if (!point.vector && moments.matches(point.coordinates[0],lo,count)) {
             point.conditionalMean = true;
@@ -429,7 +509,42 @@ Report geometricPoint(Arena a, FunctionResult result, string axis, FunctionSynta
     auto good = "0 < " ~ P ~ " ∧ " ~ P ~ (lo ? " < 1" : " ≤ 1");
     auto error = "[" ~ p ~ "≤0∨1" ~ (lo ? "≤" : "<") ~ p ~ "]";
     string[] values, terms, zeros;
-    if (point.conditionalVariance) {
+    string read, unscaled;
+    if (point.original.length) {
+        auto e = Readout(a,parameter,cast(uint)count);
+        if (point.vector) read = text("(",e.ns,"nil ",P,")");
+        string[] proofs;
+        foreach (i, order; point.orders) {
+            // A deterministic score can occur next to any sampled statistic.
+            // Certify polynomials directly instead of forcing a moment match.
+            auto t = point.original[i];
+            if (!order) {
+                uint fuel = 256;
+                auto f = e.formula(t,fuel);
+                if (!f.length) return Report.init;
+                proofs ~= text("(",e.ns,"polynomial ",P," ",f,")");
+                terms ~= text("(",e.ns,"value ",P," ",f,")");
+                values ~= point.coordinate(a,t,parameter,a.sub(a.real_(1),parameter),p,false);
+                zeros ~= "0";
+                continue;
+            }
+            string proof;
+            try { proof = e.coordinate(t,order,P); } catch (Limit limit) { return Report.init; }
+            if (!proof.length) return Report.init;
+            proofs ~= proof;
+            auto power = order == 1 ? "" : "^2";
+            auto value = text(q,"/",p,power);
+            if (count) value ~= text("-",order == 1 ? count : count*count,"·",q,"^",count,
+                "/(1-",q,"^",count,")",power);
+            values ~= value;
+            terms ~= text("(",e.ns,"statistic ",P," ",count," ",order,")");
+            zeros ~= "0";
+        }
+        x = values[0]; X = terms[0];
+        foreach_reverse (proof; proofs)
+            read = point.vector ? text("(",e.ns,"cons ",proof," ",read,")") : proof;
+        unscaled = point.vector ? "![" ~ terms.join(", ") ~ "]" : X;
+    } else if (point.conditionalVariance) {
         x = q ~ "/" ~ p ~ "^2";
         X = Q ~ " / " ~ P ~ "^2";
         if (count) {
@@ -509,5 +624,24 @@ Report geometricPoint(Arena a, FunctionResult result, string axis, FunctionSynta
     report.meanFromLaw = report.symbolicLaw = true;
     report.leanError = normalize ? "if " ~ good ~ " then 0 else 1" : fault;
     report.leanMean = "if " ~ good ~ " then " ~ (point.vector ? X : averageOf(X,true)) ~ " else 0";
+    if (read.length) {
+        import qsym.report : ObservedTerms;
+        enum ns = Readout.ns;
+        auto proof = text("(",ns,normalize ? "report " : "raw ",P," ",count," ",read,")");
+        auto rule = normalize ? "mean" : "rawMean";
+        auto args = unscaled;
+        if (!normalize) {
+            auto mass = text("(",ns,"mass ",P," ",count,")");
+            auto integral = point.vector ? text("(fun i => ",mass," * (",unscaled,") i)") :
+                text(mass," * ",unscaled);
+            args = mass ~ " " ~ args;
+            report.leanMean = "if " ~ good ~ " then " ~ integral ~ " else 0";
+        }
+        auto expectation = text("(",ns,rule,point.vector ? "s" : ""," (p := ",P,") ",args,
+            " (reported γ ξ ρ))");
+        report.tactic = report.meanTactic = null;
+        report.terms = new ObservedTerms(proof,expectation,"(reported γ ξ ρ).2.2");
+        report.terms.program = true;
+    }
     return report;
 }

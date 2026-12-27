@@ -465,6 +465,7 @@ import QSym.LazyWalk
 import QSym.AtomLocation
 import QSym.QuadraticDensity
 import QSym.GeoPoint
+import QSym.GeoReadout
 import QSym.JointAffine
 import QSym.JointRegion
 import QSym.Cumulative
