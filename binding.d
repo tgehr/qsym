@@ -44806,8 +44806,8 @@ final class Bindings{
 			case BoundOp.conditional:return "Binding.conditionalValue";
 			case BoundOp.pair:return "Tensor.pairValue";
 			case BoundOp.vectorCons:return "Tensor.consValue";
-			case BoundOp.first:return "(fun x => x.map Prod.fst)";
-			case BoundOp.rest:return "(fun x => x.map Prod.snd)";
+			case BoundOp.first:return "(Option.map Prod.fst)";
+			case BoundOp.rest:return "(Option.map Prod.snd)";
 			case BoundOp.get:return "Tensor.getValue";
 			case BoundOp.tensor:
 				auto op=cast(TensorOp)n.data,ty=types[nodes[n.a].type],v=pool.view(ty);
