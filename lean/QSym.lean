@@ -526,6 +526,7 @@ import QSym.PowerWeight
 import QSym.ProductImage
 import QSym.ReciprocalQuadratic
 import QSym.ReciprocalInterval
+import QSym.IntervalPosterior
 import QSym.SymbolicAtoms
 import QSym.DiscardedEvent
 import QSym.ArchIntegral

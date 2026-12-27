@@ -3,9 +3,12 @@ module qsym.reciprocalinterval;
 import qsym.binding : BoundOp, BoundNode;
 import qsym.collected : Collected, outcomeType;
 import qsym.functional : FunctionResult;
-import qsym.ir : Arena, Op, Rational, Sort;
+import qsym.ir : Arena, Builtin, Op, Rational, Sort;
 import qsym.orbit : Reader;
-import qsym.report : Report;
+import qsym.report : Report, ObservedTerms;
+import qsym.openvalue : OpenEvaluation;
+import qsym.evaluation : Evaluation, Evaluated;
+import qsym.realterm : RealTerms, rationalForm, Closed;
 import qsym.uniformreport : Interval, interval;
 import std.conv : text;
 
@@ -20,7 +23,7 @@ private struct Rows {
     Interval support;
     int sign;
     Q left, right;
-    bool observed;
+    bool observed, casted;
     BoundNode node(uint i) { return r.node(i); }
     bool op(uint i, Op p) {
         auto n = node(i);
@@ -137,6 +140,15 @@ private struct Rows {
         if (!r.budget || depth > 48 || !select(i)) return false;
         --r.budget;
         auto n = node(i);
+        // Natural indicators remain exact through the promotion chain.
+        // Only accept the result with a proof of the original casts.
+        if (op(i,Op.builtin)) {
+            auto code = r.a.view(r.a.at(n.data)).value;
+            if (code == Builtin.castNZ || code == Builtin.castZQ || code == Builtin.castQR) {
+                casted = true;
+                return scalar(n.a,t,depth+1);
+            }
+        }
         if (r.constant(i,t.c)) return true;
         if (slope(i,t.c)) {
             if (!sign) t.c = Q(0);
@@ -191,6 +203,117 @@ private struct Rows {
         coefficient = scale.c;
         return true;
     }
+    // Split a projected observation into the validity of its source,
+    // the pointwise likelihood and the unmodified retained coordinate.
+    // Keep the shape of the draw out of these tests.
+    struct Projection { uint zero, draw, target; }
+    bool projection(uint row, out Projection p) {
+        auto g = node(row);
+        if (g.op != BoundOp.guard || !op(g.a,Op.or_) || node(g.b).op != BoundOp.distributionAdd)
+            return false;
+        auto valid = node(g.a);
+        if (!op(valid.a,Op.and_) || !op(valid.b,Op.lt)) return false;
+        auto live = node(valid.a), miss = node(valid.b);
+        if (!op(live.a,Op.le) || node(live.b).op != BoundOp.defined ||
+            node(live.a).a != miss.b || !r.local(node(live.a).b) || !r.local(miss.a)) return false;
+        auto add = node(g.b);
+        auto fail = node(add.a), hit = node(add.b);
+        if (fail.op != BoundOp.distributionScale || hit.op != BoundOp.distributionScale ||
+            node(fail.b).op != BoundOp.distributionDirac || node(node(fail.b).a).op != BoundOp.distributionZero ||
+            node(hit.b).op != BoundOp.distributionDirac ||
+            node(node(hit.b).a).op != BoundOp.distributionDirac || !r.local(node(node(hit.b).a).a)) return false;
+        auto v = fail.a;
+        foreach (cast_;[Builtin.castQR,Builtin.castZQ,Builtin.castNZ]) {
+            if (!op(v,Op.builtin) || r.a.view(r.a.at(node(v).data)).value != cast_) return false;
+            v = node(v).a;
+        }
+        Q q;
+        if (!op(v,Op.mask) || node(v).a != valid.b || !r.constant(node(v).b,q) || !q.one) return false;
+        auto density = node(hit.a);
+        if (density.op != BoundOp.distributionDensityAt) return false;
+        auto projected = node(density.a);
+        if (projected.op != BoundOp.distributionBind || node(projected.b).op != BoundOp.lambda ||
+            !r.local(node(projected.b).a)) return false;
+        auto branch = node(projected.a);
+        if (branch.op != BoundOp.conditional || branch.a != live.a || branch.b != node(live.b).a ||
+            branch.c != fail.b || !marked(branch.b)) return false;
+        p = Projection(miss.b,node(branch.b).a,density.b);
+        return true;
+    }
+    // Prove a literal or a multiple of the retained variable. The free
+    // coordinate may occur below the binder for the projected coordinate.
+    string value(uint id, Q q, int depth = -1) {
+        auto reals = new RealTerms;
+        auto e = Evaluation(r.a,r.b,reals);
+        auto goal = rationalForm(q);
+        if (depth >= 0) {
+            auto x = reals.read("x");
+            e.variable = (uint i) => i == depth ? Evaluated(x,"(rfl : some x = some (x : ℝ))") : Evaluated.init;
+            goal = reals.multiplied(goal,x);
+        }
+        auto t = e.term(id);
+        if (!t.isReal || !goal.poly.plus(t.real_.poly,Q(-1)).zero) return null;
+        return e.convert(t,goal);
+    }
+    private string arg(Q q) { return text("(",q,")"); }
+    string evidence(uint row, uint priorWeight, Interval prior, Q c, bool normalize) {
+        Projection p;
+        if (!projection(row,p)) return null;
+        auto d = node(p.draw);
+        if (d.op != BoundOp.conditional || !op(d.a,Op.not_) || !op(node(d.a).a,Op.nonzero) ||
+            !r.local(node(node(d.a).a).a) || node(d.b).op != BoundOp.distributionDirac) return null;
+        auto w = node(d.c);
+        if (w.op != BoundOp.distributionWeight || node(w.b).op != BoundOp.distributionLebesgue ||
+            node(w.a).op != BoundOp.lambda || !op(node(w.a).a,Op.mask)) return null;
+        auto mask = node(node(w.a).a);
+        if (!op(mask.a,Op.and_) || !op(mask.b,Op.inv)) return null;
+        auto both = node(mask.a);
+        if (!op(both.a,Op.le) || !op(both.b,Op.le)) return null;
+        auto l = node(both.a), h = node(both.b);
+        bool rev = r.local(l.a);
+        if (rev) { auto tmp = l; l = h; h = tmp; }
+        if (!r.local(l.b) || !r.local(h.a)) return null;
+        Reader.Affine lo, hi;
+        Q target;
+        if (!r.affine(l.a,2,lo) || !r.affine(h.b,2,hi) || !r.constant(p.target,target) ||
+            !lo.offset.zero || !hi.offset.zero || !lo.slope[0].zero || !hi.slope[0].zero ||
+            target <= Q(0) || lo.slope[1] < Q(0) || hi.slope[1] <= lo.slope[1]) return null;
+        auto a = lo.slope[1], b = hi.slope[1];
+        auto A = arg(a), B = arg(b), D = arg(b-a), Y = arg(target), C = arg(c);
+        auto L = arg(prior.lo), H = arg(prior.hi), S = arg(support.lo), T = arg(support.hi);
+        auto castZero = value(p.zero,Q(0)), observation = value(p.target,target);
+        auto point = value(node(d.b).a,a,0), lower = value(l.a,a,1), upper = value(h.b,b,1);
+        auto width = value(node(mask.b).a,b-a,1);
+        auto weight = OpenEvaluation(r.a,r.b,new RealTerms,null).uniform(priorWeight,prior.lo,prior.hi);
+        auto diff = Closed.equal(B ~ " - " ~ A,D);
+        auto hp = Closed.nonnegative(A), hab = Closed.less(A,B), hy = Closed.positive(Y);
+        auto hl = Closed.nonnegative(L), hs = Closed.positive(S);
+        auto he = Closed.equal("(" ~ H ~ " - " ~ L ~ ")*(" ~ B ~ " - " ~ A ~ ")*" ~ C,"1");
+        // The active comparisons witness both inclusions of the intersection.
+        string edge(string lhs, string rhs, string test, string bound, bool fixed, bool reverse) {
+            auto first = Closed.atMost(lhs,rhs), second = Closed.atMost(test,bound);
+            auto eq = fixed ? Closed.equal(lhs,rhs) : reverse ? Closed.equal(bound,test) : Closed.equal(test,bound);
+            if (!first.length || !second.length || !eq.length) return null;
+            return text("⟨",first,", ",second,", ",fixed ? "Or.inl " : "Or.inr ",eq,"⟩");
+        }
+        auto below = edge(L,S,Y,B ~ "*" ~ S,prior.lo == support.lo,true);
+        auto above = edge(T,H,A ~ "*" ~ T,Y,prior.hi == support.hi,false);
+        foreach (proof; [castZero,observation,point,lower,upper,width,weight,diff,hp,hab,hy,hl,hs,he,below,above])
+            if (!proof.length) return null;
+        enum ns = "Distribution.IntervalPosterior.";
+        auto body = text("(",ns,"law",prior.arguments," ",A," ",B," ",Y,support.arguments," ",C,
+            "\n      ",hp," ",hab," ",hy," ",hs,"\n      ⟨",below,", ",above,"⟩ ",he,
+            "\n      ",weight,"\n      (fun x f => ",ns,"scaled x ",Y,prior.arguments," ",A," ",B," ",D,
+            " f ",hl," ",hy," ",diff," ",hab,"\n        ",observation," ",castZero," rfl ",point,
+            "\n        (fun hw t => ",ns,rev ? "weightRev" : "weight",
+            " t (",A,"*x) (",B,"*x) (",D,"*x) ",lower," ",upper," ",width,
+            " (",ns,"difference (a := ",A,") (b := ",B,") (d := ",D,") x ",diff,") hw)))");
+        if (!normalize) return body;
+        auto hc = Closed.positive(C), ht = Closed.less(S,T), hr = Closed.equal(T ~ "/" ~ S,arg(support.hi/support.lo));
+        if (!hc.length || !ht.length || !hr.length) return null;
+        return text("(Distribution.ReciprocalInterval.normalize ",C," ",hc," ",hs," ",ht," ",hr,
+            "\n      ",body,")");
+    }
 }
 
 package Report reciprocalInterval(Arena a, FunctionResult result, bool normalize) {
@@ -219,6 +342,14 @@ package Report reciprocalInterval(Arena a, FunctionResult result, bool normalize
     auto literal = "Distribution.Convolution.law (Distribution.ReciprocalInterval.pdf " ~ k ~ u.support.arguments ~ ")";
     auto law = Collected(pdf ~ "·λ[@axis@]","ℝ",literal,normalize?"1":null,null,null,"0",normalize?"1":null);
     law.density = pdf;
+    if (u.casted) {
+        auto proof = u.evidence(row,u.node(u.node(d.a).a).a,prior,c,normalize);
+        if (!proof.length) return Report.init;
+        auto report = Report(law,normalize ? "Normalized" : "TotalEq",null,null,true);
+        report.terms = new ObservedTerms(proof);
+        report.terms.program = true;
+        return report;
+    }
     auto tactic = text("qsym_reciprocal_interval (",c,") (",u.left,") (",u.right,")");
     return Report(law,normalize ? "Normalized" : "TotalEq",tactic,null,true);
 }
