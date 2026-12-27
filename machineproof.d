@@ -24,6 +24,8 @@ private string ratio(string num, string den) {
 /// command and by observations on a composed product and search kernel.
 package struct MachineCertificate {
     string definitions, word, q, p, sum, event, term, value, miss;
+    /// That `miss` is the rest of one.
+    string complement;
 
     string displayed() const {
         return "(some (" ~ product ~ "two (" ~ miss ~ ") (" ~ value ~ ") false true))";
@@ -80,7 +82,7 @@ package MachineCertificate machineCertificate(Automaton machine, Rational p, str
         law = ns ~ "law " ~ args ~ " " ~ c.sum;
     }
     auto weights = machineLaw(machine,[Rational(1)-p,p]);
-    string verification, complement;
+    string verification;
     if (concrete && exactMachineLength(n,p,N.to!ulong)) {
         auto r = weights.probability(N.to!ulong);
         auto num = r.numerator.to!string, total = r.denominator.to!string;
@@ -88,7 +90,7 @@ package MachineCertificate machineCertificate(Automaton machine, Rational p, str
         c.value = ratio(num,total);
         c.miss = ratio(other,total);
         verification = ns ~ "probability_eq " ~ nums ~ " " ~ num ~ " " ~ total ~ " rfl";
-        complement = "(" ~ ns ~ "one_sub_ratio " ~ num ~ " " ~ total ~ " " ~ other ~ " rfl)";
+        c.complement = "(" ~ ns ~ "one_sub_ratio " ~ num ~ " " ~ total ~ " " ~ other ~ " rfl)";
     } else {
         string[] rows, indicator;
         foreach (i,row; weights.matrix) {
@@ -103,9 +105,9 @@ package MachineCertificate machineCertificate(Automaton machine, Rational p, str
         c.miss = "1 - " ~ c.value;
         verification = ns ~ "probability_matrix " ~ nums ~ " " ~ matrix ~ " " ~
             vector(indicator) ~ " (of_decide_eq_true rfl)";
-        complement = "rfl";
+        c.complement = "rfl";
     }
-    c.term = ns ~ "report_probability\n    (" ~ law ~ ")\n    (" ~ verification ~ ")\n    " ~ complement;
+    c.term = ns ~ "report_probability\n    (" ~ law ~ ")\n    (" ~ verification ~ ")\n    " ~ c.complement;
     return c;
 }
 

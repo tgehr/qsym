@@ -68,7 +68,7 @@ private string[2][] openKernel(Arena a, ref FunctionSyntax syntax, ref FunctionR
 	import qsym.binding:BoundOp;
 	import qsym.spec:Parameter;
 	auto b=result.bindings;
-	if(b is null || result.exhausted) return null;
+	if(b is null) return null;
 	auto applied=result.original, body=result.reduction.output;
 	bool[string] used;
 	used["x"]=true; // the observation axis
@@ -138,7 +138,6 @@ private int observe(string[] args){
 	auto opened=openKernel(a,syntax,result);
 	enforce(result.bindings !is null&&syntax.pool.view(result.bindings.type(result.original)).kind==TypeKind.distribution,
 		"observe requires a distribution expression");
-	enforce(!result.exhausted,"simplification budget exhausted before observation");
 	enforce(!errorOnly||markers&&!expectation,"--error requires --markers and excludes --expectation");
 	enforce(!nested||markers,"--nested requires --markers");
 	if(markers){
@@ -152,6 +151,7 @@ private int observe(string[] args){
 		return queryReport(a,candidate,markers,"x",expectation,errorOnly,!raw,&syntax,nested);
 	});
 	if(!report.available) report=limitedReport(a,result,markers,!raw,expectation,syntax);
+	enforce(report.available||!result.exhausted,"simplification budget exhausted before observation");
 	enforce(report.available,"no supported terminal observation for this distribution");
 	enforce(!markers||report.readings is null||emitsMarkers(result),
 		"--markers requires every emitted value to be a Dirac or zero marker");

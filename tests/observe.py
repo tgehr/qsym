@@ -1057,6 +1057,58 @@ with tempfile.TemporaryDirectory() as directory:
         assert observe(*flags, "--lean", proof, source) == shown, observe(*flags, source)
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
 
+    # Loops that read a row that was drawn: finitely many states, a walk above
+    # a barrier, a word, numbers, joined rows, and a row that gets shorter.
+    chance = lambda n: (f"(μ₀(k:ℕ→Distribution({bits})).λ(m:ℕ).if m=0 then δ(((0:ℕ),λ(i:ℕ).undefined(𝔹))) else "
+                        f"bindD(k(m sub 1),λ(r:{bits}).addD(scaleD(1/3,{longer.format('true')}),"
+                        f"scaleD(2/3,{longer.format('false')}))))({n})")
+    drawn = lambda rest: f"λ(n:ℕ).bindD({chance('n')},λ(q:{bits}).{rest})"
+    joined = lambda rest: (f"λ(n:ℕ).λ(m:ℕ).bindD({chance('n')},λ(x:{bits}).bindD({chance('m')},λ(y:{bits})."
+                           "bindD(δ((get(x,0)+get(y,0),λ(i:ℕ).guard(i<get(x,0)+get(y,0),if i<get(x,0) then "
+                           f"get(x,1)(i) else get(y,1)(i sub get(x,0))))),λ(q:{bits}).{rest})))")
+    rounds = lambda type, yes, no, last: (
+        f"(μ(k:ℕ×ℤ→Distribution(Distribution({type}))).λ(s:ℕ×ℤ).if get(s,0)<get(q,0) then "
+        f"if get(q,1)(get(s,0)) then {yes} else {no} else δ(δ({last})))(((0:ℕ),(0:ℤ)))")
+    go = lambda value: f"k((get(s,0)+1,{value}))"
+    twice = rounds("𝔹", f"if get(s,1)=1 then δ(δ(true)) else {go('(1:ℤ)')}", go("(0:ℤ)"), "false")
+    above = rounds("𝔹", go("get(s,1)+1"), f"if get(s,1)=0 then δ(δ(false)) else {go('get(s,1)-1')}", "true")
+    count = rounds("ℤ", go("get(s,1)+1"), go("get(s,1)"), "get(s,1)")
+    word = ("(μ(k:ℕ→Distribution(Distribution(𝔹))).λ(s:ℕ).if s+3≤get(q,0) then if get(q,1)(s)∧¬get(q,1)(s+1)∧"
+            "get(q,1)(s+2) then δ(δ(true)) else k(s+1) else δ(δ(false)))((0:ℕ))")
+    rest = (f"(μ(k:{bits}→Distribution(Distribution(𝔹))).λ(s:{bits}).if get(s,0)=0 then δ(δ(false)) else "
+            "if get(s,1)(0) then δ(δ(true)) else k((get(s,0) sub 1,λ(i:ℕ).guard(i<get(s,0) sub 1,get(s,1)(i+1)))))(q)")
+    truth = lambda mean: f"(1-{mean})·δ(0)[x]+{mean}·δ(1)[x]"
+    states = lambda n: f"get(((2,1,0),(2,0,1),(0,0,3))^{n}@(0,0,1),0)/3^{n}"
+    for source, law, average in (
+            (drawn(twice), truth(states("n")), states("n")),
+            (drawn(above).replace("1/3", "1/2").replace("2/3", "1/2"), truth("choose(n,divN(n,2))/2^n"), "choose(n,divN(n,2))/2^n"),
+            (drawn(word), truth("get(((2,1,0,0),(0,1,2,0),(2,0,0,1),(0,0,0,3))^n@(0,0,0,1),0)/3^n"),
+             "get(((2,1,0,0),(0,1,2,0),(2,0,0,1),(0,0,0,3))^n@(0,0,0,1),0)/3^n"),
+            (drawn(rest), truth("get(((2,1),(0,3))^n@(0,1),0)/3^n"), "get(((2,1),(0,3))^n@(0,1),0)/3^n"),
+            (drawn(count), "∑(k:ℕ). [k≤n]·choose(n,k)·(1/3)^k·(2/3)^(n-k)·δ(k)[x]", "1/3·n"),
+            (joined(count), "∑(k:ℕ). [k≤n+m]·choose(n+m,k)·(1/3)^k·(2/3)^(n+m-k)·δ(k)[x]", "1/3·(n+m)"),
+            (joined("δ(δ(q))"), "∏(i<n+m). (2/3·δ(0)[x[i]]+1/3·δ(1)[x[i]])", "[1/3 for i in 0..n+m]"),
+            # The loop can be over, or do nothing that matters.
+            (drawn("δ(δ(true))"), "δ(1)[x]", "1"),
+            (drawn("δ(δ((-1/3:ℝ)))"), "δ(-1/3)[x]", "-1/3")):
+        parameters = "λ(n:ℕ). λ(m:ℕ). " if "λ(m:ℕ).bindD" in source else "λ(n:ℕ). "
+        for flags, shown in (((), law), (("--nonormalize",), law), (("--expectation",), average)):
+            assert observe("--markers", *flags, "--lean", proof, source) == parameters + shown, observe("--markers", *flags, source)
+            assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+
+    # A row with a literal length is not written out if it is long, or if its
+    # law is a product.
+    fixed = lambda length, rest: f"bindD({chance(length)},λ(q:{bits}).{rest})"
+    for source, law, average in (
+            (fixed("1000", count), "∑(k:ℕ). [k≤1000]·choose(1000,k)·(1/3)^k·(2/3)^(1000-k)·δ(k)[x]", "1000/3"),
+            (fixed("30", twice), "13397386067968/205891132094649·δ(0)[x]+192493746026681/205891132094649·δ(1)[x]",
+             "192493746026681/205891132094649"),
+            (fixed("5", "δ(δ(q))"), "∏(i<5). (2/3·δ(0)[x[i]]+1/3·δ(1)[x[i]])", "[1/3 for i in 0..5]")):
+        for flags, shown in (((), law), (("--expectation",), average)):
+            assert observe("--markers", *flags, "--lean", proof, source) == shown, observe("--markers", *flags, source)
+            code = proof.read_text(encoding="utf-8")
+            assert len(code) < 200000 and not FORBIDDEN.search(code)
+
     # Sums of draws and of programs that test a draw have one step function,
     # beside points and failures.
     low = f"bindD({unit},λ(x:ℝ).if x<1/2 then δ(x) else zeroD(ℝ))"

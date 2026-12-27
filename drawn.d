@@ -43,7 +43,7 @@ package struct Drawn {
     Cases.Given[] given;      // what is known of these
     string making;            // the value of a label
     private OpenValue[string] values;
-    private OpenValue[] outcomes;
+    OpenValue[] outcomes;     // the values of the labels
     private Reading reading;
 
     /// Something of this type.
@@ -166,6 +166,15 @@ package struct Drawn {
         string single;   // its only value, if there is one
         bool known() const { return literal.length != 0; }
     }
+    /// The definitions of what the labels mean, and of the program with this name as something that is drawn.
+    string[2] defined(string mark, bool place, string program_) const {
+        auto args = " (ξ : Env)" ~ (place ? " (j : ℕ)" : ""), at = place ? "ξ j" : "ξ";
+        return [finite ? "\nnoncomputable def making" ~ mark ~ args ~ " : Distribution.Cylinder.Label → " ~ carrier ~ " :=\n  " ~ making ~ "\n" : null,
+            "\nnoncomputable def entry" ~ mark ~ args ~ " : " ~ ns ~ "Source " ~ carrier ~ " :=\n  " ~ entry(mark,place,program_)[1 .. $-1] ~ "\n"];
+    }
+    private string entry(string mark, bool place, string program_) const {
+        return "(.of [" ~ program.parameters.join(", ") ~ "] " ~ program_ ~ " " ~ (finite ? "(fun v _ => making" ~ mark ~ (place ? " ξ j" : " ξ") ~ " v)" : "Distribution.Cylinder.number") ~ ")";
+    }
     /// The names in the certificate end with `mark`. For a place of a row, there is a number `j`, with a condition. The law is for all functions, or only for bounded ones.
     Law law(string mark, string condition, const(Parameter)[] variables, bool all, bool normalize, bool mean, ref Definitions definitions) {
         Law l;
@@ -185,10 +194,8 @@ package struct Drawn {
         if (!r.law.literal.length) return l;
         l.single = only(*r);
         l.literal = r.law.literal.startsWith("some (") && closes(r.law.literal["some ".length .. $]) ? r.law.literal["some (".length .. $-1] : "(" ~ r.law.literal ~ ").getD .zero";
-        if (finite) l.code ~= "\nnoncomputable def making" ~ mark ~ args ~ " : Distribution.Cylinder.Label → " ~ carrier ~ " :=\n  " ~ making ~ "\n";
-        l.code ~= definitions.code[before .. $];
-        auto entry = text("(.of [",p.parameters.join(", "),"] ",r.terms.value," ",make,")");
-        l.code ~= "\nnoncomputable def entry" ~ mark ~ args ~ " : " ~ ns ~ "Source " ~ carrier ~ " :=\n  " ~ entry[1 .. $-1] ~ "\n";
+        auto code = defined(mark,place,r.terms.value), entry = this.entry(mark,place,r.terms.value);
+        l.code ~= code[0] ~ definitions.code[before .. $] ~ code[1];
         void say(string name, string claim, string what, string value, string proof) {
             l.code ~= "\ntheorem entry" ~ mark ~ name ~ args ~ condition ~ " :\n    " ~ claim.replace(entry,"(entry" ~ mark ~ " " ~ at ~ ")").replace(what,"(" ~ value ~ ")") ~ " :=\n  " ~ proof ~ "\n#qsym_check_axioms entry" ~ mark ~ name ~ "\n";
         }

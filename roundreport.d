@@ -22,10 +22,12 @@ import qsym.realdata : Bound, Data;
 import qsym.realterm : RealForm, RealTerms, rationalForm;
 import qsym.report : ObservedTerms, Report;
 import qsym.rowproduct : lengthNames;
+import qsym.scanreport : LongRow;
 import qsym.sharedproof : withNames;
 import qsym.shownterm : Shown;
 import qsym.types : TypeId, TypeKind;
-import std.algorithm : canFind, isSorted, sort;
+import std.algorithm : canFind, every = all, isSorted, sort;
+import std.ascii : isDigit;
 import std.array : join, replace;
 import std.conv : text, to;
 import std.string : indexOf;
@@ -694,6 +696,48 @@ private struct Loop {
         return true;
     }
 
+    /* Loops that read the entries of a row, which was drawn before. */
+
+    Definitions definitions; // for the entries
+    private bool scans;
+    private bool openScan(LongRow* all) {
+        auto entry = all.entry(definitions), scan = all.p.scan;
+        if (entry is null) return false;
+        scans = tail = true;
+        n = all.n;
+        N = all.N;
+        lengths = all.p.lengths;
+        parts = [scan.begins];
+        sorts = [scan.number];
+        moving = 0;
+        number = scan.number;
+        start = scan.start;
+        last = scan.last;
+        parameters = entry.program.parameters;
+        auto r = reading;
+        r.e.variables = [variable(r.e,number)];
+        OpenValue here(OpenValue x) { x.form = r.e.reals.read(x.form.expression); return x; }
+        if (!line(r,here(last),returned)) return false;
+        // The labels are the numbers of these values.
+        string[] values;
+        foreach (l; entry.program.leaves) {
+            if (l.label.length != 1) return false;
+            values ~= l.label[0];
+        }
+        foreach (i; 0 .. entry.outcomes.length) {
+            steps ~= here(scan.changes[entry.outcomes[i].holds]);
+            moves ~= Line.init;
+            if (!line(r,steps[$-1],moves[$-1])) return false;
+        }
+        if (r.parameters.length != parameters.length) return false; // later
+        next = "(Distribution.Rows.entered " ~ entry.making ~ " " ~ scan.step ~ ")";
+        auto same = "(fun _ _ => rfl)";
+        foreach (_; 1 .. all.p.parts.length) same = "(Distribution.Rows.spliced_same (fun _ _ => rfl) " ~ same ~ ")";
+        rows = "(Distribution.Rows.Draws.rounds (values := [" ~ parameters.join(", ") ~ "]) " ~ all.list ~ " (show " ~ all.claim.replace("@answer@","_") ~ " from\n      " ~ all.proof ~ ")\n      " ~ all.like ~ " " ~ same ~ " rfl)";
+        round = Node(entry.program.term,"-",entry.program.leaves);
+        return true;
+    }
+
     /* A condition on the parameters in front of a loop. */
 
     // Without a loop everything fails, or there is nothing.
@@ -723,10 +767,10 @@ private struct Loop {
         return true;
     }
 
-    /// The program of a round, with what the certificate says of the loop.
-    bool read(uint root, out NumberProgram p) {
-        root = behindTest(root);
-        if (openRange(root)) { if (!all) return false; }
+    /// The program of a round, with what the certificate says of the loop. It can read these rows.
+    bool read(uint root, LongRow* drawn, out NumberProgram p) {
+        if (drawn !is null) { if (!openScan(drawn)) return false; }
+        else if (openRange(root = behindTest(root))) { if (!all) return false; }
         else {
             if (!open(root) || !explore || !chosen) return false;
             kept = keeps(b,inside,1);
@@ -736,11 +780,11 @@ private struct Loop {
         auto R = leanType(tail ? number : result), A = leanType(result);
         string[] zs;
         foreach (x; steps) zs ~= "fun y : " ~ R ~ " => " ~ x.value;
-        next = "(" ~ ns ~ "steps [" ~ zs.join(", ") ~ "])";
+        if (!next.length) next = "(" ~ ns ~ "steps [" ~ zs.join(", ") ~ "])";
         auto y = "(" ~ (tail ? last.value : "y") ~ " : " ~ A ~ ")", claim = ns ~ "Repeats @answer@ (fun y : " ~ R ~ " => " ~ (markers ? "Distribution.Presentation.dirac " : "") ~ y ~ ") " ~
             (markers ? "(some Distribution.Presentation.zero)" : "none") ~ " " ~ N ~ " (" ~ start.value ~ " : " ~ R ~ ") " ~ next ~ " @program@";
         auto proof = rows;
-        if (!kernels) proof = "(" ~ ns ~ "Repeats." ~ (tail ? "tail " : "head ") ~ (kernel ? "(.inl rfl) rfl " : "(.inr rfl) rfl ") ~ plan.term ~ " " ~ sigma ~ " " ~ starts ~ " rfl\n      " ~ ends ~
+        if (!kernels && !scans) proof = "(" ~ ns ~ "Repeats." ~ (tail ? "tail " : "head ") ~ (kernel ? "(.inl rfl) rfl " : "(.inr rfl) rfl ") ~ plan.term ~ " " ~ sigma ~ " " ~ starts ~ " rfl\n      " ~ ends ~
             "\n      " ~ kept ~ "\n      (fun j g " ~ (tail ? "y T f u hF hT h hu" : "T f u I hF total ht hu h") ~ " =>\n        " ~ withNames(round.proof) ~ "))";
         if (gate.known) {
             claim = ns ~ "Gated " ~ gate.toString ~ " (" ~ claim ~ ") (@answer@ = " ~ (empty ? "Distribution.zeroValue" : "Distribution.diracValue Distribution.zeroValue") ~ ")";
@@ -1197,6 +1241,7 @@ private struct RoundLaw {
         }
         auto N = l.N, even = q.one;
         auto H = RealForm.numeral("1",".one",Q(1)), G = this.N;
+        if (l.n.every!isDigit) G = RealForm.numeral("((" ~ N ~ " : ℕ) : ℝ)","(.nat " ~ l.n ~ ")",Q(l.n));
         auto parts = first(s,null);
         auto proofs = "(one_pow " ~ N ~ ") (" ~ ns ~ "level_one " ~ N ~ ")";
         if (even) parts = parts[0 .. 1] ~ place(scaled(s,x.gain),l.n) ~ parts[1 .. $];
@@ -1217,6 +1262,7 @@ private struct RoundLaw {
         }
         auto value = reals.summed(target);
         if (!value.term.length) value = target;
+        if (value.number) r.law.mean = value.value.toString;
         r.leanMean = value.expression;
         r.terms.mean = before ~ "have drift := " ~ ns ~ "Drift." ~ (failing ? "failing" : "of") ~ " (next := " ~ l.next ~ ") (v := " ~ view(l.tail ? l.number : l.result) ~ ") (ts := [" ~ pairs ~ "])" ~ x.names ~ " mass.2 " ~ total ~ (failing ? " rfl" : "") ~
             "\n        " ~ moves ~ " rfl rfl rfl;\n      " ~ ns ~ "Repeats." ~ (l.markers ? "marked_" : "") ~ (l.normalize ? "mean " : "moment ") ~ reads ~ " " ~ total ~ ".total " ~
@@ -1309,8 +1355,8 @@ private struct RoundLaw {
     }
 }
 
-/// The report on such a loop, or none.
-package Report roundReport(Arena a, FunctionResult result, bool markers, bool normalize, FunctionSyntax* syntax, bool mean = false) {
+/// The report on such a loop, or on one that reads these rows, or none.
+package Report roundReport(Arena a, FunctionResult result, bool markers, bool normalize, FunctionSyntax* syntax, bool mean = false, LongRow* rows = null) {
     auto b = result.bindings;
     if (syntax is null || b is null || result.exhausted || result.lowered || result.scalarOnly) return Report.init;
     auto type = outcomeType(result,markers);
@@ -1319,8 +1365,8 @@ package Report roundReport(Arena a, FunctionResult result, bool markers, bool no
     auto loop = new Loop(a,b,markers,normalize,syntax);
     loop.result = sort;
     NumberProgram p;
-    if (!loop.read(result.reduction.output.id,p)) return Report.init;
-    auto r = Cases.of(a,b,p,syntax.scalar.variables,normalize,(q,ref e,ref formula) => RoundLaw(loop,q,formula).report(e,mean),leanType(sort),Definitions.init,mean);
+    if (!loop.read(result.reduction.output.id,rows,p)) return Report.init;
+    auto r = Cases.of(a,b,p,syntax.scalar.variables,normalize,(q,ref e,ref formula) => RoundLaw(loop,q,formula).report(e,mean),leanType(sort),loop.definitions,mean);
     r.scalarParameters = loop.lengths;
     return r;
 }

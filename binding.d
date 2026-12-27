@@ -22162,6 +22162,20 @@ final class Bindings{
 		auto shape=pool.view(type(at(i)));
 		return shape.kind==TypeKind.distribution&&pool.view(shape.fields[0]).kind==TypeKind.function_;
 	}
+	// A loop with a number of rounds, one that writes a row, or one that reads
+	// what was drawn before it. At a row that is not written out its rounds
+	// have open conditions.
+	private bool loopIteration(uint i){
+		import qsym.rowvalue:hasRows;
+		auto n=nodes[i];
+		if(n.op!=BoundOp.apply||nodes[n.a].op!=BoundOp.fixed) return false;
+		auto shape=pool.view(type(at(i)));
+		if(shape.kind==TypeKind.function_) return pool.view(shape.fields[1]).kind==TypeKind.distribution;
+		if(shape.kind!=TypeKind.distribution) return false;
+		auto drawn=pool.view(shape.fields[0]); if(hasRows(this,drawn.kind==TypeKind.distribution?drawn.fields[0]:shape.fields[0])) return true;
+		foreach(k;0..contexts[n.context].length) if(depends(at(n.a),k)) return true;
+		return false;
+	}
 	// Unfolding a callback with a binary choice may generate one branch
 	// per word, even before an outer observer visits those branches.
 	// Keep the staged form if that tree alone can exceed the step budget.
@@ -22195,10 +22209,10 @@ final class Bindings{
 		return outTy.kind==TypeKind.distribution&&pool.view(outTy.fields[0]).kind==TypeKind.function_;
 	}
 	package bool compactFiniteRows(ref BindingResult result,uint budget=0,bool allowExpanded=false){
-		if(!result.exhausted&&!result.finiteReturns.length) return false;
+		if(!result.exhausted&&!allowExpanded&&!result.finiteReturns.length) return false;
 		bool eligible;
 		foreach(ref step;result.proofs){
-			if(step.rule==BindingRule.distributionKernelRows||step.from!=uint.max&&callbackIteration(step.from)){
+			if(step.rule==BindingRule.distributionKernelRows||step.from!=uint.max&&(callbackIteration(step.from)||(result.exhausted||allowExpanded)&&loopIteration(step.from))){
 				eligible=true;
 				break;
 			}
@@ -44226,7 +44240,7 @@ final class Bindings{
 			}else if(current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&steps<budget&&(appliedAccumulators(current,next,predicateDomain,excludedZero)||appliedClimb(current,next,predicateDomain,excludedZero))){
 				rule=BindingRule.trans;
 			}else if(domains&&current.op==BoundOp.apply&&nodes[current.a].op==BoundOp.fixed&&(closedFixedArgument(at(current.b))||measuredState(current))&&
-					!(callbackIteration(result.output)&&(compactRows||expensiveCallback(result.output,budget)))){
+					!(callbackIteration(result.output)&&(compactRows||expensiveCallback(result.output,budget)))&&!(compactRows&&loopIteration(result.output))){
 				if(nodes[current.b].op==BoundOp.scalar){
 					auto source=arena.at(nodes[current.b].data),d=simplifyDomain(arena,source,[],Options(DensityMode.preserve,true)); exhausted|=d.exhausted;
 					if(d.output==arena.boolean(false)){
@@ -44939,7 +44953,8 @@ final class Bindings{
 						else if(constantSet(current.a,false)){ next=sequence(at(current.b),scalar(ctx,arena.boolean(true))); rule=BindingRule.subsetEmpty; }
 						else if(constantSet(current.b,true)){ next=sequence(at(current.a),scalar(ctx,arena.boolean(true))); rule=BindingRule.subsetUniv; }
 						else if(constantSet(current.a,true)&&constantSet(current.b,false)&&pool.alwaysInhabited(pool.view(type(at(current.a))).fields[0])){ next=scalar(ctx,arena.boolean(false)); rule=BindingRule.subsetUnivEmpty; }
-					}else if(current.op==BoundOp.member&&nodes[current.a].op==BoundOp.domain&&nodes[nodes[current.a].a].op==BoundOp.fixed&&closedScalar(at(current.b))){
+					}else if(current.op==BoundOp.member&&nodes[current.a].op==BoundOp.domain&&nodes[nodes[current.a].a].op==BoundOp.fixed&&closedScalar(at(current.b))&&
+							!(compactRows&&loopIteration(apply(at(nodes[current.a].a),at(current.b)).id))){ // It would not be unfolded.
 						next=sequence(at(current.b),defined(apply(at(nodes[current.a].a),at(current.b)))); rule=BindingRule.memberDomain;
 					}else if(current.op==BoundOp.member&&nodes[current.a].op==BoundOp.set){
 						auto reduction=beta(at(nodes[current.a].a),at(current.b));

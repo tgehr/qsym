@@ -121,6 +121,15 @@ struct OpenEvaluation {
     static struct Given { string condition; bool holds; string proof; }
     /// Pairs with a function that are read in another way. The data without a value are a condition for it.
     OpenValue delegate(uint) @safe rows;
+    /// The value of a loop at a state.
+    OpenValue delegate(uint) @safe loops;
+    /// Only whether a function has a value there is asked for.
+    bool presence;
+    private OpenValue there(scope OpenValue delegate() @safe f) {
+        presence = true;
+        scope(exit) presence = false;
+        return f();
+    }
     /// The place of a point that has a certificate of its own.
     OpenValue delegate(uint) @safe place;
     /// The real variables of a program that is data, the outermost first, and
@@ -243,11 +252,11 @@ struct OpenEvaluation {
             x.data = proof; // of the value itself
             return x;
         }
-        OpenValue atom(string value, string proof) {
+        OpenValue atom(string value, string proof, string sign = null) {
             auto e = "((" ~ value ~ " : " ~ typeOf(s) ~ ") : ℝ)";
             exacts[e] = Exact(value,"rfl",s);
             closedTerms[e] = t;
-            return known(value,reals.atom(e,e,null,s == Sort.natural ? "(Nat.cast_nonneg _)" : null),proof,"rfl");
+            return known(value,reals.atom(e,e,sign,s == Sort.natural ? "(Nat.cast_nonneg _)" : null),proof,"rfl");
         }
         if (b.literalNumber(t,q)) {
             if (!q.im.zero) return OpenValue.init;
@@ -280,7 +289,8 @@ struct OpenEvaluation {
             case Builtin.powNN:
                 auto x = exactly(a.viewChild(t,0)), y = x.known ? exactly(a.viewChild(t,1)) : x;
                 if (!y.known) return y;
-                return atom("(" ~ x.value ~ " ^ " ~ y.value ~ " : ℕ)","(Known.apply₂ " ~ lemma ~ " " ~ x.data ~ " " ~ y.data ~ " True.intro)");
+                return atom("(" ~ x.value ~ " ^ " ~ y.value ~ " : ℕ)","(Known.apply₂ " ~ lemma ~ " " ~ x.data ~ " " ~ y.data ~ " True.intro)",
+                    x.form.number && x.form.value > Rational(0) ? "(Nat.cast_pos.2 (pow_pos (of_decide_eq_true rfl : 0 < " ~ x.value ~ ") _))" : null);
             case Builtin.divN:
                 auto x = exactly(a.viewChild(t,0)), y = x.known ? exactly(a.viewChild(t,1)) : x;
                 if (!y.known) break;
@@ -648,6 +658,19 @@ struct OpenEvaluation {
                 auto whole = written(x[0].form,Sort.natural);
                 if (whole.known) whole.proof = "(Known.reads_value (Known.floor_natural " ~ x[0].proof ~ " " ~ as(x[0],whole) ~ ") " ~ whole.reading ~ ")";
                 return whole;
+            case Builtin.eqB:
+                if (x[0].kind == Kind.other && x[1].kind == Kind.other && x[0].value.length && x[1].value.length) {
+                    // They have the same name, or that of the other value.
+                    static bool turned(OpenValue x, OpenValue y) { return x.value == "(!" ~ y.value ~ ")"; }
+                    auto rule = x[0].value == x[1].value ? "same " : turned(x[0],x[1]) ? "not_left " : turned(x[1],x[0]) ? "not_right " : null;
+                    return rule.length ? OpenValue.decided(rule == "same ","(Known.equal_" ~ rule ~ x[0].proof ~ " " ~ x[1].proof ~ ")") : OpenValue.init;
+                }
+                // One of them is known.
+                auto i = x[1].value.length ? 1 : 0;
+                if (x[0].kind != Kind.truth || x[1].kind != Kind.truth || !x[i].value.length) return OpenValue.init;
+                auto same = text("(Known.equal_",i ? "right " : "left ",x[0].proof," ",x[1].proof,")");
+                if (x[1-i].value.length) return OpenValue.decided(x[0].holds == x[1].holds,same);
+                return OpenValue.condition(x[i].holds ? x[1-i].data : "(.not " ~ x[1-i].data ~ ")",same);
             case Builtin.leN, Builtin.leZ, Builtin.leQ: return compared(false,builtinInfo(f).code);
             case Builtin.ltN, Builtin.ltZ, Builtin.ltQ: return compared(true,builtinInfo(f).code);
             case Builtin.nonzeroN: return vanishes("nonzeroN","zeroN","apartN");
@@ -1003,16 +1026,30 @@ struct OpenEvaluation {
                 auto x = term(n.a);
                 return x.known ? choose(x,term(n.b)) : x;
             case BoundOp.apply:
+                if (loops !is null && b.node(b.at(n.a)).op == BoundOp.fixed) return loops(id);
                 auto f = b.node(b.at(n.a)).op == BoundOp.fixed ? OpenValue.init : term(n.a);
                 if (f.kind != Kind.function_ || f.at_ is null) return product(id);
+                auto ask = presence;
+                presence = false;
                 auto x = term(n.b);
                 if (x.kind != Kind.exact || !x.plain) return OpenValue.init;
                 string same;
+                presence = ask;
                 auto y = f.at_(this,x,same);
                 if (!y.known) return y;
                 y.proof = "((Known.called (g := " ~ f.value ~ ") " ~ f.proof ~ " " ~ same ~ ").trans " ~ y.proof ~ ")";
                 if (y.kind == Kind.exact) y.proof = "(Known.reads_value " ~ y.proof ~ " " ~ y.reading ~ ")";
                 return y;
+            case BoundOp.member:
+                // Whether a function has a value there.
+                auto d = b.node(b.at(n.a));
+                auto f = d.op == BoundOp.domain ? term(d.a) : OpenValue.init;
+                if (f.kind != Kind.function_ || f.at_ is null) return OpenValue.init;
+                auto x = term(n.b);
+                if (x.kind != Kind.exact || !x.plain) return OpenValue.init;
+                string same;
+                auto y = there(() => f.at_(this,x,same));
+                return y.known ? OpenValue.decided(!y.absent,"(Known." ~ (y.absent ? "not_in_domain " : "in_domain ") ~ f.proof ~ " " ~ same ~ " " ~ y.proof ~ ")") : y;
             case BoundOp.bottom: return OpenValue.missing("rfl");
             case BoundOp.primitive:
                 auto op = a.view(a.at(n.data));
@@ -1088,7 +1125,7 @@ struct OpenEvaluation {
                 return x.parts[cast(size_t)q.re.integer].at("(Known.entry " ~ x.proof ~ " " ~ i.proof ~ " (of_decide_eq_true rfl) rfl)");
             case BoundOp.distributionDensityAt: return density(n.a,term(n.b));
             case BoundOp.defined:
-                auto x = term(n.a);
+                auto x = b.node(b.at(n.a)).op == BoundOp.apply ? there(() => term(n.a)) : term(n.a);
                 if (!x.known && functions && b.typePool.view(b.type(b.at(n.a))).kind == TypeKind.distribution) {
                     // A law with one draw, or a point.
                     auto r = text("r",variables.length), scoped = reals.atoms.length;
@@ -1099,7 +1136,11 @@ struct OpenEvaluation {
                     if (!blocked.length) x = point(n.a);
                 }
                 if (x.absent) return OpenValue.decided(false,"(Known.absent " ~ x.proof ~ ")");
-                return x.known ? OpenValue.decided(true,"(Known." ~ (x.kind == Kind.exact ? "present_number " : "present ") ~ x.proof ~ ")") : x;
+                if (!x.known) return x;
+                // How a literal number is a real one does not follow from its proof.
+                Sort sort;
+                auto number = x.kind == Kind.exact && b.typePool.scalarSort(b.type(b.at(n.a)),sort);
+                return OpenValue.decided(true,"(Known." ~ (number ? "present_number (c := " ~ castOf(sort) ~ ") " : "present ") ~ x.proof ~ ")");
             case BoundOp.guard:
                 auto p = term(n.a), x = p.holds ? term(n.b) : OpenValue.init;
                 if (p.absent) return OpenValue.missing("(Known.missing_left Binding.guardValue " ~ p.proof ~ ")");
@@ -1332,6 +1373,12 @@ struct OpenEvaluation {
         auto y = literal(q,s);
         y.value = q < Rational(0) || !q.integral ? "(" ~ q.toString ~ ")" : q.toString;
         return y;
+    }
+    /// The sum of two numbers as it is written.
+    package OpenValue sum(OpenValue y, OpenValue z, Sort s) {
+        auto w = combined(true,y,z,s);
+        w.value = "(" ~ w.value ~ ")";
+        return w;
     }
     // A sum or a product of values as they are written.
     private OpenValue combined(bool sum, OpenValue y, OpenValue z, Sort s) {
