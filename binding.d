@@ -2092,6 +2092,22 @@ final class Bindings{
 		}
 		return all;
 	}
+	// Keep the sources of a product compact while evaluating a finite
+	// consumer over their still-symbolic results. Testing free variables
+	// in the whole kernel includes reads beneath intermediate binders.
+	// Expanding a branching kernel here could duplicate its continuation.
+	private bool capturedConsumer(uint kernel){
+		auto outer=contexts[nodes[kernel].context].length;
+		if(!outer) return false;
+		bool captured;
+		foreach(id;reachable(kernel)){
+			auto n=nodes[id];
+			if(n.op==BoundOp.distributionAdd) return false;
+			if(n.op==BoundOp.variable&&n.data>=contexts[n.context].length-outer)
+				captured=true;
+		}
+		return captured;
+	}
 	// The fraction (A·x+B)/(C·x+D) with three values at three numbers, where
 	// these tell it.
 	private static bool linearFraction(const(Rational)[] from,const(Rational)[] to,out Rational[4] m){
@@ -40084,7 +40100,8 @@ final class Bindings{
 				// mass at the recursion on values there, where that is defined.
 				if(path.output==uint.max) path=pointMassKernelAt(at(result.output),depth);
 				if(path.output==uint.max) path=finiteAbsorption(at(result.output),depth);
-				if(!compactRows&&path.output==uint.max&&closedFixedArgument(at(current.b))){
+				if(path.output==uint.max&&closedFixedArgument(at(current.b))&&
+					(!compactRows||capturedConsumer(current.a))){
 					path=finiteRowsAt(at(result.output),depth);
 					if(path.output==uint.max) path=independentReturn(at(result.output),depth,true);
 				}
