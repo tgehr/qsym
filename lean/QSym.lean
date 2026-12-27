@@ -583,6 +583,7 @@ import QSym.CellTurn
 import QSym.CellGrowth
 import QSym.CellEvidence
 import QSym.CellGrid
+import QSym.ClipProfile
 import QSym.CellMean
 import QSym.CellCases
 import QSym.CellChoice

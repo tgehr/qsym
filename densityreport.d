@@ -7,6 +7,7 @@ module qsym.densityreport;
 import qsym.binding : Bindings, BoundOp, Scope;
 import qsym.cellintegral : Cells, Integral;
 import qsym.celltree : Writer, up;
+import qsym.clipprofile : Profile;
 import qsym.cellproof : Certificate, Line, Moved, NumberProgram, Part, Shares, factors, list, mask, mul, quotient, summed;
 import qsym.cylinder : Leaf;
 import qsym.drawdata : Definitions;
@@ -121,7 +122,7 @@ private struct Density {
 
     /// The integrals have the factor `c`. Its roots and what it cancels are parts
     /// of the values.
-    static bool of(ref Certificate e, Part[] ds, Data c, out Density d) {
+    static bool of(ref Certificate e, Part[] ds, Data c, out Density d, Profile profile) {
         auto a = e.a;
         auto before = new string[ds.length];
         Cells grid;
@@ -129,7 +130,12 @@ private struct Density {
             a.at = null;
             Integral[] is_;
             foreach (x; ds) is_ ~= new Integral(a,x.w,x.n+1);
-            grid = new Cells(a,is_);
+            Sum[] thresholds;
+            foreach (cut; profile.cuts) {
+                auto difference = a.read(cut,1);
+                if (!difference.zero) thresholds ~= difference;
+            }
+            grid = new Cells(a,is_,thresholds);
             return grid.cells.length != 0;
         }
         // Functions of sums are the simplest in the coordinates of the partial sums.
@@ -231,6 +237,8 @@ private struct Density {
             a.at = null;
             if (i && !x.range.hi.infinite) e.closed.ordered(ends[i].minus(ends[i-1]));
         }
+        // Use the candidate for every cell identity, including the two tails.
+        if (profile.display.length) d.data = profile.piece();
         string[] all;
         string named(string s) { return e.definitions.brief("grid","Distribution.Cells.Grid",s); }
         foreach (x; cells) {
@@ -308,11 +316,25 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         import qsym.choicereport : choiceReport;
         if (p.leaves.all!(l => p.fails(l) || l.results[0].closed)) return choiceReport(a,result,markers,normalize,null,false,true);
     }
-    return Cases.of(a,b,p,variables,normalize,(q,ref e,ref shown) => densityOf(a,b,q,normalize,e,shown),"ℝ",Definitions.init,mean);
+    Report shaped(Profile profile) {
+        return Cases.of(a,b,p,variables,normalize,(q,ref e,ref shown) => densityOf(a,b,q,normalize,e,shown,profile),"ℝ",Definitions.init,mean);
+    }
+    // The same proof must work for the more compact form. Keep the
+    // ordinary report if the comparison cuts or the new identity fail.
+    auto initial = shaped(Profile.init);
+    if (!markers && !mean && !p.parameters.length && initial.law.literal.length && initial.law.display.length) {
+        import qsym.sectionprofile : clippedSections;
+        auto profile = clippedSections(a,result);
+        if (profile.display.length && profile.display.length < initial.law.display.length) {
+            auto compact = shaped(profile);
+            if (compact.law.literal.length) return compact;
+        }
+    }
+    return initial;
 }
 
 /// The same for the parts of a program that are reached in a case of the parameters.
-package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, ref Certificate e, ref Shown terms_) {
+package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, ref Certificate e, ref Shown terms_, Profile profile = Profile.init) {
     auto ctx = b.empty(), markers = p.markers;
     Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("cells: ",e.failure); }(); } return Report.init; }
 
@@ -352,6 +374,7 @@ package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
     if (!Shares.of(e,p,normalize,shares)) return none;
     auto M = shares.M, c = shares.c;
     auto unitNames = normalize ? shares.unit(e) : null;
+    if (profile.display.length && points.length) return none;
     // The first ways for which all integrals are found.
     auto density = Density(null,Data.init,"(.cell [] [] .all none)");
     bool turned;
@@ -369,7 +392,7 @@ package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
         auto notes = e.closed.notes;
         moving = null;
         foreach (m; moves) moving ~= m[min(attempt,m.length-1)].parts;
-        if (Density.of(e,moving,c,density)) {
+        if (Density.of(e,moving,c,density,profile)) {
             size_t i;
             foreach (ref f; fates) if (!f.length) { auto m = moves[i++]; f = m[min(attempt,m.length-1)].fate; }
             break;
@@ -431,7 +454,8 @@ package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
     string[] staying;
     foreach (x; points) staying ~= list(x.ds);
     auto parts = e.definitions.add("parts",ns ~ "Sorted","⟨" ~ list(moving) ~ ",\n    [" ~ staying.join(", ") ~ "],\n    " ~ list(failing) ~ "⟩");
-    auto shape = moves.length ? "(some " ~ e.definitions.add("density","RealTerm.Piece",density.data.toString) ~ ")" : "none";
+    auto piece = moves.length ? e.definitions.add("density","RealTerm.Piece",density.data.toString) : null;
+    auto shape = moves.length ? "(some " ~ piece ~ ")" : "none";
     auto grid = e.definitions.add("grid","Distribution.Cells.Grid",density.grid);
     auto terms = new ObservedTerms;
     p.evaluated(terms,name);
@@ -492,6 +516,14 @@ package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
     terms.massive = facts;
     terms.law = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ shared_ ~ (markers ? " (p := " ~ lost.toString ~ ") (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~
         (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~ "\n    " ~ facts ~ "\n    " ~ e.reads ~ " " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
+    if (profile.display.length) {
+        const pn = Profile.ns;
+        law.display = profile.display;
+        law.literal = profile.literal();
+        auto xs = e.definitions.add("clipped","List (RealTerm.Term × " ~ pn ~ "Edge)",profile.list());
+        terms.definitions = e.definitions.code;
+        terms.law = text("(",pn,normalize ? "norm " : "raw ",xs," (y := ",piece,") rfl ",terms.law,")");
+    }
     report.relation = (markers ? "Marked" : "") ~ (normalize ? "BoundedNormalized" : "BoundedEq");
     report.indexed = true;
     // An atomic or mixed law has a measure view even when it has no

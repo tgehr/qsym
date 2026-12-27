@@ -677,8 +677,12 @@ package final class Cells : Cutting {
     Cell[] cells;
     private Integral[] ds;
 
-    this(Sums a, Integral[] ds) {
+    // Include branch cuts of a proposed expression even when the
+    // source integral has no boundary there.
+    private Sum[] comparisons;
+    this(Sums a, Integral[] ds, Sum[] comparisons = null) {
         super(a);
+        this.comparisons = comparisons;
         this.ds = ds;
         foreach (p; ranges(0)) cells ~= Cell(p.cell.range,p.cell.at,p.found);
     }
@@ -697,7 +701,7 @@ package final class Cells : Cutting {
         }
         a.at = [x];
         boundary = false;
-        cut(p,0,all);
+        cut(p,0,all ~ comparisons);
         return p;
     }
 }
