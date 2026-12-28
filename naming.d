@@ -24,20 +24,53 @@ private Row row(Sum e) {
     foreach (ref p; e.parts) r[Sums.key(p)] = p.factor;
     return r;
 }
+// Sums.numerator returns one copy of a factor for each power.
+// Count equal factors once by the same key as Sums.same. Preserve first
+// occurrences separately so the order of the proof is deterministic.
+private struct Factors {
+    Sum[] values;
+    string[] keys;
+    size_t[string] multiplicity;
+
+    this(Sum[] ds) {
+        foreach (d; ds) {
+            assert(d.known);
+            auto key = Sums.key(d.parts);
+            if (key !in multiplicity) {
+                values ~= d;
+                keys ~= key;
+            }
+            ++multiplicity[key];
+        }
+    }
+}
+
 // The parts above a common denominator of all of them.
 private Row[] numerators(Sums a, Sum[] es) {
-    static size_t count(Sum[] ds, Sum d) { size_t n; foreach (x; ds) n += Sums.same(x,d); return n; }
     Sum[] tops, all;
-    Sum[][] below;
+    Factors[] below;
+    size_t[string] greatest;
+    string[] keys;
     foreach (e; es) {
         Sum[] ds;
         tops ~= a.numerator(e,ds);
-        below ~= ds;
-        foreach (d; ds) foreach (_; count(all,d) .. count(ds,d)) all ~= d;
+        below ~= Factors(ds);
+        foreach (i, k; below[$-1].keys) {
+            auto n = below[$-1].multiplicity[k];
+            foreach (_; greatest.get(k,0) .. n) {
+                all ~= below[$-1].values[i];
+                keys ~= k;
+            }
+            if (n > greatest.get(k,0)) greatest[k] = n;
+        }
     }
     Row[] rows;
     foreach (i, t; tops) {
-        foreach (j, d; all) if (count(all[0 .. j],d) >= count(below[i],d)) t = a.mul(t,d);
+        foreach (j, k; keys) {
+            auto n = k in below[i].multiplicity;
+            if (n && *n) --*n;
+            else t = a.mul(t,all[j]);
+        }
         rows ~= row(t);
     }
     return rows;
@@ -446,10 +479,9 @@ package final class Naming {
         // By the product of the denominators, as it is.
         Data over(Data x) {
             Data all;
-            foreach (i, y; ds) {
-                size_t k, before;
-                foreach (j, z; ds) if (Sums.same(y,z)) { ++k; before += j < i; }
-                if (before) continue;
+            auto factors = Factors(ds);
+            foreach (i, y; factors.values) {
+                auto k = factors.multiplicity[factors.keys[i]];
                 auto t = b.data(y,n);
                 if (k > 1) t = pow(t,cast(uint)k);
                 all = all.known ? Data.of(".mul",all,t) : t;
@@ -463,7 +495,7 @@ package final class Naming {
             if (!top.known || !b.polynomial(top,v,c)) return fail("powers of roots");
             if (c.length <= k) continue;
             auto power = b.read(named(x),n), quotient = Sum.init, y = b.variable(v);
-            foreach_reverse (j; k .. c.length) {
+            foreach_reverse (j; k .. c.length) if (!c[j].zero) {
                 quotient = b.add(quotient,b.mul(c[j],b.pow(y,cast(int)(j-k))));
                 c[j-k] = b.add(c[j-k],b.mul(c[j],power));
             }
@@ -473,7 +505,8 @@ package final class Naming {
             if (!r.need(square ? Bound.least : Bound.above,x) || !r.divides(z) || !r.divides(x)) return false;
             roots ~= [square ? x : f,z];
             auto left = Sum.init;
-            foreach (j; 0 .. k) left = b.add(left,b.mul(c[j],b.pow(y,cast(int)j)));
+            foreach (j; 0 .. k) if (!c[j].zero)
+                left = b.add(left,b.mul(c[j],b.pow(y,cast(int)j)));
             Sum[] more;
             top = b.numerator(left,more);
             ds ~= more;
@@ -576,4 +609,19 @@ private Data[] copied(R)(R xs) {
     Data[] all;
     foreach (x; xs) all ~= x;
     return all;
+}
+
+unittest {
+    auto a = new Sums;
+    auto x = a.variable(0), y = a.variable(1);
+    // The common denominator uses each maximum, even when it is
+    // reached in a later term or several denominators coincide.
+    auto xs = a.pow(x,-5), ys = a.pow(y,-3);
+    auto rs = numerators(a,[a.mul(xs,a.inverse(y)),a.mul(a.pow(x,-2),ys),xs,xs,a.number(1)]);
+    assert(rs[0] == row(a.pow(y,2)));
+    assert(rs[1] == row(a.pow(x,3)));
+    assert(rs[2] == row(a.pow(y,3)) && rs[3] == rs[2]);
+    assert(rs[4] == row(a.mul(a.pow(x,5),a.pow(y,3))));
+    assert(Sums.same(a.pow(x,97),a.mul(a.pow(x,96),x)));
+    assert(Sums.same(a.pow(x,0),a.number(1)));
 }

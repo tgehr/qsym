@@ -294,6 +294,15 @@ package final class Sums {
     }
     Sum pow(Sum a, int n) {
         if (n < 0) return pow(inverse(a),-n);
+        // A monic indeterminate is already a single canonical power.
+        // Constructing all intermediate powers makes sparse polynomial
+        // division quadratic in the highest degree.
+        if (n > 0 && a.known && a.parts.length == 1) {
+            auto p = a.parts[0];
+            if (p.powers.length == 1 && p.powers[0].n == 1 && !p.exponent.length &&
+                p.factor.one && atoms[p.powers[0].atom].kind == Atom.Kind.variable)
+                return power(p.powers[0].atom,n);
+        }
         auto s = number(1);
         foreach (_; 0 .. n) s = mul(s,a);
         return s;
