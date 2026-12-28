@@ -185,6 +185,7 @@ package Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
     if (markers && (!all.length || all[$-1].label.length)) all ~= Choice.init;
     Certificate.Total lost;
     string lostNames;
+    bool symbolicMass;
     foreach (ref x; all) {
         Certificate.Total t;
         string names;
@@ -194,7 +195,11 @@ package Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
         x.weight = shares.share(e,t,names);
         x.term = "⟨" ~ x.weight.toString ~ ", [" ~ x.label ~ "], [" ~ t.trees.join(", ") ~ "], " ~ names ~ "⟩";
         Q q;
-        x.factor = x.weight == one ? "" : (s.read(x.weight,0).number(q) ? q.toString : grouped(formula.number(x.weight))) ~ "·";
+        if (x.weight != one) {
+            bool rational = s.read(x.weight,0).number(q);
+            symbolicMass |= !rational;
+            x.factor = (rational ? q.toString : grouped(formula.number(x.weight))) ~ "·";
+        }
     }
     if (e.closed.failure.length) return none;
     auto failure = markers ? all[$-1] : Choice.init;
@@ -223,6 +228,13 @@ package Report choiceOf(Arena a, Bindings b, NumberProgram p, OpenValue[string] 
         literals ~= (x.weight == one ? "" : "(" ~ x.weight.written(null,p.parameters) ~ ") •ᵐ ") ~ "δᵐ (" ~ y.value ~ ")";
     }
     law.display = law.atoms.length ? law.atoms.join("+") : "0";
+    // formatOutcomes can spell out rational atoms directly. For symbolic
+    // weights keep the closed measure computed here. The binder supplies
+    // the numeric carrier even when all the atoms are integer literals.
+    if (!markers && !normalize && !p.parameters.length && symbolicMass &&
+            (kind == TypeKind.real_ || kind == TypeKind.rational ||
+             kind == TypeKind.integer || kind == TypeKind.natural))
+        report.successView = "Λ(x:" ~ law.leanType ~ "). " ~ report.measure("x");
     if (columns.names.length) {
         // One factor for every part.
         string[] terms;
