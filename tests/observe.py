@@ -982,7 +982,9 @@ with tempfile.TemporaryDirectory() as directory:
     code = proof.read_text(encoding="utf-8")
     assert "Rows.Fills.loop" in code and "Returns.marked_image_normalized" in code and not FORBIDDEN.search(code)
     assert observe("--markers", "--lean", proof, "--expectation", rows) == "λ(n:ℕ). [1 for i in 0..n]"
-    assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+    code = proof.read_text(encoding="utf-8")
+    claim = code.split("theorem expected ", 1)[1].split(" :=\n", 1)[0]
+    assert "Distribution.Rows.place" in claim and not FORBIDDEN.search(code)
     # A function that writes an entry behind the row that it returned for the
     # number below. The probabilities depend on the place. A row without draws.
     bits = "(ℕ×(ℕ→𝔹))"

@@ -203,6 +203,8 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
     if (expectation && report.rowLength.length) {
         auto relation = unnormalized ? "RawIntegral" : "ConditionalMean";
         string claim(string d) {
+            // The row producer knows the coordinate projection and any parameter guards.
+            if (claims !is null && claims.meanClaim.length) return stated(claims.meanClaim,d);
             auto target = checked ? "(Distribution.bindValue " ~ d ~ " (some some))" : d;
             return "∀ i : Fin " ~ report.rowLength ~ ", Distribution." ~ relation ~ " " ~ target ~
                 " (" ~ law.score ~ " i.val) (average ξ i)";
