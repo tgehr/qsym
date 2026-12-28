@@ -44,6 +44,10 @@ theorem root {d q : ℝ} (j m : ℕ) (h : d ^ j = q) : q ^ m = d ^ (j * m) := by
 def Weighs (d : Option (D α)) (w : ℝ) (a : α) : Prop := ∀ (T : α → Option ℝ) (r : ℝ), T a = some r → Obs d T (some (w * r))
 
 omit [Values] in
+theorem Weighs.guard {g : Option Bool} {d : Option (D α)} {w : ℝ} {a : α} (hg : g = some true) (h : Weighs d w a) :
+    Weighs (Binding.guardValue g d) w a := Eq.mpr (congrArg (fun g => Weighs (Binding.guardValue g d) w a) hg) h
+
+omit [Values] in
 theorem Weighs.scale {x : Option ℝ} {w : ℝ} {d : Option (D α)} {a : α} (hx : x = some w) (hd : d = some (.dirac a)) : Weighs (scaleValue x d) w a := fun T r h => by
   subst hx hd
   show Value.mul (some w) (T a) = _

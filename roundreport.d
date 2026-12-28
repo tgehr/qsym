@@ -574,11 +574,17 @@ private struct Loop {
 
     private bool kernels;
     private uint row;
+    private uint[] rowTests;
     // The number of rounds is that of the binomials.
     private bool openRange(uint root) {
         auto range = node(root), f = node(range.b);
-        if (range.op != BoundOp.distributionRange || f.op != BoundOp.lambda || node(f.a).op != BoundOp.distributionScale) return false;
+        if (range.op != BoundOp.distributionRange || f.op != BoundOp.lambda) return false;
         row = f.a;
+        while (node(row).op == BoundOp.guard) {
+            rowTests ~= node(row).a;
+            row = node(row).b;
+        }
+        if (node(row).op != BoundOp.distributionScale) return false;
         input = range.a;
         uint find(uint id) {
             if (id == uint.max || node(id).op == BoundOp.chooseN) return id;
@@ -596,22 +602,34 @@ private struct Loop {
     }
     // Without brackets and types.
     private static string plainly(string x) { return x.replace(" : ℕ","").replace("(","").replace(")",""); }
+    // A folded factor can be the product of a constant weight per round.
+    // Require exact integral roots of both parts, including for block weights.
+    private static bool root(Q q, uint j, out Data d) {
+        import std.bigint : BigInt;
+        if (!j || j > 4096 || q <= Q(0) || q.words > 256) return false;
+        BigInt exact(BigInt x) {
+            if (x == 1 || j == 1) return x;
+            auto low = BigInt(1), high = BigInt(1) << ((x.uintLength*32+j-1)/j);
+            while (high-low > 1) {
+                auto mid = (high+low) >> 1;
+                auto power = mid ^^ j;
+                if (power == x) return mid;
+                if (power < x) low = mid;
+                else high = mid;
+            }
+            return BigInt(0);
+        }
+        auto a = exact(q.numerator), b = exact(q.denominator);
+        if (a == 0 || b == 0) return false;
+        d = Data.number(Q(a,b));
+        return true;
+    }
     // A number whose power is this one, if the number of rounds is a multiple of the exponent.
     private static bool rooted(OpenValue all, string exponent, RealForm q, out Data d, out string proof) {
         auto ps = all.form.poly.parts;
-        if (ps.length != 1 || !ps[0].factor.small || ps[0].monomial.length != 1 || !q.number || q.value.words > 2 || q.value <= Q(0)) return false;
+        if (ps.length != 1 || !ps[0].factor.small || ps[0].monomial.length != 1 || !q.number) return false;
         auto j = ps[0].factor.integer;
-        if (j < 2 || j > 16 || plainly(all.value) != text(j," * ",plainly(exponent))) return false;
-        // The roots of both parts of the fraction.
-        long root(long x) {
-            import std.math : pow, round;
-            auto y = cast(long)round(pow(cast(real)x,1.0L/j)), z = 1L;
-            foreach (_; 0 .. j) z *= y;
-            return z == x ? y : 0;
-        }
-        auto x = root(q.value.numerator.toLong), y = root(q.value.denominator.toLong);
-        if (!x || !y) return false;
-        d = Data.number(Q(x)/Q(y));
+        if (j < 2 || j > 4096 || plainly(all.value) != text(j," * ",plainly(exponent)) || !root(q.value,cast(uint)j,d)) return false;
         proof = text("(",ns,"root ",j," ",exponent," (RealTerm.equal [] ",Data.of(".pow",d,Data(text(j)))," ",q.term," rfl))");
         return true;
     }
@@ -629,10 +647,16 @@ private struct Loop {
         auto y = variable(r.e,number), end = r.e.exactly(count);
         r.e.most(y,end,"hy");
         r.e.variables = [y];
+        string onRange;
+        foreach (test; rowTests) {
+            auto g = r.e.term(test);
+            if (!g.holds) return false;
+            onRange ~= ns ~ "Weighs.guard " ~ g.proof ~ " (";
+        }
         auto w = r.e.term(node(row).a);
         OpenValue x;
         Data unused;
-        if (w.kind != Kind.real_ || !w.plain || w.form.poly.parts.length != 1 || !w.form.poly.parts[0].factor.one) return false;
+        if (w.kind != Kind.real_ || !w.plain || w.form.poly.parts.length != 1) return false;
         if (!r.value(node(row).b,x,unused) || unused.known || x.kind != Kind.law || !x.parts.length) return false;
         auto point = x.proof;
         if (markers) {
@@ -648,6 +672,15 @@ private struct Loop {
         Data[3] bases = [one,one,one];
         auto all = e.written(bound.form,Sort.natural); // the number of rounds
         if (!all.known) return false;
+        auto coefficient = w.form.poly.parts[0].factor;
+        if (!coefficient.one) {
+            auto count = all.form.value;
+            if (!all.form.number || !count.small || count.integer < 1 || count.integer > 4096 ||
+                    !root(coefficient,cast(uint)count.integer,whole)) return false;
+            bases[2] = whole;
+            powers[2] = text("(.pow ",whole," ",count,")");
+            whole_ = "rfl";
+        }
         auto places = ["y",argument(argument(end.value) ~ " - y"),argument(all.value)];
         foreach (p; w.form.poly.parts[0].monomial) {
             if (p.variable & 1 || p.exponent != 1) return false;
@@ -677,7 +710,9 @@ private struct Loop {
         auto weight = "(" ~ w.proof ~ ".trans (congrArg some (RealTerm.equal " ~ r.e.reals.list ~ " " ~ w.form.term ~ " " ~ target ~ " rfl)))";
         // The binomials can have another spelling of it.
         auto same = plainly(all.value) == plainly(bound.value) ? "rfl" : "(Nat.cast_injective (R := ℝ) (" ~ all.reading ~ ".trans (" ~ e.reals.equal(all.form,bound.form) ~ ".trans " ~ bound.reading ~ ".symm)))";
-        rows = "(" ~ ns ~ "Repeats.binomial " ~ given[0] ~ " " ~ given[1] ~ " " ~ whole.toString ~ " " ~ same ~ " " ~ whole_ ~ " " ~ starts ~ "\n      (fun y hy => " ~ ns ~ "Weighs.scale " ~ weight ~ "\n        " ~ point ~ "))";
+        auto weighed = onRange ~ ns ~ "Weighs.scale " ~ weight ~ "\n        " ~ point;
+        foreach (_; rowTests) weighed ~= ")";
+        rows = "(" ~ ns ~ "Repeats.binomial " ~ given[0] ~ " " ~ given[1] ~ " " ~ whole.toString ~ " " ~ same ~ " " ~ whole_ ~ " " ~ starts ~ "\n      (fun y hy => " ~ weighed ~ "))";
         start = first(r.e);
         // The number of successes stays the same, or there is one more.
         auto more = OpenValue.number(Kind.exact,r.e.reals.added(y.form,rationalForm(Q(1))),"-");
@@ -1460,6 +1495,13 @@ package Report roundReport(Arena a, FunctionResult result, bool markers, bool no
     enum biased = "p^i*(1-p)^(n sub i)", binomial = "∑(k:ℕ). [k≤n]·choose(n,k)·p^k·(-p+1)^(n-k)·δ(k)[x]";
     check(range(biased),binomial,"p·n");
     check(range("(1/2)^n","2*i+1"),"∑(k:ℕ). choose(n,k)·(1/2)^n·δ(1+2·k)[x]","1+n");
+    string restricted(string guard_) { return range("(1/2)^n").replace("scaleD(","guard(" ~ guard_ ~ ",scaleD(") ~ ")"; }
+    check(restricted("i≤n"),"∑(k:ℕ). choose(n,k)·(1/2)^n·δ(k)[x]","1/2·n");
+    assert(!law(restricted("i<n")).available && !law(restricted("n≤i")).available);
+    enum denominator = "3433683820292512484657849089281"; // 3^64
+    enum constant = "rangeD(65,λ(i:ℕ).scaleD((choose(64,i):ℝ)*(1/" ~ denominator ~ "),δ(i)))";
+    check(constant,"∑(k:ℕ). choose(64,k)·(1/2)^64·δ(k)[x]","32");
+    assert(!law(constant.replace(denominator,"26")).available);
     check(range("2^i","(i:ℤ)-3"),"∑(k:ℕ). choose(n,k)·2^k·δ(-3+k)[x]","3^n·(-3+2/3·n)",false,false);
     check(range("2^(n sub i)","(i:ℝ)/2"),"∑(k:ℕ). [k≤n]·choose(n,k)·(1/3)^k·(2/3)^(n-k)·δ(1/2·k)[x]","1/6·n");
     string twice(string x) { return x.replace("n+1","2*n+1").replace("choose(n,","choose(2*n,"); }

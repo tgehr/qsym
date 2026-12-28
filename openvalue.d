@@ -510,6 +510,10 @@ struct OpenEvaluation {
             auto s = x[0].form, t = x[1].form;
             // A comparison that the signs of the atoms decide.
             auto yes = r.ordered(s,t,strict);
+            if (!yes.length && !strict) foreach (ref m; mosts) if (s.term == m.index.form.term && t.term == m.bound.form.term) {
+                yes = "(" ~ m.index.reading ~ ".symm.trans_le (((Nat.cast_le (α := ℝ)).2 " ~ m.proof ~ ").trans_eq " ~ m.bound.reading ~ "))";
+                break;
+            }
             if (yes.length) return OpenValue.decided(true,"(Known.holds " ~ call(lemma) ~ " " ~ yes ~ ")");
             auto no = r.ordered(t,s,!strict);
             if (no.length) return OpenValue.decided(false,"(Known.refuted " ~ call(lemma) ~ " (" ~ (strict ? "not_lt" : "not_le") ~ ".2 " ~ no ~ "))");
@@ -585,11 +589,11 @@ struct OpenEvaluation {
                 if (sort == Sort.natural || sort == Sort.integer || sort == Sort.rational) {
                     if (!x[0].plain) return OpenValue.init;
                     auto letter = sort == Sort.natural ? "N" : sort == Sort.integer ? "Z" : "Q";
-                    return OpenValue.number(Kind.exact,r.raised(x[0].form,value),text("(Known.reads_pow",letter," ",value," ",x[0].proof,")"));
+                    return OpenValue.number(Kind.exact,raised(x[0].form,value),text("(Known.reads_pow",letter," ",value," ",x[0].proof,")"));
                 }
                 if (sort != Sort.real_) return OpenValue.init;
                 auto proof = text("(Known.pow ",x[0].proof," ",value,")");
-                if (x[0].plain) return OpenValue.number(Kind.real_,r.raised(x[0].form,value),proof);
+                if (x[0].plain) return OpenValue.number(Kind.real_,raised(x[0].form,value),proof);
                 return OpenValue.pieces(Kind.real_,text("(.pow ",x[0].data," ",value,")"),proof);
             case Op.inv, Op.abs:
                 if (sort != Sort.real_ || !plain) return OpenValue.init;
@@ -821,6 +825,15 @@ struct OpenEvaluation {
     }
     private static RealForm natural(uint n) { return RealForm.numeral(text("((",n," : ℕ) : ℝ)"),text("(.nat ",n,")"),Rational(n)); }
 
+    // A power over the complete range plays the same role for a fixed
+    // bound as for a symbolic one. Keep it as an atom, avoiding expansion
+    // of e.g. a rational's thousandth power in the generated equality.
+    private RealForm raised(RealForm x, uint n) {
+        foreach (ref m; mosts) if (x.number && m.bound.form.number && m.bound.form.value == Rational(n))
+            return reals.power(x,text(n));
+        return reals.raised(x,n);
+    }
+
     // A power whose exponent is affine in a natural variable. That of the
     // variable is an atom, for the base as it was met with first.
     private OpenValue raised(OpenValue x, OpenValue n, string lemma = "power") {
@@ -832,7 +845,7 @@ struct OpenEvaluation {
             auto power = reals.power(x.form,argument(i.value)), base = reals.argument(power);
             return OpenValue.number(Kind.real_,power,text("(Known.",lemma,"_index ",argument(i.value)," ",x.kind == Kind.real_ ? shown(x,base) : reads(x,base)," ",n.proof," ",as(n,i),")"));
         }
-        if (l.closed) return OpenValue.number(Kind.real_,reals.raised(x.form,l.from),
+        if (l.closed) return OpenValue.number(Kind.real_,raised(x.form,l.from),
             text("(Known.",lemma,"_number ",l.from," ",x.proof," ",n.proof," ",reals.equal(n.form,natural(l.from)),")"));
         auto power = reals.power(x.form,l.index), base = reals.argument(power);
         auto hx = x.kind == Kind.real_ ? shown(x,base) : reads(x,base);
