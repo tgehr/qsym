@@ -242,6 +242,7 @@ package struct LongRow {
         r.scalarParameters = p.lengths;
         r.relation = finite ? p.normalize ? "Normalized" : "TotalEq" : (p.markers ? "Marked" : "") ~ (p.normalize ? "ImageNormalized" : "ImageEq");
         law.leanType = carrierOf(p.a,p.b,type);
+        law.latticePMF = each.report.rowPMF(n,i);
         law.display = each.single.length ? "δ([" ~ each.single ~ " for " ~ i ~ " in 0.." ~ n ~ "])[@axis@]" : "∏(" ~ i ~ "<" ~ n ~ "). (" ~ each.report.measure("@axis@[" ~ i ~ "]",true) ~ ")";
         law.literal = "Distribution.IndependentProduct.independent " ~ argument(N) ~ " (fun j : ℕ => " ~ each.literal ~ ") " ~ ns ~ "row";
         if (p.normalize || p.parts.all!(x => x.laws[0].report.cases.all!(c => c.report.law.mass == "1"))) law.mass = law.successMass = "1";

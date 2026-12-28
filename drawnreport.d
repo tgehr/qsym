@@ -518,6 +518,8 @@ package struct Chain {
         foreach (k; keep) if (only[k] != everything) left = replaced(left,parts[k].value(only[k]),alone(k));
         string literal(size_t k) { return only[k] != everything ? parts[k].literal(only[k]) : parts[k].literal; }
         if (row) {
+            auto part = first.drawn.part(units[0].value);
+            law.latticePMF = first.laws[part].report.rowPMF(first.row.n,i);
             auto l = literal(keep[0]);
             law.literal = l[0 .. $-"entries".length] ~ "row";
             spelled = ns ~ "Spelled.row";

@@ -273,6 +273,31 @@ struct Report {
         return branch(terms.join("+"));
     }
 
+    /// Point mass of a whole independent row. Use the entry query so the
+    /// alternatives, parameter guards and position are the ones in its law.
+    package string rowPMF(string n, string i) const @safe {
+        import std.string : endsWith;
+        auto pre = "[@axis@.length=" ~ n ~ "]·";
+        auto unit = &this;
+        while (!unit.domain.length && unit.cases.length == 1 && !unit.cases[0].condition.length)
+            unit = &unit.cases[0].report;
+        // A uniform law on both bits gives a power without inspecting the row.
+        auto f = unit.law.factors, vs = unit.law.values;
+        bool allBits() {
+            if (unit.law.leanType != "Bool" || vs.length != 2) return false;
+            auto a = unit.point(vs[0],true), b = unit.point(vs[1],true);
+            return a == "(0)" && b == "(1)" || a == "(1)" && b == "(0)";
+        }
+        if (!unit.domain.length && !unit.cases.length && allBits && f.length == 2 &&
+                f[0] == f[1] && f[0].endsWith("·") && renameWord(f[0],i,"") == f[0]) {
+            import std.algorithm : canFind;
+            auto exponent = factor(n) && !n.canFind("·") && !n.canFind("/") ? n : "(" ~ n ~ ")";
+            return pre ~ "(" ~ f[0][0 .. $-"·".length] ~ ")^" ~ exponent;
+        }
+        auto v = pointView("@axis@[" ~ i ~ "]");
+        return v.length ? pre ~ "∏(" ~ i ~ "<" ~ n ~ "). (" ~ v ~ ")" : null;
+    }
+
     /// The named view can spell out the case split used by displayed
     /// and average in the certificate. The scalar branch has already
     /// been checked for totality by checkedAlternatives.
