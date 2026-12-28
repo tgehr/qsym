@@ -317,3 +317,23 @@ package Report productDensity(Arena a, FunctionResult result, FunctionSyntax* sy
     }
     return Report.init;
 }
+
+unittest {
+    import qsym.ir : Session;
+    auto session = Session.open();
+    auto a = session.arena;
+    enum u = "weightD(λ(t:ℝ).[0≤t∧t≤1],lebesgueD())";
+    enum v = "weightD(λ(t:ℝ).[2≤t∧t≤3],lebesgueD())";
+    Report analyze(string body, string second = u) @safe {
+        FunctionSyntax syntax;
+        auto result = syntax.run(a,"bindD(" ~ u ~ ",λ(x:ℝ).bindD(" ~ second ~ ",λ(y:ℝ).δ(" ~ body ~ ")))");
+        return productDensity(a,result,null);
+    }
+    assert(analyze("x*y").law.mean == "1/4");
+    assert(analyze("x*y-2*x",v).law.mean == "1/4");
+    // The zero endpoint must be established after the translation.
+    assert(!analyze("x*y-x",v).available);
+    // Reusing an input is not another independent draw.
+    assert(!analyze("x*x*y").available);
+    assert(!analyze("x*(x+y)").available);
+}
