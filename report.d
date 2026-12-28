@@ -1989,6 +1989,9 @@ private Report nestedReport(Arena a, FunctionResult result, bool markers, bool n
 /// as a success or failure marker. In ordinary queries it is a value.
 Report terminalReport(Arena a, FunctionResult result, bool markers = false, string axis = "@axis@",
                       FunctionSyntax* syntax = null, bool nestedMarkers = false) {
+    import qsym.logcoordinates : logCoordinates;
+    auto logs = logCoordinates(a,result,markers);
+    if (logs.available) return logs;
     auto law = markers ? checkedCollected(a,result) : collected(a,result);
     if (!law.literal.length) law = productCollected(a,result,markers);
     if (law.literal.length) return finiteReport(a,result,law,markers,true);
@@ -2441,6 +2444,9 @@ Report successReport(Arena a, FunctionResult result) {
 /// prove equality on all total scores without conditioning on survival.
 Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
                           FunctionSyntax* syntax = null, bool nestedMarkers = false, string axis = "@axis@") {
+    import qsym.logcoordinates : logCoordinates;
+    auto logs = logCoordinates(a,result,markers);
+    if (logs.available) return logs;
     auto law = markers ? checkedCollected(a,result,false) : collected(a,result,false);
     if (!law.literal.length) law = productCollected(a,result,markers,false);
     if (!law.literal.length) {
