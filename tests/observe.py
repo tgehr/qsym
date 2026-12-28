@@ -695,11 +695,7 @@ with tempfile.TemporaryDirectory() as directory:
         ("bindD(weightD(λ(t:ℝ).[-1≤t∧t≤2]*exp(t^2),lebesgueD()),λ(x:ℝ).δ(erfi(x)))",
          "([-erfi(1)≤x∧x≤erfi(2)]·((1/2·erfi(1)+1/2·erfi(2))⁻¹·(1/2)))·λ[x]"),
         # Products with the exponential integral or Bessel functions.
-        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(x*y)))", "([0<x]·(besselK(0,x)·π⁻¹)+[x<0]·(besselK(0,-x)·π⁻¹))·λ[x]"),
-        (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(x*(x+y))))",
-         "([0<x]·(besselK(0,x·sqrt(2))·π⁻¹·exp(x))+[x<0]·(besselK(0,-x·sqrt(2))·π⁻¹·exp(x)))·λ[x]"),
         (f"bindD({rate},λ(x:ℝ).bindD({rate},λ(y:ℝ).bindD({rate},λ(z:ℝ).δ((x+y)*z))))", "([0<x]·(2·besselK(1,2·sqrt(x))·sqrt(x)))·λ[x]"),
-        (f"bindD({unit},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ((2*x-1)*y+3)))", "(E1(1/2·(x-3)^2)·sqrt(2·π)⁻¹·(1/2))·λ[x]"),
         (f"bindD({unit},λ(x:ℝ).bindD({rate},λ(y:ℝ).δ(x*y)))", "([0<x]·E1(x))·λ[x]"),
         # Other integrals that are known over a half-line.
         (f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ(x^2-y^2)))",
@@ -984,6 +980,33 @@ with tempfile.TemporaryDirectory() as directory:
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
     # An interval with two inverse branches. Both images contribute
     # between -2 and 0, but only the second one contributes above 0.
+    # Check the composite polynomial, rather than a particular syntax for
+    # a sum of squares. A mixed term need not be a centered product.
+    def two_normals(body):
+        return f"bindD({normal},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ({body})))"
+
+    assert observe("--lean", proof, two_normals("(x+y)^2+(x-y)^2")) == (
+        "([0≤x]·(1/4·exp(-x·(1/4))))·λ[x]")
+    assert "Distribution.Cells.report" in proof.read_text()
+    for law, density, theorem in (
+        (two_normals("x*y"), "(if x≠0 then besselK(0,abs(x))/π else 0)·λ[x]", "normals"),
+        (two_normals("x*(x+y)"),
+         "(if x≠0 then exp(x)·besselK(0,sqrt(2)·abs(x))/π else 0)·λ[x]", "normals"),
+        (f"bindD({unit},λ(x:ℝ).bindD({normal},λ(y:ℝ).δ((2*x-1)*y+3)))",
+         "(if x≠3 then E1((x-3)^2/2)/sqrt(8·π) else 0)·λ[x]", "scaled"),
+    ):
+        assert observe("--lean", proof, law) == density
+        code = proof.read_text()
+        assert "PairTransport." + theorem in code and not FORBIDDEN.search(code)
+    for other in ("(x+y)^2+x^2", "x^2+x*y+y^2", "(x+2)*(y+3)"):
+        observe(two_normals(other), error="terminal observation")
+
+    # Both exponential arguments must depend on disjoint coordinates.
+    exps = f"bindD({unit},λ(x:ℝ).bindD({unit},λ(y:ℝ).δ(exp(2*x)+exp(1-3*y))))"
+    assert observe("--lean", proof, exps).endswith("/6/x else 0)·λ[x]")
+    assert "LogConvolution.axis" in proof.read_text()
+    observe(exps.replace("1-3*y", "x+y"), error="terminal observation")
+
     folded_cubic = "bindD(weightD(λ(x:ℝ).[0≤x∧x≤2]*(1/2),lebesgueD()),λ(x:ℝ).δ(x^3-3*x))"
     assert observe("--lean", proof, folded_cubic) == (
         "(1/2·(if -2<x∧x<0 then 1/(3-12·sin(asin(1/2·x)/3)^2) else 0)"

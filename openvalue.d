@@ -1633,7 +1633,7 @@ string gaussianWeight(Arena a, Bindings b, uint id, uint depth, Rational mean, R
     return w.kind != OpenValue.Kind.real_ || !w.plain ? null : gaussianWeight(reals,w.form,(whole) => e.shown(w,whole),mean,variance);
 }
 /// The same for a weight as an expression in the first atom, `x`. It is said to have another form by `shown`.
-package string gaussianWeight(RealTerms* reals, RealForm w, scope string delegate(RealForm) @safe shown, Rational mean, Rational variance) {
+package string gaussianWeight(RealTerms* reals, RealForm w, scope string delegate(RealForm) @safe shown, Rational mean, Rational variance, string shift = null) {
     import qsym.radicals : Radicals;
     if (!w.monomial) return null;
     // One exponential, and a factor of closed numbers.
@@ -1658,7 +1658,9 @@ package string gaussianWeight(RealTerms* reals, RealForm w, scope string delegat
     closed.verbatim = true;
     auto l = closed.read(factor.expression), r = closed.read("(Real.sqrt (2 * Real.pi * (" ~ variance.toString ~ ")))⁻¹");
     open.read("x");
-    auto x = open.read(argument.expression), y = open.read("-(2 * (" ~ variance.toString ~ "))⁻¹ * (x - (" ~ mean.toString ~ ")) ^ 2");
+    auto center = "(" ~ mean.toString ~ ")";
+    if (shift.length) center = "(" ~ center ~ " + " ~ shift ~ ")";
+    auto x = open.read(argument.expression), y = open.read("-(2 * (" ~ variance.toString ~ "))⁻¹ * (x - " ~ center ~ ") ^ 2");
     if (x.poly.key != y.poly.key) return null;
     return "(fun x => Distribution.Gaussian.weighted (k := " ~ factor.expression ~ ") (e := " ~ argument.expression ~ ") " ~ shown(whole) ~ "\n      (RealTerm.equal_radical " ~
         Radicals.of(closed).arguments ~ " " ~ l.term ~ " " ~ r.term ~ " rfl) " ~ open.equal(x,y) ~ ")";

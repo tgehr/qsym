@@ -2051,9 +2051,6 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.cubicimage : cubicImage;
     auto cubic = cubicImage(a,result,axis);
     if (cubic.available) return cubic;
-    import qsym.gaussianradius : gaussianRadius;
-    auto radius = gaussianRadius(a,result);
-    if (radius.available) return radius;
     import qsym.sweepreport : sweepReport;
     auto sweep = sweepReport(a,result,false,true);
     if (sweep.available) return sweep;
@@ -2092,9 +2089,15 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.cylinder : cylinderReport;
     auto cells = cylinderReport(a,result,false,true);
     if (cells.available) return cells;
+    import qsym.quadraticproduct : quadraticProduct;
+    auto quadratic = quadraticProduct(a,result);
+    if (quadratic.available) return quadratic;
     import qsym.densityreport : densityReport;
     auto density = whole(densityReport(a,result,false,true,variables(syntax),false,false,axis));
     if (density.available) return density;
+    import qsym.gaussianradius : gaussianRadius;
+    auto radius = gaussianRadius(a,result);
+    if (radius.available) return radius;
     auto row = rowReport(a,result);
     return row.available ? row : probeReport(a,result,false,true,syntax);
 }
@@ -2493,9 +2496,6 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.cubicimage : cubicImage;
             auto cubic = cubicImage(a,result,axis);
             if (cubic.available) return cubic;
-            import qsym.gaussianradius : gaussianRadius;
-            auto radius = gaussianRadius(a,result);
-            if (radius.available) return radius;
             import qsym.sweepreport : sweepReport;
             auto sweep = sweepReport(a,result,false,false);
             if (sweep.available) return sweep;
@@ -2526,9 +2526,15 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.cylinder : cylinderReport;
             auto cells = cylinderReport(a,result,false,false);
             if (cells.available) return cells;
+            import qsym.quadraticproduct : quadraticProduct;
+            auto quadratic = quadraticProduct(a,result);
+            if (quadratic.available) return quadratic;
             import qsym.densityreport : densityReport;
             auto density = whole(densityReport(a,result,false,false,variables(syntax),false,false,axis));
             if (density.available) return density;
+            import qsym.gaussianradius : gaussianRadius;
+            auto radius = gaussianRadius(a,result);
+            if (radius.available) return radius;
             auto row = rowReport(a,result);
             if (row.available) return row;
             auto rows = supportedRows(a,result,false);

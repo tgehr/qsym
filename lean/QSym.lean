@@ -431,6 +431,7 @@ import QSym.ImageDensity
 import QSym.CubicImage
 import QSym.LogCoordinates
 import QSym.GaussianProjection
+import QSym.QuadraticProduct
 import QSym.MixtureObservation
 import QSym.ErrorFunctionBasis
 import QSym.BinaryWalk
