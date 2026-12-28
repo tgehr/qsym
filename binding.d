@@ -37041,7 +37041,7 @@ final class Bindings{
 			if(q.op==BoundOp.pair||q.op==BoundOp.vectorCons) return literalState(q.a)&&literalState(q.b);
 			return q.op==BoundOp.unit||q.op==BoundOp.vectorNil||q.op==BoundOp.scalar&&arena.isNumber(arena.at(q.data));
 		}
-		Result keptMass(BoundTerm t){
+		Result keptMass(BoundTerm t,ref bool permutedState){
 			auto miss=Result(uint.max,uint.max); uint[] ops; bool[] kept;
 			auto call=nodes[observationInput(node(t).a,ops)]; if(call.op!=BoundOp.apply||literalState(call.b)) return miss;
 			auto recursion=at(call.a),op=node(recursion).op;
@@ -37049,7 +37049,13 @@ final class Bindings{
 			auto search=forwardSearch;
 			foreach(order;keptOrders(recursionRows(recursion.id),kept)){
 				asTheyAre~=recursion.id; scope(exit) asTheyAre=asTheyAre[0..$-1];
-				bool all=order.length==kept.length; if(all) ++reordering;
+				bool all=order.length==kept.length;
+				// The trial suppresses further permutations. Respect the same
+				// restriction in its replay after beta reduction. A second
+				// permutation can otherwise undo the first, growing projections
+				// around the argument each time. Dropping fields makes progress.
+				if(all&&permutedState) continue;
+				if(all) ++reordering;
 				scope(exit) if(all) --reordering;
 				Table!(uint,uint) moved; uint lifted; auto read=keptRecursion(recursion,order,moved);
 				// Tried as a function of the variables around it, which are present
@@ -37058,7 +37064,7 @@ final class Bindings{
 				auto trial=presentTrial(tryForward(closed));
 				if(trial==uint.max||!withoutDistributions(trial)) continue;
 				// What the trial spent is needed again for its proof.
-				forwardSearch=search; massReadings~=order;
+				forwardSearch=search; massReadings~=order; permutedState=all;
 				auto target=replacedWithin(t.id,call.a,read,emit(BindingRule.fixedKept,call.a,read.id,uint.max,uint.max,cast(uint)(massReadings.length-1)),lifted);
 				return Result(target.id,lifted);
 			}
@@ -37169,7 +37175,7 @@ final class Bindings{
 			foreach(i;0..contexts[context(t).index].length){ Sort s; if(pool.scalarSort(type(variable(context(t),cast(uint)i)),s)&&(depends(at(call.a),cast(uint)i)||depends(at(weighted.a),cast(uint)i))) waits=true; }
 			return true;
 		}
-		Result recursiveMass(BoundTerm t,uint depth){
+		Result recursiveMass(BoundTerm t,uint depth,ref bool permutedState){
 			auto observed=Result(uint.max,uint.max);
 			if(standardMasses) return observed;
 			++observing; scope(exit) --observing;
@@ -37183,7 +37189,7 @@ final class Bindings{
 			if(observed.output==uint.max) observed=fixedPointsAt(t,depth);
 			if(observed.output==uint.max) observed=fixedAffineAt(t);
 			if(observed.output==uint.max) observed=closedKernelMass(t);
-			if(observed.output==uint.max) observed=keptMass(t);
+			if(observed.output==uint.max) observed=keptMass(t,permutedState);
 			if(observed.output==uint.max) observed=loopMass(t,depth);
 			if(observed.output==uint.max) observed=loopObserved(t,depth);
 			if(observed.output==uint.max) observed=movedMassLater(t,depth);
@@ -40421,7 +40427,7 @@ final class Bindings{
 			chain~=RewriteFrame(t.id,app.id,premise,emit(BindingRule.fixedApp,app.id,next.id));
 			return Result(next.id,uint.max);
 		}
-		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain){
+		Result visitOnce(BoundTerm t,uint depth,ref RewriteFrame[] chain,ref bool permutedState){
 			// Keep a staged callback opaque even when beta reduction
 			// exposes it. Ordinary function values can still normalize.
 			if(stagingCallback&&nodes[t.id].op==BoundOp.lambda||
@@ -40597,7 +40603,7 @@ final class Bindings{
 				if(observed.output==uint.max) observed=observeTerminal(t);
 				if(observed.output==uint.max&&domains) observed=ruinObserved(t,depth);
 				if(observed.output==uint.max&&n.op==BoundOp.distributionMass) observed=observeCountdownRetry(t,depth);
-				if(observed.output==uint.max&&n.op==BoundOp.distributionMass) observed=recursiveMass(t,depth);
+				if(observed.output==uint.max&&n.op==BoundOp.distributionMass) observed=recursiveMass(t,depth,permutedState);
 				if(observed.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,t.id,emit(BindingRule.refl,t.id,t.id),observed.proof);
 					return Result(observed.output,uint.max);
@@ -42277,7 +42283,7 @@ final class Bindings{
 			}
 			if(steps<budget&&current.op==BoundOp.distributionMass&&result.output!=t.id){
 				auto normalized=at(result.output);
-				auto observed=recursiveMass(normalized,depth);
+				auto observed=recursiveMass(normalized,depth,permutedState);
 				if(observed.output!=uint.max){
 					++steps; chain~=RewriteFrame(t.id,result.output,result.proof,observed.proof);
 					return Result(observed.output,uint.max);
@@ -46224,11 +46230,11 @@ final class Bindings{
 				foreach_reverse(child;pending) normalizeChain(child,depth);
 			}
 			RewriteFrame[] chain;
-			auto result=visitOnce(t,depth,chain);
+			bool permutedState; auto result=visitOnce(t,depth,chain,permutedState);
 			while(result.proof==uint.max){
 				// The iteration itself does not occupy another stack frame.
 				depth=tupleCall.descends?stackDepth-1:depth+1;
-				result=visitOnce(at(result.output),depth,chain);
+				result=visitOnce(at(result.output),depth,chain,permutedState);
 			}
 			foreach_reverse(frame;chain){
 				auto rest=emit(BindingRule.trans,frame.rebuilt,result.output,frame.step,result.proof);

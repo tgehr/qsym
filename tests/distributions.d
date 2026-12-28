@@ -5241,6 +5241,10 @@ private Case[] cases(){
 	Case("RandomKeptCoinMass","λ(n:ℕ).λ(a:ℕ).massD((μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else bindD(f(n sub 1)(a),λ(x:ℕ).addD(scaleD(1/2,δ(x)),scaleD(1/2,δ(x+1)))))(n)(a))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (1:ℝ)"),
 	Case("RandomKeptCoinMean","λ(n:ℕ).λ(a:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ→ℕ→Distribution(ℕ)).λ(n:ℕ).λ(a:ℕ).if n=0 then δ(a) else bindD(f(n sub 1)(a),λ(x:ℕ).addD(scaleD(1/2,δ(x)),scaleD(1/2,δ(x+1)))))(n)(a)))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (a+1/2·n:ℝ)"),
 	Case("RandomKeptTupleMean","λ(n:ℕ).λ(a:ℕ).massD(weightD(λ(x:ℕ).(x:ℝ),(μ(f:ℕ×ℕ→Distribution(ℕ)).λ(p:ℕ×ℕ).if get(p,1)=0 then δ(get(p,0)) else bindD(f((get(p,0),get(p,1) sub 1)),λ(x:ℕ).addD(scaleD(1/2,δ(x)),scaleD(1/2,δ(x+1)))))((a,n))))","ℕ→ℕ→ℝ","λ(n:ℕ). λ(a:ℕ). (a+1/2·n:ℝ)"),
+	// A computed initial counter in second position. Reading the mass
+	// or moment must not exchange the counter and accumulator indefinitely.
+	Case("PermuteStateMass","massD((μ(f:ℕ×ℕ→Distribution(ℝ)).λ(p:ℕ×ℕ).if get(p,1)<3 then f(((get(p,0)+get(p,1)):ℕ,(get(p,1)+[true]):ℕ)) else δ((get(p,0):ℝ)))((3,[false]:ℕ)))","ℝ","1"),
+	Case("PermuteStateMean","λ(a:ℕ).massD(weightD(λ(x:ℝ).x,(μ(f:ℕ×ℕ→Distribution(ℝ)).λ(p:ℕ×ℕ).if get(p,1)<3 then f(((get(p,0)+get(p,1)):ℕ,(get(p,1)+[true]):ℕ)) else δ((get(p,0):ℝ)))((a,[false]:ℕ))))","ℕ→ℝ","λ(a:ℕ). (a+3:ℝ)"),
 	Case("DiracLinearTwoCalls","μ(f:ℕ→ℝ→Distribution(ℝ)).λ(n:ℕ).λ(a:ℝ).if n=0 then δ(a) else bindD(f(n sub 1)(a),λ(x:ℝ).bindD(f(n sub 1)(a+1),λ(y:ℝ).δ(x+y)))","ℕ→ℝ→Distribution(ℝ)","λ(n:ℕ). λ(a:ℝ). δ((a+1/2·n)·2^n)"),
 	// Loops that count down, draw, and pass an accumulator on: the mass or a
 	// moment of the last accumulator as a polynomial in the first.
