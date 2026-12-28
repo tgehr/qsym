@@ -465,6 +465,7 @@ import QSym.LatticeCDF
 import QSym.MixtureSpline
 import QSym.OrderedPath
 import QSym.CountedMellin
+import QSym.JointMellin
 import QSym.RepeatCounter
 import QSym.IntervalProduct
 import QSym.GaussianComparison

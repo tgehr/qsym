@@ -620,6 +620,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         auto paired = jointFactors(a,result,axis,markers);
         if (paired.available) return paired;
     }
+    if (!markers && !mean && !errorOnly && !report.available) {
+        import qsym.mellin : jointProduct;
+        auto paired = jointProduct(a,result,axis,normalize);
+        if (paired.available) return paired;
+    }
     if (normalize && !mean && !errorOnly && !markers) {
         auto scaled = normalizedScale(a,result,axis);
         if (scaled.available) return scaled;
