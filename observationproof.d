@@ -134,8 +134,9 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
         return known ~ (exactValue ? "((sourceSound γ ξ ρ).trans (evaluated γ ξ ρ))" : ofInput ? "(translation γ ξ ρ)" : "(sourceSound γ ξ ρ)") ~
             "\n      " ~ proof;
     }
-    string theorem(string name, string delegate(string) @safe claim, string embedding, string proof, string rest = "") {
-        auto term = proved(name,claim,embedding,proof);
+    string theorem(string name, string delegate(string) @safe claim, string embedding, string proof,
+                   string rest = "", bool onSource = false) {
+        auto term = onSource && proof.length ? proof : proved(name,claim,embedding,proof);
         return "\ntheorem " ~ name ~ args ~ " :\n    " ~ claim(input.run) ~
             (rest.length ? rest ~ " :=\n  ⟨" ~ term ~ ", rfl, rfl⟩" : " :=\n  " ~ term) ~
             "\n#qsym_check_axioms " ~ name ~ "\n";
@@ -175,13 +176,17 @@ private string lawTheorems(ref Report report, string args, ref SourceEmbedding i
     }
     if (symbolic && checked) code ~= theorem("reportedError",(d) => claims.failureClaim.length ? stated(claims.failureClaim,d) :
         "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~ d ~ " (Distribution.bindValue " ~ d ~ " (some some)) " ~ failure,null,report.terms.failure);
-    // Without markers the whole mass succeeds.
-    if (failureQuery && !checked)
+    // Without markers the whole mass succeeds. A proof derived from
+    // conserved or reported already refers to input.run. Transporting it
+    // from the evaluated answer a second time would require a false rfl.
+    if (failureQuery && !checked) {
+        bool derived = !evaluated && !report.terms.failure.length;
         code ~= theorem("reportedError",(d) => claims !is null && claims.failureClaim.length ? stated(claims.failureClaim,d) :
             "Distribution." ~ (unnormalized ? "FailureMass " : "FailureShare ") ~ d ~ " " ~ d ~ " " ~ failure,null,evaluated ? finite.failure : report.terms.failure.length ? report.terms.failure :
             unit.length ? "(Distribution.Reported." ~ (unnormalized ? "wholeMass (conserved γ ξ ρ) zero_le_one)" : "wholeShare (conserved γ ξ ρ))") :
             empty ? "(Distribution.Reported.allFailure (reported γ ξ ρ).1)" :
-            unnormalized ? null : "(Distribution.Reported.noFailure (reported γ ξ ρ))");
+            unnormalized ? null : "(Distribution.Reported.noFailure (reported γ ξ ρ))", "", derived);
+    }
     if (cumulative && report.lowerRay.proof.length) {
         auto ray = report.lowerRay;
         auto relation = "Distribution." ~ (ray.conditioned ? "ConditionalMean " : "RawIntegral ");
