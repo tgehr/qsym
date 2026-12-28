@@ -543,6 +543,13 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     }
     auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
         unnormalizedReport(a,result,markers,syntax,nestedMarkers,axis);
+    // Keep a cell decomposition when one is already available. Otherwise
+    // an alternating sum over the distinct endpoints works across signs.
+    if (!markers && !report.available) {
+        import qsym.intervalproduct : intervalProduct;
+        auto box = intervalProduct(a,result);
+        if (box.available) return box;
+    }
     // Mean queries on marked laws require tests of inner measures,
     // which need not be total. Replay their scalar integrals directly.
     if (mean && report.probe !is null && report.probe.arguments.length)
@@ -596,6 +603,12 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.retainedrows : retainedRows;
         auto rows = retainedRows(a,result,*syntax,axis,normalize);
         if (rows.available) return rows;
+    }
+    // Marginalize entire blocks of temporary draws in a path of comparisons.
+    if (!normalize && !mean && !errorOnly && !markers && !report.available) {
+        import qsym.gaussiancomparison : gaussianComparisons;
+        auto compared = gaussianComparisons(a,result,axis);
+        if (compared.available) return compared;
     }
     if (markers && normalize && !mean && !report.available) {
         import qsym.gaussiantrial : gaussianTrial;
@@ -2069,6 +2082,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.cylinderrow : cylinderRows;
     auto drawn = cylinderRows(a,result,false,true,axis);
     if (drawn.available) return drawn;
+    import qsym.mellin : productDensity;
+    auto productLaw = productDensity(a,result,syntax);
+    if (productLaw.available) return productLaw;
     import qsym.gaussianwalk : countedGaussian;
     auto walk = countedGaussian(a,result,syntax);
     if (walk.available) return walk;
@@ -2506,6 +2522,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto drawn = cylinderRows(a,result,false,false,axis);
             if (drawn.available) return drawn;
             import qsym.splinereport : splineReport;
+            import qsym.mellin : productDensity;
+            auto productLaw = productDensity(a,result,syntax);
+            if (productLaw.available) return productLaw;
             import qsym.gaussianwalk : countedGaussian;
             auto walk = countedGaussian(a,result,syntax);
             if (walk.available) return walk;

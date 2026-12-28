@@ -464,6 +464,10 @@ import QSym.SplineProjection
 import QSym.LatticeCDF
 import QSym.MixtureSpline
 import QSym.OrderedPath
+import QSym.CountedMellin
+import QSym.IntervalProduct
+import QSym.GaussianComparison
+import QSym.DensityRowProduct
 import QSym.PrefixSpline
 import QSym.MixtureBind
 import QSym.AffinePrefix

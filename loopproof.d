@@ -153,12 +153,18 @@ struct RankedLoop {
     }
     /// The state with which such a body calls the loop, and the proof, or nothing.
     string called(ref OpenEvaluation e, Rank rank, uint id, out OpenValue y) {
+        return called(e,rank,id,y,null);
+    }
+    /// Verify an alternative presentation of the next state against the
+    /// actual argument of the recursive call, including the counter.
+    string called(ref OpenEvaluation e, Rank rank, uint id, out OpenValue y, string target) {
         auto n = b.node(b.at(id)), f = e.term(n.a), next = b.node(b.at(n.b));
         if (rank != Rank.next || f.kind != OpenValue.Kind.function_ || next.op != BoundOp.pair) return null;
         auto row = b.node(b.at(next.b));
         if (row.op != BoundOp.vectorCons) return null;
         y = e.term(row.a);
         if (y.kind != OpenValue.Kind.real_ || !y.plain) return null;
+        if (target.length) y.form = e.reals.read(target);
         y.value = y.form.expression;
         auto proof = e.evaluates(n.b,state(e,Rank.previous,y));
         return proof.length ? "(Known.called (g := g) " ~ f.proof ~ " " ~ proof ~ ")" : null;
