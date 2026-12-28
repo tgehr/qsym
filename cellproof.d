@@ -10,7 +10,7 @@ import qsym.chains : Loops;
 import qsym.collected : outcomeType;
 import qsym.cylinder : Leaf, Node, Reading;
 import qsym.drawdata : Definitions;
-import qsym.evidence : Range, Reasons, Stated, nat, one, sample, zero;
+import qsym.evidence : Range, Reasons, Stated, decided, nat, one, sample, zero;
 import qsym.formalsum : Sum, Sums;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, Rational, Sort;
@@ -253,7 +253,7 @@ package struct NumberProgram {
             auto x = r.program(result.reduction.output.id,markers);
             definitions = loops.definitions;
             if (!ordered(*r,parameters)) continue;
-            if (!read(x,markers,r.parameters,p)) return false;
+            if (!read(x,markers,r.parameters,p,true)) return false;
             p.boundedTests = bounded;
             return !bounded || !p.parameters.length;
         }
@@ -288,7 +288,7 @@ package struct NumberProgram {
             }
             auto x = r.finite(result.reduction.output.id,markers,values,rows);
             if (!ordered(*r,parameters)) continue;
-            if (!read(x,markers,r.parameters,p) || !values.length) return false;
+            if (!read(x,markers,r.parameters,p,true) || !values.length) return false;
             done = *r;
             definitions = loops.definitions;
             p.everywhere = !markers;
@@ -304,18 +304,44 @@ package struct NumberProgram {
     /// A part of a program with finitely many labels as its results. The claim is about the whole one.
     static bool part(Node x, bool markers, string[] parameters, string claim, string proof, out NumberProgram p) {
         x.proof = proof;
-        if (!read(x,markers,parameters,p)) return false;
+        if (!read(x,markers,parameters,p,false)) return false;
         p.claim = claim;
         p.everywhere = true;
         p.make = null;
         return true;
     }
-    private static bool read(Node x, bool markers, ref string[] parameters, out NumberProgram p) {
+    private static bool read(Node x, bool markers, ref string[] parameters, out NumberProgram p, bool wholeProgram) {
         if (!x.known || !x.leaves.length) return false;
         foreach (l; x.leaves) if (l.k > 12) return false; // as many integrals are too much
         p = NumberProgram(markers,x.leaves,x.term,x.proof,spelled(Data.read(x.term)));
         p.parameters = parameters;
-        return parameters.length || p.positive(null);
+        if (parameters.length || p.positive(null)) return true;
+        if (!wholeProgram) return false;
+        // As in the parameter cases, remove empty continuations before
+        // asking about signs. A scale of a void branch need not have
+        // a nonnegative coefficient. Keep the original test and its proof
+        // for the whole program. A part has a separate enclosing claim.
+        auto q = p.pruned((c) => c.closed ? decided(null,c) : -1);
+        if (!q.leaves.length || !q.positive(null)) return false;
+        q.proof = "let unpruned : " ~ ns ~ "Program := " ~ p.term ~ "; " ~
+            "Eq.trans (b := unpruned.test F []) (" ~ p.proof ~ ") (" ~ ns ~ "Program.pruned_test (f := F) unpruned []).symm";
+        p = q;
+        return true;
+    }
+    unittest {
+        enum point = "(.point [] [.one])";
+        bool accepts(string left, bool whole = true) {
+            string[] parameters;
+            auto term = "(.add " ~ left ~ " " ~ point ~ ")";
+            auto x = Node(term,"h",all(Data.read(term)));
+            NumberProgram p;
+            return read(x,false,parameters,p,whole);
+        }
+        // An actual negative summand and a partial continuation are still rejected.
+        assert(accepts("(.scale (.term (.neg .one)) .void)"));
+        assert(!accepts("(.scale (.term (.neg .one)) .void)",false));
+        assert(!accepts("(.scale (.term (.neg .one)) " ~ point ~ ")"));
+        assert(!accepts("(.scale (.term .zero) .undefined)"));
     }
     /// `Program.fails`: it has no value, whatever is drawn.
     bool fails() { return fails(data); }

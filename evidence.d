@@ -91,6 +91,27 @@ package Known evidence(const Stated[] hs, Data t) {
 }
 package bool evident(const Stated[] hs, Data t, Bound g) { return evidence(hs,t).says(g); }
 
+/// `Cond.decided`: 1 or 0, or -1 if this is not evident.
+package int decided(const Stated[] hs, Data c) {
+    int both(int absorbing) {
+        auto x = decided(hs,c.args[0]);
+        if (x == absorbing) return x;
+        auto y = decided(hs,c.args[1]);
+        return y == absorbing || x >= 0 ? y : -1;
+    }
+    switch (c.head) {
+        case ".truth": return c.args[0].head == "true";
+        case ".le", ".lt":
+            auto strict = c.head == ".lt";
+            if (evident(hs,c.args[1].minus(c.args[0]),strict ? Bound.above : Bound.least)) return 1;
+            return evident(hs,c.args[0].minus(c.args[1]),strict ? Bound.least : Bound.above) ? 0 : -1;
+        case ".not": auto x = decided(hs,c.args[0]); return x < 0 ? x : 1-x;
+        case ".and": return both(0);
+        case ".or": return both(1);
+        default: return -1;
+    }
+}
+
 /// Around the sample point, a variable is between these numbers.
 package struct End {
     bool infinite = true;
