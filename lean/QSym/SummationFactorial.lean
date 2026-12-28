@@ -24,7 +24,7 @@ theorem coefficient_eq {c n : ℚ} {k : ℕ} (h : c.num * n.den = n.num * (c.den
   rw [Rat.cast_def n, Rat.cast_def c, div_div, div_eq_div_iff hn (mul_ne_zero hc hk)]
   linear_combination -e
 
-private theorem choose_series (x : ℝ) (k : ℕ) :
+theorem choose_series (x : ℝ) (k : ℕ) :
     HasSum (fun n : ℕ => (n.choose k : ℝ) * (x^n * ((n ! : ℕ) : ℝ)⁻¹)) (x^k / k ! * Real.exp x) := by
   have base : HasSum (fun n : ℕ => x^n * ((n ! : ℕ) : ℝ)⁻¹) (Real.exp x) := by
     have := NormedSpace.expSeries_div_hasSum_exp ℝ x
