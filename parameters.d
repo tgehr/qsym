@@ -650,6 +650,8 @@ package struct Cases {
     }
     // Those with a text, and the same ones together, inside of a region.
     private Report.Case[] shownAs(Path[] all, Region valid, scope string delegate(ref const Report) @safe text) {
+        // The law and the error use the same paths but can group them differently.
+        all = all.dup;
         string[] texts;
         foreach (x; all) texts ~= text(x.case_.report);
         again: foreach (i; 0 .. all.length) foreach (j; i+1 .. all.length) {

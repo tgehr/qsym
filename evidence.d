@@ -401,6 +401,8 @@ package final class Reasons {
                 auto at = f.parts.length > 1 ? Q(0)-rest.factor/x.factor : Q(0);
                 auto lower = x.factor > Q(0);
                 auto old = lower ? lo : hi;
+                // Nonnegativity and exclusion of the endpoint can come from separate facts.
+                if (h.bound == Bound.least && evident(hs,h.t,Bound.apart)) h.bound = Bound.above;
                 if (old.known && (old.at == at ? old.h.bound == Bound.above || h.bound != Bound.above : lower ? at < old.at : at > old.at)) continue;
                 (lower ? lo : hi) = End(true,at,lower ? x.factor : Q(0)-x.factor,h);
             }
