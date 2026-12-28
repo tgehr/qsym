@@ -29391,7 +29391,8 @@ final class Bindings{
 			while(disjoined.length<16){ auto apart=disjoinMask(source,null); if(apart.id==uint.max) break; source=apart.id; disjoined~=source; }
 			auto spread=spreadProducts(source,32,null,every);
 			if(spread.id==uint.max||spread.id==whole&&!sum) return BoundTerm.init;
-			auto opts=Options(DensityMode.preserve,true),inner=context(at(whole));
+			// Only a committed spread exports the scalar certificates.
+			auto opts=Options(DensityMode.preserve,commit),inner=context(at(whole));
 			auto index=freshScalarIndex(whole),argument=arena.variable(Sort.real_,index);
 			auto addOp=arena.add(arena.real_(0),arena.real_(0),true);
 			ScalarDomain[] checks; uint[] summands; BoundTerm[] conditions;
@@ -29612,6 +29613,33 @@ final class Bindings{
 			if(!observable(kept,depth+1)||!observable(changed,depth+1)) return BoundTerm.init;
 			return competingCases(s,kept,changed);
 		}
+		// Solving comparisons changes the limits of integration, not the
+		// integrand. The current logarithm, root and reciprocal rules
+		// take algebraic arguments. In particular a sum containing a
+		// varying exponential below one of these functions stays outside
+		// their range after every split of the bounds. Do not expand the
+		// masks and their domains speculatively in this case. A test in a
+		// mask is a bound, and a constant exponential is a parameter.
+		bool needsNonalgebraicPrimitive(uint body){
+			Table!(ulong,bool) met;
+			bool walk(uint id,bool under=false){
+				if(id==uint.max) return false;
+				auto key=(cast(ulong)id<<1)|under;
+				if(met.contains(key)) return false;
+				met.set(key,true);
+				auto n=nodes[id];
+				if(n.op==BoundOp.guard) return walk(n.b,under);
+				if(n.op!=BoundOp.primitive) return false;
+				auto op=arena.view(arena.at(n.data));
+				if(op.op==Op.mask) return walk(n.b,under);
+				if(under&&op.op==Op.builtin&&op.value==Builtin.expR&&depends(at(id),0)) return true;
+				if(op.op==Op.builtin&&(op.value==Builtin.logR||op.value==Builtin.sqrtR)||op.op==Op.inv){
+					if(primitiveOp(n.a,Op.add)) under=true;
+				}
+				return walk(n.a,under)||walk(n.b,under);
+			}
+			return walk(body);
+		}
 		// A comparison that is not solved for the axis: one side is of degree
 		// one in the axis with a rational slope, the other does not mention
 		// it. The weight with every such comparison as a bound of the axis is
@@ -29624,6 +29652,7 @@ final class Bindings{
 			auto n=node(t); uint[] bodies;
 			if(depth>8||n.op!=BoundOp.distributionMass||!densityBodies(n.a,bodies)||bodies.length!=1) return BoundTerm.init;
 			auto solved=solveBounds(bodies[0],null); if(solved.id==uint.max) return BoundTerm.init;
+			if(needsNonalgebraicPrimitive(bodies[0])) return BoundTerm.init;
 			auto standing=unmoved; unmoved=true; scope(exit) unmoved=standing;
 			auto ctx=context(t),weight=inheritHint(at(nodes[n.a].a),lambda(at(solved.id)));
 			BoundTerm mass(BoundTerm w){ return distribution(ctx,BoundOp.distributionMass,[distribution(ctx,BoundOp.distributionWeight,[w,distribution(ctx,BoundOp.distributionLebesgue)])]); }
@@ -30224,7 +30253,7 @@ final class Bindings{
 			auto reached=raisedMassTo(t,steps,depth,false);
 			return reached!=BoundTerm.init?reached:raisedMassTo(t,steps,depth,true);
 		}
-		bool observed(BoundTerm inside,uint depth) @safe {
+		bool tryObserve(BoundTerm inside,uint depth) @safe {
 			IntegralSolution trial; bool found=integrateSteps(inside,trial)!=BoundTerm.init;
 			if(!found){ trial=IntegralSolution.init; found=integratePolynomials(inside,trial)!=BoundTerm.init; }
 			if(!found){ trial=IntegralSolution.init; found=integrateInterval(inside,trial)!=BoundTerm.init; }
@@ -30256,7 +30285,7 @@ final class Bindings{
 			// Or the weight without the guard that is its domain can be, or
 			// the weight with its mask under every sum.
 			ScalarDomain[] checks; auto bare=unguardDomain(inside,checks);
-			if(bare!=BoundTerm.init&&depth<8&&observed(bare,depth+1)) return true;
+			if(bare!=BoundTerm.init&&depth<8&&observable(bare,depth+1)) return true;
 			trial=IntegralSolution.init; if(distributeMass(inside,trial,false,false,uint.max,depth,true)!=BoundTerm.init) return true;
 			// Or the weight at the axis moved to a pole that is a term can be.
 			if(depth<8&&!unmoved&&movable !is null&&movable(inside,depth)) return true;
@@ -30277,6 +30306,21 @@ final class Bindings{
 			// Or it is a sum of weights that are nowhere negative, each
 			// observed by itself.
 			trial=IntegralSolution.init; return integratePositives(inside,trial)!=BoundTerm.init;
+		}
+		// Several paths can lead to the same mass, e.g. spreading a sum
+		// before or after removing a common domain. Reuse an answer only
+		// within one trial, at equal depth and with the same permission
+		// to change variables. Outer normalization settings can differ
+		// between trials.
+		Table!(ulong,bool) observationMemo; uint observingMass;
+		bool observed(BoundTerm inside,uint depth) @safe {
+			++observingMass;
+			scope(exit) if(!--observingMass) observationMemo=typeof(observationMemo).init;
+			auto key=(cast(ulong)inside.id<<32)|(depth<<1)|unmoved;
+			if(observationMemo.contains(key)) return observationMemo.get(key,false);
+			auto found=tryObserve(inside,depth);
+			observationMemo.set(key,found);
+			return found;
 		}
 		observable=&observed;
 		// The argument of a value around a pole that is a term, or of one

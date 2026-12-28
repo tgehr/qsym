@@ -917,6 +917,18 @@ private Case[] cases(){
 		Case("TruthEqualNegations","λ(b:𝔹).λ(c:𝔹).(¬b)=(¬c)","λ(b:𝔹). λ(c:𝔹). b=c"),
 		Case("TruthEqualOpposite","λ(b:𝔹).(b=¬b)∨((¬b)=b)","λ(b:𝔹). false"),
 		Case("ConstantMass","λ(m:ℕ).λ(n:ℕ).massD((μ(f:ℕ→ℕ→Distribution(𝔹)).λ(m:ℕ).λ(n:ℕ).if m=0 then δ(true) else if n=0 then δ(false) else addD(scaleD(1/2,f(m sub 1)(n)),scaleD(1/2,f(m)(n sub 1))))(m)(n))","λ(m:ℕ). λ(n:ℕ). (1:ℝ)"),
+		// Solving exponential bounds can expose an interval, also when
+		// an exponential in the weight is constant or cancels first.
+		// Leave genuine nonlinear compositions for a suitable primitive.
+		Case("IntegralExponentialBound","∫dx [0≤x]*[log(exp(x)+1)≤log(exp(1)+1)]*λ[x]","1"),
+		Case("IntegralExponentialParameter","∫dx [0≤x]*[exp(x)+1≤3]*log(1+exp(2))*λ[x]","log(2)·log(exp(2)+1)"),
+		Case("IntegralExponentialInverse","∫dx [0≤x]*[exp(x)+1≤3]*exp(log(1+exp(x)))*λ[x]","log(2)+1"),
+		Case("IntegralExponentialCancellation","∫dx [0≤x]*[exp(x)+1≤3]*(log(1+exp(x))-log(1+exp(x)))*λ[x]","0"),
+		Case("IntegralExponentialEqualTerms","∫dx [0≤x]*[exp(x)+1≤3]*log(exp(x)+exp(x))*λ[x]","3/2·log(2)^2"),
+		Case("IntegralExponentialEmpty","∫dx [1≤2*x]*[x≤0]*log(exp(x)+1)*λ[x]","0"),
+		Case("IntegralExponentialLog","∫dx [0≤x]*[exp(x)+1≤3]*log(1+exp(x))*λ[x]","∫dx ([0≤x∧exp(x)≤2]·log(exp(x)+1))·λ[x]"),
+		Case("IntegralExponentialRoot","∫dx [0≤x]*[exp(x)+1≤3]*sqrt(exp(x)+1)*λ[x]","∫dx ([0≤x∧exp(x)≤2]·sqrt(exp(x)+1))·λ[x]"),
+		Case("IntegralExponentialReciprocal","∫dx [0≤x]*[exp(x)+1≤3]*(1+exp(x))⁻¹*λ[x]","∫dx ([0≤x∧exp(x)≤2]·(exp(x)+1)⁻¹)·λ[x]"),
 		// Integrals of the lesser and the greater of two values.
 		Case("ExtremeLesser","∫dy [0≤y]*[y≤2]*min(y,1)*λ[y]","3/2"),
 		Case("ExtremeGreater","∫dy ∫dx [0≤y]*[y≤1]*[0≤x]*[x≤1]*max(x,y)*λ[y]*λ[x]","2/3"),
