@@ -733,7 +733,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     string reweighted;
     if (normalizedScore) reweighted = replay("Reweight",report.probe.continuous.normalized);
     if (report.restriction !is null) {
-        enforce(!checked && !expectation && !failureQuery, "expected a measure query");
+        enforce((!checked || report.restriction.changes.length) && !expectation && !failureQuery, "expected a measure query");
         reweighted = replay("Reweight",report.restriction.weighted);
         if (report.restriction.mass.output != BoundTerm.init)
             densityMass = replay("SourceMass",report.restriction.mass);
@@ -814,8 +814,11 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         }
         auto rows = report.tactic;
         if (kept.prefix) {
-            foreach (i; 0 .. kept.prefix) proof ~= text("(Distribution.Retained.step fun x",i," => ");
-            proof ~= "Distribution.Retained.finish _ " ~ rows;
+            foreach (i; 0 .. kept.prefix) {
+                auto move = kept.changes.length ? kept.changes[i] : "step";
+                proof ~= text("(Distribution.Retained.",move," fun x",i," => ");
+            }
+            proof ~= (kept.changes.length ? "Distribution.Retained.extract rfl " : "Distribution.Retained.finish _ ") ~ rows;
             foreach (i; 0 .. kept.prefix) proof ~= ")";
             proof = !unnormalized ? "(Distribution.Retained.normalize (" ~ law.mass ~ ") " ~ positive ~ " " ~ proofs.reciprocal(law.mass) ~ " " ~
                 mass ~ "\n      " ~ proof ~ ")" : "(Distribution.Retained.raw (" ~ law.mass ~ ") " ~ mass ~ "\n      " ~ proof ~ ")";
@@ -830,6 +833,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         auto relation = "Distribution." ~ (unnormalized ? "TotalEq " : "Normalized ");
         proof = "(Known.transport (P := fun (s : Option (" ~ type ~ " : Binding.Ty).denote) => " ~ relation ~ "((answer γ).evalDirect ξ ρ) s)\n      " ~
             reweighted ~ ".symm\n      " ~ proof ~ ")";
+        // Compare substituted masks structurally. Expanding their partial
+        // casts and real comparisons can exhaust the elaboration budget.
+        if (kept.changes.length)
+            code ~= "\nattribute [local irreducible] Function1.apply Value.mask Value.and Value.le\n";
         code ~= proofs.theorem("reported",(d) => relation ~ d ~ " (displayed γ ξ ρ)",proof);
     }
     if (constant !is null) {

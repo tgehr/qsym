@@ -27,6 +27,7 @@ struct RetainedDensity {
     bool symbolicMass;
     uint prefix;
     string inverse;
+    string[] changes; // Optional coordinate changes in retained draw order.
 }
 
 struct PointSupport {
@@ -664,6 +665,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             if (exact.available) return exact;
             auto common = commonRows(a,*syntax,result,normalize,markers);
             if (common.available) return common;
+            if (!report.available) {
+                import qsym.affinerows : affineRows;
+                auto image = affineRows(a,result,*syntax,axis,markers,normalize);
+                if (image.available) return image;
+            }
         }
     }
     import qsym.statistics : statistics;

@@ -353,6 +353,7 @@ import QSym.DistributionTestScale
 import QSym.ConstantKernel
 import QSym.FilteredKernel
 import QSym.RetainedRows
+import QSym.RetainedAffine
 import QSym.PointSupport
 import QSym.LinearTests
 import QSym.DistributionBindObservation
