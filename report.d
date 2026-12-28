@@ -606,9 +606,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (rows.available) return rows;
     }
     // Marginalize entire blocks of temporary draws in a path of comparisons.
-    if (!normalize && !mean && !errorOnly && !markers && !report.available) {
+    if (!mean && !errorOnly && !markers && !report.available) {
         import qsym.gaussiancomparison : gaussianComparisons;
-        auto compared = gaussianComparisons(a,result,axis);
+        auto compared = gaussianComparisons(a,result,axis,normalize);
         if (compared.available) return compared;
     }
     if (markers && normalize && !mean && !report.available) {

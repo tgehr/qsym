@@ -471,6 +471,9 @@ import QSym.SmoothShift
 import QSym.RepeatCounter
 import QSym.IntervalProduct
 import QSym.GaussianComparison
+import QSym.GaussianPair
+import QSym.GaussianOrthant
+import QSym.GaussianLatent
 import QSym.DensityRowProduct
 import QSym.PrefixSpline
 import QSym.MixtureBind

@@ -75,6 +75,9 @@ private struct Path {
     uint start;
     uint[] order;
     string[] entries;
+    bool hidden;
+    string joint;
+    Q conditionalCovariance;
 
     bool draw(uint id) {
         auto d = r.node(id);
@@ -89,7 +92,36 @@ private struct Path {
         return true;
     }
 
-    bool test(uint id, bool flipped) {
+    bool substitute(ref Form row, ref Q w, uint i) {
+        auto c = row.slope[i];
+        auto d = draws[i];
+        row.offset = row.offset+c*d.mean.offset;
+        w = w+c*c*d.variance;
+        if (w.words > 80 || row.offset.words > 80) return false;
+        foreach (j; 0..i) {
+            row.slope[j] = row.slope[j]+c*d.mean.slope[j];
+            if (row.slope[j].words > 80) return false;
+        }
+        return true;
+    }
+
+    /// Substitute a conditional mean and accumulate the residual variance.
+    /// The same certificate works for private draws and retained coordinates.
+    string eliminate(ref Form row, ref Q w, uint i, uint last, string extra = null) {
+        auto c = row.slope[i];
+        auto d = draws[i];
+        auto a = lit(c), b = affine(row,i), m = affine(d.mean,i), s = lit(d.variance), t = lit(w);
+        if (!substitute(row,w,i)) return null;
+        auto center = i == last ? affine(row,last ? n : 0) :
+            text("(",lit(row.slope[i-1])," * z",i-1," + ",affine(row,i-1),")");
+        auto hr = Closed.equal(text(a," * ",m," + ",b),center);
+        auto ht = Closed.equal(text(a,"^2 * ",s," + ",t),lit(w));
+        auto positive = Closed.positive(s), nonneg = Closed.nonnegative(t);
+        if (!hr.length || !ht.length || !positive.length || !nonneg.length) return null;
+        return text(m," ",s," ",a," ",b," ",t,extra," ",positive," ",nonneg," ",hr," ",ht);
+    }
+
+    bool test(uint id, bool flipped, string flatten = null) {
         uint count = cast(uint)draws.length;
         if (count < start) return false;
         auto p = r.node(id);
@@ -124,6 +156,11 @@ private struct Path {
         auto eq = Closed.equal("(" ~ diff.expression ~ ") - (" ~ other.expression ~ ")",
             count == start ? affine(row,n) : score(count-1));
         auto lemma = negated ? (closed ? "notStrict" : "notClosed") : (closed ? "closed" : "strict");
+        if (flatten.length) {
+            // The deterministic maps have already supplied their values.
+            u.proof = text("(rfl : some (",u.form.expression," : ℝ) = some ",u.form.expression,")");
+            v.proof = text("(rfl : some (",v.form.expression," : ℝ) = some ",v.form.expression,")");
+        }
         auto decision = text("(",ns,lemma," ",u.proof," ",v.proof," ",eq,")");
         foreach (_; 0..depth) decision = "(" ~ ns ~ "negative " ~ decision ~ ")";
 
@@ -132,25 +169,12 @@ private struct Path {
         steps.length = count-start;
         string suffix;
         foreach_reverse (i; start..count) {
-            auto c = row.slope[i];
-            auto d = draws[i];
-            auto a = lit(c), b = affine(row,i), m = affine(d.mean,i), s = lit(d.variance), t = lit(w);
-            row.offset = row.offset+c*d.mean.offset;
-            w = w+c*c*d.variance;
-            if (w.words > 80 || row.offset.words > 80) return false;
-            foreach (j; 0..i) {
-                row.slope[j] = row.slope[j]+c*d.mean.slope[j];
-                if (row.slope[j].words > 80) return false;
-            }
-            auto hr = Closed.equal(text(a," * ",m," + ",b),i == start ? affine(row,n) : score(i-1));
-            auto ht = Closed.equal(text(a,"^2 * ",s," + ",t),lit(w));
-            auto hp = d.evidence(r,i);
-            auto positive = Closed.positive(s), nonneg = Closed.nonnegative(t);
-            if (!hp.length || !positive.length || !nonneg.length) return false;
-            steps[i-start] = text(scalar ? "(" ~ ns ~ "scalarTest " : "",
-                "(",ns,"step ",m," ",s," ",a," ",b," ",t," measurableSet_",ray," ",
-                positive," ",nonneg," ",hr," ",ht," ",hp," (fun z",i," =>\n        ");
-            suffix ~= scalar ? ")))" : "))";
+            auto args = eliminate(row,w,i,start," measurableSet_" ~ ray);
+            auto hp = draws[i].evidence(r,i);
+            if (!hp.length || !args.length) return false;
+            steps[i-start] = text(scalar && !flatten.length ? "(" ~ ns ~ "scalarTest " : "",
+                "(",ns,"step ",args," ",hp," (fun z",i," =>\n        ");
+            suffix ~= scalar && !flatten.length ? ")))" : "))";
         }
         foreach (c; row.slope[n..start]) if (!c.zero) return false;
         auto begin = text("(",ns,"exactTest (Set.",ray," 0)");
@@ -160,45 +184,138 @@ private struct Path {
             begin = text("(",ns,"collapse (Set.",ray," 0) ",closed ? "(Or.inr rfl)" : "(Or.inl rfl)",
                 " ",positive);
         }
-        begin ~= text("\n        ",steps.join(""),"(",ns,flipped ? "elseGuard " : "guard ",decision," ");
+        begin ~= text("\n        ",flatten,steps.join(""),"(",ns,flipped ? "elseGuard " : "guard ",decision," ");
         gates ~= Gate(row,w,begin," rfl)" ~ suffix ~ ")",closed);
         start = count;
         return true;
     }
 
+    /// An inline sample can be followed by a deterministic real map and
+    /// a comparison before its result is consumed by the branch. Compose
+    /// these two total maps before analyzing the affine guard.
+    bool inlineGuard(uint id, out uint next) {
+        import qsym.binding : BoundTerm;
+        auto outer = r.node(id);
+        auto testBind = r.node(outer.a);
+        if (testBind.op != BoundOp.distributionBind) return false;
+        auto map = r.node(testBind.a);
+        if (map.op != BoundOp.distributionBind) return false;
+        auto g = r.node(map.b), l = r.node(testBind.b), k = r.node(outer.b);
+        if (g.op != BoundOp.lambda || l.op != BoundOp.lambda || k.op != BoundOp.lambda) return false;
+        auto value = r.node(g.a), pred = r.node(l.a), branch = r.node(k.a);
+        if (value.op != BoundOp.distributionDirac || pred.op != BoundOp.distributionDirac ||
+            branch.op != BoundOp.conditional || !r.local(branch.a) ||
+            r.node(branch.b).op != BoundOp.distributionDirac ||
+            r.node(branch.c).op != BoundOp.distributionZero || !draw(map.a)) return false;
+        auto x = r.b.at(value.a), ctx = r.b.context(x), c = r.node(pred.a);
+        if (c.op != BoundOp.primitive || r.b.context(r.b.at(pred.a)) != ctx) return false;
+        auto op = r.a.view(r.a.at(c.data)).op;
+        if (op != Op.lt && op != Op.le) return false;
+        uint i = cast(uint)draws.length-1;
+        auto e = OpenEvaluation(r.a,r.b,new RealTerms,null);
+        foreach (j; 0..i) e.variables ~= e.realVariable(text("z",j));
+        e.variables ~= e.realVariable(text("z",i));
+        auto f = e.term(value.a);
+        e.variables[$-1] = e.realVariable("j");
+        auto u = e.term(c.a), v = e.term(c.b);
+        foreach (y; [f,u,v]) if (y.kind != OpenValue.Kind.real_ || !y.plain) return false;
+        auto flat = text("(Distribution.Gaussian.Orthant.flatten (fun z",i," => ",f.form.expression,
+            ") (fun j => decide (",u.form.expression,op == Op.lt ? " < " : " ≤ ",v.form.expression,
+            ")) (fun z",i," => Known.dirac ",f.proof,") (fun j => Distribution.Gaussian.Orthant.",
+            op == Op.lt ? "lt " : "le ",u.proof," ",v.proof,") @terminal@ rfl ");
+        BoundTerm[] args = [x];
+        foreach (j; 1..i+1) args ~= r.b.variable(ctx,j);
+        auto composed = r.b.substitute(r.b.at(pred.a),ctx,args);
+        if (scalar) flat = "(" ~ ns ~ "scalarTest " ~ flat;
+        if (!test(composed.id,false,flat)) return false;
+        gates[$-1].suffix ~= scalar ? "))" : ")";
+        next = branch.b;
+        return true;
+    }
+
     bool read(uint id) {
         start = n;
+        auto index = id;
         auto d = r.node(id);
         while (d.op != BoundOp.distributionDirac) {
             if (!r.budget) return false;
             --r.budget;
             if (d.op == BoundOp.distributionBind) {
                 auto k = r.node(d.b);
-                if (k.op != BoundOp.lambda || !draw(d.a)) return false;
-                d = r.node(k.a);
+                if (k.op != BoundOp.lambda) return false;
+                if (r.node(d.a).op == BoundOp.distributionBind) {
+                    if (!inlineGuard(index,index)) return false;
+                } else {
+                    if (!draw(d.a)) return false;
+                    index = k.a;
+                }
+                d = r.node(index);
             } else if (d.op == BoundOp.conditional) {
                 bool flip = r.node(d.b).op == BoundOp.distributionZero;
                 if (r.node(flip ? d.b : d.c).op != BoundOp.distributionZero ||
                     !test(d.a,flip)) return false;
-                d = r.node(flip ? d.c : d.b);
+                index = flip ? d.c : d.b;
+                d = r.node(index);
             } else return false;
         }
         if (!gates.length || start != draws.length) return false;
         // The result can return the retained draws in any order.
-        order = new uint[n];
+        auto visible = hidden ? n-1 : n;
+        order = new uint[visible];
         order[] = uint.max;
         auto row = r.node(d.a);
-        foreach (i; 0..n) {
+        foreach (i; 0..visible) {
             if (!scalar && row.op != BoundOp.vectorCons) return false;
             auto x = scalar ? row : r.node(row.a);
             if (x.op != BoundOp.variable || x.data >= start) return false;
             auto j = start-1-x.data;
-            if (j >= n || order[j] != uint.max) return false;
+            if (j >= visible || order[j] != uint.max) return false;
             order[j] = i;
             entries ~= text("z",j);
             if (!scalar) row = r.node(row.b);
         }
         return scalar || row.op == BoundOp.vectorNil;
+    }
+
+    /// If the first comparison exposes a latent Gaussian, condition the
+    /// second comparison on its score. The latent draw is integrated only
+    /// after both tests, preserving the conditional covariance.
+    bool project(ref string proof, ref string weight) {
+        enum ortho = "Distribution.Gaussian.Orthant.";
+        if (gates.length != 2 || !gates[0].variance.zero || gates[1].variance.zero) return false;
+        auto i = n-1;
+        auto d = draws[i];
+        auto a = gates[0].score.slope[i], b = gates[1].score.slope[i];
+        if (a.zero || b.zero) return false;
+        auto u = gates[1].variance, c = b/a;
+        auto q = affine(d.mean,i), t = lit(d.variance);
+        auto hp = d.evidence(r,i), ht = Closed.positive(t), ha = Closed.differ(lit(a),"0");
+        if (!hp.length || !ht.length || !ha.length) return false;
+        string[] shifted, old, change;
+        foreach (ref g; gates) {
+            auto k = g.score.slope[i];
+            old ~= affine(g.score,n);
+            if (!substitute(g.score,g.variance,i)) return false;
+            shifted ~= affine(g.score,i);
+            auto eq = Closed.equal(text(shifted[$-1]," + ",lit(k)," * (z",i," - ",q,")"),old[$-1]);
+            if (!eq.length) return false;
+            change ~= eq;
+        }
+        auto v = gates[0].variance;
+        auto ev = Closed.equal(text(lit(a),"^2 * ",t),lit(v));
+        auto ec = Closed.equal(text(lit(c)," * ",lit(a)),lit(b));
+        auto hv = Closed.positive(lit(v)), hu = Closed.positive(lit(u));
+        if (!ev.length || !ec.length || !hv.length || !hu.length) return false;
+        conditionalCovariance = a*b*d.variance;
+        joint = text("(",ortho,"Joint.mk ",lit(v)," ",lit(c)," ",lit(u)," ",hv," ",hu,")");
+        weight = text(ortho,"Joint.eval ",joint," ",shifted.join(" "));
+        auto side = gates[0].closed ? "(Set.Iic 0) (Or.inr rfl)" : "(Set.Iio 0) (Or.inl rfl)";
+        proof = text("(",ortho,"latent ",side," ",q," ",t," ",shifted.join(" ")," ",lit(a)," ",lit(b),
+            " ",lit(v)," ",lit(c)," ",lit(u)," ",ht," ",ha," ",hv," ",hu," ",ev," ",ec," ",hp,
+            " (fun z",i," =>\n        (",ortho,"shift ",old.join(" ")," ",change.join(" ")," ",proof,")))");
+        if (scalar) proof = "(" ~ ortho ~ "scalarPoint " ~ proof ~ ")";
+        --n;
+        return true;
     }
 
     string evidence(out string literal) {
@@ -208,12 +325,14 @@ private struct Path {
         auto proof = "(" ~ ns ~ "leaf (Known.dirac " ~ point ~ "))";
         string w = "1";
         foreach_reverse (ref g; gates) {
-            proof = g.prefix ~ proof ~ g.suffix;
+            import std.string : replace;
+            proof = g.prefix.replace("@terminal@", "(Known.dirac " ~ point ~ ")") ~ proof ~ g.suffix;
             auto factor = g.variance.zero ?
                 text(ns,"atom (Set.",g.closed ? "Iic" : "Iio"," 0) ",affine(g.score,n)) :
                 text("Distribution.Gaussian.Partition.cdf ",affine(g.score,n)," ",lit(g.variance)," 0");
             w = text(factor," * (",w,")");
         }
+        if (hidden && !project(proof,w)) return null;
         proof = "(" ~ ns ~ "finish " ~ proof ~ ")";
         auto result = scalar ? entries[0] : "![" ~ entries.join(", ") ~ "]";
         literal = text("some (Distribution.Presentation.scale (",w,") (.dirac ",result,"))");
@@ -228,6 +347,105 @@ private struct Path {
         return proof;
     }
 
+    /// For two or three tests, transport all scores together through the
+    /// retained priors. Each independent innovation adds a rank-one matrix
+    /// to the score covariance. The certificate conditions the second
+    /// coordinate of each pair on the first, avoiding matrix inversion.
+    bool orthant(Arena a, string point, ref string proof, ref string literal, out Term mass) {
+        enum ns = "Distribution.Gaussian.Orthant.";
+        const count = gates.length;
+        if (count != 2 && count != 3) return false;
+        bool two = count == 2;
+        Form[] rows;
+        Q[] variance, covariance;
+        string[] widths, positive, means;
+        foreach (ref g; gates) {
+            auto h = Closed.positive(lit(g.variance));
+            if (!h.length) return false;
+            auto row = g.score;
+            row.slope = row.slope[0..n].dup;
+            means ~= affine(row,n);
+            rows ~= row;
+            variance ~= g.variance;
+            covariance ~= conditionalCovariance;
+            widths ~= lit(g.variance);
+            positive ~= h;
+        }
+        auto args = widths.join(" ") ~ " " ~ positive.join(" ");
+        auto model = two ? text("(",ns,"Joint.mk ",widths[0]," 0 ",widths[1]," ",positive.join(" "),")") :
+            text("(",ns,"base ",args,")");
+        auto p = text("(",ns,two ? "two " : "leaf ",args," ",means.join(" ")," ",point,")");
+        if (hidden) {
+            model = joint;
+            p = text("(",ns,"jointLeaf ",joint," ",means.join(" ")," ",point,")");
+        }
+        foreach_reverse (i; 0..n) {
+            auto d = draws[i], m = affine(d.mean,i), s = lit(d.variance), hs = Closed.positive(s);
+            if (!hs.length) return false;
+            string[] center, slope, eq;
+            foreach (j,ref row; rows) {
+                auto c = row.slope[i];
+                auto k = (j+1)%count;
+                covariance[j] = covariance[j]+c*rows[k].slope[i]*d.variance;
+                if (covariance[j].words > 80 || !substitute(row,variance[j],i)) return false;
+                slope ~= lit(c);
+                center ~= affine(row,i);
+                auto h = Closed.equal(text(center[j]," + ",lit(c)," * (z",i," - ",m,")"),means[j]);
+                if (!h.length) return false;
+                eq ~= h;
+            }
+            auto shift = text("(",ns,two ? "reduce " : "reindex ",means.join(" ")," ",eq.join(" ")," ");
+            auto direction = two ? slope.join(" ") : "(" ~ slope.join(", ") ~ ")";
+            auto origin = two ? center.join(" ") : "(" ~ center.join(", ") ~ ")";
+            p = text("(",ns,two ? "integrate " : "step ",m," ",s," ",hs," ",origin," ",direction," ",model,
+                " (fun z",i," =>\n        ",shift,p,")))");
+            model = text("(",ns,two ? "Joint.add " : "add ",model," ",direction," ",s," ",hs,")");
+            means = center;
+        }
+        foreach (ref row; rows) if (!row.offset.zero) return false;
+        auto angle = a.real_(0);
+        foreach (i,c; covariance) {
+            if (two && i) break;
+            if (c.zero) continue;
+            auto sd = a.call(Builtin.sqrtR,[a.real_(variance[i]*variance[(i+1)%count])]);
+            angle = a.add(angle,a.call(Builtin.asinR,[a.div(a.real_(c),sd)]));
+        }
+        auto pi = a.call(Builtin.pi,[]);
+        mass = a.add(a.real_(Q(two ? 4 : 8).inverse),a.div(angle,a.mul(a.real_(two ? 2 : 4),pi)));
+        auto z = text(ns,two ? "Joint.prob " : "probability ",model);
+        literal = text("Distribution.scaleValue (some (",z,")⁻¹) (",literal,")");
+        proof = text("(",ns,two ? "normalizeTwo " : "normalize ",model," ",proof,"\n        ",p,")");
+        return true;
+    }
+
+    bool condition(Arena a, ref string proof, ref string literal, out Term mass) {
+        enum pair = "Distribution.Gaussian.Pair.";
+        auto point = scalar ? entries[0] : "![" ~ entries.join(", ") ~ "]";
+        if (gates.length != 1) return orthant(a,point,proof,literal,mass);
+        auto row = gates[0].score;
+        row.slope = row.slope[0..n].dup;
+        auto m = affine(row,n), v = gates[0].variance;
+        auto hr = Closed.equal(m,text("(",lit(row.slope[n-1])," * z",n-1," + ",affine(row,n-1),")"));
+        auto positive = Closed.positive(lit(v));
+        if (!hr.length || !positive.length) return false;
+        auto p = text("(",pair,"single ",m," ",lit(v)," ",positive," ",hr," ",point,")");
+        foreach_reverse (i; 0..n) {
+            auto args = eliminate(row,v,i,0);
+            if (!args.length) return false;
+            p = text("(",pair,"step ",args," (fun z",i," =>\n        ",p,"))");
+        }
+        auto hv = Closed.positive(lit(v));
+        if (!hv.length) return false;
+        auto z = text("Distribution.Gaussian.Partition.cdf ",lit(row.offset)," ",lit(v)," 0");
+        auto norm = text(pair,"normalizeSingle ",lit(row.offset)," ",lit(v)," ",hv);
+        auto sd = a.call(Builtin.sqrtR,[a.real_(Q(2)*v)]);
+        auto val = a.call(Builtin.erfR,[a.div(a.real_(-row.offset),sd)]);
+        mass = a.mul(a.real_(Q(2).inverse),a.add(a.real_(1),val));
+        literal = text("Distribution.scaleValue (some (",z,")⁻¹) (",literal,")");
+        proof = text("(",norm," ",proof,"\n        ",p,")");
+        return true;
+    }
+
     Term density(Arena a) {
         auto scale = a.real_(1), exponent = a.real_(0), pi = a.call(Builtin.pi,[]);
         foreach (i,j0; order) {
@@ -240,6 +458,7 @@ private struct Path {
             exponent = a.sub(exponent,a.div(a.pow(residual,2),width));
         }
         auto d = a.mul(scale,a.call(Builtin.expR,[exponent]));
+        if (hidden) return d;
         foreach (ref g; gates) {
             auto linear = a.real_(-g.score.offset);
             foreach (i,c; g.score.slope[0..n]) if (!c.zero)
@@ -256,9 +475,9 @@ private struct Path {
     }
 }
 
-/// Eliminate comparison blocks before an unnormalized observation. The
+/// Eliminate comparison blocks before an observation. The
 /// priors still have their original conditional means and evaluation order.
-package Report gaussianComparisons(Arena a, FunctionResult result, string axis) {
+package Report gaussianComparisons(Arena a, FunctionResult result, string axis, bool normalize = false) {
     import qsym.simplify : simplify;
     import qsym.spec : Parameter;
     import qsym.text : Syntax;
@@ -275,13 +494,23 @@ package Report gaussianComparisons(Arena a, FunctionResult result, string axis) 
     auto names = axis.split(",");
     if (names.length != n) return Report.init;
     auto path = Path(Reader(a,b),n,scalar);
-    if (!path.read(result.reduction.output.id)) return Report.init;
+    if (!path.read(result.reduction.output.id)) {
+        path = Path(Reader(a,b),n+1,scalar);
+        path.hidden = true;
+        if (!path.read(result.reduction.output.id)) return Report.init;
+    }
     Collected law;
     auto proof = path.evidence(law.literal);
     if (!proof.length) return Report.init;
     auto session = Session.open();
     auto arena = session.arena;
-    auto simplified = simplify(arena,path.density(arena));
+    auto density = path.density(arena);
+    if (normalize) {
+        Term mass;
+        if (!path.condition(arena,proof,law.literal,mass)) return Report.init;
+        density = arena.div(density,mass);
+    }
+    auto simplified = simplify(arena,density);
     if (simplified.exhausted) return Report.init;
     Parameter[] params;
     string[] measures;
@@ -290,8 +519,25 @@ package Report gaussianComparisons(Arena a, FunctionResult result, string axis) 
         measures ~= "λ[" ~ name ~ "]";
     }
     law.leanType = scalar ? "ℝ" : text("(Fin ",n," → ℝ)");
-    law.display = "(" ~ Syntax(params).format(arena,simplified.output) ~ ")·" ~ measures.join("·");
-    auto report = Report(law,"TotalEq",null);
+    auto syntax = Syntax(params);
+    law.display = "(" ~ syntax.format(arena,simplified.output) ~ ")·";
+    if (path.hidden) {
+        string[] args;
+        foreach (ref g; path.gates) {
+            auto linear = arena.real_(-g.score.offset);
+            foreach (i,c; g.score.slope[0..n]) if (!c.zero)
+                linear = arena.sub(linear,arena.mul(arena.real_(c),arena.variable(Sort.real_,path.order[i])));
+            auto arg = simplify(arena,arena.div(linear,arena.call(Builtin.sqrtR,[arena.real_(g.variance)])));
+            if (arg.exhausted) return Report.init;
+            args ~= syntax.format(arena,arg.output);
+        }
+        auto den = arena.call(Builtin.sqrtR,[arena.real_(path.gates[0].variance*path.gates[1].variance)]);
+        auto rho = simplify(arena,arena.div(arena.real_(path.conditionalCovariance),den));
+        if (rho.exhausted) return Report.init;
+        law.display ~= "Φ₂(" ~ args.join(",") ~ "," ~ syntax.format(arena,rho.output) ~ ")·";
+    }
+    law.display ~= measures.join("·");
+    auto report = Report(law,normalize ? "Normalized" : "TotalEq",null);
     report.terms = new ObservedTerms(proof);
     report.terms.program = true;
     return report;
