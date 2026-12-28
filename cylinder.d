@@ -543,6 +543,9 @@ package struct Reading {
     bool withNumbers;
     /// Rules by which a test has a value for every real number, if the draws in it do not matter for this.
     string valuedRules;
+    /// Noncompact continuations can be total for the particular class
+    /// of tests requested by the caller. Its proof sees the bound input.
+    string delegate(string, string, size_t) @safe totality;
     bool valued; // They are in use.
 
     this(Arena a, Bindings b) {
@@ -1295,7 +1298,13 @@ package struct Reading {
             auto xs = list;
             return scoped((string name, OpenValue v) {
                 auto y = run(v);
-                if (y.known) y.proof = "(" ~ rules ~ "defined (e := " ~ y.term ~ ") (xs := " ~ xs ~ ") " ~ tame ~ " rfl (fun " ~ name ~ " => " ~ y.proof ~ "))";
+                if (!y.known) return y;
+                auto args = " (e := " ~ y.term ~ ") (xs := " ~ xs ~ ")";
+                auto h = totality is null || rules != observed || tame != "hF" ?
+                    rules ~ "defined" ~ args ~ " " ~ tame ~ " rfl" :
+                    totality(y.term,args,draws.length);
+                if (!h.length) return Node.init;
+                y.proof = "(" ~ h ~ " (fun " ~ name ~ " => " ~ y.proof ~ "))";
                 return y;
             }).proof;
         });

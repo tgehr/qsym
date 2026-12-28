@@ -8,6 +8,7 @@ import qsym.binding : Bindings, BoundOp, Scope;
 import qsym.cellintegral : Cells, Integral;
 import qsym.celltree : Writer, up;
 import qsym.clipprofile : Profile;
+import qsym.endpointprofile : Shape;
 import qsym.cellproof : Certificate, Line, Moved, NumberProgram, Part, Shares, factors, list, mask, mul, quotient, summed;
 import qsym.cylinder : Leaf;
 import qsym.drawdata : Definitions;
@@ -122,7 +123,7 @@ private struct Density {
 
     /// The integrals have the factor `c`. Its roots and what it cancels are parts
     /// of the values.
-    static bool of(ref Certificate e, Part[] ds, Data c, out Density d, Profile profile) {
+    static bool of(ref Certificate e, Part[] ds, Data c, out Density d, Shape profile) {
         auto a = e.a;
         auto before = new string[ds.length];
         Cells grid;
@@ -238,7 +239,7 @@ private struct Density {
             if (i && !x.range.hi.infinite) e.closed.ordered(ends[i].minus(ends[i-1]));
         }
         // Use the candidate for every cell identity, including the two tails.
-        if (profile.display.length) d.data = profile.piece();
+        if (profile.display.length) d.data = profile.piece;
         string[] all;
         string named(string s) { return e.definitions.brief("grid","Distribution.Cells.Grid",s); }
         foreach (x; cells) {
@@ -306,10 +307,10 @@ private bool signed(Arena a, Bindings b, uint id) {
 /// The report on a program whose results are numbers, or successes that are
 /// marked. Functions that are integrated as they are have reports without
 /// integrals, unless their mass is not known (`plain`).
-Report densityReport(Arena a, FunctionResult result, bool markers, bool normalize, const(Parameter)[] variables = null, bool mean = false, bool plain = false) {
+Report densityReport(Arena a, FunctionResult result, bool markers, bool normalize, const(Parameter)[] variables = null, bool mean = false, bool plain = false, string axis = "@axis@") {
     NumberProgram p;
     Definitions definitions;
-    if (!NumberProgram.of(a,result,markers,p,definitions)) return Report.init;
+    if (!NumberProgram.of(a,result,markers,p,definitions,!mean && !variables.length)) return Report.init;
     auto b = result.bindings;
     if (!p.parameters.length) {
         if (!plain && b.node(result.reduction.output).op == BoundOp.distributionWeight && !signed(a,b,result.reduction.output.id)) return Report.init;
@@ -317,15 +318,19 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
         import qsym.choicereport : choiceReport;
         if (p.leaves.all!(l => p.fails(l) || l.results[0].closed)) return choiceReport(a,result,markers,normalize,null,false,true);
     }
-    Report shaped(Profile profile) {
+    Report shaped(Shape profile) {
         return Cases.of(a,b,p,variables,normalize,(q,ref e,ref shown) => densityOf(a,b,q,normalize,e,shown,profile),"ℝ",definitions,mean);
     }
     // The same proof must work for the more compact form. Keep the
     // ordinary report if the comparison cuts or the new identity fail.
-    auto initial = shaped(Profile.init);
+    auto initial = shaped(Shape.init);
     if (!markers && !mean && !p.parameters.length && initial.law.literal.length && initial.law.display.length) {
         import qsym.sectionprofile : clippedSections;
-        auto profile = clippedSections(a,result);
+        import qsym.mixedreport : smoothEndpoints;
+        auto clip = clippedSections(a,result);
+        auto profile = clip.display.length ?
+            Shape(clip.display,null,clip.literal(),Profile.ns,"List (RealTerm.Term × " ~ Profile.ns ~ "Edge)",
+                clip.list(),clip.piece(),clip.cuts) : smoothEndpoints(a,result,axis);
         if (profile.display.length && profile.display.length < initial.law.display.length) {
             auto compact = shaped(profile);
             if (compact.law.literal.length) return compact;
@@ -335,7 +340,7 @@ Report densityReport(Arena a, FunctionResult result, bool markers, bool normaliz
 }
 
 /// The same for the parts of a program that are reached in a case of the parameters.
-package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, ref Certificate e, ref Shown terms_, Profile profile = Profile.init) {
+package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, ref Certificate e, ref Shown terms_, Shape profile = Shape.init) {
     auto ctx = b.empty(), markers = p.markers;
     Report none() { debug(cells) { import std.stdio : stderr; () @trusted { stderr.writeln("cells: ",e.failure); }(); } return Report.init; }
 
@@ -500,8 +505,8 @@ package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
     Mean mean;
     auto facts = shares.massive(e);
     auto before = e.definitions;
-    auto known = Mean.of(e,p,normalize,shares,mean);
-    if (!known) {
+    auto known = !p.boundedTests && Mean.of(e,p,normalize,shares,mean);
+    if (!known && !p.boundedTests) {
         debug(cells) none;
         e.definitions = before;
         e.failure = e.closed.failure = null;
@@ -515,13 +520,14 @@ package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
     }
     terms.definitions = e.definitions.code;
     terms.massive = facts;
-    terms.law = "(Distribution.Cells." ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ shared_ ~ (markers ? " (p := " ~ lost.toString ~ ") (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~
+    terms.law = "(Distribution.Cells." ~ (p.boundedTests ? "BoundedTests." : "") ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ shared_ ~ (markers ? " (p := " ~ lost.toString ~ ") (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~
         (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~ "\n    " ~ facts ~ "\n    " ~ e.reads ~ " " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
     if (profile.display.length) {
-        const pn = Profile.ns;
+        const pn = profile.ns;
         law.display = profile.display;
-        law.literal = profile.literal();
-        auto xs = e.definitions.add("clipped","List (RealTerm.Term × " ~ pn ~ "Edge)",profile.list());
+        law.literal = profile.literal;
+        if (profile.density.length) law.density = profile.density;
+        auto xs = e.definitions.add(profile.density.length ? "differences" : "clipped",profile.type,profile.argument);
         terms.definitions = e.definitions.code;
         terms.law = text("(",pn,normalize ? "norm " : "raw ",xs," (y := ",piece,") rfl ",terms.law,")");
     }

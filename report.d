@@ -256,7 +256,10 @@ struct Report {
             import std.string : replace;
             return lowerRay.display.replace("@axis@",axis);
         }
-        if (law.latticePMF.length && !cumulative) return law.latticePMF;
+        if (law.latticePMF.length && !cumulative) {
+            import std.string : replace;
+            return law.latticePMF.replace("@axis@",axis);
+        }
         if (law.display == "0") return "0";
         if (indexed && !law.values.length) return null;
         if (cumulative && (relation.startsWith("View") || law.coordinates.length)) return null;
@@ -661,7 +664,7 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             auto filtered = restrictedDensity(a,*syntax,result,axis,true);
             if (filtered.available) return filtered;
             import qsym.densityreport : densityReport;
-            auto plain = whole(densityReport(a,result,false,true,variables(syntax),false,true));
+            auto plain = whole(densityReport(a,result,false,true,variables(syntax),false,true,axis));
             if (plain.available) return plain;
         }
     }
@@ -2056,7 +2059,7 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto cells = cylinderReport(a,result,false,true);
     if (cells.available) return cells;
     import qsym.densityreport : densityReport;
-    auto density = whole(densityReport(a,result,false,true,variables(syntax)));
+    auto density = whole(densityReport(a,result,false,true,variables(syntax),false,false,axis));
     if (density.available) return density;
     auto row = rowReport(a,result);
     return row.available ? row : probeReport(a,result,false,true,syntax);
@@ -2481,7 +2484,7 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto cells = cylinderReport(a,result,false,false);
             if (cells.available) return cells;
             import qsym.densityreport : densityReport;
-            auto density = whole(densityReport(a,result,false,false,variables(syntax)));
+            auto density = whole(densityReport(a,result,false,false,variables(syntax),false,false,axis));
             if (density.available) return density;
             auto row = rowReport(a,result);
             if (row.available) return row;

@@ -224,8 +224,9 @@ package struct NumberProgram {
     string claim;                 // what the certificate says of the answer, where this is something else
     Data gate;                    // That is said under this condition. Without it everything fails, or there is nothing.
     bool shutFails;
+    bool boundedTests;             // A suffix is justified for bounded tests only.
 
-    static bool of(Arena a, FunctionResult result, bool markers, out NumberProgram p, out Definitions definitions) {
+    static bool of(Arena a, FunctionResult result, bool markers, out NumberProgram p, out Definitions definitions, bool density = false) {
         auto b = result.bindings;
         if (b is null || !b.integrateContinuous() || outcomeType(result,markers) != b.scalarType(Sort.real_)) return false;
         string[] parameters;
@@ -235,9 +236,26 @@ package struct NumberProgram {
             r.parameters = parameters;
             auto loops = new Loops(r,result.reduction.output.id);
             r.call = &loops.run;
+            bool bounded;
+            if (density) r.totality = (string term, string args, size_t k) {
+                auto tail = spelled(Data.read(term));
+                if (Compact(new Sums).of(tail)) return ns ~ "Obs.defined" ~ args ~ " hF rfl";
+                // Only this continuation needs the evidence. Its free inputs
+                // already have values, so preserve their depth in the proof.
+                auto c = Certificate(new Sums);
+                c.definitions = loops.definitions;
+                string evidence;
+                if (!c.exist(tail,false,evidence,k)) return string.init;
+                loops.definitions = c.definitions;
+                bounded = true;
+                return "Distribution.Cells.defined" ~ args ~ " " ~ evidence ~ " hM rfl rfl";
+            };
             auto x = r.program(result.reduction.output.id,markers);
             definitions = loops.definitions;
-            if (ordered(*r,parameters)) return read(x,markers,r.parameters,p);
+            if (!ordered(*r,parameters)) continue;
+            if (!read(x,markers,r.parameters,p)) return false;
+            p.boundedTests = bounded;
+            return !bounded || !p.parameters.length;
         }
     }
     // The parameters are in the order in which they were declared. Otherwise it is read again.
@@ -438,8 +456,9 @@ package struct NumberProgram {
         if (claim.length) {
             terms.claim = claim.replace("@program@",program);
             terms.evaluation = proof;
-        } else terms.claim = (everywhere ? "Distribution.Cells.Meets (" : ns ~ "Reads (") ~ (markers ? ns ~ "flagged " : "") ~ make ~ ") @answer@ " ~ program ~ " []";
-        if (!claim.length) terms.evaluation = "(fun t F " ~ (everywhere ? "hy " : "") ~ "hF ht =>\n    " ~ proof ~ ")";
+        } else terms.claim = (everywhere ? "Distribution.Cells.Meets (" : ns ~ (boundedTests ? "MildReads (" : "Reads (")) ~ (markers ? ns ~ "flagged " : "") ~ make ~ ") @answer@ " ~ program ~ " []";
+        if (boundedTests) terms.evaluation = "(fun t F hM ht => let hF := hM.tame\n    " ~ proof ~ ")";
+        else if (!claim.length) terms.evaluation = "(fun t F " ~ (everywhere ? "hy " : "") ~ "hF ht =>\n    " ~ proof ~ ")";
         if (!parameters.length) return;
         auto values = "(letI : RealTerm.Values := .of [" ~ parameters.join(", ") ~ "]; ";
         terms.claim = values ~ terms.claim ~ ")";
@@ -977,18 +996,18 @@ package struct Certificate {
         }
     }
     /// `Evidence.shows`: all integrals exist.
-    bool exist(Data e, bool results, out string shown) {
+    bool exist(Data e, bool results, out string shown, size_t k = 0) {
         if ((Compact(new Sums)).of(e)) { shown = ".bounds"; return true; }
         auto before = definitions;
         string[] ds;
         int n;
-        auto found = grows(e,0,results,ds,n);
+        auto found = grows(e,k,results,ds,n);
         if (!found) {
             failure = null;
             definitions = before;
             ds = null;
             Leaf[] ls;
-            if (!traced(e,0,results,ds,ls)) return false;
+            if (!traced(e,k,results,ds,ls)) return false;
         }
         shown = "(." ~ (found ? "moments" : "trees") ~ " [" ~ ds.join(",\n    ") ~ "])";
         return true;
@@ -1001,13 +1020,14 @@ package struct Shares {
     Certificate.Total all;
     string mass;  // `Mass`
     Data M, c;    // the number, and the factor of the parts
-    bool normalize, everywhere;
+    bool normalize, everywhere, boundedTests;
 
     static bool of(ref Certificate e, NumberProgram p, bool normalize, out Shares s) {
         foreach (l; p.leaves) s.whole ~= p.whole(l);
         if (!e.mass(p.data,s.whole,normalize,s.all,s.mass)) return false;
         s.normalize = normalize;
         s.everywhere = p.everywhere;
+        s.boundedTests = p.boundedTests;
         s.M = e.a.data(s.all.value,0);
         s.c = one;
         Q total;
@@ -1053,7 +1073,7 @@ package struct Shares {
     string unit(ref Certificate e) { return e.same(c.times(M),one); }
     /// `mass_value`: the mass of the answer, with the facts that others use.
     string massive(ref Certificate e) {
-        return "(Distribution.Cells.mass_" ~ (everywhere ? "met" : "value") ~ " (M := " ~ M.toString ~ ") (ns := " ~ e.given ~ ") (ks := " ~ e.closed.shown ~ ") (W := " ~ mass ~ ") " ~ e.reads ~ " " ~
+        return "(Distribution.Cells.mass_" ~ (everywhere ? "met" : boundedTests ? "bounded" : "value") ~ " (M := " ~ M.toString ~ ") (ns := " ~ e.given ~ ") (ks := " ~ e.closed.shown ~ ") (W := " ~ mass ~ ") " ~ e.reads ~ " " ~
             (e.program.length ? e.definitions.claim("weighed",mass ~ ".shows (Distribution.Cells.known " ~ e.given ~ ") " ~ e.program ~ " " ~ M.toString ~ " = true") : "rfl") ~ ")";
     }
     string facts(ref Certificate e) { return mass ~ ".facts " ~ M.toString ~ " " ~ e.given ~ " " ~ e.closed.shown; }

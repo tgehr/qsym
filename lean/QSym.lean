@@ -581,6 +581,7 @@ import QSym.CellGrowth
 import QSym.CellEvidence
 import QSym.CellGrid
 import QSym.ClipProfile
+import QSym.EndpointDifferences
 import QSym.CellMean
 import QSym.CellCases
 import QSym.CellChoice

@@ -2,6 +2,8 @@
 module qsym.mixedreport;
 
 import qsym.binding : BoundNode, BoundOp;
+import qsym.endpointprofile : Shape;
+import qsym.uniformreport : Interval, interval;
 import qsym.functional : FunctionResult;
 import qsym.gaussianreport : Gaussian, kernel;
 import qsym.orbit : Reader;
@@ -44,7 +46,20 @@ package struct GaussianPlan {
     bool sampled;
 }
 
+private struct Shift {
+    Interval range;
+    Rational factor;
+}
+
 package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianPlan plan) {
+    Shift[] unused;
+    return affinePlan!false(a,result,id,plan,unused);
+}
+
+// The endpoint proposal and the Gaussian reader use the same affine
+// composition. Only the latter needs the original Gaussian proof text.
+private bool affinePlan(bool endpoints)(Arena a, FunctionResult result, uint id,
+        out GaussianPlan plan, out Shift[] shifts) {
     import std.string : replace;
     auto b = result.bindings;
     auto reader = Reader(a,b);
@@ -55,23 +70,33 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianP
         Rational variance;
         string proof;
         bool sampled;
+        Shift[] shifts;
     }
     bool visit(uint current, uint depth, out Row row) {
         auto n = node(current);
+        static if (endpoints) {
+            Interval box;
+            if (interval(a,b,current,box)) {
+                row.center.slope = new Rational[depth];
+                row.shifts ~= Shift(box,Rational(1));
+                return true;
+            }
+        }
         if (n.op == BoundOp.distributionWeight) {
             if (node(n.a).op != BoundOp.lambda || node(n.b).op != BoundOp.distributionLebesgue)
                 return false;
             Gaussian g;
             auto center = new Affine;
             if (!kernel(a,b,node(node(n.a).a),g,depth+1,center)) return false;
-            row = Row(*center,g.variance,"apply " ~ ns ~
+            static if (endpoints) row = Row(*center,g.variance);
+            else row = Row(*center,g.variance,"apply " ~ ns ~
                 "normal (by norm_num)\nintro z\nqsym_gauss_weight",true);
             return true;
         }
         if (n.op == BoundOp.distributionDirac) {
             if (b.typePool.view(b.type(b.at(n.a))).kind != TypeKind.real_ ||
                 !reader.affine(n.a,depth,row.center)) return false;
-            row.proof = "apply " ~ ns ~ "point\n" ~
+            static if (!endpoints) row.proof = "apply " ~ ns ~ "point\n" ~
                 "norm_num [Functions.castQR, Functions.castZQ, Functions.castNZ, Function1.apply] <;> ring_nf <;> rfl";
             return true;
         }
@@ -80,7 +105,11 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianP
         if (!visit(n.a,depth,draw) || !visit(node(n.b).a,depth+1,body)) return false;
         auto c = body.center.slope[0];
         auto offset = drop(body.center);
-        row.proof = "refine " ~ ns ~ "realCompose " ~ formula(draw.center,depth) ~ " " ~ literal(draw.variance) ~
+        static if (endpoints) {
+            row.shifts = body.shifts;
+            if (!c.zero) foreach (step; draw.shifts)
+                row.shifts ~= Shift(step.range,c*step.factor);
+        } else row.proof = "refine " ~ ns ~ "realCompose " ~ formula(draw.center,depth) ~ " " ~ literal(draw.variance) ~
             " " ~ literal(c) ~ " " ~ formula(offset,depth) ~ " " ~ literal(body.variance) ~
             " (by norm_num) (by norm_num) (by ring) (by ring) ?_ ?_\n" ~
             "· " ~ draw.proof.replace("\n","\n  ") ~
@@ -92,6 +121,7 @@ package bool affineBranch(Arena a, FunctionResult result, uint id, out GaussianP
     }
     Row row;
     if (!visit(id,0,row)) return false;
+    static if (endpoints) shifts = row.shifts;
     plan = GaussianPlan(Gaussian(row.center.offset,row.variance),row.proof,row.sampled);
     return true;
 }
@@ -123,4 +153,88 @@ package string gaussianDensity(Rational mean, Rational variance) {
     if (simplified.exhausted) return density(mean,variance);
     auto syntax = Syntax([Parameter("@axis@",Sort.real_)]);
     return "(" ~ syntax.format(s,simplified.output) ~ ")";
+}
+
+/// Propose the finite difference of a Gaussian primitive. Repeated
+/// widths can share a binomial sum. Only the cell checker accepts it.
+package Shape smoothEndpoints(Arena a, FunctionResult result, string axis) {
+    GaussianPlan plan;
+    Shift[] shifts;
+    if (!affinePlan!true(a,result,result.reduction.output.id,plan,shifts) ||
+        plan.image.variance.zero || shifts.length <= 2 || shifts.length > 6) return Shape.init;
+    auto location = plan.image.mean, variance = plan.image.variance;
+    import qsym.splinereport : vertexSum;
+    import std.algorithm : min, max;
+    import std.array : join;
+    import std.conv : text;
+    Interval[] boxes;
+    auto scale = Rational(1)/Rational(2);
+    foreach (s; shifts) {
+        auto left = s.factor*s.range.lo, b = s.factor*s.range.hi;
+        auto box = Interval(min(left,b),max(left,b));
+        location = location+box.lo;
+        boxes ~= box;
+        scale = scale/box.width;
+    }
+    auto width = Rational(2)*variance;
+    auto order = boxes.length-1;
+    foreach (i; 0..order/2) scale = scale*width;
+    string root = width.one ? "" : text("sqrt(",width,")");
+    string prefix = scale.one ? "" : text(scale,"·");
+    if ((order % 2) && root.length) prefix ~= root ~ "·";
+
+    // E₀ = erf(x), E₁ = x E₀ + exp(-x²)/√π.
+    // k Eₖ = x Eₖ₋₁ + Eₖ₋₂/2.
+    Rational[] coefficients(bool bell) {
+        Rational[] prev = [Rational(!bell)];
+        Rational[] cur = [Rational(bell),Rational(!bell)];
+        foreach (k; 2..order+1) {
+            auto next = new Rational[k+1];
+            foreach (i,q; prev) next[i] = q/Rational(2);
+            foreach (i,q; cur) next[i+1] = next[i+1]+q;
+            foreach (ref q; next) q = q/Rational(cast(long)k);
+            prev = cur;
+            cur = next;
+        }
+        return order ? cur : prev;
+    }
+    string polynomial(Rational[] cs, string x) {
+        string[] terms;
+        foreach_reverse (i,c; cs) if (!c.zero) {
+            auto power = i == 1 ? x : text(x,"^",i);
+            terms ~= !i ? c.toString : c.one ? power : text(c,"·",power);
+        }
+        if (!terms.length) return "";
+        auto sum = terms.length == 1 ? terms[0] : "(" ~ terms.join("+") ~ ")";
+        return sum == "1" ? "" : sum ~ "·";
+    }
+    auto p = coefficients(false), q = coefficients(true);
+    string primitive(string z) {
+        auto arg = root.length ? "(" ~ z ~ ")/" ~ root : z;
+        auto x = "(" ~ arg ~ ")";
+        return "(" ~ polynomial(p,x) ~ "erf" ~ x ~ "+" ~
+            polynomial(q,x) ~ "exp(-" ~ x ~ "^2)/sqrt(π))";
+    }
+    auto offset = location.zero ? "" : location < Rational(0) ?
+        "+" ~ (-location).toString : "-" ~ location.toString;
+    auto pdf = prefix ~ vertexSum("@axis@" ~ offset,boxes,axis,&primitive);
+    import qsym.realdata : Data;
+    import qsym.endpointprofile : endpointSum = differences;
+    Data fn(string name, Data t) { return Data.of(".fn",Data(name),t); }
+    auto radical = fn(".sqrt",Data.number(width));
+    auto mult = Data.number(scale);
+    if ((order % 2) && root.length) mult = mult.times(radical);
+    auto arg = Data.atom(0);
+    if (root.length) arg = arg.over(radical);
+    Data poly(Rational[] cs) {
+        Data value = Data(".zero");
+        foreach_reverse (c; cs) value = value.times(arg).plus(Data.number(c));
+        return value;
+    }
+    auto square = Data.of(".pow",arg,Data("2"));
+    auto bell = fn(".exp",square.negated).over(fn(".sqrt",fn(".pi",Data(".zero"))));
+    auto kernel = poly(p).times(fn(".erf",arg)).plus(poly(q).times(bell));
+    Data[] ws;
+    foreach (b; boxes) ws ~= Data.number(b.width);
+    return endpointSum(pdf,mult,Data.atom(0).minus(Data.number(location)),kernel,ws);
 }

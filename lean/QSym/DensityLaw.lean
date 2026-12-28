@@ -260,17 +260,28 @@ theorem settled_leaves {e : Program} (pos : e.nonneg = true) {M : ℝ} (mass : e
   have g := (Program.settled (Program.positive pos) mass mild_one).2 l hl
   ⟨p, g, good_test hf p g⟩
 
+/-- Density comparisons only test against bounded functions. A continuation
+    can integrate these against draws of finite mass even on unbounded supports.
+    Moment calculations still use `Reads`, with its larger class of tests. -/
+def MildReads {α : Type} (make : Label → (ℕ → ℝ) → α) (d : Option (D α)) (e : Program) (cs : List ℝ) : Prop :=
+  ∀ (t : α → Option ℝ) (F : Label → (ℕ → ℝ) → ℝ), Mild F → (∀ v x, t (make v x) = some (F v x)) → Obs d t (e.test F cs)
+
+theorem Reads.mild {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} {cs : List ℝ}
+    (h : Reads make d e cs) : MildReads make d e cs :=
+  fun t F hf => h t F hf.tame
+#qsym_check_axioms Reads.mild
+
 /-- The tests of a program, by the law that is shown. -/
-theorem density_tests {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {M : ℝ} (hM : massValue d = some M)
+theorem density_tests {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : MildReads make d e []) (pos : e.nonneg = true) {M : ℝ} (hM : massValue d = some M)
     {bs : List (Term × Term)} {fs : List Fate} {x : Sorted} (hs : sorted s (bs.map Prod.snd) e.leaves fs = some x) {c : Term} {y : Option Piece}
     (hy : Found c x.moving y) (hb : Weighed c x.staying bs)
     {t : α → Option ℝ} (ht : ∀ v x, t (make v x) = some (f v x)) (hf : Mild f) :
     ∃ u, (d.bind fun a => integrate a t) = some u ∧ c.denote [] * u = (∫ z, seen y z * single f s z) + spots f s bs + c.denote [] * summed x.failing [] * f [] (numbers [] []) ∧
       (shown s y (visible bs)).test f [] = some ((∫ z, seen y z * single f s z) + spots f s bs) := by
-  have mass : e.test one [] = some M := (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).symm.trans hM
+  have mass : e.test one [] = some M := (hd (fun _ => some 1) one mild_one fun _ _ => rfl).symm.trans hM
   obtain ⟨v, -⟩ := Program.settled (Program.positive pos) mass hf
   obtain ⟨i, value⟩ := shown_total (s := s) hf.tame hs (settled_leaves pos mass hf) hy hb
-  refine ⟨_, (hd t f hf.tame ht).trans v, value, ?_⟩
+  refine ⟨_, (hd t f hf ht).trans v, value, ?_⟩
   · rw [← spots_visible bs]
     cases y with
     | none =>
@@ -284,9 +295,9 @@ end
 #qsym_check_axioms density_tests
 
 /-- The integrals for the density exist at almost all numbers. -/
-theorem sorted_good {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : Reads make d e []) (pos : e.nonneg = true) {M : ℝ} (hM : massValue d = some M)
+theorem sorted_good {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} {e : Program} (hd : MildReads make d e []) (pos : e.nonneg = true) {M : ℝ} (hM : massValue d = some M)
     {s : Label} {ys : List Term} {fs : List Fate} {x : Sorted} (hs : sorted s ys e.leaves fs = some x) : ∀ᵐ z, ∀ p ∈ x.moving, Good p.1 p.2.denote [z] := by
-  have mass : e.test one [] = some M := (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).symm.trans hM
+  have mass : e.test one [] = some M := (hd (fun _ => some 1) one mild_one fun _ _ => rfl).symm.trans hM
   exact (sorted_sums mild_one.tame hs (settled_leaves pos mass mild_one)).good
 
 /-! Reports on numbers, and on marked ones. -/
@@ -294,8 +305,8 @@ theorem sorted_good {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Opt
 section
 variable {e : Program} {bs : List (Term × Term)} {fs : List Fate} {x : Sorted} {y : Option Piece} {c p : Term} {M : ℝ}
 
-private theorem mass_nonneg {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} (hd : Reads make d e []) (pos : e.nonneg = true) (hM : massValue d = some M) : 0 ≤ M := by
-  have mass : e.test one [] = some M := (hd (fun _ => some 1) one mild_one.tame fun _ _ => rfl).symm.trans hM
+private theorem mass_nonneg {α : Type} {make : Label → (ℕ → ℝ) → α} {d : Option (D α)} (hd : MildReads make d e []) (pos : e.nonneg = true) (hM : massValue d = some M) : 0 ≤ M := by
+  have mass : e.test one [] = some M := (hd (fun _ => some 1) one mild_one fun _ _ => rfl).symm.trans hM
   obtain ⟨v, -⟩ := Program.settled (Program.positive pos) mass mild_one
   rw [Option.some.inj (mass.symm.trans v)]
   refine List.sum_nonneg fun r hr => ?_
@@ -322,7 +333,7 @@ private theorem flagged_mild {f : D ℝ → ℝ} (hf : Measurable fun x => f (.d
     | cons a v => exact (hC (x 0)).trans (le_max_left _ _)
 
 /-- A test of a program whose results are numbers. -/
-private theorem plain_test {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
+private theorem plain_test {d : Option (D ℝ)} (hd : MildReads number d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
     (hs : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = [])
     (hy : Found c x.moving y) (hb : Weighed c x.staying bs)
     {f : ℝ → ℝ} (hf : Measurable f) (bounded : ∃ C, ∀ x, ‖f x‖ ≤ C) :
@@ -331,7 +342,7 @@ private theorem plain_test {d : Option (D ℝ)} (hd : Reads number d e []) (pos 
   refine ⟨u, h1, (reads_law y (visible bs) _ _ (numbers_mild hf bounded).tame fun _ _ => rfl).trans (h3.trans (congrArg some ?_))⟩
   rw [h2, none_]; simp [summed]
 
-theorem density_report {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
+theorem density_report {d : Option (D ℝ)} (hd : MildReads number d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
     (hs : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = [])
     (hy : Found c x.moving y) (hb : Weighed c x.staying bs)
     (hc : c.denote [] * M = 1) : BoundedNormalized d (some (Uniform.Sweep.law y (visible bs))) := by
@@ -340,14 +351,14 @@ theorem density_report {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.
   obtain ⟨u, h1, h2⟩ := plain_test hd pos hM hs none_ hy hb hf bounded
   rw [integrate_scaleValue, h1, h2, e]; rfl
 
-theorem density_raw {d : Option (D ℝ)} (hd : Reads number d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
+theorem density_raw {d : Option (D ℝ)} (hd : MildReads number d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
     (hs : sorted [] (bs.map Prod.snd) e.leaves fs = some x) (none_ : x.failing = [])
     (hy : Found c x.moving y) (hb : Weighed c x.staying bs)
     (hc : c.denote [] = 1) : BoundedEq d (some (Uniform.Sweep.law y (visible bs))) := fun f hf bounded => by
   obtain ⟨u, h1, h2⟩ := plain_test hd pos hM hs none_ hy hb hf bounded
   rw [h1, h2, hc, one_mul]
 
-private theorem marked_test {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
+private theorem marked_test {d : Option (D (D ℝ))} (hd : MildReads (flagged number) d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
     (hs : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x)
     (hy : Found c x.moving y) (hb : Weighed c x.staying bs)
     (hp : c.denote [] * summed x.failing [] = p.denote [])
@@ -359,7 +370,7 @@ private theorem marked_test {d : Option (D (D ℝ))} (hd : Reads (flagged number
   show Value.add ((shown [(false, 0)] y (visible bs)).test _ []) (Value.mul (some (p.denote [])) (some _)) = _
   rw [h3, h2, hp]; rfl
 
-theorem marked_density_report {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
+theorem marked_density_report {d : Option (D (D ℝ))} (hd : MildReads (flagged number) d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
     (hs : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x)
     (hy : Found c x.moving y) (hb : Weighed c x.staying bs)
     (hp : c.denote [] * summed x.failing [] = p.denote []) (hc : c.denote [] * M = 1) :
@@ -369,7 +380,7 @@ theorem marked_density_report {d : Option (D (D ℝ))} (hd : Reads (flagged numb
   obtain ⟨u, h1, h2⟩ := marked_test hd pos hM hs hy hb hp hf bounded
   rw [integrate_scaleValue, h1, h2, e]; rfl
 
-theorem marked_density_raw {d : Option (D (D ℝ))} (hd : Reads (flagged number) d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
+theorem marked_density_raw {d : Option (D (D ℝ))} (hd : MildReads (flagged number) d e []) (pos : e.nonneg = true) (hM : massValue d = some M)
     (hs : sorted [(false, 0)] (bs.map Prod.snd) e.leaves fs = some x)
     (hy : Found c x.moving y) (hb : Weighed c x.staying bs)
     (hp : c.denote [] * summed x.failing [] = p.denote []) (hc : c.denote [] = 1) :
