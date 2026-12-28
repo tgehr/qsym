@@ -48,26 +48,28 @@ private struct Axis {
 
     /// Evidence for the actual scalar term, including promoted coefficients.
     string value(ref Reader r, string var) const {
-        if (!exponential) return "(rfl : some " ~ var ~ " = some " ~ var ~ ")";
+        if (argument == uint.max) return "(rfl : some " ~ var ~ " = some " ~ var ~ ")";
         auto reals = new RealTerms;
         auto e = OpenEvaluation(r.a,r.b,reals,mapped ? ["x"] : ["x","y"]);
         auto v = e.term(argument);
         if (v.kind != OpenValue.Kind.real_ || !v.plain) return null;
         auto to = reals.read(text("(",slope,") * ",var," + (",offset,")"));
         if (!v.form.poly.known || v.form.poly.key != to.poly.key) return null;
+        if (!exponential) return e.shown(v,to);
         return "(Known.apply Functions.expR " ~ e.shown(v,to) ~ " True.intro)";
     }
 
     string map() const {
-        return mapped || !exponential ? "id" :
-            text("(fun x => Real.exp ((",slope,") * x + (",offset,")))");
+        if (mapped || argument == uint.max) return "id";
+        auto affine = text("((",slope,") * x + (",offset,"))");
+        return "(fun x => " ~ (exponential ? "Real.exp " : "") ~ affine ~ ")";
     }
 
     string evidence(ref Reader r) {
         auto hp = OpenEvaluation(r.a,r.b,new RealTerms,null).uniform(weight,box.lo,box.hi);
         auto lh = box.ordered;
         if (!hp.length || !lh.length) return null;
-        if (!exponential) return text("(",slide,"box",box.arguments," ",lh," ",hp,")");
+        if (argument == uint.max) return text("(",slide,"box",box.arguments," ",lh," ",hp,")");
         if (slope.zero || slope.words > 32 || offset.words > 32) return null;
         auto l = slope*box.lo+offset, h = slope*box.hi+offset;
         if (l.words > 64 || h.words > 64) return null;
@@ -80,8 +82,9 @@ private struct Axis {
         if (!nz.length || !ab.length || !low.length || !high.length) return null;
         auto ends = l < h ? "(Or.inl (And.intro " ~ low ~ " " ~ high ~ "))" :
             "(Or.inr (And.intro " ~ high ~ " " ~ low ~ "))";
-        auto axis = text("(",ns,"axis",box.arguments," (",slope,") (",offset,")",logs.arguments,
+        auto axis = text("(",ns,exponential ? "axis" : "linearAxis",box.arguments," (",slope,") (",offset,")",logs.arguments,
             " ",lh," ",nz," ",ab," ",ends," ",hp,")");
+        if (!exponential) box = logs;
         if (!mapped) return axis;
         auto point = value(r,"x");
         if (!point.length) return null;
@@ -154,14 +157,15 @@ private string summands(ref Reader r, uint id, ref Axis[2] axes) {
         if (n.op == BoundOp.variable) {
             slot = n.data;
         } else {
-            if (!w.builtin(term,Builtin.expR)) return null;
+            bool exponential = w.builtin(term,Builtin.expR);
+            auto argument = exponential ? n.a : term;
             Reader.AffineForm!2 p;
-            if (!r.affine(n.a,2,p)) return null;
+            if (!r.affine(argument,2,p)) return null;
             slot = p.slope[0].zero ? 1 : 0;
             if (!p.slope[1-slot].zero || axes[1-slot].mapped) return null;
             auto axis = &axes[1-slot];
-            axis.argument = n.a;
-            axis.exponential = true;
+            axis.argument = argument;
+            axis.exponential = exponential;
             axis.slope = p.slope[slot];
             axis.offset = p.offset;
         }

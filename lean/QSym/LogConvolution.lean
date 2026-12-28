@@ -84,13 +84,13 @@ theorem convolution {a b c d : ℝ} (ha : 0 < a) (hab : a < b) (hc : 0 < c) (hcd
       l,r]
   · rw [if_neg h, Ioc_eq_empty (mt overlap.mp h), setIntegral_empty]
 
-/-- The input interval may run in either direction under the affine map. -/
-theorem transport {l h a b : ℝ} (m k : ℝ) (hlh : l < h) (hm : m ≠ 0)
+/-- The same signed change of variables works before a nonlinear map
+or for a uniform coordinate used directly in the sum. -/
+private theorem affineEdges {l h a b : ℝ} (m k : ℝ) (hlh : l < h) (hm : m ≠ 0)
     (ha : a = min (m*l+k) (m*h+k)) (hb : b = max (m*l+k) (m*h+k)) :
-    Transport (Uniform.pdf l h) (fun x => Real.exp (m*x+k))
-      (ray (Real.exp a) (Real.exp b) (b-a)) := by
-  have range (x : ℝ) : x ∈ Icc l h ↔ Real.exp (m*x+k) ∈ Icc (Real.exp a) (Real.exp b) := by
-    simp only [mem_Icc, Real.exp_le_exp, ha, hb]
+    (∀ x, x ∈ Icc l h ↔ m*x+k ∈ Icc a b) ∧ b-a = |m| * (h-l) := by
+  have range (x : ℝ) : x ∈ Icc l h ↔ m*x+k ∈ Icc a b := by
+    simp only [mem_Icc, ha, hb]
     rcases lt_or_gt_of_ne hm with neg|pos
     · have rev := add_le_add_left (mul_le_mul_of_nonpos_left hlh.le neg.le) k
       simp only [add_comm k] at rev
@@ -111,6 +111,37 @@ theorem transport {l h a b : ℝ} (m k : ℝ) (hlh : l < h) (hm : m ≠ 0)
     · have dir := add_le_add_right (mul_le_mul_of_nonneg_left hlh.le pos.le) k
       rw [min_eq_left dir,max_eq_right dir,abs_of_pos pos]
       ring
+  exact ⟨range, width⟩
+
+theorem linear {l h a b : ℝ} (m k : ℝ) (hlh : l < h) (hm : m ≠ 0)
+    (ha : a = min (m*l+k) (m*h+k)) (hb : b = max (m*l+k) (m*h+k)) :
+    Transport (Uniform.pdf l h) (fun x => m*x+k) (Uniform.pdf a b) := by
+  obtain ⟨range, width⟩ := affineEdges m k hlh hm ha hb
+  refine branch (d := fun _ => m) measurableSet_Icc measurableSet_Icc
+    (fun _ _ _ _ eq => mul_left_cancel₀ hm (add_right_cancel eq))
+    (fun x _ => (((hasDerivAt_id' x).const_mul m).add_const k).congr_deriv (by simp)) ?_
+    (Filter.Eventually.of_forall (fun x hx => indicator_of_not_mem hx _))
+    (fun y hy => indicator_of_not_mem hy _) ?_
+  · ext y
+    constructor
+    · rintro ⟨x,hx,rfl⟩
+      exact (range x).mp hx
+    · intro hy
+      have eq : m*((y-k)/m)+k = y := by rw [mul_div_cancel₀ _ hm, sub_add_cancel]
+      exact ⟨_, (range _).mpr (eq.symm ▸ hy), eq⟩
+  · intro x hx
+    simp only [Uniform.pdf, indicator_of_mem hx, indicator_of_mem ((range x).mp hx), width]
+    have hn := (sub_pos.mpr hlh).ne'
+    field_simp
+
+/-- The input interval may run in either direction under the affine map. -/
+theorem transport {l h a b : ℝ} (m k : ℝ) (hlh : l < h) (hm : m ≠ 0)
+    (ha : a = min (m*l+k) (m*h+k)) (hb : b = max (m*l+k) (m*h+k)) :
+    Transport (Uniform.pdf l h) (fun x => Real.exp (m*x+k))
+      (ray (Real.exp a) (Real.exp b) (b-a)) := by
+  obtain ⟨affine, width⟩ := affineEdges m k hlh hm ha hb
+  have range (x : ℝ) : x ∈ Icc l h ↔ Real.exp (m*x+k) ∈ Icc (Real.exp a) (Real.exp b) := by
+    simpa only [mem_Icc, Real.exp_le_exp] using affine x
   refine branch (d := fun x => Real.exp (m*x+k)*m) measurableSet_Icc measurableSet_Icc
     (fun x _ y _ eq => mul_left_cancel₀ hm (add_right_cancel (Real.exp_injective eq)))
     (fun x _ => (((hasDerivAt_id' x).const_mul m).add_const k).exp.congr_deriv (by simp)) ?_

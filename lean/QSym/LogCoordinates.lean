@@ -15,6 +15,16 @@ theorem edges {u v a b : ℝ} (lt : a < b)
   · exact ⟨(min_eq_left lt.le).symm, (max_eq_right lt.le).symm⟩
   · exact ⟨(min_eq_right lt.le).symm, (max_eq_left lt.le).symm⟩
 
+theorem linearAxis (l h m k a b : ℝ) {p : ℝ → Option ℝ}
+    (lh : l < h) (nz : m ≠ 0) (ab : a < b)
+    (ends : (m*l+k = a ∧ m*h+k = b) ∨ (m*h+k = a ∧ m*l+k = b))
+    (hp : ∀ x, p x = some (Uniform.pdf l h x)) :
+    Coordinate (weightValue (some p) lebesgueValue) (fun x => m*x+k) (Uniform.pdf a b) := by
+  rw [weight_law hp]
+  exact ⟨linear m k lh nz (edges ab ends).1 (edges ab ends).2, Uniform.mass_one ab⟩
+
+#qsym_check_axioms linearAxis
+
 theorem axis (l h m k a b : ℝ) {p : ℝ → Option ℝ}
     (lh : l < h) (nz : m ≠ 0) (ab : a < b)
     (ends : (m*l+k = a ∧ m*h+k = b) ∨ (m*h+k = a ∧ m*l+k = b))
