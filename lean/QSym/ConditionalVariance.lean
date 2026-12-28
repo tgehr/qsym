@@ -1,3 +1,4 @@
+import QSym.KnownValue
 import QSym.GaussianAffine
 import QSym.JointFactors
 
@@ -211,46 +212,106 @@ theorem success (y : ℝ) {z : V} {k : ℝ → Option (D (D V))}
 
 theorem image {a b : V} (h : a = b) :
     some (Presentation.dirac (Presentation.dirac a)) = some (Presentation.dirac (Presentation.dirac b)) := by rw [h]
-open QSym.Readable in
-macro "qsym_conditional_variance " M:term:max t:term:max r:term:max c:term:max
-    μ:term:max u:term:max w:term:max m:term:max a:term:max b:term:max : tactic => `(tactic| (
-  qsym_factor_eval
-  apply law $M $t $r $c $μ $u $w $m (fun x => $a*x + $b)
-  · norm_num [Matrix.det_fin_two]
-  · norm_num [Matrix.det_fin_two, abs_of_neg]
-  · apply measurable_pi_lambda; intro i; fin_cases i <;> simp <;> fun_prop
-  · intro x; funext i; fin_cases i <;>
-      norm_num [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] <;> ring!
-  · norm_num
-  · norm_num
+/-- Affine conditions are invariant under moving terms across a comparison.
+The direction is proved before dropping the zero-variance branch. -/
+theorem varianceGuard (s : ℝ) (hs : 0 < s) {p q : Option ℝ} {a b v : ℝ} (ha : p = some a) (hb : q = some b)
+    (hv : s * (b - a) = v) : Value.le p q = some (decide (0 ≤ v)) := by
+  subst p q v
+  simp [Value.le, mul_nonneg_iff_of_pos_left hs, sub_nonneg]
+
+theorem varianceZero (s : ℝ) (hs : s ≠ 0) {p : Option ℝ} {a v : ℝ}
+    (h : p = some a) (he : s*a = v) :
+    Value.not (Value.nonzero p) = some (decide (v = 0)) := by
+  subst p v
+  by_cases hv : a = 0 <;> simp [Value.nonzero, Value.not, hv, hs]
+
+theorem precision {p : Option ℝ} {v : ℝ} (hv : 0 < v) (h : p = some (2*v)) :
+    Value.inv p = some (2*v)⁻¹ :=
+  Known.inv h (ne_of_gt (by positivity))
+
+theorem scale {p : Option ℝ} {v : ℝ} (hv : 0 < v) (h : p = some (2 * Real.pi * v)) :
+    Value.inv (Functions.sqrtR.apply p) = some (√(2 * Real.pi * v))⁻¹ := by
+  have hp : 0 < 2 * Real.pi * v := by positivity
+  exact Known.inv (Known.apply Functions.sqrtR h hp.le) (Real.sqrt_pos.mpr hp).ne'
+
+theorem bell {p : Option ℝ} {v u z : ℝ} (h : p = some (-(2*v)⁻¹ * (z-u)^2)) :
+    Functions.expR.apply p = some (Real.exp (-(2*v)⁻¹ * (z-u)^2)) :=
+  Known.apply Functions.expR h True.intro
+
+theorem flipped {p q : Option ℝ} {v u z : ℝ}
+    (he : p = some (Real.exp (-(2*v)⁻¹ * (z-u)^2)))
+    (hs : q = some (√(2 * Real.pi * v))⁻¹) :
+    Value.mul p q = some (pdf u v z) := by
+  rw [pdf, mul_comm]
+  exact Known.mul he hs
+
+theorem failed {k : ℝ → Option (D (D V))} :
+    Binding.conditionalValue (Value.not (Value.nonzero (massValue (some (.zero : D ℝ)))))
+      (some (.dirac .zero)) (bindValue (some .zero) (some k)) = some (.dirac .zero) := by
+  simp [Value.nonzero, Value.not, Binding.conditionalValue, massValue, integrate]
+
+/-- Retain the two coordinates in any invertible affine chart. The inverse
+map and Jacobian are supplied with their elementary algebraic identities. -/
+theorem chart (a b c d e f A B C D' E F s μ u w g h i j : ℝ)
+    {q : ℝ → Option ℝ} {k : ℝ → Option (D (D V))}
+    (hs : 0 < s) (hdet : ((a*e-b*d)*s)^2 = 1)
+    (hx : ∀ x y : ℝ, C + A*(a*x+b*y+c) + B*(d*x+e*y+f) = x)
+    (hy : ∀ x y : ℝ, F + D'*(a*x+b*y+c) + E*(d*x+e*y+f) = y)
+    (hu : 0 < u) (hw : 0 < w) (hi : i ≠ 0)
+    (hq : ∀ x, q x = some (pdf μ u x))
+    (hk : ∀ x, step (g+h*x) w (i*x+j) (fun y => ![a*x+b*y+c,d*x+e*y+f]) (k x)) :
+    ∀ φ : V → ℝ, Measurable φ → (∃ L, ∀ x, ‖φ x‖ ≤ L) →
+      obs (bindValue (weightValue (some q) lebesgueValue) (some k))
+        (fun r => integrate r (some ∘ φ)) =
+        some (∫ z, s * joint (pdf μ u) (fun x => g+h*x) (fun x => i*x+j) w
+          ![C+A*z 0+B*z 1, F+D'*z 0+E*z 1] * φ z) := by
+  have det : a*e-b*d ≠ 0 := fun he => by simp [he] at hdet
+  have inv : |(a*e-b*d)⁻¹| = s := by
+    rw [abs_inv, ← one_div, div_eq_iff (abs_ne_zero.mpr det)]
+    have hsq : (|(a*e-b*d)| * s)^2 = 1 := by rw [mul_pow, sq_abs, ← mul_pow, hdet]
+    rw [mul_comm s]
+    nlinarith [show 0 < |(a*e-b*d)| * s from mul_pos (abs_pos.mpr det) hs]
+  apply law !![a,b;d,e] ![c,f] (fun z => ![C+A*z 0+B*z 1,F+D'*z 0+E*z 1])
+      s μ u w (fun x => g+h*x) (fun x => i*x+j)
+  · simpa [Matrix.det_fin_two] using det
+  · simpa [Matrix.det_fin_two] using inv
+  · apply measurable_pi_lambda; intro n; fin_cases n <;> simp <;> fun_prop
+  · intro x
+    funext n
+    fin_cases n
+    · simpa [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] using hx (x 0) (x 1)
+    · simpa [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] using hy (x 0) (x 1)
+  · exact hu
+  · exact hw
   · fun_prop
   · fun_prop
-  · exact affine_ae $a $b (by norm_num)
-  · intro x; qsym_gauss_weight
-  intro x
-  apply row _ _ _ _ (by norm_num)
-  · apply measurable_pi_lambda; intro i; fin_cases i <;>
-      norm_num [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] <;> fun_prop
-  · intro y; qsym_gauss_weight
-  · intro y
-    apply choose
-    · norm_num [Value.le]
-    · norm_num [Value.nonzero,Value.not]
-    intro hv z
-    have h3 : 0 < 2*Real.pi*($a*x + $b) := by positivity
-    have h4 := (Real.sqrt_pos.mpr h3).ne'
-    have h5 := h3.le
-    have h6 := hv.ne'
-    norm_num at h4 h5 h6
-    norm_num [pdf, Functions.sqrtR, Functions.pi, Functions.expR, Value.inv, h4, h5, h6]
-    all_goals try ring!
-  · norm_num [Value.nonzero,Value.not,Binding.conditionalValue,massValue,integrate,zeroValue]
-  intro y
-  apply success
-  apply image
-  funext i
-  fin_cases i <;> norm_num [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] <;> first | rfl | (ring! <;> rfl)
-))
+  · exact affine_ae i j hi
+  · exact hq
+  · intro x
+    convert hk x using 1
+    funext y n
+    fin_cases n <;> simp [Matrix.mulVec, dotProduct, Fin.sum_univ_succ] <;> ring
+
+theorem affineRow (a b c d e f m w v : ℝ) (hw : 0 < w)
+    {q : ℝ → Option ℝ} {k : ℝ → Option (D (D ℝ))} {l : D ℝ → Option (D (D V))}
+    (hq : ∀ y, q y = some (pdf m w y)) (hk : ∀ u, k u = draw u v)
+    (hz : l .zero = some (.dirac .zero))
+    (hl : ∀ y, l (.dirac y) = some (.dirac (.dirac ![b+a*y+c,e+d*y+f]))) :
+    step m w v (fun y => ![b+a*y+c,e+d*y+f])
+      (bindValue (bindValue (weightValue (some q) lebesgueValue) (some k)) (some l)) := by
+  refine row m w v _ hw ?_ hq hk hz hl
+  apply measurable_pi_lambda; intro n; fin_cases n <;> simp <;> fun_prop
 
 #qsym_check_axioms law
+#qsym_check_axioms chart
+#qsym_check_axioms affineRow
+
+theorem marked {d : Option (D (D V))} {p : V → ℝ} {error r : ℝ}
+    (hm : massValue d = some 1)
+    (hs : massValue (bindValue d (some some)) = some r) (hr : 1 - error = r)
+    (h : ∀ f : V → ℝ, Measurable f → (∃ C, ∀ x, ‖f x‖ ≤ C) →
+      obs d (fun a => integrate a (some ∘ f)) = some (∫ x, p x * f x)) :
+    Marked d p error := ⟨hm, hs.trans (congrArg some hr.symm), h⟩
+
+#qsym_check_axioms marked
 end QSym.Distribution.ConditionalVariance

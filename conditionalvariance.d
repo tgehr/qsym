@@ -7,7 +7,9 @@ import qsym.gaussianreport : Gaussian, kernel, square, weight;
 import qsym.ir : Arena, Builtin, Op, Rational, Session, Sort, Term;
 import qsym.orbit : Reader;
 import qsym.randomwalkchecked : Walk;
-import qsym.report : Report;
+import qsym.report : Report, ObservedTerms;
+import qsym.realterm : Closed, RealTerms;
+import qsym.openvalue : OpenEvaluation, OpenValue, gaussianWeight;
 import qsym.statistics : Statistics;
 import qsym.types : TypeId, TypeKind;
 import std.array : join, split;
@@ -67,7 +69,9 @@ private struct Conditional {
     alias w this;
     Gaussian prior, innovation;
     Row center;
-    Q slope, offset;
+    Q slope, offset, factor, zeroFactor;
+    uint priorWeight, innovationWeight, checkedWeight, zeroArgument, boundA, boundB;
+    uint[2] outputs;
 
     uint lambda(uint i) { return inside(i,BoundOp.lambda); }
 
@@ -92,7 +96,8 @@ private struct Conditional {
         auto r = Reader(a,b);
         Row diff;
         return r.affine(n.a,2,diff) && diff.offset.zero &&
-            diff.slope[0] == Q(1) && diff.slope[1] == Q(-1);
+            (diff.slope[0] == Q(1) || diff.slope[0] == Q(-1)) &&
+            diff.slope[0] == -diff.slope[1];
     }
 
     bool checkExponent(uint id) {
@@ -104,7 +109,14 @@ private struct Conditional {
             if (primitive(i,Op.mul))
                 return visit(node(i).a,depth+1) && visit(node(i).b,depth+1);
             if (checkSquare(i)) return ++squares == 1;
-            if (primitive(i,Op.inv) && multiple(node(i).a,Q(2))) return ++widths == 1;
+            if (primitive(i,Op.inv)) {
+                Row width;
+                if (!r.affine(node(i).a,3,width) || !width.slope[0].zero ||
+                    !width.slope[1].zero || width.slope[2].zero) return false;
+                slope = width.slope[2]/Q(2);
+                offset = width.offset/Q(2);
+                return ++widths == 1;
+            }
             Q c;
             if (!r.constant(i,c)) return false;
             scalar = scalar*c;
@@ -128,7 +140,7 @@ private struct Conditional {
         int k;
         uint budget = 32;
         return c.op == BoundOp.scalar && square(a,c.data,q,k,budget,true) &&
-            k == 1 && q == Q(2) && multiple(v,Q(1));
+            k == 1 && !q.zero && multiple(v,Q(2)/q);
     }
 
     bool track(uint i) {
@@ -137,16 +149,26 @@ private struct Conditional {
             !primitive(choice.a,Op.le) || tag.op != BoundOp.distributionBind ||
             !variable(success(lambda(tag.b)),0)) return false;
         auto r = Reader(a,b);
-        Row v;
-        Q z;
-        if (!r.constant(bound.a,z) || !z.zero || !r.affine(bound.b,2,v) ||
-            !v.slope[0].zero || v.slope[1].zero) return false;
-        slope = v.slope[1];
-        offset = v.offset;
         auto shape = node(tag.a), test = node(shape.a);
-        return shape.op == BoundOp.conditional && primitive(shape.a,Op.not_) &&
-            primitive(test.a,Op.nonzero) && node(test.a).a == bound.b &&
-            variable(inside(shape.b,BoundOp.distributionDirac),0) && checkDensity(density(shape.c));
+        if (shape.op != BoundOp.conditional || !primitive(shape.a,Op.not_) ||
+            !primitive(test.a,Op.nonzero) || !variable(inside(shape.b,BoundOp.distributionDirac),0))
+            return false;
+        // Read the variance from the precision, then check it in the
+        // normalizer and in both guards. The nonnegative test may be
+        // rescaled by a positive constant, the zero test by either sign.
+        boundA = bound.a;
+        boundB = bound.b;
+        zeroArgument = node(test.a).a;
+        checkedWeight = density(shape.c);
+        Row u, v, z;
+        if (!checkDensity(checkedWeight) || !r.affine(zeroArgument,2,v) || !v.slope[0].zero || v.slope[1].zero ||
+            !r.affine(boundA,2,u) || !r.affine(boundB,2,z) ||
+            z.slope[0] != u.slope[0] || z.slope[1] == u.slope[1]) return false;
+        zeroFactor = slope/v.slope[1];
+        factor = slope/(z.slope[1]-u.slope[1]);
+        return factor > Q(0) && factor.words <= 128 && zeroFactor.words <= 128 &&
+            factor*(z.offset-u.offset) == offset &&
+            zeroFactor*v.offset == offset;
     }
 
     bool read(uint id, Row[] matrix) {
@@ -158,18 +180,137 @@ private struct Conditional {
         if (draw.op != BoundOp.distributionBind || density(draw.a) == absent ||
             !kernel(a,b,node(density(draw.a)),innovation,2,&center) || !track(lambda(draw.b)))
             return false;
+        priorWeight = density(start.a);
+        innovationWeight = density(draw.a);
         auto point = node(success(result));
         auto r = Reader(a,b);
-        foreach (ref row; matrix) {
+        foreach (index, ref row; matrix) {
             Row raw;
             if (point.op != BoundOp.vectorCons || !r.affine(point.a,3,raw) ||
                 !raw.slope[1].zero) return false;
+            outputs[index] = point.a;
             row.offset = raw.offset;
             row.slope[0] = raw.slope[2];
             row.slope[1] = raw.slope[0];
             point = node(point.b);
         }
         return point.op == BoundOp.vectorNil;
+    }
+
+    static string q(Q v) { return text("(",v,")"); }
+    static string parameters(Row r) {
+        return text(q(r.slope[0])," ",q(r.slope[1])," ",q(r.offset));
+    }
+
+    // Rebuild the density under the strictly positive branch. Infer the
+    // precision and the normalization separately, at the actual binder
+    // depth, and retain the original order of products in the proof.
+    enum ns = "Distribution.ConditionalVariance.";
+
+    static string at(ref OpenEvaluation e, uint id, string value) {
+        auto u = e.term(id);
+        if (u.kind != OpenValue.Kind.real_ || !u.plain) return null;
+        return text("(Eq.trans ",u.proof," (congrArg some ",Closed.equal(u.form.expression,value),"))");
+    }
+
+    string weightProof(string v) {
+        auto e = OpenEvaluation(a,b,new RealTerms,null);
+        e.variables = [e.realVariable("t"),e.realVariable("u"),e.realVariable("z")];
+        auto w = node(checkedWeight);
+        bool flipped = builtin(w.a,Builtin.expR);
+        auto exponential = node(flipped ? w.a : w.b);
+        auto result = at(e,node(node(flipped ? w.b : w.a).a).a,"2 * Real.pi * " ~ v);
+        if (!result.length) return null;
+        auto hs = text("(",ns,"scale hv ",result,")");
+        string exponent(uint id, out string value) {
+            auto d = node(id);
+            if (primitive(id,Op.mul)) {
+                string l,r;
+                auto p = exponent(d.a,l), h = exponent(d.b,r);
+                if (!p.length || !h.length) return null;
+                value = "(" ~ l ~ " * " ~ r ~ ")";
+                return text("(Known.mul ",p," ",h,")");
+            }
+            if (primitive(id,Op.inv)) {
+                auto hp = at(e,d.a,"2 * " ~ v);
+                if (!hp.length) return null;
+                value = "(2 * " ~ v ~ ")⁻¹";
+                return text("(",ns,"precision hv ",hp,")");
+            }
+            auto l = e.term(id);
+            if (l.kind != OpenValue.Kind.real_ || !l.plain) return null;
+            value = l.form.expression;
+            return l.proof;
+        }
+        string val;
+        auto expr = exponent(exponential.a,val);
+        if (!expr.length) return null;
+        auto eq = Closed.equal(val,"-(2 * " ~ v ~ ")⁻¹ * (z - u)^2");
+        auto he = text("(",ns,"bell (Eq.trans ",expr," (congrArg some ",eq,")))");
+        return flipped ? text("(",ns,"flipped ",he," ",hs,")") : text("(Known.mul ",hs," ",he,")");
+    }
+
+    string evidence(Row[] M, Row[] inv, Q scale) {
+        auto g = q(center.offset), h = q(center.slope[0]);
+        auto i = q(slope), j = q(offset);
+        auto v = text("(",i," * t + ",j,")");
+        auto guard = OpenEvaluation(a,b,new RealTerms,null);
+        guard.variables = [guard.realVariable("t"),guard.realVariable("u")];
+        auto l = guard.term(boundA), r = guard.term(boundB);
+        if (l.kind != OpenValue.Kind.real_ || !l.plain || r.kind != OpenValue.Kind.real_ || !r.plain)
+            return null;
+        auto zero = guard.term(zeroArgument);
+        auto z = q(zeroFactor), hz = Closed.differ(z,"0");
+        if (zero.kind != OpenValue.Kind.real_ || !zero.plain || !hz.length) return null;
+        auto h0 = text(z," ",hz," ",zero.proof," ",Closed.equal(text(z," * (",zero.form.expression,")"),v));
+        auto hp = weightProof(v);
+        auto k = q(factor), hk = Closed.positive(k);
+        if (!hp.length || !hk.length) return null;
+        auto diff = text(k," * ((",r.form.expression,") - (",l.form.expression,"))");
+        auto ht = text("(",ns,"varianceGuard ",k," ",hk," ",l.proof," ",r.proof," ",Closed.equal(diff,v),")");
+        auto branch = text("(fun u => ",ns,"choose u ",v," _ _ _ ",ht,
+            "\n        (",ns,"varianceZero ",h0,") (fun hv z => ",hp,"))");
+
+        auto first = gaussianWeight(a,b,priorWeight,0,prior.mean,prior.variance);
+        auto kernel = OpenEvaluation(a,b,new RealTerms,null);
+        auto x = kernel.realVariable("x");
+        kernel.variables = [kernel.realVariable("t"),x];
+        auto density = kernel.term(innovationWeight);
+        if (!first.length || density.kind != OpenValue.Kind.real_ || !density.plain) return null;
+        auto second = gaussianWeight(kernel.reals,density.form,(whole) => kernel.shown(density,whole),
+            center.offset,innovation.variance,"(" ~ h ~ " * t)");
+        if (!second.length) return null;
+        string forward(Row f, string x, string y) {
+            return text("(",q(f.slope[0])," * ",x," + ",q(f.slope[1])," * ",y," + ",q(f.offset),")");
+        }
+        auto next = OpenEvaluation(a,b,new RealTerms,null);
+        next.variables = [next.realVariable("t"),OpenValue.init,next.realVariable("y")];
+        auto p = "Known.nil";
+        foreach_reverse (idx,row; M) {
+            auto output = at(next,outputs[idx],forward(row,"t","y"));
+            if (!output.length) return null;
+            p = text("(Known.cons ",output," ",p,")");
+        }
+        auto leaf = text("(fun y => ",ns,"success y (Known.dirac (Known.dirac ",p,")))");
+        auto s = q(scale), pm = q(prior.mean), pv = q(prior.variance), w = q(innovation.variance);
+        auto hs = Closed.positive(s), hu = Closed.positive(pv), hw = Closed.positive(w);
+        auto hi = Closed.differ(i,"0");
+        if (!hs.length || !hu.length || !hw.length || !hi.length) return null;
+        auto row = text("(fun t => ",ns,"affineRow ",
+            q(M[0].slope[1])," (",q(M[0].slope[0])," * t) ",q(M[0].offset)," ",
+            q(M[1].slope[1])," (",q(M[1].slope[0])," * t) ",q(M[1].offset)," (",
+            g," + ",h," * t) ",w," ",v," ",hw,"\n      ",second,"\n      ",branch,
+            "\n      ",ns,"failed ",leaf,")");
+        auto det = text("((",q(M[0].slope[0])," * ",q(M[1].slope[1])," - ",
+            q(M[0].slope[1])," * ",q(M[1].slope[0]),") * ",s,")^2");
+        string back(Row f, string target) {
+            return text("(fun x y => ",Closed.equal(text(q(f.offset)," + ",q(f.slope[0])," * ",
+                forward(M[0],"x","y")," + ",q(f.slope[1])," * ",forward(M[1],"x","y")),target),")");
+        }
+        return text("(",ns,"chart ",parameters(M[0])," ",parameters(M[1])," ",
+            parameters(inv[0])," ",parameters(inv[1])," ",s," ",pm," ",pv," ",w," ",g," ",h,
+            " ",i," ",j,"\n    ",hs," ",Closed.equal(det,"1"),"\n    ",back(inv[0],"x"),
+            "\n    ",back(inv[1],"y"),"\n    ",hu," ",hw," ",hi,"\n    ",first,"\n    ",row,")");
     }
 
     Term pdf(Arena s, Row[] inverse, Q scale) {
@@ -210,7 +351,11 @@ private Report present(Arena s, Term pdf, string[] names, string literal, string
     law.leanType = text("(Fin ",names.length," → ℝ)");
     law.literal = literal;
     law.display = "(" ~ Syntax(params).format(s,simplified.output) ~ ")·" ~ measures.join("·");
-    return Report(law,"Normalized",proof);
+    auto result = Report(law,"ConditionalVariance.Marked",null);
+    result.terms = new ObservedTerms(proof);
+    result.terms.program = true;
+    result.terms.lawClaim = "Distribution.ConditionalVariance.Marked @d@ @law@ @p@";
+    return result;
 }
 
 package Report conditionalVariance(Arena a, FunctionResult result, string axis, Statistics* stats) {
@@ -229,24 +374,20 @@ package Report conditionalVariance(Arena a, FunctionResult result, string axis, 
     Row[] inverse;
     Q c;
     if (!p.read(result.reduction.output.id,M) || !invert(M,inverse,c)) return Report.init;
-    string pair(Row r) { return text(r.slope[0],", ",r.slope[1]); }
     string sum(Row r) {
         return text("(",r.offset,") + (",r.slope[0],")*z 0 + (",r.slope[1],")*z 1");
     }
-    auto matrix = text("(!![",pair(M[0]),"; ",pair(M[1]),"])");
-    auto shift = text("(![",M[0].offset,", ",M[1].offset,"])");
     auto back = text("(fun z : Fin 2 → ℝ => ![",sum(inverse[0]),", ",sum(inverse[1]),"])");
     auto mean = text("(fun x : ℝ => (",p.center.offset,") + (",p.center.slope[0],")*x)");
     auto v = text("(fun x : ℝ => (",p.slope,")*x + (",p.offset,"))");
     auto prior = text("(",p.prior.mean,") (",p.prior.variance,")");
-    auto proof = text("qsym_conditional_variance ",matrix," ",shift," ",back," (",c,") ",
-        prior," (",p.innovation.variance,") ",mean," (",p.slope,") (",p.offset,")");
+    auto proof = p.evidence(M,inverse,c);
+    if (!proof.length) return Report.init;
     auto literal = text("fun z => (",c,") * Distribution.ConditionalVariance.joint ",
         "(Distribution.Gaussian.pdf ",prior,") ",mean," ",v," (",p.innovation.variance,") (",back," z)");
     auto arena = Session.open();
     auto report = present(arena.arena,p.pdf(arena.arena,inverse,c),names,literal,proof);
     if (!report.law.literal.length) return Report.init;
-    report.relation = "ConditionalVariance.Marked";
     report.law.error = (Q(1)-stats.surviving).toString;
     report.law.mass = "1";
     report.law.successMass = stats.surviving.toString;

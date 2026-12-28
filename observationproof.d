@@ -674,10 +674,14 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     }
     if (report.relation == "Projected.Conditional")
         linear ~= "  refine ⟨(" ~ r.evidence.toString ~ " : ℝ), by norm_num, ?_, ?_⟩\n  · qsym_stat " ~ evidence ~ "\n";
-    if (report.relation == "ConditionalVariance.Marked")
-        linear ~= "  refine ⟨?_, ?_, ?_⟩\n  · qsym_stat " ~ evidence ~
-            "\n  · rw [show 1 - (" ~ law.error ~ " : ℝ) = (" ~ r.surviving.toString ~ ") by norm_num]\n" ~
-            "    qsym_stat " ~ surviving ~ "\n";
+    if (report.relation == "ConditionalVariance.Marked") {
+        auto totalMass = proofs.massAs(reading(evidence,r.total),"1");
+        auto okMass = proofs.massAs(reading(surviving,r.success),law.successMass);
+        auto balance = Closed.equal("1 - (" ~ law.error ~ ")",law.successMass);
+        enforce(totalMass.length && okMass.length,"the masses of a checked conditional draw");
+        report.terms.law = "(Distribution.ConditionalVariance.marked " ~ totalMass ~
+            "\n      " ~ okMass ~ " " ~ balance ~ "\n      " ~ report.terms.law ~ ")";
+    }
     string constantProof;
     if (constant !is null) {
         auto massProof = replay("SourceMass",constant.evidence);
