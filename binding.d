@@ -39574,6 +39574,11 @@ final class Bindings{
 		uint[] cycleReading(BoundTerm fn,uint depth){
 			uint[] none; auto ctx=context(fn),rows=at(node(fn).a),fv=pool.view(type(fn)),nat=scalarType(Sort.natural);
 			if(node(rows).op!=BoundOp.lambda||fv.fields[0]!=nat||histories.get(rows.id,uint.max)!=uint.max||!programBody(rows)) return none; auto value=fv.fields[1];
+			// A suspended callback still needs its arguments. Searching for
+			// a period here would expand all its open branches before the
+			// enclosing bind can supply them.
+			auto resultType=pool.view(value);
+			if(resultType.kind==TypeKind.distribution&&pool.view(resultType.fields[0]).kind==TypeKind.function_) return none;
 			auto outer=cast(uint)contexts[ctx.index].length,cf=push(ctx,type(fn)),cn=push(cf,nat),n=variable(cn,0),none_=arena.natural_(0);
 			BoundTerm natural(Scope c,ulong k){ return scalar(c,arena.natural_(k)); } BoundTerm plus(BoundTerm x,ulong k){ return primitive(arena.call(Builtin.addN,[none_,none_]),[x,natural(context(x),k)]); }
 			// The distance from n at which a call reads.
