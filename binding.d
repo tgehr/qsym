@@ -62,6 +62,7 @@ private enum BindingRule:ushort{
 	sumTailNonzero,
 	conditionalPoint,
 	symmetricMoment,
+	densityRows,
 	weightedTriangle,chooseBelow,chooseNonzero,chooseCorner,rangeHypergeometric,rangeColumn,fixedClosedPoints,randomSteps,maskSuccessor,chosenTest,seriesParts,descendingWalk,quotientApart,intervalParameter,guardInside,ruinObserved,turningCases,loopObserved,fixedIterated,fixedShifts,fixedFamily,zeroProduct,distributionFixedKernelScale,distributionSumCalls,sumInvariantMask,maskFactorGuarded,sumOffsetBound,sumOffsetBelow,chooseTurned,indexFirst,powerSplit,powerScale,powerOne,sumChoose,rangeOffset,sumExtended,sumExtendedFirst,indexInFront,rangeCast,rangeEmbedded,indexCases,fixedObserved,fixedMoving,fixedWalk,fixedStates,fixedCycle,fixedMonomial,equalSides,truthCases,fixedFraction,fixedSquares,fixedConvolution,fixedReduced,reordered,testEmpty,fixedTotals,sumTotal,sumTurned,strictSame,literalSame,argumentOrder,choiceFunction,runDifference,rangeValued,sumStrictRows,definedDifference,definedConnective,definedPartial,andAbsorb,maskThere,guardGuard,guardTest,guardArgument,holdsMember,holdsAfter,scalarUnderTest,scalarCalls,choiceShared,maskOneProduct,nonzeroFactor,fixedKept,maskUnit,converse,fixedProduct,productDomain,fixedVerified,fixedAffine,rangeReversed,rangePowers,pascalTriangle,latticeWays,latticeEdges,fixedDiagonal,fixedGiven,fixedCompleted,fixedExit,fixedEmbedded,rowsBranched,fixedParts,fixedValues,kernelDiracPartial,distributionFixedVanishes,fixedOrbit,sumPoint,sumFactorial,binomialSeries,rangeBinomial,tensorComponents,tupleChoice,fixedComponents,fixedDrawSpan,fixedDrawPoints,accumulatorPolynomial,loopPolynomial,
 }
 private struct PreservedField { uint after=uint.max,before=uint.max; PreservedField[] children; }
@@ -43262,7 +43263,13 @@ final class Bindings{
 				auto densityBranch=d.op==BoundOp.distributionPushforwardOn?oddMap(d.b):PowerMap.init;
 				uint rayDomain;
 				auto ray=acceptedRayDensity(at(result.output),rayDomain);
+				import qsym.densityrows : RowDensity, densityRows;
+				RowDensity rd;
 				if(ray!=BoundTerm.init){ next=ray; extra=rayDomain; rule=BindingRule.distributionAcceptedRayDensity; }
+				else if(d.op==BoundOp.distributionBind && densityRows(arena,this,current.a,current.b,rd)){
+					next=rd.missing?bottom(ctx,types[current.type]):scalar(ctx,rd.result(arena));
+					rule=BindingRule.densityRows;
+				}
 				else if(d.op==BoundOp.distributionLebesgue){ next=sequence(query,scalar(ctx,arena.real_(1))); rule=BindingRule.distributionDensityLebesgue; }
 				else if(d.op==BoundOp.distributionInversePart){
 					uint lower,upper;
@@ -62877,6 +62884,14 @@ final class Bindings{
 					bool atomFirst=nodes[sum.a].op==BoundOp.distributionDirac;
 					auto atom=nodes[atomFirst?sum.a:sum.b];
 					proof=".ofEq (fun ξ ρ => Distribution.model_density_atom_add "~(atomFirst?"true":"false")~" "~densityProgram(result.integrals[p.extra].from)~" ("~name(atom.a)~".eval ξ ρ) ("~name(n.b)~".eval ξ ρ))"; break;
+				}
+				case BindingRule.densityRows:{
+					import qsym.densityrows : RowDensity, densityRows;
+					RowDensity rd;
+					bool ok=densityRows(arena,this,n.a,n.b,rd);
+					assert(ok);
+					proof=".ofEq (fun ξ ρ => "~rd.proof~" "~rd.witness(arena)~")";
+					break;
 				}
 				case BindingRule.distributionDensityLebesgue:
 					proof=".ofEq (fun ξ ρ => Distribution.model_density_lebesgueValue ("~name(n.b)~".eval ξ ρ))"; break;
