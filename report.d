@@ -2087,6 +2087,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.cylinderrow : cylinderRows;
     auto drawn = cylinderRows(a,result,false,true,axis);
     if (drawn.available) return drawn;
+    import qsym.smoothreport : smoothReport;
+    auto smoothed = smoothReport(a,result,axis);
+    if (smoothed.available) return smoothed;
     import qsym.mellin : productDensity;
     auto productLaw = productDensity(a,result,syntax);
     if (productLaw.available) return productLaw;
@@ -2527,6 +2530,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             auto drawn = cylinderRows(a,result,false,false,axis);
             if (drawn.available) return drawn;
             import qsym.splinereport : splineReport;
+            import qsym.smoothreport : smoothReport;
+            auto smoothed = smoothReport(a,result,axis);
+            if (smoothed.available) return smoothed;
             import qsym.mellin : productDensity;
             auto productLaw = productDensity(a,result,syntax);
             if (productLaw.available) return productLaw;

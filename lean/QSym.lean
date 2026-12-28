@@ -466,6 +466,7 @@ import QSym.MixtureSpline
 import QSym.OrderedPath
 import QSym.CountedMellin
 import QSym.JointMellin
+import QSym.SmoothShift
 import QSym.RepeatCounter
 import QSym.IntervalProduct
 import QSym.GaussianComparison

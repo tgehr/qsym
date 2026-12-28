@@ -43,6 +43,13 @@ package bool interval(Arena a, Bindings b, uint id, out Interval bounds) {
 // Counting measures may embed the bound integer into ℝ for comparison.
 package bool intervalMask(Arena a, Bindings b, uint id, out Interval bounds, out Rational height,
                           bool integer = false) {
+    return intervalCoordinates(a,b,id,bounds,height,integer,null);
+}
+
+/// Allow a caller to recognize a common coordinate in the two faces.
+/// The standard recognizer looks for the current sample unchanged.
+package bool intervalCoordinates(Arena a, Bindings b, uint id, out Interval bounds, out Rational height,
+        bool integer, scope bool delegate(uint) @safe coordinate) {
     BoundNode node(uint i) { return b.node(b.at(i)); }
     bool primitive(BoundNode n, Op op) {
         return n.op == BoundOp.primitive && a.view(a.at(n.data)).op == op;
@@ -62,6 +69,7 @@ package bool intervalMask(Arena a, Bindings b, uint id, out Interval bounds, out
         return q.words <= 32;
     }
     bool local(uint i) {
+        if (coordinate !is null) return coordinate(i);
         auto n = node(i);
         if (integer) foreach (code; [Builtin.castQR, Builtin.castZQ])
             if (primitive(n,Op.builtin) && a.view(a.at(n.data)).value == code)

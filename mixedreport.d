@@ -156,24 +156,32 @@ package string gaussianDensity(Rational mean, Rational variance) {
 }
 
 /// Propose the finite difference of a Gaussian primitive. Repeated
-/// widths can share a binomial sum. Only the cell checker accepts it.
+/// widths can share a binomial sum. The cell checker verifies this proposal.
 package Shape smoothEndpoints(Arena a, FunctionResult result, string axis) {
     GaussianPlan plan;
     Shift[] shifts;
     if (!affinePlan!true(a,result,result.reduction.output.id,plan,shifts) ||
         plan.image.variance.zero || shifts.length <= 2 || shifts.length > 6) return Shape.init;
     auto location = plan.image.mean, variance = plan.image.variance;
-    import qsym.splinereport : vertexSum;
     import std.algorithm : min, max;
-    import std.array : join;
-    import std.conv : text;
     Interval[] boxes;
-    auto scale = Rational(1)/Rational(2);
     foreach (s; shifts) {
         auto left = s.factor*s.range.lo, b = s.factor*s.range.hi;
-        auto box = Interval(min(left,b),max(left,b));
+        boxes ~= Interval(min(left,b),max(left,b));
+    }
+    return smoothExpression(location,variance,boxes,axis,true);
+}
+
+/// The endpoint syntax is shared by the cell comparison and the direct
+/// smooth convolution rule. The latter need not expand the vertices.
+package Shape smoothExpression(Rational location, Rational variance, Interval[] boxes,
+        string axis, bool expand = false) {
+    import qsym.splinereport : vertexSum;
+    import std.array : join;
+    import std.conv : text;
+    auto scale = Rational(1)/Rational(2);
+    foreach (box; boxes) {
         location = location+box.lo;
-        boxes ~= box;
         scale = scale/box.width;
     }
     auto width = Rational(2)*variance;
@@ -218,6 +226,7 @@ package Shape smoothEndpoints(Arena a, FunctionResult result, string axis) {
     auto offset = location.zero ? "" : location < Rational(0) ?
         "+" ~ (-location).toString : "-" ~ location.toString;
     auto pdf = prefix ~ vertexSum("@axis@" ~ offset,boxes,axis,&primitive);
+    if (!expand) return Shape("(" ~ pdf ~ ")·λ[@axis@]",pdf);
     import qsym.realdata : Data;
     import qsym.endpointprofile : endpointSum = differences;
     Data fn(string name, Data t) { return Data.of(".fn",Data(name),t); }
