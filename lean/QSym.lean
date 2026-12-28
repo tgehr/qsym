@@ -430,6 +430,7 @@ import QSym.UniformPartition
 import QSym.ImageDensity
 import QSym.CubicImage
 import QSym.LogCoordinates
+import QSym.GaussianProjection
 import QSym.MixtureObservation
 import QSym.ErrorFunctionBasis
 import QSym.BinaryWalk

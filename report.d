@@ -2051,6 +2051,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     import qsym.cubicimage : cubicImage;
     auto cubic = cubicImage(a,result,axis);
     if (cubic.available) return cubic;
+    import qsym.gaussianradius : gaussianRadius;
+    auto radius = gaussianRadius(a,result);
+    if (radius.available) return radius;
     import qsym.sweepreport : sweepReport;
     auto sweep = sweepReport(a,result,false,true);
     if (sweep.available) return sweep;
@@ -2490,6 +2493,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             import qsym.cubicimage : cubicImage;
             auto cubic = cubicImage(a,result,axis);
             if (cubic.available) return cubic;
+            import qsym.gaussianradius : gaussianRadius;
+            auto radius = gaussianRadius(a,result);
+            if (radius.available) return radius;
             import qsym.sweepreport : sweepReport;
             auto sweep = sweepReport(a,result,false,false);
             if (sweep.available) return sweep;
