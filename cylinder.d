@@ -208,7 +208,7 @@ package struct Piece {
     }
 }
 
-private bool condition(Data t, out Cond c) {
+package bool condition(Data t, out Cond c) {
     switch (t.head) {
         case ".truth":
             c = Cond(Cond.Kind.truth,t.args[0].head == "true");
@@ -1004,6 +1004,13 @@ package struct Reading {
     private Node step(uint id, Next next) {
         auto n = node(id);
         switch (n.op) {
+            case BoundOp.distributionLebesgue:
+                if (functions || rules != observed) return Node.init;
+                return scoped((string name, OpenValue v) {
+                    Leaf.Factor w;
+                    if (!factor(Data.of(".term",Data(".one")),w)) return Node.init;
+                    return drawn(name,"lebesgue",w,w.data.toString,null,next.run(v));
+                });
             case BoundOp.distributionDirac: return point(n.a,next);
             case BoundOp.variable:
                 auto x = e.term(id);
@@ -1310,9 +1317,22 @@ package struct Reading {
         });
     }
     private Node drawn(string name, string rule, Leaf.Factor w, string data, string proof, Node x) {
-        if (!x.known || !functions && !(w.w.ended(false) && w.w.ended(true))) return Node.init;
+        if (!x.known) return Node.init;
+        auto weight = rule == "lebesgue" ? "" : " (fun " ~ name ~ " => " ~ proof ~ ")";
+        auto read = "(" ~ rules ~ rule ~ weight ~ " (fun " ~ name ~ " => " ~ x.proof ~ "))";
+        if (!functions && !(w.w.ended(false) && w.w.ended(true))) {
+            import qsym.cylindersupport : confine;
+            Data c;
+            string zero;
+            if (rules != observed || tame != "hF" ||
+                !confine(x.term,w.w.ended(false),w.w.ended(true),c,zero)) return Node.init;
+            auto masked = Data.of(".mask",c,w.data);
+            if (!factor(masked,w)) return Node.init;
+            data = w.data.toString;
+            read = "(" ~ observed ~ "confine " ~ c.toString ~ " " ~ read ~ " (fun " ~ name ~ " hz => " ~ zero ~ "))";
+        }
         foreach (ref l; x.leaves) l = l.drawn(w);
-        return Node("(.draw " ~ data ~ " " ~ x.term ~ ")","(" ~ rules ~ rule ~ " (fun " ~ name ~ " => " ~ proof ~ ") (fun " ~ name ~ " => " ~ x.proof ~ "))",x.leaves);
+        return Node("(.draw " ~ data ~ " " ~ x.term ~ ")",read,x.leaves);
     }
     private Node rule(string name, Node x) {
         if (x.known) x.proof = "(" ~ rules ~ name ~ " " ~ x.proof ~ ")";
@@ -1762,7 +1782,7 @@ package Report cylinderReport(Arena a, FunctionResult result, bool markers, bool
         masses ~= ".here";
     }
 
-    auto error = factor*failure, mean = mass.zero ? Q(0) : normalize ? moment/mass : moment;
+    auto error = factor*failure, mean = normalize ? moment/mass : moment;
     auto law = displayed.render("ℝ",factor*evidence,error,false);
     if (pdf.length) {
         literal = !atoms.length ? "Distribution.Convolution.law (fun x : ℝ => " ~ expression ~ ")" :

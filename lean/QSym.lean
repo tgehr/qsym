@@ -570,6 +570,7 @@ import QSym.PolyVariables
 import QSym.NormalData
 import QSym.CylinderData
 import QSym.CylinderLaw
+import QSym.CylinderSupport
 import QSym.CylinderRow
 import QSym.CylinderCDF
 import QSym.FactTerm
