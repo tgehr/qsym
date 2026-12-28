@@ -436,13 +436,30 @@ package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
     if (density.parts.length) shown ~= pdf ~ "·λ[@axis@]";
     string literal;
     string written(Data t) { return t.written(["x"],p.parameters); }
-    foreach_reverse (i, x; points) {
-        atoms = "(" ~ weights[i].toString ~ ", " ~ x.at.toString ~ ")" ~ atoms;
+    // Keep the original points for sorting, weights and moments. The
+    // comparison of atomic measures is a separate, optional certificate.
+    Data[] locations, visibleWeights;
+    foreach (i, x; points) {
+        atoms ~= "(" ~ weights[i].toString ~ ", " ~ x.at.toString ~ ")";
         if (weights[i].head == ".zero") continue;
-        auto atom = "(Distribution.Uniform.Partition.atom (" ~ written(weights[i]) ~ ") (" ~ written(x.at) ~ "))";
+        locations ~= x.at;
+        visibleWeights ~= weights[i];
+    }
+    auto collection = moves.length || markers ? null : collectAtoms(e,locations,visibleWeights);
+    foreach_reverse (i, x; locations) {
+        auto atom = "(Distribution.Uniform.Partition.atom (" ~ written(visibleWeights[i]) ~ ") (" ~ written(x) ~ "))";
         literal = literal.length ? "(.add " ~ atom ~ " " ~ literal ~ ")" : atom;
     }
-    foreach (i, x; points) if (weights[i].head != ".zero") shown ~= (weights[i] == one ? "" : grouped(formula(weights[i])) ~ "·") ~ "δ(" ~ formula(x.at) ~ ")[@axis@]";
+    foreach (i, x; locations) {
+        auto v = "(" ~ formula(x) ~ ")";
+        auto factor = visibleWeights[i] == one ? "" : grouped(formula(visibleWeights[i])) ~ "·";
+        shown ~= factor ~ "δ" ~ v ~ "[@axis@]";
+        // Point queries use the very same weights as the emitted law.
+        if (!moves.length) {
+            law.values ~= v;
+            law.factors ~= factor;
+        }
+    }
     law.display = shown.length ? shown.join("+") : "0";
     if (!literal.length) law.density = pdf;
     auto expression = moves.length ? written(density.data) : null;
@@ -522,6 +539,8 @@ package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
     terms.massive = facts;
     terms.law = "(Distribution.Cells." ~ (p.boundedTests ? "BoundedTests." : "") ~ (markers ? "marked_" : "") ~ (normalize ? "report" : "raw") ~ shared_ ~ (markers ? " (p := " ~ lost.toString ~ ") (t := ([" ~ failure.trees.join(", ") ~ "], " ~ lostNames ~ "))" : "") ~
         (normalize ? " (N' := " ~ unitNames ~ ")" : "") ~ "\n    " ~ facts ~ "\n    " ~ e.reads ~ " " ~ sorted ~ (markers ? "" : " rfl") ~ " " ~ dense ~ " rfl" ~ (markers ? " rfl" : "") ~ (normalize ? " rfl" : "") ~ ")";
+    if (collection.length) terms.law = "(Distribution.Cells.Atoms." ~ (normalize ? "norm" : "raw") ~
+        collection ~ " " ~ facts ~ " rfl rfl " ~ terms.law ~ ")";
     if (profile.display.length) {
         const pn = profile.ns;
         law.display = profile.display;
@@ -542,6 +561,55 @@ package Report densityOf(Arena a, Bindings b, NumberProgram p, bool normalize, r
     if (known) mean.write(terms_,p.parameters,report);
     if (p.parameters.length && markers) shares.failures(e,lost,failure,lostNames,unitNames,p,report);
     return report;
+}
+
+// Normalize the locations in the current region. Equal locations need
+// not be adjacent, and equal probabilities alone do not identify outcomes.
+private string collectAtoms(ref Certificate e, ref Data[] locations, ref Data[] weights) {
+    if (locations.length < 2) return null;
+    auto a = e.a;
+    a.at = null;
+    Data[] xs, ws, ys;
+    // Atoms.collect inserts each point into the already collected suffix.
+    // Append a new location after the existing groups, as Atoms.insert does.
+    foreach (x; locations) xs ~= a.data(a.read(x,0),0);
+    foreach_reverse (i, x; xs) {
+        size_t j;
+        while (j < ys.length && ys[j] != x) ++j;
+        if (j == ys.length) {
+            ys ~= x;
+            ws ~= weights[i];
+        } else ws[j] = Data.of(".add",weights[i],ws[j]);
+    }
+    if (ys.length == xs.length) return null;
+    auto before = e.definitions;
+    auto notes = e.closed.notes; auto hs = e.closed.hs;
+    bool keep;
+    scope(exit) if (!keep) {
+        e.definitions = before;
+        e.closed.notes = notes;
+        e.closed.hs = hs;
+        e.closed.failure = null;
+    }
+    string[] from, ns, sums, ks, to;
+    Data[] totals;
+    foreach (i, x; xs) {
+        from ~= text("(",weights[i],", ",locations[i],")");
+        ns ~= text("(",x,", ",e.same(locations[i],x),")");
+    }
+    foreach (i, w; ws) {
+        auto v = a.data(a.read(w,0),0);
+        sums ~= text("(",w,", ",ys[i],")");
+        ks ~= e.same(w,v);
+        totals ~= v;
+        to ~= text("(",v,", ",ys[i],")");
+    }
+    if (e.closed.failure.length) return null;
+    keep = true;
+    locations = ys;
+    weights = totals;
+    return " (xs := [" ~ from.join(", ") ~ "]) (ns := [" ~ ns.join(", ") ~ "]) (zs := [" ~
+        sums.join(", ") ~ "]) (ks := [" ~ ks.join(", ") ~ "]) (ys := [" ~ to.join(", ") ~ "])";
 }
 
 private string grouped(string s) {

@@ -580,6 +580,7 @@ import QSym.CellTurn
 import QSym.CellGrowth
 import QSym.CellEvidence
 import QSym.CellGrid
+import QSym.CellAtoms
 import QSym.ClipProfile
 import QSym.EndpointDifferences
 import QSym.CellMean

@@ -124,6 +124,7 @@ package struct Region {
 
     private Fact[] known() { Fact[] hs; foreach (x; conditions) hs ~= says(x); return hs; }
     private void add(Data x) {
+        if (conditions.canFind(x)) return;
         if (x.head == ".and") { add(x.args[0]); add(x.args[1]); return; }
         auto hs = known;
         if (follows(hs,x)) return;
