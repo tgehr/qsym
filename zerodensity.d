@@ -29,8 +29,9 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
     if (outcomeType(result,checked) == TypeId.init || !b.integrateContinuous() && !b.integrateDiscrete())
         return Collected.init;
 
-    // Match the finite collector's bound on proof expansion.
-    uint budget = 512;
+    // Account separately for scalar arguments inside a null row. The
+    // finite remainder still has the ordinary finite collector's limit.
+    uint budget = 2048;
 
     // Bound variables are real integration parameters or integer indices.
     // Never assume that a payload or a checked marker is defined merely
@@ -46,6 +47,8 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
                 // No reciprocal or variable exponent may slip through a
                 // zero-weight path. Polynomials and exponentials are total.
                 auto op = a.view(a.at(n.data));
+                if (op.op == Op.lt || op.op == Op.le || op.op == Op.and_)
+                    return value(n.a) && value(n.b);
                 if (op.op == Op.builtin) {
                     if (op.value == Builtin.castQR || op.value == Builtin.castZQ ||
                         op.value == Builtin.castNZ) return value(n.a);
@@ -149,20 +152,53 @@ package Collected zeroDensityCollected(Arena a, FunctionResult result, bool chec
         return pointRow(row.b);
     }
 
+    // A comparison x ≤ y supplies a nonnegative weight y-x in its
+    // positive arm. Preserve the comparisons only across operations in
+    // the same binder context. Both arguments were checked by value().
+    bool gap(uint test, uint id) {
+        if (test == uint.max || !budget) return false;
+        --budget;
+        auto cmp = b.node(b.at(test));
+        if (cmp.op != BoundOp.primitive) return false;
+        auto op = a.view(a.at(cmp.data)).op;
+        if (op == Op.and_) return gap(cmp.a,id) || gap(cmp.b,id);
+        if (op != Op.lt && op != Op.le) return false;
+        bool literal(uint x, int k) {
+            auto n = b.node(b.at(x));
+            Number q;
+            return n.op == BoundOp.scalar && b.literalNumber(a.at(n.data),q) &&
+                q.im.zero && q.re == Rational(k);
+        }
+        if (cmp.b == id && literal(cmp.a,0)) return true;
+        auto sum = b.node(b.at(id));
+        if (sum.op != BoundOp.primitive || a.view(a.at(sum.data)).op != Op.add) return false;
+        auto rest = sum.a == cmp.b ? sum.b : sum.b == cmp.b ? sum.a : uint.max;
+        if (rest == uint.max) return false;
+        auto neg = b.node(b.at(rest));
+        return neg.op == BoundOp.primitive && a.view(a.at(neg.data)).op == Op.mul &&
+            (neg.a == cmp.a && literal(neg.b,-1) || neg.b == cmp.a && literal(neg.a,-1));
+    }
+
     // Check all paths, including those below a zero scale. At the root
     // of each integral a singleton guard can supply almost-everywhere
     // vanishing, provided even the exceptional row is a total finite law.
-    bool row(uint id, bool zero, bool integrand = false) {
+    bool row(uint id, bool zero, bool integrand = false, uint test = uint.max) {
         if (!budget) return false;
         --budget;
         auto n = b.node(b.at(id));
         switch (n.op) {
             case BoundOp.distributionZero: return true;
             case BoundOp.conditional:
-                return integrand && singleton(n.a) &&
-                    b.node(b.at(n.c)).op == BoundOp.distributionZero && row(n.b,true);
-            case BoundOp.distributionAdd: return row(n.a,zero) && row(n.b,zero);
-            case BoundOp.distributionScale: return weight(n.a,zero) && row(n.b,zero,integrand);
+                if (integrand && singleton(n.a) && b.node(b.at(n.c)).op == BoundOp.distributionZero)
+                    return row(n.b,true);
+                // Inside an already vanishing factor, a comparison need
+                // not be a singleton. Check the test and both arms.
+                return zero && value(n.a) && row(n.b,true,false,n.a) && row(n.c,true);
+            case BoundOp.distributionAdd: return row(n.a,zero,false,test) && row(n.b,zero,false,test);
+            case BoundOp.distributionScale:
+                bool vanishes;
+                if (!weight(n.a,vanishes) && !(zero && gap(test,n.a) && value(n.a))) return false;
+                return row(n.b,zero || vanishes,integrand,test);
             case BoundOp.distributionRange: {
                 // An image of a fixed finite range is null even with
                 // repeated points. Keep it behind the summation binder.
@@ -256,7 +292,7 @@ package string nullPruning(Arena a, FunctionResult result, bool checked) {
     enum ns = "Distribution.NullRows.";
     auto b = result.bindings;
     auto ev = Evaluation(a,b,new RealTerms);
-    uint budget = 2048;
+    uint budget = 8192;
     string[] variables;
     string push() {
         auto name = text("u",variables.length);
@@ -287,6 +323,10 @@ package string nullPruning(Arena a, FunctionResult result, bool checked) {
                 return "(Known." ~ (n.op == BoundOp.pair ? "pair " : "cons ") ~ value(n.a) ~ " " ~ value(n.b) ~ ")";
             case BoundOp.primitive:
                 auto op = a.view(a.at(n.data)); auto x = value(n.a);
+                if (op.op == Op.lt || op.op == Op.le || op.op == Op.and_) {
+                    auto name = op.op == Op.lt ? "less" : op.op == Op.le ? "atMost" : "both";
+                    return "(" ~ ns ~ name ~ " " ~ x ~ " " ~ value(n.b) ~ ")";
+                }
                 if (op.op == Op.pow) return text("(Known.pow ",x," ",op.value,")");
                 if (op.op == Op.add || op.op == Op.mul)
                     return "(Known." ~ (op.op == Op.add ? "add " : "mul ") ~ x ~ " " ~ value(n.b) ~ ")";
@@ -356,7 +396,11 @@ package string nullPruning(Arena a, FunctionResult result, bool checked) {
                 return "(" ~ ns ~ "scale (fun " ~ x ~ " => " ~ known(n.a) ~ ") " ~ body ~ ")";
             }
             case BoundOp.conditional: {
-                auto test = b.node(b.at(b.node(b.at(n.a)).a));
+                auto pred = b.node(b.at(n.a));
+                if (pred.op != BoundOp.primitive || a.view(a.at(pred.data)).op != Op.not_)
+                    return "(" ~ ns ~ "branch (fun " ~ x ~ " => " ~ known(n.a) ~ ") " ~
+                        rows(n.b,x) ~ " " ~ rows(n.c,x) ~ ")";
+                auto test = b.node(b.at(pred.a));
                 auto lhs = b.node(b.at(test.a));
                 auto body = rows(n.b,x);
                 if (lhs.op == BoundOp.variable) return "(" ~ ns ~ "origin " ~ body ~ ")";

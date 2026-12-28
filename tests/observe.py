@@ -218,6 +218,19 @@ with tempfile.TemporaryDirectory() as directory:
     assert observe("--lean", proof, "--expectation", joint) == "(1,3)"
     assert observe("--lean", proof, "integralD(λ(x:ℝ).0·δ(true))+2·δ(false)") == "δ(false)[x]"
 
+    # Defined guards can select between total kernels on a null row.
+    # Strict operations in the predicate or either continuation still matter.
+    guarded_coin = (f"bindD({zero_density},λ(x:ℝ)."
+                    "if 0≤x∧x≤1 then (1-x)·δ(false)+x·δ(true) else δ(true))")
+    assert observe("--lean", proof, guarded_coin) == "0"
+    assert "Distribution.NullRows.branch" in proof.read_text(encoding="utf-8")
+    assert observe("--lean", proof, f"bindD({zero_density},λ(x:ℝ)."
+                   "if x<2 then (2-x)·δ(true) else δ(false))") == "0"
+    observe(f"bindD({zero_density},λ(x:ℝ).if x<2 then δ(1/x) else δ(x))",
+            error="terminal observation")
+    observe(f"bindD({zero_density},λ(x:ℝ).if 1/x<2 then δ(true) else δ(false))",
+            error="terminal observation")
+
     # A singleton has zero Lebesgue measure, but a strict test can still
     # fail there. The guard must constrain this very integration variable.
     singleton = ("bindD(weightD(λ(x:ℝ).(1+x^2)*exp(-x^2),lebesgueD()),"

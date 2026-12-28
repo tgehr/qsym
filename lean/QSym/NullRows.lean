@@ -81,6 +81,48 @@ def plus (a : Rows T p) (b : Rows T q) : Rows T (p && q) where
     exact (Known.add (hs x (fun u hu => hx u (List.mem_append_left _ hu)))
       (ht x (fun u hu => hx u (List.mem_append_right _ hu)))).trans (congrArg some (add_zero _))
 
+/-- A defined choice between two total rows is total. A common finite
+exceptional set can be taken to be the union of the two exceptional sets. -/
+def branch (guard : ℝ → Arg Bool) (a : Rows T p) (b : Rows T q) : Rows T (p && q) where
+  value x := Binding.conditionalValue (guard x).eval (a.value x) (b.value x)
+  total x f hf := by
+    obtain ⟨v,hv⟩ := (guard x).total
+    rw [hv]
+    cases v
+    · exact b.total x f hf
+    · exact a.total x f hf
+  away h f hf := by
+    obtain ⟨hp,hq⟩ := Bool.and_eq_true_iff.mp h
+    obtain ⟨s,hs⟩ := a.away hp f hf
+    obtain ⟨t,ht⟩ := b.away hq f hf
+    refine ⟨s ++ t, fun x hx => ?_⟩
+    obtain ⟨v,hv⟩ := (guard x).total
+    rw [hv]
+    cases v
+    · exact ht x (fun u hu => hx u (List.mem_append_right _ hu))
+    · exact hs x (fun u hu => hx u (List.mem_append_left _ hu))
+
+theorem both {a b : Option Bool} {x y : Bool} (ha : a = some x) (hb : b = some y) :
+    Value.and a b = some (x && y) := by
+  rw [ha,hb]
+  cases x <;> rfl
+
+#qsym_check_axioms branch
+#qsym_check_axioms both
+
+theorem less {a b : Option ℝ} {x y : ℝ} (ha : a = some x) (hb : b = some y) :
+    Value.lt a b = some (decide (x < y)) := by
+  rw [ha,hb]
+  rfl
+
+theorem atMost {a b : Option ℝ} {x y : ℝ} (ha : a = some x) (hb : b = some y) :
+    Value.le a b = some (decide (x ≤ y)) := by
+  rw [ha,hb]
+  rfl
+
+#qsym_check_axioms less
+#qsym_check_axioms atMost
+
 def scaled (w : ℝ → Arg ℝ) (a : Rows T p)
     (vanish : q = true → ∀ x, (w x).eval = some 0) : Rows T (p || q) where
   value x := scaleValue (w x).eval (a.value x)

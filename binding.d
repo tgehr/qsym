@@ -21807,6 +21807,16 @@ final class Bindings{
 						// A continuation independent of both arguments is the
 						// same shared term after substitution in every live arm.
 						if(!depends(at(fn.a),0)&&!depends(at(fn.a),1)) return 1;
+						// A checked bit can select between two arbitrary shared
+						// programs. Substitution changes only the selector. Charge
+						// each program once without traversing its own draws.
+						auto pick=nodes[fn.a];
+						if(distributeChoices&&limit>=2&&pick.op==BoundOp.conditional&&
+							!depends(at(fn.a),1)&&!depends(at(pick.b),0)&&!depends(at(pick.c),0)){
+							auto test=nodes[pick.a];
+							if(primitiveOp(pick.a,Op.not_)) test=nodes[test.a];
+							if(test.op==BoundOp.variable&&test.data==0) return 2;
+						}
 						return leaves(fn.a,limit);
 					}
 					// Both arms of an additive measure will receive the same
