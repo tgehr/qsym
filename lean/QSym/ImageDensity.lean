@@ -26,7 +26,7 @@ theorem Transport.mass (h : Transport p f q) :
 theorem Transport.unit (h : Transport p f q) (hp : massValue (law p) = some 1) :
     massValue (law q) = some 1 := h.mass.symm.trans hp
 
-private theorem pair_ae {t u : ℝ → ℝ} (h : ∀ᵐ x, p x * t x = q x * u x) :
+theorem pair_ae {t u : ℝ → ℝ} (h : ∀ᵐ x, p x * t x = q x * u x) :
     pair p t = pair q u := by
   classical
   unfold pair partialIntegral

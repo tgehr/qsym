@@ -477,6 +477,23 @@ For instance, `(derivR(λ(t:ℝ).if t<0 then -t else t))(0)` is
 the value at the query against the two adjacent pieces. Unsolved
 queries retain `derivR`.
 
+## Uniform samples mapped through a polynomial
+
+For a uniform draw on [0, 2], the map x³ − 3x decreases on [0, 1]
+and increases on [1, 2]. Its density on (−2, 0) receives contributions
+from both intervals. Above 0 only the increasing branch contributes.
+
+```sh
+build/qsym observe --lean Cubic.lean 'bindD(weightD(λ(x:ℝ).[0≤x∧x≤2]*(1/2),lebesgueD()),λ(x:ℝ).δ(x^3-3*x))'
+```
+
+`ImageDensity.Chart.join` combines two adjacent source intervals using
+their lengths as weights. It proves the law on bounded measurable tests
+and combines the CDFs even when the output intervals overlap. Each leaf
+checks its own inverse and orientation. The cubic observer uses exact
+rational coefficients and requires the scale of the depressed cubic to be
+rational. Otherwise it leaves the input to the other observers.
+
 ## Repeated independent draws
 
 A loop with a counted number of rounds can keep a number, which goes on as

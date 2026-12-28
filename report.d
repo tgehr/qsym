@@ -2045,6 +2045,9 @@ Report terminalReport(Arena a, FunctionResult result, bool markers = false, stri
     auto orbit = orbitReport(a,result,true,axis);
     if (orbit.available) return orbit;
     if (!result.bindings.integrateContinuous()) return probeReport(a,result,false,true,syntax);
+    import qsym.cubicimage : cubicImage;
+    auto cubic = cubicImage(a,result,axis);
+    if (cubic.available) return cubic;
     import qsym.sweepreport : sweepReport;
     auto sweep = sweepReport(a,result,false,true);
     if (sweep.available) return sweep;
@@ -2478,6 +2481,9 @@ Report unnormalizedReport(Arena a, FunctionResult result, bool markers = false,
             if (orbit.available) return orbit;
         }
         if (!markers && result.bindings !is null && result.bindings.integrateContinuous()) {
+            import qsym.cubicimage : cubicImage;
+            auto cubic = cubicImage(a,result,axis);
+            if (cubic.available) return cubic;
             import qsym.sweepreport : sweepReport;
             auto sweep = sweepReport(a,result,false,false);
             if (sweep.available) return sweep;

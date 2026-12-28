@@ -428,6 +428,7 @@ import QSym.BranchKnowledge
 import QSym.GuardedPoint
 import QSym.UniformPartition
 import QSym.ImageDensity
+import QSym.CubicImage
 import QSym.MixtureObservation
 import QSym.ErrorFunctionBasis
 import QSym.BinaryWalk

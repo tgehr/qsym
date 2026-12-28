@@ -969,6 +969,15 @@ with tempfile.TemporaryDirectory() as directory:
              "(1/2·sqrt(π)⁻¹·exp(-1/5)·exp(-5/4·(x-4/5)^2))·λ[x]")):
         assert observe("--markers", "--nested", "--lean", proof, f"δ(δ({source}))") == f"δ(Λ(x:ℝ). {law})[x]"
         assert not FORBIDDEN.search(proof.read_text(encoding="utf-8"))
+    # An interval with two inverse branches. Both images contribute
+    # between -2 and 0, but only the second one contributes above 0.
+    folded_cubic = "bindD(weightD(λ(x:ℝ).[0≤x∧x≤2]*(1/2),lebesgueD()),λ(x:ℝ).δ(x^3-3*x))"
+    assert observe("--lean", proof, folded_cubic) == (
+        "(1/2·(if -2<x∧x<0 then 1/(3-12·sin(asin(1/2·x)/3)^2) else 0)"
+        "+1/2·(if -2<x∧x<2 then 1/(12·cos(acos(1/2·x)/3)^2-3) else 0))·λ[x]")
+    code = proof.read_text(encoding="utf-8")
+    assert "ImageDensity.Chart.join" in code and not FORBIDDEN.search(code)
+
     # The entries of a row that a loop writes, each of them a sum of draws.
     row, size, at = "(ℕ×(ℕ→ℝ))", "get(get(s,1),0)", "floorN((get(s,0):ℝ))"
     store = (f"k(((get(s,0)+1,({size},λ(j:ℕ).guard(j<{size},if j={at} then u+v "
