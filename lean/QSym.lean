@@ -474,6 +474,7 @@ import QSym.GaussianComparison
 import QSym.GaussianPair
 import QSym.GaussianOrthant
 import QSym.GaussianLatent
+import QSym.GaussianPolar
 import QSym.DensityRowProduct
 import QSym.PrefixSpline
 import QSym.MixtureBind

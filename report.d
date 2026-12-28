@@ -1811,6 +1811,11 @@ Report limitedReport(Arena a, FunctionResult result, bool markers, bool normaliz
 }
 
 private Report markedDensity(Arena a, FunctionResult result, bool normalize = true, string axis = "@axis@", const(Parameter)[] parameters = null) {
+    if (normalize) {
+        import qsym.gaussianpolar : gaussianPolar;
+        auto polar = gaussianPolar(a,result,axis);
+        if (polar.available) return polar;
+    }
     import qsym.sweepreport : sweepReport;
     auto sweep = sweepReport(a,result,true,normalize);
     if (sweep.available) return sweep;
