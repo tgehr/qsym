@@ -62,14 +62,16 @@ private bool invert(Row[] matrix, out Row[] inverse, out Rational factor) {
 }
 
 /// Read a checked Gaussian at the given binder depth. The mean is affine
-/// in the surrounding variables, the variance affine in the outermost
+/// in the surrounding variables, the variance affine in one selected
 /// variable. Prove the guards, precision and scale independently.
 package struct VarianceKernel {
     Walk w;
     alias w this;
     Q slope, offset, factor, zeroFactor;
-    uint checkedWeight, zeroArgument, boundA, boundB, atom, depth;
+    uint checkedWeight, zeroArgument, boundA, boundB, atom, depth, coordinate;
     Row location;
+    Q correction, guardFactor, precisionScale;
+    uint guardA, guardB;
 
     uint lambda(uint i) { return inside(i,BoundOp.lambda); }
 
@@ -85,8 +87,8 @@ package struct VarianceKernel {
         auto r = Reader(a,b);
         Row v;
         if (!r.affine(id,depth+1,v)) return false;
-        foreach (j; 0..depth) if (!v.slope[j].zero) return false;
-        return v.slope[depth] == slope*q && v.offset == offset*q;
+        foreach (j; 0..depth+1) if (j != coordinate+1 && !v.slope[j].zero) return false;
+        return v.slope[coordinate+1] == slope*q && v.offset == offset*q;
     }
 
     bool checkSquare(uint id) {
@@ -97,9 +99,11 @@ package struct VarianceKernel {
         if (!r.affine(n.a,depth+1,diff)) return false;
         auto sign = -diff.slope[0];
         if (sign != Q(1) && sign != Q(-1)) return false;
-        foreach (j; 0..depth)
-            if (diff.slope[j+1] != sign*location.slope[j]) return false;
-        return diff.offset == sign*location.offset;
+        // Recover the full location on the open branch. The point
+        // branch may already have substituted the zero of the variance.
+        foreach (j; 0..depth) location.slope[j] = sign*diff.slope[j+1];
+        location.offset = sign*diff.offset;
+        return true;
     }
 
     bool checkExponent(uint id) {
@@ -113,9 +117,10 @@ package struct VarianceKernel {
             if (checkSquare(i)) return ++squares == 1;
             if (primitive(i,Op.inv)) {
                 Row width;
-                if (!r.affine(node(i).a,depth+1,width) || width.slope[depth].zero) return false;
-                foreach (j; 0..depth) if (!width.slope[j].zero) return false;
-                slope = width.slope[depth]/Q(2);
+                if (!r.affine(node(i).a,depth+1,width) || width.slope[coordinate+1].zero) return false;
+                foreach (j; 0..depth+1)
+                    if (j != coordinate+1 && !width.slope[j].zero) return false;
+                slope = width.slope[coordinate+1]/Q(2);
                 offset = width.offset/Q(2);
                 return ++widths == 1;
             }
@@ -124,7 +129,13 @@ package struct VarianceKernel {
             scalar = scalar*c;
             return scalar.words <= 32;
         }
-        return visit(id,0) && squares && widths && scalar == Q(-1);
+        if (!visit(id,0) || !squares || !widths || scalar.zero) return false;
+        // c / w = -1 / (2*v). A rational factor may have moved out
+        // of the inverse independently of the other variance uses.
+        precisionScale = -scalar;
+        slope = slope/precisionScale;
+        offset = offset/precisionScale;
+        return slope.words <= 128 && offset.words <= 128;
     }
 
     bool checkDensity(uint i) {
@@ -135,18 +146,34 @@ package struct VarianceKernel {
             return false;
         auto root = node(f).a;
         if (!builtin(root,Builtin.sqrtR) || !primitive(node(root).a,Op.mul)) return false;
-        auto arg = node(node(root).a);
-        auto c = node(arg.a), v = arg.b;
-        if (c.op != BoundOp.scalar) { c = node(arg.b); v = arg.a; }
-        Q q;
+        // Collect rational factors on either side of π without
+        // assuming a particular association of the normalizer.
+        Q q = Q(1);
         int k;
-        uint budget = 32;
-        return c.op == BoundOp.scalar && square(a,c.data,q,k,budget,true) &&
-            k == 1 && !q.zero && multiple(v,Q(2)/q);
+        uint budget = 32, v = absent;
+        bool collect(uint id, uint level) {
+            if (level > 8) return false;
+            auto n = node(id);
+            if (primitive(id,Op.mul)) return collect(n.a,level+1) && collect(n.b,level+1);
+            if (n.op != BoundOp.scalar) {
+                if (v != absent) return false;
+                v = id;
+                return true;
+            }
+            Q c;
+            int power;
+            if (!Reader(a,b).constant(id,c) && !square(a,n.data,c,power,budget,true)) return false;
+            k += power;
+            q = q*c;
+            return q.words <= 64;
+        }
+        return collect(node(root).a,0) && k == 1 && !q.zero && multiple(v,Q(2)/q);
     }
 
-    bool track(uint i, uint n) {
-        if (!n || n >= location.slope.length) return false;
+    // Index in introduction order. Density expressions have one more binder.
+    bool track(uint i, uint n, uint index = 0) {
+        if (index >= n || n >= location.slope.length) return false;
+        coordinate = n-1-index;
         depth = n;
         auto choice = node(i), bound = node(choice.a), tag = node(choice.b);
         if (choice.op != BoundOp.conditional || !failure(choice.c) ||
@@ -154,9 +181,10 @@ package struct VarianceKernel {
             !variable(success(lambda(tag.b)),0)) return false;
         auto r = Reader(a,b);
         auto shape = node(tag.a), test = node(shape.a);
+        Row point;
         atom = inside(shape.b,BoundOp.distributionDirac);
         if (shape.op != BoundOp.conditional || !primitive(shape.a,Op.not_) ||
-            !primitive(test.a,Op.nonzero) || atom == absent || !r.affine(atom,depth,location))
+            !primitive(test.a,Op.nonzero) || atom == absent || !r.affine(atom,depth,point))
             return false;
         // Read the variance from the precision, then check it in the
         // normalizer and in both guards. The nonnegative test may be
@@ -165,13 +193,37 @@ package struct VarianceKernel {
         boundB = bound.b;
         zeroArgument = node(test.a).a;
         checkedWeight = density(shape.c);
+        auto guarded = node(checkedWeight);
+        if (guarded.op == BoundOp.guard) {
+            if (!primitive(guarded.a,Op.lt)) return false;
+            guardA = node(guarded.a).a;
+            guardB = node(guarded.a).b;
+            checkedWeight = guarded.b;
+        }
         Row u, v, z;
         if (!checkDensity(checkedWeight) || !r.affine(zeroArgument,depth,v) ||
             !r.affine(boundA,depth,u) || !r.affine(boundB,depth,z)) return false;
-        auto t = depth-1;
-        foreach (j; 0..t)
+        auto t = coordinate;
+        foreach (j; 0..depth) if (j != t)
             if (!v.slope[j].zero || z.slope[j] != u.slope[j]) return false;
         if (v.slope[t].zero || z.slope[t] == u.slope[t]) return false;
+        // On the boundary any multiple of the variance vanishes.
+        correction = (point.slope[t]-location.slope[t])/slope;
+        if (correction.words > 128 || point.offset != location.offset + correction*offset)
+            return false;
+        foreach (j; 0..depth)
+            if (j != t && point.slope[j] != location.slope[j]) return false;
+        guardFactor = Q(0);
+        if (guarded.op == BoundOp.guard) {
+            Row l, h;
+            if (!r.affine(guardA,depth+1,l) || !r.affine(guardB,depth+1,h) ||
+                l.slope[t+1] == h.slope[t+1]) return false;
+            foreach (j; 0..depth+1)
+                if (j != t+1 && l.slope[j] != h.slope[j]) return false;
+            guardFactor = slope/(h.slope[t+1]-l.slope[t+1]);
+            if (guardFactor.words > 128 || guardFactor <= Q(0) ||
+                guardFactor*(h.offset-l.offset) != offset) return false;
+        }
         zeroFactor = slope/v.slope[t];
         factor = slope/(z.slope[t]-u.slope[t]);
         return factor > Q(0) && factor.words <= 128 && zeroFactor.words <= 128 &&
@@ -209,6 +261,13 @@ package struct VarianceKernel {
                 return text("(Known.mul ",p," ",h,")");
             }
             if (primitive(id,Op.inv)) {
+                if (!precisionScale.one) {
+                    auto c = q(precisionScale), hc = Closed.differ(c,"0");
+                    auto h = at(e,d.a,c ~ " * (2 * " ~ v ~ ")");
+                    if (!h.length || !hc.length) return null;
+                    value = "(" ~ c ~ "⁻¹ * (2 * " ~ v ~ ")⁻¹)";
+                    return text("(",ns,"scaledPrecision ",c," ",hc," hv ",h,")");
+                }
                 auto hp = at(e,d.a,"2 * " ~ v);
                 if (!hp.length) return null;
                 value = "(2 * " ~ v ~ ")⁻¹";
@@ -224,7 +283,16 @@ package struct VarianceKernel {
         if (!expr.length) return null;
         auto eq = Closed.equal(val,"-(2 * " ~ v ~ ")⁻¹ * (z - " ~ mean ~ ")^2");
         auto he = text("(",ns,"bell (Eq.trans ",expr," (congrArg some ",eq,")))");
-        return flipped ? text("(",ns,"flipped ",he," ",hs,")") : text("(Known.mul ",hs," ",he,")");
+        auto hp = flipped ? text("(",ns,"flipped ",he," ",hs,")") : text("(Known.mul ",hs," ",he,")");
+        if (guardFactor.zero) return hp;
+        auto l = e.term(guardA), h = e.term(guardB);
+        if (l.kind != OpenValue.Kind.real_ || !l.plain || h.kind != OpenValue.Kind.real_ || !h.plain)
+            return null;
+        auto k = q(guardFactor), hk = Closed.positive(k);
+        if (!hk.length) return null;
+        auto diff = text(k," * ((",h.form.expression,") - (",l.form.expression,"))");
+        return text("(",ns,"positiveGuard ",k," ",hk," ",l.proof," ",h.proof," ",
+            Closed.equal(diff,v)," hv ",hp,")");
     }
 
     string drawProof(string v, string mean, string[] names, string choose = null) {
@@ -242,7 +310,13 @@ package struct VarianceKernel {
         auto diff = text(k," * ((",r.form.expression,") - (",l.form.expression,"))");
         auto ht = text("(",ns,"varianceGuard ",k," ",hk," ",l.proof," ",r.proof," ",Closed.equal(diff,v),")");
         auto head = ns ~ "choose " ~ mean ~ " " ~ v ~ " _ _ _";
-        if (choose.length) {
+        if (!correction.zero) {
+            if (!choose.length) return null;
+            auto d = q(correction);
+            auto point = at(guard,atom,text(mean," + ",d," * ",v));
+            if (!point.length) return null;
+            head = text(ns,"chooseAtZero ",mean," ",v," ",d," ",point);
+        } else if (choose.length) {
             auto point = at(guard,atom,mean);
             if (!point.length) return null;
             head = text(choose," ",mean," ",v," ",point);
