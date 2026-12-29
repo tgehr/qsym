@@ -474,6 +474,7 @@ import QSym.IntervalProduct
 import QSym.GaussianComparison
 import QSym.GaussianPair
 import QSym.GaussianOrthant
+import QSym.ExponentialVariance
 import QSym.StudentRatio
 import QSym.GaussianLatent
 import QSym.GaussianPolar

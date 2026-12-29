@@ -61,17 +61,15 @@ private bool invert(Row[] matrix, out Row[] inverse, out Rational factor) {
     return true;
 }
 
-/// A checked Gaussian whose location is itself a Gaussian innovation.
-/// Match the guard, the zero-variance atom, the power and the normalization
-/// separately. The same variance must occur under different binders.
-private struct Conditional {
+/// Read a checked Gaussian at the given binder depth. The mean is affine
+/// in the surrounding variables, the variance affine in the outermost
+/// variable. Prove the guards, precision and scale independently.
+package struct VarianceKernel {
     Walk w;
     alias w this;
-    Gaussian prior, innovation;
-    Row center;
     Q slope, offset, factor, zeroFactor;
-    uint priorWeight, innovationWeight, checkedWeight, zeroArgument, boundA, boundB;
-    uint[2] outputs;
+    uint checkedWeight, zeroArgument, boundA, boundB, atom, depth;
+    Row location;
 
     uint lambda(uint i) { return inside(i,BoundOp.lambda); }
 
@@ -86,8 +84,9 @@ private struct Conditional {
         if (id == absent) return false;
         auto r = Reader(a,b);
         Row v;
-        return r.affine(id,3,v) && v.slope[0].zero && v.slope[1].zero &&
-            v.slope[2] == slope*q && v.offset == offset*q;
+        if (!r.affine(id,depth+1,v)) return false;
+        foreach (j; 0..depth) if (!v.slope[j].zero) return false;
+        return v.slope[depth] == slope*q && v.offset == offset*q;
     }
 
     bool checkSquare(uint id) {
@@ -95,25 +94,28 @@ private struct Conditional {
         if (!primitive(id,Op.pow) || a.view(a.at(n.data)).value != 2) return false;
         auto r = Reader(a,b);
         Row diff;
-        return r.affine(n.a,2,diff) && diff.offset.zero &&
-            (diff.slope[0] == Q(1) || diff.slope[0] == Q(-1)) &&
-            diff.slope[0] == -diff.slope[1];
+        if (!r.affine(n.a,depth+1,diff)) return false;
+        auto sign = -diff.slope[0];
+        if (sign != Q(1) && sign != Q(-1)) return false;
+        foreach (j; 0..depth)
+            if (diff.slope[j+1] != sign*location.slope[j]) return false;
+        return diff.offset == sign*location.offset;
     }
 
     bool checkExponent(uint id) {
         auto r = Reader(a,b);
         uint squares, widths;
         Q scalar = Q(1);
-        bool visit(uint i, uint depth) {
-            if (depth > 6) return false;
+        bool visit(uint i, uint level) {
+            if (level > 6) return false;
             if (primitive(i,Op.mul))
-                return visit(node(i).a,depth+1) && visit(node(i).b,depth+1);
+                return visit(node(i).a,level+1) && visit(node(i).b,level+1);
             if (checkSquare(i)) return ++squares == 1;
             if (primitive(i,Op.inv)) {
                 Row width;
-                if (!r.affine(node(i).a,3,width) || !width.slope[0].zero ||
-                    !width.slope[1].zero || width.slope[2].zero) return false;
-                slope = width.slope[2]/Q(2);
+                if (!r.affine(node(i).a,depth+1,width) || width.slope[depth].zero) return false;
+                foreach (j; 0..depth) if (!width.slope[j].zero) return false;
+                slope = width.slope[depth]/Q(2);
                 offset = width.offset/Q(2);
                 return ++widths == 1;
             }
@@ -143,15 +145,18 @@ private struct Conditional {
             k == 1 && !q.zero && multiple(v,Q(2)/q);
     }
 
-    bool track(uint i) {
+    bool track(uint i, uint n) {
+        if (!n || n >= location.slope.length) return false;
+        depth = n;
         auto choice = node(i), bound = node(choice.a), tag = node(choice.b);
         if (choice.op != BoundOp.conditional || !failure(choice.c) ||
             !primitive(choice.a,Op.le) || tag.op != BoundOp.distributionBind ||
             !variable(success(lambda(tag.b)),0)) return false;
         auto r = Reader(a,b);
         auto shape = node(tag.a), test = node(shape.a);
+        atom = inside(shape.b,BoundOp.distributionDirac);
         if (shape.op != BoundOp.conditional || !primitive(shape.a,Op.not_) ||
-            !primitive(test.a,Op.nonzero) || !variable(inside(shape.b,BoundOp.distributionDirac),0))
+            !primitive(test.a,Op.nonzero) || atom == absent || !r.affine(atom,depth,location))
             return false;
         // Read the variance from the precision, then check it in the
         // normalizer and in both guards. The nonnegative test may be
@@ -161,47 +166,20 @@ private struct Conditional {
         zeroArgument = node(test.a).a;
         checkedWeight = density(shape.c);
         Row u, v, z;
-        if (!checkDensity(checkedWeight) || !r.affine(zeroArgument,2,v) || !v.slope[0].zero || v.slope[1].zero ||
-            !r.affine(boundA,2,u) || !r.affine(boundB,2,z) ||
-            z.slope[0] != u.slope[0] || z.slope[1] == u.slope[1]) return false;
-        zeroFactor = slope/v.slope[1];
-        factor = slope/(z.slope[1]-u.slope[1]);
+        if (!checkDensity(checkedWeight) || !r.affine(zeroArgument,depth,v) ||
+            !r.affine(boundA,depth,u) || !r.affine(boundB,depth,z)) return false;
+        auto t = depth-1;
+        foreach (j; 0..t)
+            if (!v.slope[j].zero || z.slope[j] != u.slope[j]) return false;
+        if (v.slope[t].zero || z.slope[t] == u.slope[t]) return false;
+        zeroFactor = slope/v.slope[t];
+        factor = slope/(z.slope[t]-u.slope[t]);
         return factor > Q(0) && factor.words <= 128 && zeroFactor.words <= 128 &&
             factor*(z.offset-u.offset) == offset &&
             zeroFactor*v.offset == offset;
     }
 
-    bool read(uint id, Row[] matrix) {
-        auto start = node(id);
-        if (start.op != BoundOp.distributionBind || !weight(a,b,node(start.a),prior)) return false;
-        uint source, result;
-        if (!checkedBind(lambda(start.b),source,result)) return false;
-        auto draw = node(source);
-        if (draw.op != BoundOp.distributionBind || density(draw.a) == absent ||
-            !kernel(a,b,node(density(draw.a)),innovation,2,&center) || !track(lambda(draw.b)))
-            return false;
-        priorWeight = density(start.a);
-        innovationWeight = density(draw.a);
-        auto point = node(success(result));
-        auto r = Reader(a,b);
-        foreach (index, ref row; matrix) {
-            Row raw;
-            if (point.op != BoundOp.vectorCons || !r.affine(point.a,3,raw) ||
-                !raw.slope[1].zero) return false;
-            outputs[index] = point.a;
-            row.offset = raw.offset;
-            row.slope[0] = raw.slope[2];
-            row.slope[1] = raw.slope[0];
-            point = node(point.b);
-        }
-        return point.op == BoundOp.vectorNil;
-    }
-
     static string q(Q v) { return text("(",v,")"); }
-    static string parameters(Row r) {
-        return text(q(r.slope[0])," ",q(r.slope[1])," ",q(r.offset));
-    }
-
     // Rebuild the density under the strictly positive branch. Infer the
     // precision and the normalization separately, at the actual binder
     // depth, and retain the original order of products in the proof.
@@ -213,9 +191,8 @@ private struct Conditional {
         return text("(Eq.trans ",u.proof," (congrArg some ",Closed.equal(u.form.expression,value),"))");
     }
 
-    string weightProof(string v) {
-        auto e = OpenEvaluation(a,b,new RealTerms,null);
-        e.variables = [e.realVariable("t"),e.realVariable("u"),e.realVariable("z")];
+    string weightProof(string v, string mean, string[] names) {
+        auto e = OpenEvaluation(a,b,new RealTerms,names ~ "z");
         auto w = node(checkedWeight);
         bool flipped = builtin(w.a,Builtin.expR);
         auto exponential = node(flipped ? w.a : w.b);
@@ -245,17 +222,13 @@ private struct Conditional {
         string val;
         auto expr = exponent(exponential.a,val);
         if (!expr.length) return null;
-        auto eq = Closed.equal(val,"-(2 * " ~ v ~ ")⁻¹ * (z - u)^2");
+        auto eq = Closed.equal(val,"-(2 * " ~ v ~ ")⁻¹ * (z - " ~ mean ~ ")^2");
         auto he = text("(",ns,"bell (Eq.trans ",expr," (congrArg some ",eq,")))");
         return flipped ? text("(",ns,"flipped ",he," ",hs,")") : text("(Known.mul ",hs," ",he,")");
     }
 
-    string evidence(Row[] M, Row[] inv, Q scale) {
-        auto g = q(center.offset), h = q(center.slope[0]);
-        auto i = q(slope), j = q(offset);
-        auto v = text("(",i," * t + ",j,")");
-        auto guard = OpenEvaluation(a,b,new RealTerms,null);
-        guard.variables = [guard.realVariable("t"),guard.realVariable("u")];
+    string drawProof(string v, string mean, string[] names, string choose = null) {
+        auto guard = OpenEvaluation(a,b,new RealTerms,names);
         auto l = guard.term(boundA), r = guard.term(boundB);
         if (l.kind != OpenValue.Kind.real_ || !l.plain || r.kind != OpenValue.Kind.real_ || !r.plain)
             return null;
@@ -263,13 +236,71 @@ private struct Conditional {
         auto z = q(zeroFactor), hz = Closed.differ(z,"0");
         if (zero.kind != OpenValue.Kind.real_ || !zero.plain || !hz.length) return null;
         auto h0 = text(z," ",hz," ",zero.proof," ",Closed.equal(text(z," * (",zero.form.expression,")"),v));
-        auto hp = weightProof(v);
+        auto hp = weightProof(v,mean,names);
         auto k = q(factor), hk = Closed.positive(k);
         if (!hp.length || !hk.length) return null;
         auto diff = text(k," * ((",r.form.expression,") - (",l.form.expression,"))");
         auto ht = text("(",ns,"varianceGuard ",k," ",hk," ",l.proof," ",r.proof," ",Closed.equal(diff,v),")");
-        auto branch = text("(fun u => ",ns,"choose u ",v," _ _ _ ",ht,
-            "\n        (",ns,"varianceZero ",h0,") (fun hv z => ",hp,"))");
+        auto head = ns ~ "choose " ~ mean ~ " " ~ v ~ " _ _ _";
+        if (choose.length) {
+            auto point = at(guard,atom,mean);
+            if (!point.length) return null;
+            head = text(choose," ",mean," ",v," ",point);
+        }
+        return text(head," ",ht,"
+        (",ns,"varianceZero ",h0,") (fun hv z => ",hp,")");
+    }
+}
+
+/// A checked Gaussian whose location is itself a Gaussian innovation.
+/// Match the guard, the zero-variance atom, the power and the normalization
+/// separately. The same variance must occur under different binders.
+private struct Conditional {
+    VarianceKernel kernelReader;
+    alias kernelReader this;
+    Gaussian prior, innovation;
+    Row center;
+    uint priorWeight, innovationWeight;
+    uint[2] outputs;
+
+    bool read(uint id, Row[] matrix) {
+        auto start = node(id);
+        if (start.op != BoundOp.distributionBind || !weight(a,b,node(start.a),prior)) return false;
+        uint source, result;
+        if (!checkedBind(lambda(start.b),source,result)) return false;
+        auto draw = node(source);
+        if (draw.op != BoundOp.distributionBind || density(draw.a) == absent ||
+            !kernel(a,b,node(density(draw.a)),innovation,2,&center) || !track(lambda(draw.b),2) ||
+            !variable(atom,0))
+            return false;
+        priorWeight = density(start.a);
+        innovationWeight = density(draw.a);
+        auto point = node(success(result));
+        auto r = Reader(a,b);
+        foreach (index, ref row; matrix) {
+            Row raw;
+            if (point.op != BoundOp.vectorCons || !r.affine(point.a,3,raw) ||
+                !raw.slope[1].zero) return false;
+            outputs[index] = point.a;
+            row.offset = raw.offset;
+            row.slope[0] = raw.slope[2];
+            row.slope[1] = raw.slope[0];
+            point = node(point.b);
+        }
+        return point.op == BoundOp.vectorNil;
+    }
+
+    static string parameters(Row r) {
+        return text(VarianceKernel.q(r.slope[0])," ",VarianceKernel.q(r.slope[1])," ",VarianceKernel.q(r.offset));
+    }
+
+    string evidence(Row[] M, Row[] inv, Q scale) {
+        auto g = q(center.offset), h = q(center.slope[0]);
+        auto i = q(slope), j = q(offset);
+        auto v = text("(",i," * t + ",j,")");
+        auto checked = drawProof(v,"u",["t","u"]);
+        if (!checked.length) return null;
+        auto branch = "(fun u => " ~ checked ~ ")";
 
         auto first = gaussianWeight(a,b,priorWeight,0,prior.mean,prior.variance);
         auto kernel = OpenEvaluation(a,b,new RealTerms,null);
@@ -369,7 +400,7 @@ package Report conditionalVariance(Arena a, FunctionResult result, string axis, 
         b.typePool.view(t.fields[0]).kind != TypeKind.real_) return Report.init;
     auto names = axis.split(",");
     if (names.length != 2) return Report.init;
-    auto p = Conditional(Walk(a,b));
+    auto p = Conditional(VarianceKernel(Walk(a,b)));
     auto M = new Row[2];
     Row[] inverse;
     Q c;

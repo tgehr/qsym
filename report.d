@@ -1815,6 +1815,9 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
         import qsym.gaussianpolar : gaussianPolar;
         auto polar = gaussianPolar(a,result,axis);
         if (polar.available) return polar;
+        import qsym.exponentialvariance : exponentialVariance;
+        auto mixture = exponentialVariance(a,result,axis);
+        if (mixture.available) return mixture;
     }
     import qsym.sweepreport : sweepReport;
     auto sweep = sweepReport(a,result,true,normalize);
