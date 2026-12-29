@@ -227,6 +227,14 @@ private struct Path {
         row.offset = row.offset-sub.offset;
         foreach (i,ref c; row.slope) c = c-sub.slope[i];
         reverse(row.slope);
+        if (hidden && !gates.length) {
+            // Keep the prefix of potential shared parents until both
+            // gates are known. An inline draw is local to the first gate.
+            uint keep = count - (flatten.length ? 1 : 0);
+            while (keep > n && row.slope[keep-1].zero) --keep;
+            if (keep <= n) return false;
+            n = start = keep;
+        }
         auto closed = (op == Op.le) != negated;
         auto ray = closed ? "Iic" : "Iio";
         auto reals = new RealTerms;
@@ -334,6 +342,7 @@ private struct Path {
     }
 
     bool read(uint id) {
+        auto visible = n;
         start = n;
         auto index = id;
         auto d = r.node(id);
@@ -360,7 +369,6 @@ private struct Path {
         }
         if (!gates.length || start != draws.length) return false;
         // The result can return the retained draws in any order.
-        auto visible = hidden ? n-1 : n;
         order = new uint[visible];
         order[] = uint.max;
         auto row = r.node(d.a);
@@ -377,44 +385,68 @@ private struct Path {
         return scalar || row.op == BoundOp.vectorNil;
     }
 
-    /// If the first comparison exposes a latent Gaussian, condition the
-    /// second comparison on its score. The latent draw is integrated only
-    /// after both tests, preserving the conditional covariance.
+    /// Collapse each hidden innovation into the conditional bivariate
+    /// probability. The two variances and their covariance use the same
+    /// pre-substitution slopes as the certified Joint.add operation.
     bool project(ref string proof, ref string weight) {
         enum ortho = "Distribution.Gaussian.Orthant.";
-        if (gates.length != 2 || !gates[0].variance.zero || gates[1].variance.zero) return false;
-        auto i = n-1;
-        auto d = draws[i];
-        auto a = gates[0].score.slope[i], b = gates[1].score.slope[i];
-        if (a.zero || b.zero) return false;
-        auto u = gates[1].variance, c = b/a;
-        auto q = affine(d.mean,i), t = lit(d.variance);
-        auto hp = d.evidence(r,i), ht = Closed.positive(t), ha = Closed.differ(lit(a),"0");
-        if (!hp.length || !ht.length || !ha.length) return false;
-        string[] shifted, old, change;
-        foreach (ref g; gates) {
-            auto k = g.score.slope[i];
-            old ~= affine(g.score,n);
-            if (!substitute(g.score,g.variance,i)) return false;
-            shifted ~= affine(g.score,i);
-            auto eq = Closed.equal(text(shifted[$-1]," + ",lit(k)," * (z",i," - ",q,")"),old[$-1]);
-            if (!eq.length) return false;
-            change ~= eq;
+        if (gates.length != 2 || gates[1].variance.zero || n <= order.length) return false;
+        if (!gates[0].variance.zero) {
+            auto v = lit(gates[0].variance), u = lit(gates[1].variance);
+            auto hv = Closed.positive(v), hu = Closed.positive(u);
+            if (!hv.length || !hu.length) return false;
+            joint = text("(",ortho,"Joint.mk ",v," 0 ",u," ",hv," ",hu,")");
+            proof = text("(",ortho,"independentPoint ",v," ",u," ",hv," ",hu," ",
+                affine(gates[0].score,n)," ",affine(gates[1].score,n)," ",proof,")");
         }
-        auto v = gates[0].variance;
-        auto ev = Closed.equal(text(lit(a),"^2 * ",t),lit(v));
-        auto ec = Closed.equal(text(lit(c)," * ",lit(a)),lit(b));
-        auto hv = Closed.positive(lit(v)), hu = Closed.positive(lit(u));
-        if (!ev.length || !ec.length || !hv.length || !hu.length) return false;
-        conditionalCovariance = a*b*d.variance;
-        joint = text("(",ortho,"Joint.mk ",lit(v)," ",lit(c)," ",lit(u)," ",hv," ",hu,")");
-        weight = text(ortho,"Joint.eval ",joint," ",shifted.join(" "));
-        auto side = gates[0].closed ? "(Set.Iic 0) (Or.inr rfl)" : "(Set.Iio 0) (Or.inl rfl)";
-        proof = text("(",ortho,"latent ",side," ",q," ",t," ",shifted.join(" ")," ",lit(a)," ",lit(b),
-            " ",lit(v)," ",lit(c)," ",lit(u)," ",ht," ",ha," ",hv," ",hu," ",ev," ",ec," ",hp,
-            " (fun z",i," =>\n        (",ortho,"shift ",old.join(" ")," ",change.join(" ")," ",proof,")))");
-        if (scalar) proof = "(" ~ ortho ~ "scalarPoint " ~ proof ~ ")";
-        --n;
+        while (n > order.length) {
+            auto i = n-1;
+            auto d = draws[i];
+            auto a = gates[0].score.slope[i], b = gates[1].score.slope[i];
+            auto u = gates[1].variance;
+            auto q = affine(d.mean,i), t = lit(d.variance);
+            auto hp = d.evidence(r,i), ht = Closed.positive(t);
+            if (!hp.length || !ht.length) return false;
+            string[] shifted, old, change;
+            foreach (ref g; gates) {
+                auto k = g.score.slope[i];
+                old ~= affine(g.score,n);
+                if (!substitute(g.score,g.variance,i)) return false;
+                shifted ~= affine(g.score,i);
+                auto eq = Closed.equal(text(shifted[$-1]," + ",lit(k)," * (z",i," - ",q,")"),old[$-1]);
+                if (!eq.length) return false;
+                change ~= eq;
+            }
+            conditionalCovariance = conditionalCovariance + a*b*d.variance;
+            if (conditionalCovariance.words > 80) return false;
+            if (!joint.length) {
+                // The first score is an exact threshold. Its innermost
+                // contributing draw supplies the first positive variance.
+                if (a.zero) return false;
+                auto v = gates[0].variance, c = b/a;
+                auto ev = Closed.equal(text(lit(a),"^2 * ",t),lit(v));
+                auto ec = Closed.equal(text(lit(c)," * ",lit(a)),lit(b));
+                auto ha = Closed.differ(lit(a),"0");
+                auto hv = Closed.positive(lit(v)), hu = Closed.positive(lit(u));
+                if (!ev.length || !ec.length || !ha.length || !hv.length || !hu.length) return false;
+                joint = text("(",ortho,"Joint.mk ",lit(v)," ",lit(c)," ",lit(u)," ",hv," ",hu,")");
+                auto side = gates[0].closed ? "(Set.Iic 0) (Or.inr rfl)" : "(Set.Iio 0) (Or.inl rfl)";
+                proof = text("(",ortho,"latent ",side," ",q," ",t," ",shifted.join(" ")," ",lit(a)," ",lit(b),
+                    " ",lit(v)," ",lit(c)," ",lit(u)," ",ht," ",ha," ",hv," ",hu," ",ev," ",ec," ",hp,
+                    " (fun z",i," =>
+        (",ortho,"shift ",old.join(" ")," ",change.join(" ")," ",proof,")))");
+            } else {
+                auto slopes = text(lit(a)," ",lit(b));
+                proof = text("(",ortho,"hidden ",q," ",t," ",ht," ",shifted.join(" ")," ",slopes," ",joint,
+                    " ",hp," (fun z",i," =>
+        (",ortho,"shiftJoint ",old.join(" ")," ",change.join(" "),
+                    " ",proof,")))");
+                joint = text("(",ortho,"Joint.add ",joint," ",slopes," ",t," ",ht,")");
+            }
+            if (scalar) proof = "(" ~ ortho ~ "scalarPoint " ~ proof ~ ")";
+            --n;
+        }
+        weight = text(ortho,"Joint.eval ",joint," ",affine(gates[0].score,n)," ",affine(gates[1].score,n));
         return true;
     }
 
@@ -635,7 +667,7 @@ package Report gaussianComparisons(Arena a, FunctionResult result, string axis, 
     if (names.length != n) return Report.init;
     auto path = Path(Reader(a,b),n,scalar);
     if (!path.read(result.reduction.output.id)) {
-        path = Path(Reader(a,b),n+1,scalar);
+        path = Path(Reader(a,b),n,scalar);
         path.hidden = true;
         if (!path.read(result.reduction.output.id)) return Report.init;
     }
