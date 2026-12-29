@@ -39,7 +39,7 @@ theorem upperCentered (n : ℝ) {v : ℝ} (hv : 0 < v) (k : ℝ) :
   rw [integral_Ioi_of_hasDerivAt_of_tendsto' (fun x _ => derivative x) hi lim]
   ring
 
-private theorem accepted (n v s t : ℝ) (hv : 0 < v) (hs : s ≠ 0) :
+theorem accepted (n v s t : ℝ) (hv : 0 < v) (hs : s ≠ 0) :
     (∫ y in {y | 0 ≤ s*y+t}, pdf n v y * (y-n)) = drift n v s t ∧
     (∫ y in {y | 0 ≤ s*y+t}, pdf n v y) = 1 - error n v s t ∧
     0 < 1 - error n v s t := by
@@ -90,7 +90,7 @@ theorem truncated (n v s t p q : ℝ) (hv : 0 < v) (hs : s ≠ 0) :
   rw [integral_add hi.integrableOn hj.integrableOn, integral_const_mul, integral_const_mul,
     ht,hp,mul_comm (p*n+q)]
 
-private theorem linear (m u a b : ℝ) (hu : 0 < u) :
+theorem linear (m u a b : ℝ) (hu : 0 < u) :
     Affine.expect m u (fun x => some (a*x+b)) = some (a*m+b) := by
   by_cases ha : a = 0
   · simp [ha,Affine.constant m hu]
