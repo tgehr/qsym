@@ -488,6 +488,8 @@ import QSym.ExponentialMoment
 import QSym.BesselTail
 import QSym.GammaVariance
 import QSym.GammaVarianceFull
+import QSym.VarianceScale
+import QSym.VarianceScaleChecked
 import QSym.GammaVarianceTail
 import QSym.GammaVarianceObserved
 import QSym.GammaVarianceCentral
