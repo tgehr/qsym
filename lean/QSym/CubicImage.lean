@@ -162,6 +162,46 @@ def pdf (y : ℝ) :=
 def Valid := p.l < p.h ∧ 0 < p.scale ∧ p.gain ≠ 0 ∧
   domain p.shape (p.coord p.l) ∧ domain p.shape (p.coord p.h)
 
+/-- Compare endpoints before scaling. This avoids dividing a critical
+point by its own square root when certifying an interval split. -/
+def contains (k : Shape) (o s x : ℝ) : Prop :=
+  match k with
+  | .middle => o - s ≤ x ∧ x ≤ o + s
+  | .right => o + s ≤ x
+  | .left => x ≤ o - s
+  | _ => True
+
+theorem scaledValid (k : Shape) (l h o d a m : ℝ)
+    (hl : l < h) (hd : 0 < d) (ha : a ≠ 0)
+    (left : contains k o (√d) l) (right : contains k o (√d) h) :
+    (mk k l h o (√d) (a*d*√d) m).Valid := by
+  have hs := Real.sqrt_pos.2 hd
+  have inside (x : ℝ) (hx : contains k o (√d) x) :
+      domain k ((x-o)/√d) := by
+    cases k <;> simp [contains, domain, le_div_iff₀ hs, div_le_iff₀ hs] at hx ⊢
+    · constructor <;> linarith
+    · linarith
+    · linarith
+  exact ⟨hl, hs, mul_ne_zero (mul_ne_zero ha hd.ne') hs.ne', inside l left, inside h right⟩
+
+/-- Check the rational depressed polynomial against the original source.
+Only its inverse and the sheet boundaries require the square root. -/
+theorem scaledPoint (k : Shape) (o d a m x : ℝ) (hd : 0 < d)
+    {v : Option (D ℝ)} (h : v = some (.dirac (a*((x-o)^3 + 3*sign k*d*(x-o)) + m))) :
+    v = some (.dirac (a*d*√d * poly k ((x-o)/√d) + m)) := by
+  have hs := (Real.sqrt_pos.2 hd).ne'
+  have e : a*d*√d * poly k ((x-o)/√d) = a*((x-o)^3 + 3*sign k*d*(x-o)) := by
+    unfold poly
+    rw [mul_add, div_pow, ← mul_assoc, mul_div_assoc', show (√d)^3 = d*√d from
+      (pow_succ _ 2).trans (congrArg (· * √d) (Real.sq_sqrt hd.le))]
+    field_simp
+    ring
+  rw [e]
+  exact h
+
+#qsym_check_axioms scaledValid
+#qsym_check_axioms scaledPoint
+
 variable {p} (v : p.Valid)
 
 theorem derivative (p : Sheet) (x : ℝ) : HasDerivAt p.f (p.slope x) x := by

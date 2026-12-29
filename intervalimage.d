@@ -14,6 +14,15 @@ package struct IntervalImage {
     string pdf, ray, proof;      // Lean functions and their chart
     enum ns = "Distribution.ImageDensity.Chart.";
 
+    /// Join at an arbitrary real cut, independent of the display of
+    /// the two mixture probabilities. Chart.join checks adjacency.
+    void joinProof(IntervalImage piece, string a, string b, string c) {
+        auto mix = text("(",ns,"mix ",a," ",b," ",c," ");
+        pdf = mix ~ pdf ~ " " ~ piece.pdf ~ ")";
+        ray = mix ~ ray ~ " " ~ piece.ray ~ ")";
+        proof = "(" ~ ns ~ "join " ~ proof ~ "\n      " ~ piece.proof ~ ")";
+    }
+
     /// Assemble the Lean term by binary joins. Display the flattened
     /// mixture with all probabilities relative to the whole input.
     static IntervalImage combine(IntervalImage[] parts) {
@@ -23,10 +32,8 @@ package struct IntervalImage {
         foreach (piece; parts[1..$]) {
             if (!piece.proof.length || whole.source.hi != piece.source.lo)
                 return IntervalImage.init;
-            auto mix = text("(",ns,"mix",whole.source.arguments," (",piece.source.hi,") ");
-            whole.pdf = mix ~ whole.pdf ~ " " ~ piece.pdf ~ ")";
-            whole.ray = mix ~ whole.ray ~ " " ~ piece.ray ~ ")";
-            whole.proof = "(" ~ ns ~ "join " ~ whole.proof ~ "\n      " ~ piece.proof ~ ")";
+            whole.joinProof(piece,text("(",whole.source.lo,")"),text("(",whole.source.hi,")"),
+                            text("(",piece.source.hi,")"));
             whole.source.hi = piece.source.hi;
         }
         whole.density = whole.cumulative = null;
