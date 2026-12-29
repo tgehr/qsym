@@ -567,6 +567,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.gaussiansections : gaussianSections;
         auto sections = gaussianSections(a,result,markers,axis,normalize);
         if (sections.available) return sections;
+        if (normalize) {
+            import qsym.quadraticscores : quadraticScores;
+            auto scores = quadraticScores(a,result,markers,axis);
+            if (scores.available) return scores;
+        }
         if (markers && (!mean || normalize)) {
             import qsym.gaussianquotient : gaussianQuotient;
             auto quotient = gaussianQuotient(a,result,axis,mean);

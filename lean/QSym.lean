@@ -654,6 +654,7 @@ import QSym.GaussianHidden
 import QSym.DrawImage
 import QSym.DrawPolynomial
 import QSym.GaussianSections
+import QSym.QuadraticScores
 import QSym.ChoiceProduct
 import QSym.FilteredIdentity
 import QSym.ShiftedDraws
