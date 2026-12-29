@@ -641,5 +641,6 @@ import QSym.RowValue
 import QSym.RoundKernels
 import QSym.SampleTrace
 import QSym.LawMean
+import QSym.BoxOrder
 
 #qsym_check_library

@@ -548,6 +548,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     }
     auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
         unnormalizedReport(a,result,markers,syntax,nestedMarkers,axis);
+    if (!report.available && !cumulative) {
+        import qsym.boxradius : boxRadius;
+        auto radius = boxRadius(a,result,markers,axis,normalize);
+        if (radius.available) return radius;
+    }
     // A checked lower ray can be available even without a density.
     // Keep its proof local to cumulative queries.
     if (markers && cumulative && !mean && !errorOnly &&
