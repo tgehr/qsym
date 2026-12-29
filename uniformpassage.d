@@ -17,7 +17,9 @@ struct Passage {
     bool found, ascending, realFirst;
     Rational width, start, boundary;
     BigInt initial, stride;
-    bool left;
+    bool left, drawFirst;
+    enum Route { chart, direct, copied }
+    Route route;
     Cost cost;
 }
 
@@ -37,9 +39,10 @@ private struct Crossing {
         return true;
     }
 
-    bool distance(uint i, bool ascending, bool realFirst) {
+    bool distance(uint i, ref Passage p) {
         if (!primitive(i,Op.add)) return false;
         auto sum = node(i);
+        auto realFirst = p.realFirst, ascending = p.ascending;
         bool addend(uint state, uint delta) {
             if (!coordinate(state,1,realFirst)) return false;
             if (ascending) return variable(delta,0);
@@ -48,7 +51,8 @@ private struct Crossing {
             return realLiteral(product.a,-1) && variable(product.b,0) ||
                    realLiteral(product.b,-1) && variable(product.a,0);
         }
-        return addend(sum.a,sum.b) || addend(sum.b,sum.a);
+        p.drawFirst = addend(sum.b,sum.a);
+        return p.drawFirst || addend(sum.a,sum.b);
     }
 
     bool advance(uint i, ref Passage p) {
@@ -113,16 +117,31 @@ private struct Crossing {
 
         auto step = node(branch.b);
         if (step.op != BoundOp.distributionBind) return false;
-        auto move = node(step.a);
-        Interval support;
-        if (move.op != BoundOp.distributionBind || !interval(a,b,move.a,support) || !support.lo.zero ||
-            !distance(inside(inside(move.b,BoundOp.lambda),BoundOp.distributionDirac),p.ascending,p.realFirst))
-            return false;
-        p.width = support.width;
         auto back = node(inside(step.b,BoundOp.lambda));
         uint left, right;
-        return back.op == BoundOp.apply && variable(back.a,2) && pair(back.b,left,right) &&
-            variable(p.realFirst ? left : right,0) && advance(p.realFirst ? right : left,p);
+        if (back.op != BoundOp.apply || !variable(back.a,2) || !pair(back.b,left,right) ||
+            !advance(p.realFirst ? right : left,p)) return false;
+        auto pos = p.realFirst ? left : right;
+        Interval support;
+        auto move = node(step.a);
+        if (move.op == BoundOp.distributionBind) {
+            // A simple assignment can retain a real identity chart.
+            if (!variable(pos,0)) return false;
+            auto chart = inside(inside(move.b,BoundOp.lambda),BoundOp.distributionDirac);
+            if (variable(chart,0)) {
+                p.route = Passage.Route.copied;
+                move = node(move.a);
+                if (move.op != BoundOp.distributionBind) return false;
+                chart = inside(inside(move.b,BoundOp.lambda),BoundOp.distributionDirac);
+            }
+            if (!distance(chart,p) || !interval(a,b,move.a,support)) return false;
+        } else {
+            // A named draw can feed the back edge without a chart.
+            p.route = Passage.Route.direct;
+            if (!distance(pos,p) || !interval(a,b,step.a,support)) return false;
+        }
+        p.width = support.width;
+        return support.lo.zero;
     }
 
     // A pure let can also be written bindD((λ x. δ(v))(u), k).

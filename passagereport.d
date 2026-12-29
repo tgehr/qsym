@@ -60,6 +60,7 @@ struct PassageReport {
         auto k = axis == "k" ? "k'" : "k";
         auto c = loop.initial + loop.stride * offset;
         auto point = loop.cost.display(c,loop.stride,i);
+        if (loop.cost.constant) return text("δ(",point,")[",axis,"]");
         return text("∑(",i,":ℕ). ",weight(i,k),"·δ(",point,")[",axis,"]");
     }
 
@@ -68,7 +69,7 @@ struct PassageReport {
     string certificate(bool normalize) {
         auto layout = loop.realFirst ? "realFirst" : "countFirst";
         auto args = text(layout," ",loop.ascending," (",loop.start,") (",loop.boundary,
-                         ") (",loop.width,") ",loop.initial," ",loop.stride," ",loop.left," reward.eval");
+                         ") (",loop.width,") ",loop.initial," ",loop.stride," ",loop.left," reward.eval .",loop.route," ",loop.drawFirst);
         auto piece = offset == 1 ? "one" : offset == 2 ? "two" : text("many ",offset-1);
         auto weight = offset == 1 ? "x^i * (i + (1-x)) / (i+1).factorial" :
             offset == 2 ? "(i + (2-x)) * (x^(i+1) - (i + 2) * (x-1)^(i+1)) / (i+2).factorial" :
@@ -96,6 +97,9 @@ struct PassageReport {
                 sum = text("reward.exit_sum ",params," (of_decide_eq_true rfl)");
             }
         }
+        auto point = loop.cost.constant;
+        auto answer = point ? "diracValue (some (outputAt 0))" : text("atoms ",offset," weight outputAt");
+        auto law = point ? "certified.result.point (outputAt 0) (fun _ => rfl)" : "certified.result.law";
         return text(`
 open Distribution Distribution.UniformExit
 
@@ -133,15 +137,15 @@ theorem priorUndefined : Original.source.run = none :=
   original_eq.symm.trans certified.prior
 #qsym_check_axioms priorUndefined
 
-noncomputable def answer := atoms `,offset,` weight outputAt
+noncomputable def answer := `,answer,`
 
-theorem sourceSound : TotalEq source.run answer := certified.result.law
+theorem sourceSound : TotalEq source.run answer := `,law,`
 #qsym_check_axioms sourceSound
 
 theorem conserved : massValue source.run = some 1 := certified.result.mass
 #qsym_check_axioms conserved
 
-theorem reported : `,normalize ? "Normalized source.run answer := certified.result.normalized" :
+theorem reported : `,normalize ? "Normalized source.run answer := sourceSound.normalized_of_mass_one (sourceSound.mass.symm.trans conserved)" :
                                       "TotalEq source.run answer := sourceSound",`
 #qsym_check_axioms reported
 

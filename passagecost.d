@@ -43,6 +43,7 @@ struct Cost {
     }
 
     bool valid() const { return lean.length != 0; }
+    bool constant() const { return valid && terms.length < 2; }
     bool identity() const { return lean == ".var"; }
 
     Cost add(Cost q) {

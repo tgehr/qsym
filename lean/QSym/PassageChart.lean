@@ -22,24 +22,120 @@ structure Chart (σ α : Type) where
   advance : ∀ s u, gap (next s (move s (width*u))) = gap s - u
   retain : ∀ s u i, emit (next s (move s u)) i = emit s (i+1)
 
+/-- A real can be consumed at once, assigned through a chart, or copied
+through a second real assignment before the recursive call. -/
+inductive Route where
+  | chart
+  | direct
+  | copied
+
+def transition (route : Route) (draw : Option (D ℝ)) (move : ℝ → ℝ) (next : ℝ → σ)
+    (k : σ → Option (D α)) : Option (D α) :=
+  match route with
+  | .direct => bindValue draw (some fun u => k (next (move u)))
+  | .chart => bindValue (GraphFibre.realBindValue draw (some fun u => some (.dirac (move u))))
+      (some fun y => k (next y))
+  | .copied => bindValue (GraphFibre.realBindValue
+      (GraphFibre.realBindValue draw (some fun u => some (.dirac (move u))))
+      (some fun y => some (.dirac y))) (some fun y => k (next y))
+
+open GraphFibre in
+private theorem map_chart (w v f : ℝ → ℝ) :
+    realBindValue (some (.density (fun r => some (w r)) (fun r => some (v r))))
+      (some fun u => some (.dirac (f u))) =
+      some (inLebesgueCoordinates (.density (fun r => some (w r)) (fun r => some (f (v r))))) := by
+  apply congrArg some
+  apply realIntegralRows_of_atoms _ w (fun r => f (v r))
+  intro t
+  simp [scaleValue, atomRow, Value.mul]
+
+open GraphFibre in
+/-- Copying a total chart preserves its exact presentation. When the first
+bind switched to Lebesgue coordinates the second one sees an identity chart.
+Otherwise it rebuilds the very same parameter chart. -/
+private theorem copy_chart (w move : ℝ → ℝ) :
+    let m := realBindValue (some (.density (fun r => some (w r)) some))
+      (some fun u => some (.dirac (move u)))
+    realBindValue m (some fun y => some (.dirac y)) = m := by
+  dsimp only
+  rw [map_chart w (fun t => t) move]
+  unfold inLebesgueCoordinates
+  split
+  · rename_i h
+    choose weight hw using h.total
+    rw [funext hw]
+    exact (map_chart weight id id).trans (congrArg some (coordinates_identity _))
+  · rename_i h
+    apply (map_chart w move id).trans
+    simp [inLebesgueCoordinates, h]
+
+private theorem probe_bind {β : Type} (v : Option (D β)) (k : β → Option (D α))
+    (t : α → Option ℝ) :
+    probe (bindValue v (some k)) t = probe v (fun y => probe (k y) t) := by
+  cases v with
+  | none => rfl
+  | some d => exact integrate_bind d k t
+
+/-- Direct consumption can change the presentation. Only compare probes
+after establishing that each continuation has a defined observation. -/
+private theorem direct_probe (draw : Option (D ℝ)) (move : ℝ → ℝ) (next : ℝ → σ)
+    (k : σ → Option (D α)) (t : α → Option ℝ) (h : ∀ y, ∃ r, probe (k y) t = some r) :
+    probe (transition .direct draw move next k) t = probe (transition .chart draw move next k) t := by
+  let update := some fun u => some (Presentation.dirac (move u))
+  let test := fun y => probe (k (next y)) t
+  have e : probe (GraphFibre.realBindValue draw update) test = probe (bindValue draw update) test := by
+    choose g hg using h
+    rw [show test = (fun y => some (g (next y))) from funext fun y => hg (next y)]
+    exact GraphFibre.realBind_total _ _ _
+  change probe (bindValue draw (some fun u => k (next (move u)))) t =
+    probe (bindValue (GraphFibre.realBindValue draw update) (some fun y => k (next y))) t
+  rw [probe_bind, probe_bind, e]
+  exact (probe_bind draw (fun u => some (.dirac (move u))) test).symm
+
 namespace Chart
 variable (p : Chart σ α)
 
-def body (k : σ → Option (D α)) (s : σ) : Option (D α) :=
-  if 0 < p.gap s then
-    bindValue (GraphFibre.realBindValue (flat p.width)
-      (some fun u => some (.dirac (p.move s u)))) (some fun y => k (p.next s y))
+def body (route : Route) (k : σ → Option (D α)) (s : σ) : Option (D α) :=
+  if 0 < p.gap s then transition route (flat p.width) (p.move s) (p.next s) k
   else some (.dirac (p.emit s 0))
 
-theorem escape {s : σ} (hs : 0 < p.gap s) : Integrated.prior p.body s = none := by
-  apply Integrated.DrawStep.prior_none (live := fun s => 0 < p.gap s) _ hs
-  intro x hx
-  refine ⟨(Icc 0 p.width).indicator (fun _ => p.width⁻¹), p.move x, p.next x,
-    p.width*0, ?_, fun k => if_pos hx⟩
-  simpa only [p.advance, sub_zero] using hx
+private theorem copied_body : p.body .copied = p.body .chart := by
+  funext k s
+  simp only [body, transition, flat, copy_chart]
 
-theorem follows (f : α → ℝ) :
-    Follows p.body p.gap (fun s i => f (p.emit s i)) (fun y => some (f y)) := by
+private theorem direct_escape {s : σ} (hs : 0 < p.gap s) :
+    Integrated.prior (p.body .direct) s = none := by
+  have keep : Integrated.Retains (p.body .direct) (fun s => 0 < p.gap s) := by
+    intro x hx
+    apply Integrated.retains_row (r := p.width * 0) (v := some)
+      (w := fun t => some ((Icc 0 p.width).indicator (fun _ => p.width⁻¹) t)) ⟨_,rfl⟩ rfl
+      (fun y => p.next x (p.move x y))
+    · simpa only [p.advance, sub_zero] using hx
+    · intro k
+      rw [body, if_pos hx]
+      rfl
+  apply keep.prior_none hs
+  have e : Integrated.stages (p.body .direct) s 1 =
+      transition .direct (flat p.width) (p.move s) (p.next s) (fun _ => some .zero) :=
+    if_pos hs
+  simp only [transition, flat, bindValue, Option.some_bind, Distribution.bind] at e
+  exact limitValue_unrepresented e (fun _ bad => by cases bad)
+
+theorem escape (route : Route) {s : σ} (hs : 0 < p.gap s) :
+    Integrated.prior (p.body route) s = none := by
+  have standard : Integrated.prior (p.body .chart) s = none := by
+    apply Integrated.DrawStep.prior_none (live := fun s => 0 < p.gap s) _ hs
+    intro x hx
+    refine ⟨(Icc 0 p.width).indicator (fun _ => p.width⁻¹), p.move x, p.next x,
+      p.width*0, ?_, fun k => if_pos hx⟩
+    simpa only [p.advance, sub_zero] using hx
+  cases route with
+  | direct => exact p.direct_escape hs
+  | chart => exact standard
+  | copied => rw [p.copied_body]; exact standard
+
+theorem follows (route : Route) (f : α → ℝ) :
+    Follows (p.body route) p.gap (fun s i => f (p.emit s i)) (fun y => some (f y)) := by
   constructor
   · intro k s hs
     rw [body, if_neg (not_lt.mpr hs)]
@@ -47,9 +143,16 @@ theorem follows (f : α → ℝ) :
   · intro k s h hs
     refine ⟨fun u => p.next s (p.move s (p.width*u)),
       fun u _ => ⟨p.advance s u, fun i => congrArg f (p.retain s _ i)⟩, ?_⟩
-    rw [body, if_pos hs]
-    exact chart p.positive _ (fun _ => rfl) (p.move s) (fun y => k (p.next s y)) _
-      (fun y => h (p.next s y))
+    have standard : probe (transition .chart (flat p.width) (p.move s) (p.next s) k)
+        (fun y => some (f y)) = _ :=
+      chart p.positive _ (fun _ => rfl) (p.move s) (fun y => k (p.next s y)) _
+        (fun y => h (p.next s y))
+    cases route with
+    | chart => rw [body, if_pos hs]; exact standard
+    | copied => rw [p.copied_body, body, if_pos hs]; exact standard
+    | direct =>
+      rw [body, if_pos hs]
+      exact (direct_probe _ _ _ _ _ h).trans standard
 
 end Chart
 

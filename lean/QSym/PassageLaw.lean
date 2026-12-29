@@ -21,6 +21,18 @@ structure Report {α : Type} (a : Option (D α)) (off : ℕ) (weight : ℕ → �
   moment : ∀ (f : α → ℝ) (c d : ℝ), (∀ i : ℕ, f (emit i) = c + d * i) →
     (a.bind fun p => integrate p (fun x => some (f x))) = some (c + d * avg)
 
+/-- When every exit emits the same value, there is just one atom,
+regardless of how many visits the program needs to reach it. -/
+theorem Report.point {α : Type} {a : Option (D α)} {off : ℕ}
+    {weight : ℕ → ℝ} {avg : ℝ} {emit : ℕ → α} (r : Report a off weight avg emit)
+    (y : α) (e : ∀ i, emit i = y) : TotalEq a (some (.dirac y)) := by
+  intro f
+  have h := r.moment f (f y) 0 (fun i => by rw [e i, zero_mul, add_zero])
+  rw [zero_mul, add_zero] at h
+  exact h
+
+#qsym_check_axioms Report.point
+
 theorem Report.expectation {α : Type} {a : Option (D α)} {off : ℕ}
     {weight : ℕ → ℝ} {avg : ℝ} {emit : ℕ → α} (r : Report a off weight avg emit)
     (f : α → ℝ) (c d : ℝ) (h : ∀ i : ℕ, f (emit i) = c + d * i) :

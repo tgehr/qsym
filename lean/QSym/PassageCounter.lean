@@ -50,10 +50,11 @@ end Solution
 namespace Layout
 
 variable (l : Layout σ) (up : Bool) (start cut w : ℚ) (c d : ℕ)
-  (left : Bool) (cost : ℕ → ℕ)
+  (left : Bool) (cost : ℕ → ℕ) (route : Route) (drawFirst : Bool)
 
 def shift (x u : ℝ) : ℝ :=
-  if up then x+u else x+((-1:ℤ):ℝ)*u
+  let delta := if up then u else ((-1:ℤ):ℝ)*u
+  if drawFirst then delta+x else x+delta
 
 /-- The original density, guard and assignment chart, before changing
 to unit-width coordinates. -/
@@ -63,13 +64,12 @@ def kernel (k : σ → Option (D ℕ)) (s : σ) : Option (D ℕ) :=
   let cond := if up then Value.lt (some x) (some (cut:ℝ))
               else Value.lt (some (cut:ℝ)) (some x)
   Binding.conditionalValue cond
-    (bindValue (GraphFibre.realBindValue (interval (literal 0) (literal w))
-      (some fun u => some (.dirac (shift up x u))))
-      (some fun y => k (l.pack y (if left then d+n else n+d))))
+    (transition route (interval (literal 0) (literal w)) (shift up drawFirst x)
+      (fun y => l.pack y (if left then d+n else n+d)) k)
     (some (.dirac (cost n)))
 
 def run (complete : Bool) :=
-  evalAt complete (l.kernel up cut w d left cost) (l.pack start c)
+  evalAt complete (l.kernel up cut w d left cost route drawFirst) (l.pack start c)
 
 def distance : ℚ := (if up then cut - start else start - cut) / w
 
@@ -77,13 +77,13 @@ def track (hw : 0 < w) : Chart σ ℕ where
   width := w
   gap := fun s => (if up then cut - l.position s else l.position s - cut) / (w:ℝ)
   emit := fun s i => cost (l.count s + d * i)
-  move := fun s => shift up (l.position s)
+  move := fun s => shift up drawFirst (l.position s)
   next := fun s y => l.pack y (l.count s+d)
   positive := by exact_mod_cast hw
   advance := by
     intro s u
     have h : (w:ℝ) ≠ 0 := by exact_mod_cast hw.ne'
-    cases up <;> simp [read_position, shift] <;> field_simp <;> ring
+    cases up <;> cases drawFirst <;> simp [read_position, shift] <;> field_simp <;> ring
   retain := by
     intro s u i
     rw [read_count, Nat.mul_add, Nat.mul_one]
@@ -91,7 +91,7 @@ def track (hw : 0 < w) : Chart σ ℕ where
     omega
 
 theorem kernel_eq (hw : 0 < w) :
-    l.kernel up cut w d left cost = (l.track up cut w d cost hw).body := by
+    l.kernel up cut w d left cost route drawFirst = (l.track up cut w d cost drawFirst hw).body route := by
   have hp : (0:ℝ) < w := by exact_mod_cast hw
   funext k s
   unfold kernel Chart.body
@@ -107,8 +107,8 @@ theorem atDistance (x : ℚ) (value : ℝ) {K off : ℕ} {weight : ℕ → ℝ} 
     (hw : 0 < w) (hx : distance up start cut w = x)
     (formula : Display x K off weight avg)
     (moment : HasSum (fun i => exitAt K i x * (cost (c+d*i) : ℝ)) value) :
-    Solution (l.run up start cut w c d left cost) off weight avg (fun i => cost (c+d*i)) value := by
-  let p := l.track up cut w d cost hw
+    Solution (l.run up start cut w c d left cost route drawFirst) off weight avg (fun i => cost (c+d*i)) value := by
+  let p := l.track up cut w d cost drawFirst hw
   let s := l.pack start c
   have g : p.gap s = (x : ℝ) := by
     rw [← hx]
@@ -116,14 +116,14 @@ theorem atDistance (x : ℚ) (value : ℝ) {K off : ℕ} {weight : ℕ → ℝ} 
   have out : p.emit s = (fun i => cost (c + d*i)) := by
     simp [p, s, track, read_count]
   rw [← g] at formula moment
-  have escape := p.escape formula.pos
+  have escape := p.escape route formula.pos
   unfold run
-  rw [kernel_eq l up cut w d left cost hw]
-  refine ⟨escape, out ▸ report (emit := p.emit) formula escape p.follows, ?_⟩
-  change Atomic.probe (Integrated.value p.body s) (fun n => some (n : ℝ)) = _
+  rw [kernel_eq l up cut w d left cost route drawFirst hw]
+  refine ⟨escape, out ▸ report (emit := p.emit) formula escape (p.follows route), ?_⟩
+  change Atomic.probe (Integrated.value (p.body route) s) (fun n => some (n : ℝ)) = _
   rw [Integrated.of_increasing escape
-    (Integrated.passage (emit := p.emit) K formula.bound p.follows)]
-  apply ((p.follows fun n => (n : ℝ)).stages s K formula.bound).total
+    (Integrated.passage (emit := p.emit) K formula.bound (p.follows route))]
+  apply ((p.follows route fun n => (n : ℝ)).stages s K formula.bound).total
   rw [out]
   exact moment
 
