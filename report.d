@@ -717,7 +717,9 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             if (plain.available) return plain;
         }
     }
-    auto r = statistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw,mean && !errorOnly);
+    import qsym.statistics : tryStatistics;
+    Statistics* attempted;
+    auto r = tryStatistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw,mean && !errorOnly,attempted);
     if (r !is null && markers && !mean && !errorOnly && !report.available) {
         import qsym.conditionalvariance : conditionalVariance;
         auto joint = conditionalVariance(a,result,axis,r);
@@ -731,7 +733,7 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         if (event.available && !hasNegativeScale(a,result)) return event;
     }
     if (r is null && mean && !errorOnly && normalize && !hasNegativeScale(a,result)) {
-        auto zero = centeredMean(a,result,markers);
+        auto zero = centeredMean(a,result,markers,attempted);
         if (zero.available) return zero;
     }
     if (r is null || normalize && mean && r.surviving.zero) return report;
@@ -1025,7 +1027,8 @@ private Report scoreLaw(Arena a, ref FunctionSyntax syntax, FunctionResult resul
 /// A zero first moment needs a positive mass, but does not require
 /// the exact value of its reciprocal. The checked case must additionally
 /// prove that the total and surviving masses agree.
-private Report centeredMean(Arena a, FunctionResult result, bool markers) {
+private Report centeredMean(Arena a, FunctionResult result, bool markers, Statistics* attempted) {
+    import qsym.statistics : massReduction;
     import qsym.collected : outcomeType;
     import qsym.factorreport : positiveNormalizer;
     import qsym.ir : Sort, Number;
@@ -1033,7 +1036,7 @@ private Report centeredMean(Arena a, FunctionResult result, bool markers) {
     if (outcomeType(result,markers) != b.scalarType(Sort.real_) ||
         !b.integrateContinuous() || !b.integrateDiscrete() || result.exhausted) return Report.init;
     auto ctx = b.empty(), original = result.reduction.output;
-    auto total = b.normalize(b.distribution(ctx,BoundOp.distributionMass,[original]),4096,true);
+    auto total = massReduction(b,original,attempted);
     auto z = b.node(total.output);
     if (total.exhausted || z.op != BoundOp.scalar) return Report.init;
     auto evidence = positiveNormalizer(a,b,z.data);
@@ -1042,12 +1045,12 @@ private Report centeredMean(Arena a, FunctionResult result, bool markers) {
     if (markers) {
         auto inner = b.push(ctx,b.typePool.distribution(b.scalarType(Sort.real_)));
         live = b.distribution(ctx,BoundOp.distributionBind,[original,b.lambda(b.variable(inner,0))]);
-        success = b.normalize(b.distribution(ctx,BoundOp.distributionMass,[live]),4096,true);
+        success = massReduction(b,live,attempted);
         if (success.exhausted || success.output != total.output) return Report.init;
     }
     auto axis = b.push(ctx,b.scalarType(Sort.real_));
     auto score = b.distribution(ctx,BoundOp.distributionWeight,[b.lambda(b.variable(axis,0)),live]);
-    auto moment = b.normalize(b.distribution(ctx,BoundOp.distributionMass,[score]),4096,true);
+    auto moment = massReduction(b,score,attempted);
     Number x;
     auto v = b.node(moment.output);
     if (moment.exhausted || v.op != BoundOp.scalar || !b.literalNumber(a.at(v.data),x) || !x.zero)

@@ -83,6 +83,27 @@ package BoundTerm mapScores(Arena a, Bindings b, TypeId ty,
 
 Statistics* statistics(Arena a, FunctionResult result, bool marked, bool mean, bool normalize = true,
                        bool allowIntegralOnly = false) {
+    Statistics* attempted;
+    return tryStatistics(a,result,marked,mean,normalize,allowIntegralOnly,attempted);
+}
+
+// A later observation can need one of the same exact reductions even if
+// another component, or the test for a literal result, failed. A BoundTerm
+// includes its owning binder arena, so equal indices alone do not suffice.
+package BindingResult massReduction(Bindings b, BoundTerm d, Statistics* attempted = null) {
+    auto query = b.distribution(b.empty(),BoundOp.distributionMass,[d]);
+    if (attempted !is null) {
+        if (attempted.total.input == query) return attempted.total;
+        if (attempted.success.input == query) return attempted.success;
+        if (attempted.integral.input == query) return attempted.integral;
+    }
+    return b.normalize(query,4096,true);
+}
+
+// Only the returned pointer denotes successful statistics. The out
+// parameter keeps partial reductions for the next observation to inspect.
+package Statistics* tryStatistics(Arena a, FunctionResult result, bool marked, bool mean, bool normalize,
+                                  bool allowIntegralOnly, out Statistics* attempted) {
     auto ty = outcomeType(result,marked);
     if (ty == TypeId.init) return null;
     auto b = result.bindings, ctx = b.empty(), original = result.reduction.output;
@@ -90,10 +111,10 @@ Statistics* statistics(Arena a, FunctionResult result, bool marked, bool mean, b
     Sort sort;
     bool scalarMean = b.typePool.scalarSort(ty,sort) && sort != Sort.complex;
     auto stats = new Statistics;
+    attempted = stats;
     stats.marked = marked;
     bool mass(BoundTerm d, ref BindingResult proof, ref Rational value) {
-        auto query = b.distribution(ctx,BoundOp.distributionMass,[d]);
-        proof = b.normalize(query,4096,true);
+        proof = massReduction(b,d);
         auto end = b.node(proof.output);
         Number scalar;
         if (proof.exhausted || end.op != BoundOp.scalar ||
@@ -159,6 +180,15 @@ unittest {
     auto r = statistics(a,result,true,true);
     assert(r !is null && r.evidence == Rational(3) && r.surviving == Rational(2));
     assert(r.moment == Rational(2));
+    // The mass lookup cannot leak across different questions or owners.
+    auto b = result.bindings;
+    auto same = massReduction(b,result.reduction.output,r);
+    assert(same.input == r.total.input && same.output == r.total.output);
+    auto zero = b.distribution(b.empty(),BoundOp.distributionZero,[],b.scalarType(Sort.real_));
+    assert(massReduction(b,zero,r).output != r.total.output);
+    auto another = syntax.run(a,"δ(δ(1))");
+    auto other = massReduction(another.bindings,another.reduction.output,r);
+    assert(other.input != r.total.input && other.output != r.total.output);
     auto failed = syntax.run(a,"sumD(λ(i:ℕ).scaleD((1/2)^i,δ(zeroD(ℕ))))");
     auto empty = statistics(a,failed,true,true);
     assert(empty !is null && empty.evidence == Rational(2));
