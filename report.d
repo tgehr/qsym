@@ -560,6 +560,14 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     }
     auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
         unnormalizedReport(a,result,markers,syntax,nestedMarkers,axis);
+    // A normalized law may already be known only on bounded probes.
+    // If the requested moment is missing, try the scored draw before
+    // falling back to a residual integral against that law.
+    if (normalize && !cumulative && (!report.available || mean && !report.law.mean.length)) {
+        import qsym.quadraticscores : quadraticScores;
+        auto scores = quadraticScores(a,result,markers,axis);
+        if (scores.available) return scores;
+    }
     if (!report.available && !cumulative) {
         import qsym.boxradius : boxRadius;
         auto radius = boxRadius(a,result,markers,axis,normalize);
@@ -567,11 +575,6 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.gaussiansections : gaussianSections;
         auto sections = gaussianSections(a,result,markers,axis,normalize);
         if (sections.available) return sections;
-        if (normalize) {
-            import qsym.quadraticscores : quadraticScores;
-            auto scores = quadraticScores(a,result,markers,axis);
-            if (scores.available) return scores;
-        }
         if (markers && (!mean || normalize)) {
             import qsym.gaussianquotient : gaussianQuotient;
             auto quotient = gaussianQuotient(a,result,axis,mean);
