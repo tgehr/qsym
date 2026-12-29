@@ -47443,7 +47443,8 @@ final class Bindings{
 		}
 	}
 	private string delegate(TypeId) @safe certificateType;
-	package string leanType(TypeId t){ return certificateType?certificateType(t):leanTypeBody(t); }
+	// Also used by frontend congruence proofs for bindings in the input DAG.
+	string leanType(TypeId t){ return certificateType?certificateType(t):leanTypeBody(t); }
 	private string leanTypeBody(TypeId t){
 		auto v=pool.view(t);
 		if(v.kind==TypeKind.distribution) return "(.distribution "~leanType(v.fields[0])~")";
