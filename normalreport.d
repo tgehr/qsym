@@ -599,7 +599,7 @@ private struct Unit {
     }
 }
 
-private struct Amount {
+package struct Amount {
     static struct Part { Rational factor; Unit unit; }
     Part[] parts;
 
@@ -726,6 +726,36 @@ private struct Amount {
         if (whole*whole == rest) outside *= whole; else root *= rest;
         return Part(Rational(outside,q.denominator),Unit(root,half));
     }
+    /// Positive square root, with square factors extracted for display.
+    static Amount radical(Rational q, int half = 0) {
+        assert(q > Rational(0));
+        return Amount([root(q,half)]);
+    }
+
+    /// Turn monomials in rational half-powers into the same representation
+    /// used for ordinary square roots. This only formats known constants.
+    static bool product(ref RealTerms r, Polynomial p, out Amount x) {
+        if (!p.known || p.parts.length != 1) return false;
+        auto t = p.parts[0];
+        Polynomial.Power[] rest;
+        auto square = Rational(1);
+        foreach (m; t.monomial) {
+            auto a = r.atoms[m.variable/2];
+            if (a.name != "root") { rest ~= m; continue; }
+            auto n = a.exponent*Rational(2);
+            if (!n.integral || n < Rational(-128) || n > Rational(128) ||
+                m.exponent > 128 || !a.argument.number || a.argument.value <= Rational(0)) return false;
+            auto k = n.numerator.toLong*m.exponent;
+            if (m.variable & 1) k = -k;
+            auto q = k < 0 ? a.argument.value.inverse : a.argument.value;
+            foreach (_; 0 .. (k < 0 ? -k : k)) {
+                square = square*q;
+                if (square.words > 256) return false;
+            }
+        }
+        return of(r,Polynomial([Polynomial.Part(rest,t.factor)],true),square,0,Rational(0),x);
+    }
+
     /// The weight of the density of a normal law, without the exponential.
     Amount peak(Rational variance) const {
         Amount x;
