@@ -335,6 +335,11 @@ import QSym.SummationPoint
 import QSym.SummationFactorial
 import QSym.IncrementLaw
 import QSym.IntegratedKernel
+import QSym.PassageSeries
+import QSym.PassageLaw
+import QSym.PassageChart
+import QSym.PassageCounter
+import QSym.ClosedArithmetic
 import QSym.SummationBinomial
 import QSym.SummationRangeWeight
 import QSym.SummationShiftedTail
