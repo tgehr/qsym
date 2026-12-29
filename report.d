@@ -185,7 +185,10 @@ struct Report {
         return meanTactic.length || finite !is null && finite.mean.length || terms !is null && terms.mean.length;
     }
 
-    bool available() const @safe { return relation == "CheckedChoice" || relation == "Mean" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null; }
+    bool available() const @safe {
+        if (relation == "CDF") return lowerRay.display.length && lowerRay.proof.length && terms !is null;
+        return relation == "CheckedChoice" || relation == "Mean" || relation == "ScoreDensity" || restriction !is null || law.literal.length || readings !is null || guarded !is null || constant !is null;
+    }
 
     // The finite symbolic observer isolates each Boolean leaf in parentheses.
     // Preserve parameter names containing "true" or "false".
@@ -486,7 +489,8 @@ Report observeFinite(ref FunctionResult input, scope Report delegate(ref Functio
 /// Prefer a report of the entire distribution. If the caller only asks for
 /// a scalar, try its defining integrals even when inversion is unavailable.
 Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis, bool mean, bool errorOnly,
-                   bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false) {
+                   bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false,
+                   bool cumulative = false) {
     debug(cells) if (syntax !is null) { import std.stdio : stderr; () @trusted { try stderr.writeln("query: ",(*syntax).format(a,result)); catch (Exception e) stderr.writeln("query"); }(); }
     if (!errorOnly && syntax !is null) {
         import qsym.extremes : extremeReport;
@@ -498,7 +502,7 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     // operator. Use its independently certified reduction if it succeeds.
     auto prefix = result;
     if (result.bindings !is null && result.bindings.beforePaths(prefix.reduction)) {
-        auto analytic = queryReport(a,prefix,markers,axis,mean,errorOnly,normalize,syntax,nestedMarkers);
+        auto analytic = queryReport(a,prefix,markers,axis,mean,errorOnly,normalize,syntax,nestedMarkers,cumulative);
         if (analytic.available && (!mean || analytic.law.mean.length)) {
             result = prefix;
             return analytic;
@@ -544,6 +548,14 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     }
     auto report = normalize ? terminalReport(a,result,markers,axis,syntax,nestedMarkers) :
         unnormalizedReport(a,result,markers,syntax,nestedMarkers,axis);
+    // A checked lower ray can be available even without a density.
+    // Keep its proof local to cumulative queries.
+    if (markers && cumulative && !mean && !errorOnly &&
+        (!report.available || !report.pointView(axis,true).length)) {
+        import qsym.variancescale : varianceScale;
+        auto ray = varianceScale(a,result,axis);
+        if (ray.available) return ray;
+    }
     // Keep a cell decomposition when one is already available. Otherwise
     // an alternating sum over the distinct endpoints works across signs.
     if (!markers && !report.available) {
