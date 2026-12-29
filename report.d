@@ -472,6 +472,8 @@ Report observeFinite(ref FunctionResult input, scope Report delegate(ref Functio
         input = candidate;
         return true;
     }
+    auto points = alternative;
+    if (points.bindings.composePointRows(points.reduction) && found(points)) return report;
     auto choices = alternative, loops = alternative;
     if (alternative.bindings.expandFiniteChoices(alternative.reduction) && found(alternative)) return report;
     // Rows that were written out can be simpler as loops.

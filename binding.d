@@ -22413,6 +22413,34 @@ final class Bindings{
 		return true;
 	}
 
+	// An observer can need the intermediate row as it was returned.
+	// Otherwise move its consumer under the draw, exposing the bind
+	// of a point without distributing over branches. The new pass
+	// starts at the proved residual and retains its proof as a prefix.
+	package bool composePointRows(ref BindingResult result){
+		if(result.exhausted||result.output==BoundTerm.init||telescope_||dependent_) return false;
+		Table!(uint,bool) seen;
+		uint[] pending=[result.output.id];
+		while(pending.length){
+			auto id=pending[$-1]; pending.length--;
+			if(seen.contains(id)) continue;
+			seen.set(id,true);
+			auto n=nodes[id];
+			if(n.op==BoundOp.distributionBind&&nodes[n.a].op==BoundOp.distributionBind){
+				auto k=nodes[nodes[n.a].b];
+				if(k.op==BoundOp.lambda&&nodes[k.a].op==BoundOp.distributionDirac){
+					bool shifted;
+					auto next=withLargeStack(()=>normalizePass(result.output,4096,true,32768,false,true,shifted,result,true));
+					if(next.exhausted||next.output==result.output) return false;
+					result=next;
+					return true;
+				}
+			}
+			foreach(child;[n.a,n.b,n.c]) if(child!=uint.max) pending~=child;
+		}
+		return false;
+	}
+
 	// For a finite trial only the components inspected by the test need
 	// be literals. In particular the rest of the state may be open,
 	// function-valued or depend on prior samples. A short interval is
@@ -22536,7 +22564,7 @@ final class Bindings{
 		return original.exhausted?answer:original;
 	}
 
-	private BindingResult normalizePass(BoundTerm term,uint budget,bool domains,uint descentBudget,bool compactRows,bool translate,ref bool shifted,BindingResult prefix=BindingResult.init){
+	private BindingResult normalizePass(BoundTerm term,uint budget,bool domains,uint descentBudget,bool compactRows,bool translate,ref bool shifted,BindingResult prefix=BindingResult.init,bool composePoints=false){
 		++normalizeNesting; scope(exit) --normalizeNesting;
 		bool full=normalizeNesting==1&&!unfinished||fullForm,own_=normalizeNesting==1||ownForm; fullForm=ownForm=false;
 		check(term); uint steps,fixedSteps; bool exhausted;
@@ -43022,13 +43050,15 @@ final class Bindings{
 			if(next==BoundTerm.init&&current.op==BoundOp.distributionBind){
 				auto d=nodes[current.a],k=at(current.b);
 				if(d.op==BoundOp.distributionDirac){ next=apply(k,at(d.a)); rule=BindingRule.distributionBindDirac; }
-				// A continuation returning a Dirac success marker has a single
-				// row. Compose the next kernel with it so its tests can inspect
-				// that row, without duplicating branches or unfolding the draw.
+				// A point result can carry an arbitrary value, including
+				// intermediate state or a success marker. Move the consumer
+				// into the row once, exposing a bind of a Dirac that can be
+				// eliminated without distributing over branches or copying
+				// the draw. associateBinds checks both real-bind boundaries.
 				else if(d.op==BoundOp.distributionBind&&nodes[d.b].op==BoundOp.lambda&&
 					(type(at(result.output))==pool.distribution(scalarType(Sort.real_))||
 					(nodes[nodes[d.b].a].op==BoundOp.distributionDirac&&
-					nodes[nodes[nodes[d.b].a].a].op==BoundOp.distributionDirac))){
+					(composePoints||nodes[nodes[nodes[d.b].a].a].op==BoundOp.distributionDirac)))){
 					next=associateBinds(at(result.output),true,stackDepth==1);
 					if(next!=BoundTerm.init) rule=BindingRule.distributionBindAssoc;
 				}
