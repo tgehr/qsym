@@ -1564,7 +1564,7 @@ private string factor(string s) {
     return s;
 }
 private string peaked(Amount w) { return w.isOne ? "" : factor(w.display) ~ "·"; }
-private string exponential(Rational m, Rational variance) {
+package string exponential(Rational m, Rational variance) {
     auto z = m.zero ? "@axis@" : "(@axis@" ~ (m < Rational(0) ? "+" ~ (-m).toString : "-" ~ m.toString) ~ ")";
     auto width = (Rational(2)*variance).inverse;
     return "exp(-" ~ (width.one ? "" : width.toString ~ "·") ~ z ~ "^2)";

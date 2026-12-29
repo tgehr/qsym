@@ -657,7 +657,7 @@ final class Bindings{
 	private Table!(uint,uint) binderHints;
 	private BinderHint[] hints;
 	private bool dependent_,telescope_;
-	private bool distributeChoices;
+	private bool distributeChoices,deferChoices;
 	private Table!(ulong,uint) variables, weakened;
 	// The calls of normalize under way, the outermost first: its normal form
 	// alone is cleaned of masks inside masks that test alike.
@@ -22149,7 +22149,7 @@ final class Bindings{
 	// The number of searches that ended for lack of budget.
 	private uint searchesCut;
 	private uint searchState(bool domains){
-		uint[] s=[domains,distributeChoices,expandRows,pickClosedDraws,checkingMassDomain,thresholdNesting>0,reflecting>0,thresholdsOff>0,standardMasses>0,stageNesting>0,openGuards>0,
+		uint[] s=[domains,distributeChoices,deferChoices,expandRows,pickClosedDraws,checkingMassDomain,thresholdNesting>0,reflecting>0,thresholdsOff>0,standardMasses>0,stageNesting>0,openGuards>0,
 			massRows>0,anyParameter>0,expandedEmbeddings>0,keptInverses>0,presentDifferences>0,expandedProducts>0,sequencesChecking>0,testingInvariantCases>0,reordering>0,normalizedRows>0,rangeExpansionLimit,fullForm,observing>0,withoutProducts>0,productsInTrials>0,compactForms,lastReadings>0];
 		auto key=s.idup,known=key in searchStates; if(known) return *known;
 		auto id=cast(uint)searchStates.length; searchStates[key]=id; return id;
@@ -22369,6 +22369,16 @@ final class Bindings{
 	}
 	package BindingResult normalizeInput(BoundTerm term){
 		auto budget=inputBudget();
+		// Translations of a continuous law by independent finite choices can
+		// be collected before distributing their binds. Keep this alternate
+		// normal form only when the whole observation can be certified.
+		import qsym.shiftedreport : mayTranslate, shiftedReport;
+		if(!deferChoices&&mayTranslate(this,term)){
+			deferChoices=true; scope(exit) deferChoices=false;
+			bool shifted;
+			auto folded=withLargeStack(()=>normalizePass(term,budget,true,32768,false,true,shifted));
+			if(!folded.exhausted&&shiftedReport(arena,this,folded.output).available) return folded;
+		}
 		auto result=normalizeImpl(term,budget,true,32768);
 		if(result.exhausted) compactFiniteRows(result,budget);
 		finishScalarChoice(result,budget);
@@ -42091,7 +42101,7 @@ final class Bindings{
 			}
 			// Split a bind over the sum or scaling of its source before the
 			// summands are normalized: a chart is recognized from its original mask.
-			if(n.op==BoundOp.distributionBind&&(nodes[n.a].op==BoundOp.distributionAdd||nodes[n.a].op==BoundOp.distributionScale)&&steps<budget){
+			if(!deferChoices&&n.op==BoundOp.distributionBind&&(nodes[n.a].op==BoundOp.distributionAdd||nodes[n.a].op==BoundOp.distributionScale)&&steps<budget){
 				auto d=nodes[n.a],k=at(n.b),scope_=context(t); bool sum=d.op==BoundOp.distributionAdd;
 				auto next=sum?distribution(scope_,BoundOp.distributionAdd,[distribution(scope_,BoundOp.distributionBind,[at(d.a),k]),distribution(scope_,BoundOp.distributionBind,[at(d.b),k])])
 					:distribution(scope_,BoundOp.distributionScale,[at(d.a),distribution(scope_,BoundOp.distributionBind,[at(d.b),k])]);
@@ -43103,10 +43113,10 @@ final class Bindings{
 					next=associateBinds(at(result.output),true,stackDepth==1);
 					if(next!=BoundTerm.init) rule=BindingRule.distributionBindAssoc;
 				}
-				else if(d.op==BoundOp.distributionAdd){
+				else if(!deferChoices&&d.op==BoundOp.distributionAdd){
 					next=distribution(ctx,BoundOp.distributionAdd,[distribution(ctx,BoundOp.distributionBind,[at(d.a),k]),distribution(ctx,BoundOp.distributionBind,[at(d.b),k])]);
 					rule=BindingRule.distributionBindAdd;
-				}else if(d.op==BoundOp.distributionScale){
+				}else if(!deferChoices&&d.op==BoundOp.distributionScale){
 					next=distribution(ctx,BoundOp.distributionScale,[at(d.a),distribution(ctx,BoundOp.distributionBind,[at(d.b),k])]); rule=BindingRule.distributionBindScale;
 				}else if(d.op==BoundOp.distributionZero){
 					next=sequence(k,distribution(ctx,BoundOp.distributionZero,[],pool.view(types[current.type]).fields[0])); rule=BindingRule.distributionBindZero;

@@ -494,6 +494,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
                    bool normalize = true, FunctionSyntax* syntax = null, bool nestedMarkers = false,
                    bool cumulative = false) {
     debug(cells) if (syntax !is null) { import std.stdio : stderr; () @trusted { try stderr.writeln("query: ",(*syntax).format(a,result)); catch (Exception e) stderr.writeln("query"); }(); }
+    if (markers && !cumulative) {
+        import qsym.shiftedreport : shiftedReport;
+        auto translated = shiftedReport(a,result);
+        if (translated.available) return translated;
+    }
     if (!errorOnly && syntax !is null) {
         import qsym.extremes : extremeReport;
         auto extreme = extremeReport(a,result,markers,normalize,syntax,mean);

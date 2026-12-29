@@ -334,7 +334,7 @@ struct OpenEvaluation {
 
     // An operation of the scalar language. The second operand of a mask, a
     // conjunction or a disjunction is not read where the first one decides.
-    private OpenValue apply(Op op, uint value, Sort sort, uint arity, scope OpenValue delegate(uint) @safe operand) {
+    package OpenValue apply(Op op, uint value, Sort sort, uint arity, scope OpenValue delegate(uint) @safe operand) {
         OpenValue[] x;
         auto outer = given;
         scope (exit) given = outer;
