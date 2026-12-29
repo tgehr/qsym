@@ -484,6 +484,12 @@ import QSym.GaussianOrthant
 import QSym.GaussianScoreMoment
 import QSym.GaussianTripleMoment
 import QSym.ExponentialVariance
+import QSym.BesselTail
+import QSym.GammaVariance
+import QSym.GammaVarianceFull
+import QSym.GammaVarianceTail
+import QSym.GammaVarianceObserved
+import QSym.VarianceFactors
 import QSym.StudentRatio
 import QSym.GaussianLatent
 import QSym.GaussianPolar
