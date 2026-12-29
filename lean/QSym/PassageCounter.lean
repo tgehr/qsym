@@ -30,30 +30,27 @@ def evalAt {α : Type} (complete : Bool) (body : (σ → Option (D α)) → σ �
 /-- Express both interpreters using the same loop body. The law and
 moment refer only to the extended evaluator. -/
 structure Solution (run : Bool → Option (D ℕ)) (off : ℕ) (weight : ℕ → ℝ)
-    (avg : ℝ) (initial stride : ℕ) : Prop where
+    (avg : ℝ) (emit : ℕ → ℕ) (value : ℝ) : Prop where
   prior : run false = none
-  result : Report (run true) off weight avg (fun i => initial + stride * i)
+  result : Report (run true) off weight avg emit
+  moment : (run true).bind (fun d => integrate d (fun n => some (n:ℝ))) = some value
 
 namespace Solution
-variable {run run' : Bool → Option (D ℕ)} {off initial stride : ℕ}
-    {weight : ℕ → ℝ} {avg : ℝ}
+variable {run run' : Bool → Option (D ℕ)} {off : ℕ} {emit : ℕ → ℕ}
+    {weight : ℕ → ℝ} {avg value : ℝ}
 
-theorem transport (h : Solution run off weight avg initial stride) (e : run' = run) :
-    Solution run' off weight avg initial stride := e.symm ▸ h
+theorem transport (h : Solution run off weight avg emit value) (e : run' = run) :
+    Solution run' off weight avg emit value := e.symm ▸ h
 
-theorem expectation (h : Solution run off weight avg initial stride) :
-    ConditionalMean (run true) (fun n => (n:ℝ)) (initial + stride * avg) :=
-  h.result.expectation _ initial stride (fun _ => by push_cast; rfl)
-
-theorem moment (h : Solution run off weight avg initial stride) :
-    (run true).bind (fun d => integrate d (fun n => some (n:ℝ))) =
-      some (initial + stride * avg) :=
-  h.result.moment _ initial stride (fun _ => by push_cast; rfl)
+theorem expectation (h : Solution run off weight avg emit value) :
+    ConditionalMean (run true) (fun n => (n:ℝ)) value :=
+  ⟨1, one_pos, h.result.mass, (h.moment.trans (congrArg some (one_mul value).symm))⟩
 end Solution
 
 namespace Layout
 
 variable (l : Layout σ) (up : Bool) (start cut w : ℚ) (c d : ℕ)
+  (left : Bool) (cost : ℕ → ℕ)
 
 def shift (x u : ℝ) : ℝ :=
   if up then x+u else x+((-1:ℤ):ℝ)*u
@@ -68,18 +65,18 @@ def kernel (k : σ → Option (D ℕ)) (s : σ) : Option (D ℕ) :=
   Binding.conditionalValue cond
     (bindValue (GraphFibre.realBindValue (interval (literal 0) (literal w))
       (some fun u => some (.dirac (shift up x u))))
-      (some fun y => k (l.pack y (n+d))))
-    (some (.dirac n))
+      (some fun y => k (l.pack y (if left then d+n else n+d))))
+    (some (.dirac (cost n)))
 
 def run (complete : Bool) :=
-  evalAt complete (l.kernel up cut w d) (l.pack start c)
+  evalAt complete (l.kernel up cut w d left cost) (l.pack start c)
 
 def distance : ℚ := (if up then cut - start else start - cut) / w
 
 def track (hw : 0 < w) : Chart σ ℕ where
   width := w
   gap := fun s => (if up then cut - l.position s else l.position s - cut) / (w:ℝ)
-  emit := fun s i => l.count s + d * i
+  emit := fun s i => cost (l.count s + d * i)
   move := fun s => shift up (l.position s)
   next := fun s y => l.pack y (l.count s+d)
   positive := by exact_mod_cast hw
@@ -90,42 +87,54 @@ def track (hw : 0 < w) : Chart σ ℕ where
   retain := by
     intro s u i
     rw [read_count, Nat.mul_add, Nat.mul_one]
+    congr 1
     omega
 
 theorem kernel_eq (hw : 0 < w) :
-    l.kernel up cut w d = (l.track up cut w d hw).body := by
+    l.kernel up cut w d left cost = (l.track up cut w d cost hw).body := by
   have hp : (0:ℝ) < w := by exact_mod_cast hw
   funext k s
   unfold kernel Chart.body
   rw [interval_eq hw]
+  have inc : ∀ n : ℕ, (if left then d+n else n+d) = n+d :=
+    fun n => by split <;> simp [Nat.add_comm]
   cases up <;> simp [track, Value.lt, Binding.conditionalValue, lt_div_iff₀ hp,
-    sub_pos, Option.bind, pure]
+    sub_pos, Option.bind, pure, inc]
 
-theorem solve {K off : ℕ} {weight : ℕ → ℝ} {avg : ℝ} (hw : 0 < w)
-    (formula : Display (distance up start cut w) K off weight avg) :
-    Solution (l.run up start cut w c d) off weight avg c d := by
-  let p := l.track up cut w d hw
+/-- Keep the progress coordinate independent of the terminal cost.
+The series proof for the requested score can be supplied separately. -/
+theorem atDistance (x : ℚ) (value : ℝ) {K off : ℕ} {weight : ℕ → ℝ} {avg : ℝ}
+    (hw : 0 < w) (hx : distance up start cut w = x)
+    (formula : Display x K off weight avg)
+    (moment : HasSum (fun i => exitAt K i x * (cost (c+d*i) : ℝ)) value) :
+    Solution (l.run up start cut w c d left cost) off weight avg (fun i => cost (c+d*i)) value := by
+  let p := l.track up cut w d cost hw
   let s := l.pack start c
-  have g : p.gap s = (distance up start cut w : ℚ) := by
+  have g : p.gap s = (x : ℝ) := by
+    rw [← hx]
     cases up <;> simp [p, s, track, read_position, distance]
-  have out : p.emit s = (fun i => c + d*i) := by
+  have out : p.emit s = (fun i => cost (c + d*i)) := by
     simp [p, s, track, read_count]
-  rw [← g] at formula
+  rw [← g] at formula moment
   have escape := p.escape formula.pos
   unfold run
-  rw [kernel_eq l up cut w d hw]
-  refine ⟨escape, ?_⟩
-  exact out ▸ report (emit := p.emit) formula escape p.follows
+  rw [kernel_eq l up cut w d left cost hw]
+  refine ⟨escape, out ▸ report (emit := p.emit) formula escape p.follows, ?_⟩
+  change Atomic.probe (Integrated.value p.body s) (fun n => some (n : ℝ)) = _
+  rw [Integrated.of_increasing escape
+    (Integrated.passage (emit := p.emit) K formula.bound p.follows)]
+  apply ((p.follows fun n => (n : ℝ)).stages s K formula.bound).total
+  rw [out]
+  exact moment
 
-/-- Verify the numerical reduction in ℚ before inserting it under real
-powers and exponentials. This keeps reduction of the observer separate
-from reduction of closed arithmetic. -/
-theorem atDistance (x : ℚ) {K off : ℕ} {weight : ℕ → ℝ} {avg : ℝ} (hw : 0 < w)
-    (hx : distance up start cut w = x) (formula : Display x K off weight avg) :
-    Solution (l.run up start cut w c d) off weight avg c d :=
-  l.solve up start cut w c d hw (hx.symm ▸ formula)
+theorem counter_sum (x : ℚ) (c d : ℕ) {K off : ℕ} {weight : ℕ → ℝ} {avg : ℝ}
+    (formula : Display x K off weight avg) :
+    HasSum (fun i => exitAt K i x * ((c+d*i : ℕ) : ℝ)) (c + d * avg) := by
+  rw [← formula.mean_eq]
+  simpa only [Nat.cast_add, Nat.cast_mul] using exit_affine K x c d
 
 end Layout
+
 
 theorem one {x : ℚ} (hx : 0 < x) (h : x ≤ 1) :
     Display x 0 1 (fun i => (x:ℝ)^i * (i + (1-(x:ℝ))) / (i+1).factorial)
@@ -146,11 +155,10 @@ theorem many (K : ℕ) {x : ℚ} (hx : (K:ℚ) < x) (h : x ≤ K+1) :
       (mean K x) :=
   display_many K (by exact_mod_cast hx) (by exact_mod_cast h)
 
-#qsym_check_axioms Layout.solve
+#qsym_check_axioms Layout.counter_sum
 #qsym_check_axioms Layout.atDistance
 #qsym_check_axioms Solution.transport
 #qsym_check_axioms Solution.expectation
-#qsym_check_axioms Solution.moment
 #qsym_check_axioms one
 #qsym_check_axioms two
 #qsym_check_axioms many

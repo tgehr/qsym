@@ -337,6 +337,7 @@ import QSym.IncrementLaw
 import QSym.IntegratedKernel
 import QSym.PassageSeries
 import QSym.PassageLaw
+import QSym.PassageMoment
 import QSym.PassageChart
 import QSym.PassageCounter
 import QSym.ClosedArithmetic

@@ -10,6 +10,7 @@ noncomputable section
 namespace QSym
 
 structure ClosedArithmetic where
+  powNN : Option ℕ → Option ℕ → Option ℕ
   addN : Option ℕ → Option ℕ → Option ℕ
   mulN : Option ℕ → Option ℕ → Option ℕ
   toInt : Option ℕ → Option ℤ
@@ -28,6 +29,7 @@ structure ClosedArithmetic where
 namespace ClosedArithmetic
 
 def standard : ClosedArithmetic where
+  powNN := Functions.powNN.apply
   addN := Functions.addN.apply
   mulN := Functions.mulN.apply
   toInt := Functions.castNZ.apply
@@ -44,8 +46,24 @@ def standard : ClosedArithmetic where
   negZ := Functions.mulZ.apply (some (-1))
   negQ := Functions.mulQ.apply (some (-1))
 
+/-- The first factor of a literal power does not introduce a spurious
+multiplication by one. This is also the form produced for repeated factors. -/
+private def power (a : ℕ) : ℕ → ℕ
+  | 0 => 1
+  | 1 => a
+  | n+2 => power a (n+1) * a
+
+private theorem power_eq (a n : ℕ) : power a n = a ^ n := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    cases n
+    · simp [power]
+    · rw [power, ih]; exact (pow_succ _ _).symm
+
 /-- Use one rational cast as the normal form of a closed real input. -/
 def reduce : ClosedArithmetic where
+  powNN := fun x y => x.bind fun a => y.map fun b => power a b
   addN := fun x y => x.bind fun a => y.map fun b => a + b
   mulN := fun x y => x.bind fun a => y.map fun b => a * b
   toInt := fun x => x.map fun a : ℕ => (a : ℤ)
@@ -75,6 +93,8 @@ private theorem binary {α β γ : Type} (f : α → β → γ) :
 theorem correct : standard = reduce := by
   unfold standard reduce
   congr 1
+  · simp only [power_eq]
+    exact binary (fun a n : ℕ => a ^ n)
   · exact binary (· + ·)
   · exact binary (· * ·)
   · exact unary (fun x : ℕ => (x : ℤ))

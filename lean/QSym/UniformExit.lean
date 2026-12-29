@@ -153,7 +153,7 @@ theorem exit_mass (K : ℕ) (x : ℝ) : HasSum (fun n => exitAt K n x) 1 := by
   apply (hasSum_nat_add_iff' 1).mp
   simpa [exitAt] using h.sub ((hasSum_nat_add_iff' 1).mpr h)
 
-private theorem mul_choose (n k : ℕ) :
+theorem mul_choose (n k : ℕ) :
     (n : ℝ) * n.choose k = k * (n.choose k : ℝ) + (k+1) * (n.choose (k+1) : ℝ) := by
   by_cases h : k ≤ n
   · have e : (n.choose (k+1) : ℝ) * (k+1) = n.choose k * ((n : ℝ)-k) := by

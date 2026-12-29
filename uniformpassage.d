@@ -4,6 +4,7 @@ import qsym.binding : BoundOp, BoundTerm;
 import qsym.functional : FunctionResult;
 import qsym.ir : Arena, BigInt, Builtin, Op, Rational, Sort;
 import qsym.orbit : Reader;
+import qsym.passagecost : Cost;
 import qsym.randomwalkchecked : Walk;
 import qsym.types : TypeKind;
 import qsym.uniformreport : Interval, interval;
@@ -16,6 +17,8 @@ struct Passage {
     bool found, ascending, realFirst;
     Rational width, start, boundary;
     BigInt initial, stride;
+    bool left;
+    Cost cost;
 }
 
 private struct Crossing {
@@ -48,11 +51,41 @@ private struct Crossing {
         return addend(sum.a,sum.b) || addend(sum.b,sum.a);
     }
 
-    bool advance(uint i, bool realFirst, out BigInt stride) {
+    bool advance(uint i, ref Passage p) {
         if (!builtin(i,Builtin.addN)) return false;
         auto sum = node(i);
-        return coordinate(sum.a,1,!realFirst) && counter(sum.b,stride) ||
-               coordinate(sum.b,1,!realFirst) && counter(sum.a,stride);
+        p.left = coordinate(sum.b,1,!p.realFirst);
+        if (!p.left && !coordinate(sum.a,1,!p.realFirst)) return false;
+        return counter(p.left ? sum.a : sum.b,p.stride);
+    }
+
+    // Do not read the overshoot. The terminal expression can reuse the
+    // counter any number of times. Keep its syntax for Lean conversion.
+    Cost exitCost(uint i, bool realFirst, ref uint remaining) {
+        if (i == absent || !remaining) return Cost.init;
+        --remaining;
+        if (coordinate(i,0,!realFirst)) return Cost.variable();
+        BigInt n;
+        if (counter(i,n)) return Cost.literal(n);
+        auto op = node(i);
+        if (primitive(i,Op.pow)) {
+            auto power = a.view(a.at(op.data)).value;
+            auto x = exitCost(op.a,realFirst,remaining);
+            return x.valid && power <= uint.max ? x.power(cast(uint)power) : Cost.init;
+        }
+        if (builtin(i,Builtin.powNN)) {
+            uint power;
+            if (!natural(op.b,power)) return Cost.init;
+            auto x = exitCost(op.a,realFirst,remaining);
+            return x.valid ? x.power(power) : Cost.init;
+        }
+        bool add = builtin(i,Builtin.addN);
+        if (!add && !builtin(i,Builtin.mulN)) return Cost.init;
+        auto x = exitCost(op.a,realFirst,remaining);
+        if (!x.valid) return Cost.init;
+        auto y = exitCost(op.b,realFirst,remaining);
+        if (!y.valid) return Cost.init;
+        return add ? x.add(y) : x.mul(y);
     }
 
     // The guard and exit read the current state. Both bind continuations
@@ -68,8 +101,10 @@ private struct Crossing {
         auto r = Reader(a,b);
         if (!r.constant(position,p.start) || !counter(count,p.initial)) return false;
         auto branch = node(inside(inside(body,BoundOp.lambda),BoundOp.lambda));
-        if (branch.op != BoundOp.conditional || !primitive(branch.a,Op.lt) ||
-            !coordinate(inside(branch.c,BoundOp.distributionDirac),0,!p.realFirst)) return false;
+        if (branch.op != BoundOp.conditional || !primitive(branch.a,Op.lt)) return false;
+        uint remaining = 256; // Limit expansion of shared arithmetic subterms.
+        p.cost = exitCost(inside(branch.c,BoundOp.distributionDirac),p.realFirst,remaining);
+        if (!p.cost.valid) return false;
         auto test = node(branch.a);
         p.ascending = coordinate(test.a,0,p.realFirst);
         if (!p.ascending && !coordinate(test.b,0,p.realFirst)) return false;
@@ -87,7 +122,7 @@ private struct Crossing {
         auto back = node(inside(step.b,BoundOp.lambda));
         uint left, right;
         return back.op == BoundOp.apply && variable(back.a,2) && pair(back.b,left,right) &&
-            variable(p.realFirst ? left : right,0) && advance(p.realFirst ? right : left,p.realFirst,p.stride);
+            variable(p.realFirst ? left : right,0) && advance(p.realFirst ? right : left,p);
     }
 
     // A pure let can also be written bindD((λ x. δ(v))(u), k).
