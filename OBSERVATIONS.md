@@ -216,6 +216,16 @@ independent unit uniform draws conditioned on `y ≤ x`, writing
 `d = max(0,x)-max(0,x-1)`, the joint CDF is
 `2·d·max(0,y)-max(0,y)^2+max(0,y-d)^2`.
 
+## Distances in rectangles
+
+The distance between two independent uniform points in the same rectangle
+has a density on the interval from zero to the diagonal. The formula
+subtracts a circular segment when the radius passes each side length.
+The observation checks the polynomial under the square root after
+substituting intermediate results. The four coordinates may arrive in
+any of the three pair orders. A separate integral gives the mean, also
+available as a raw first moment.
+
 ## Normal draws
 
 A program can draw real numbers with exponentials of quadratic expressions
@@ -250,6 +260,28 @@ other rows, such as (x+y,x-y), no entry belongs to a single draw. The laws
 are then compared by their covariances, which give a normal law of rows for
 bounded measurable tests: a finite measure is determined by its projections
 on lines.
+
+### Ratios and the mean of a probability law
+
+For independent centered normal draws X, Y, Z, W of variances v/2, v/2,
+v, v, the sum X+Y is independent of X−Y. This gives a radial density
+for c(X+Y)/((X−Y)²+Z²+W²) when v is positive and c is nonzero. With
+three independent centered draws of the same positive variance, dividing
+their sample mean by its estimated standard error gives Student's t law
+with two degrees of freedom. Both observations preserve the failure
+marker until the proof of zero failure probability.
+
+For these two ratios the normalized `--expectation` certificate proves
+`LawMean` on the successful source. Lean proves unit mass, convergence
+of the integrals of x on [−n,n], and convergence of the integrals of
+|x| there to a finite real number. Every bounded integral is checked
+in source order. Absolute convergence rules out a principal value.
+
+This distinction matters when some earlier draws coincide. A later
+integral of the unbounded score can diverge for those inputs, even
+though the probability of drawing them is zero. The output law still
+has a finite mean. `--nonormalize` continues to require the strict raw
+integral and does not use this argument.
 
 ## Densities with integrals
 

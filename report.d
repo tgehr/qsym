@@ -552,6 +552,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
         import qsym.boxradius : boxRadius;
         auto radius = boxRadius(a,result,markers,axis,normalize);
         if (radius.available) return radius;
+        if (markers && (!mean || normalize)) {
+            import qsym.gaussianquotient : gaussianQuotient;
+            auto quotient = gaussianQuotient(a,result,axis,mean);
+            if (quotient.available) return quotient;
+        }
     }
     // A checked lower ray can be available even without a density.
     // Keep its proof local to cumulative queries.
