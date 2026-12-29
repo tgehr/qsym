@@ -407,6 +407,9 @@ private theorem realIntegralRows_no_model (rows : ℝ → D ℝ) (k : Weights �
     split_ifs <;> intro h <;> cases h
   · unfold AcceptedRay.chart
     intro h; cases h
+  · unfold GraphFibre.IdentityFilter.chart
+    intro h
+    cases h
   · intro h; cases h
 
 private theorem realBind_none_left (k : Option (α → Option (D ℝ))) :

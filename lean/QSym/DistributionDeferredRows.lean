@@ -44,7 +44,9 @@ private theorem realRows (rows : ℝ → D ℝ) : DeferredRows (some (GraphFibre
     split <;> exact density _ _
   · split
     · exact density _ _
-    · exact integral _
+    · split
+      · exact density _ _
+      · exact integral _
 
 theorem realBindValue' {d : Option (D α)} (h : DeferredRows d) (k : α → Option (D ℝ)) :
     DeferredRows (GraphFibre.realBindValue d (some k)) := by

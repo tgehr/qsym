@@ -67,15 +67,73 @@ theorem IdentityRay.test {rows b} (hr : IdentityRay rows b) (t : ℝ → Option 
   · rw [if_pos h, atomRow_test (hr.accepted x h)]
   · rw [if_neg h, (hr.rejected x (le_of_not_gt h)).test]
 
-/-- Interpret a real integral of point masses as one weighted parameter space.
-Empty rows outside an open identity ray restrict its parameter space. Other
-mixed or missing rows retain their ordered integral. -/
+/-- The domain records visits, regardless of their coefficients. -/
+def visits (rows : ℝ → D ℝ) : Set ℝ := {x | (atomRow (rows x)).isSome}
+
+structure IdentityFilter (rows : ℝ → D ℝ) : Prop where
+  nonempty : (visits rows).Nonempty
+  measurable : MeasurableSet (visits rows)
+  accepted : ∀ x ∈ visits rows, atomRow (rows x) = some (rowWeight rows x, x)
+  rejected : ∀ x ∉ visits rows, EmptyRow (rows x)
+
+namespace IdentityFilter
+variable {rows : ℝ → D ℝ}
+
+/-- Keep every visited parameter. Send unused slots to a point that
+already receives a visit, with weight zero. This also works for partial
+tests, which must be defined on *every* visited row, even at weight zero. -/
+def project (h : IdentityFilter rows) : ℝ → ℝ := by
+  classical
+  exact fun x => if x ∈ visits rows then x else h.nonempty.choose
+
+theorem inside (h : IdentityFilter rows) {x} (hx : x ∈ visits rows) : h.project x = x := by
+  simp [project, hx]
+
+theorem outside (h : IdentityFilter rows) {x} (hx : x ∉ visits rows) : rowWeight rows x = 0 := by
+  simp [rowWeight,(h.rejected x hx).atom]
+
+def chart (h : IdentityFilter rows) : D ℝ :=
+  .density (fun x => some (rowWeight rows x)) (fun x => some (h.project x))
+
+private theorem missing {f : ℝ → Option ℝ} {x} (hx : f x = none) :
+    partialIntegral MeasureTheory.volume f = none := by
+  cases e : partialIntegral MeasureTheory.volume f with
+  | none => rfl
+  | some c =>
+    obtain ⟨_,eq⟩ := ((partialIntegral_defined_iff _ _).mp ⟨c,e⟩).1 x
+    simp [hx] at eq
+
+theorem test (h : IdentityFilter rows) (t : ℝ → Option ℝ) :
+    integrate h.chart t = integrate (.integral rows) t := by
+  let a := h.nonempty.choose
+  have ha : a ∈ visits rows := h.nonempty.choose_spec
+  change partialIntegral MeasureTheory.volume
+    (fun x => Value.mul (some (rowWeight rows x)) (t (h.project x))) =
+    partialIntegral MeasureTheory.volume (fun x => integrate (rows x) t)
+  cases e : t a with
+  | none =>
+    exact (missing (x := a) (by simp [h.inside ha, e, Value.mul])).trans
+      (missing (x := a) (by rw [atomRow_test (h.accepted a ha)]; simp [e,Value.mul])).symm
+  | some c =>
+    apply congrArg (partialIntegral MeasureTheory.volume)
+    funext x
+    by_cases hx : x ∈ visits rows
+    · rw [h.inside hx, atomRow_test (h.accepted x hx)]
+    · rw [h.outside hx, (h.rejected x hx).test]
+      have he : h.project x = a := by simp [project,hx,a]
+      simp [he, e, Value.mul]
+
+end IdentityFilter
+
+/-- Keep full atom charts and open-ray charts. Also recover a measurable
+identity restriction when the other rows skip their continuation. -/
 def realIntegralRows (rows : ℝ → D ℝ) : D ℝ := by
   classical
   exact if ∀ r, (atomRow (rows r)).isSome then
     let a := fun r => (atomRow (rows r)).getD (0, 0)
     inLebesgueCoordinates (.density (fun r => some (a r).1) (fun r => some (a r).2))
   else if h : ∃ b, IdentityRay rows b then AcceptedRay.chart h.choose (rowWeight rows)
+  else if h : IdentityFilter rows then h.chart
   else .integral rows
 
 theorem realIntegralRows_of_atoms (rows : ℝ → D ℝ) (w f : ℝ → ℝ)
@@ -102,7 +160,9 @@ theorem realIntegralRows_of_unsupported {rows : ℝ → D ℝ} {r : ℝ} (ha : a
     by_cases hr : r < b
     · simpa [ha] using ray.accepted r hr
     · exact he (ray.rejected r (le_of_not_gt hr))
-  simp [realIntegralRows, hn, noRay]
+  have noFilter : ¬IdentityFilter rows := fun h =>
+    he (h.rejected r (by simp [visits, ha]))
+  simp [realIntegralRows, hn, noRay, noFilter]
 
 theorem realIntegralRows_of_invalid {rows : ℝ → D ℝ} {r : ℝ} (h : rows r = .invalid) :
     realIntegralRows rows = .integral rows := by
@@ -119,7 +179,10 @@ theorem realIntegralRows_missing_test {rows : ℝ → D ℝ} {r : ℝ} (h : atom
   split
   · rename_i ex
     exact ex.choose_spec.test t
-  · rfl
+  · split
+    · rename_i h
+      exact h.test t
+    · rfl
 
 /-- Before choosing coordinates the recovered parameter space agrees with
 the ordered integral on every partial test, even at zero-weight rows. -/
@@ -147,7 +210,10 @@ theorem realIntegralRows_total (rows : ℝ → D ℝ) (t : ℝ → ℝ) :
   · split
     · rename_i ex
       exact ex.choose_spec.test _
-    · rfl
+    · split
+      · rename_i h
+        exact h.test _
+      · rfl
 
 theorem realIntegralRows_partial (rows : ℝ → D ℝ) (t : ℝ → Option ℝ) :
     Value.Refines (integrate (realIntegralRows rows) t) (integrate (.integral rows) t) := by
@@ -160,7 +226,11 @@ theorem realIntegralRows_partial (rows : ℝ → D ℝ) (t : ℝ → Option ℝ)
     · rename_i ex
       rw [ex.choose_spec.test]
       exact fun _ ha => ha
-    · exact fun _ ha => ha
+    · split
+      · rename_i h
+        rw [h.test]
+        exact fun _ ha => ha
+      · exact fun _ ha => ha
 
 def realIntegralValue (k : Option (ℝ → Option (D ℝ))) : Option (D ℝ) :=
   k.map (fun f => realIntegralRows (fun r => (f r).getD .invalid))

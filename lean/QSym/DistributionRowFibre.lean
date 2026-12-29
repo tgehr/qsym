@@ -17,7 +17,7 @@ private theorem rowCharge (rows : ℝ → D ℝ) (x : ℝ) :
   · unfold inLebesgueCoordinates
     dsimp only
     split <;> rfl
-  · split <;> rfl
+  · split_ifs <;> rfl
 
 private theorem rows (r : ℝ → D ℝ) (x : Option ℝ) :
     FibreCertificate (some (realIntegralRows r)) x (x.bind fun _ => some ((0 : ℤ) : ℝ))
@@ -109,14 +109,19 @@ private theorem returnRows (r : ℝ → Option (D ℝ)) (hr : ∀ t, Atomic.Retu
       unfold AcceptedRay.chart
       rw [returnChart _ _ (fun _ => ⟨_,rfl⟩) (fun _ => ⟨_,rfl⟩)]
       exact rechartPoint _ _ _
-    · rw [← hr']
-      change FibreCertificate (some (realIntegralRows _)) _ _ _
-      rw [funext keep]
-      rename_i noAtoms noRay
-      have h : realIntegralRows f = .integral f := by
-        rw [realIntegralRows, if_neg noAtoms, dif_neg noRay]
-      rw [← h]
-      exact rows f x
+    · split at hr'
+      · rw [← hr']
+        unfold IdentityFilter.chart
+        rw [returnChart _ _ (fun _ => ⟨_,rfl⟩) (fun _ => ⟨_,rfl⟩)]
+        exact rechartPoint _ _ _
+      · rw [← hr']
+        change FibreCertificate (some (realIntegralRows _)) _ _ _
+        rw [funext keep]
+        rename_i noAtoms noRay noFilter
+        have h : realIntegralRows f = .integral f := by
+          rw [realIntegralRows, if_neg noAtoms, dif_neg noRay, dif_neg noFilter]
+        rw [← h]
+        exact rows f x
 
 theorem realIntegralReturn (k : ℝ → Option (D ℝ)) (h : ∀ r, Atomic.ReturnsAtoms (k r))
     (x : Option ℝ) :

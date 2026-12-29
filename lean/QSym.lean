@@ -654,5 +654,6 @@ import QSym.GaussianHidden
 import QSym.DrawImage
 import QSym.DrawPolynomial
 import QSym.GaussianSections
+import QSym.FilteredIdentity
 
 #qsym_check_library
