@@ -6018,6 +6018,32 @@ final class Bindings{
 		row=ClassifiedRetry(branch.a,seed,first?u:v,first?v:u,first?a:b,first?b:a,stop,first,left&&right,!left&&!right);
 		return true;
 	}
+	// A short-circuit guard may be a conditional tree of point masses
+	// bound to the decision. Recover its Boolean selector for finite graph
+	// discovery only. Every vertex, including a missing guard or successor,
+	// is checked by reducing the original application with a free callback.
+	private bool guardedBranchingCalls(BoundTerm fn,out ClassifiedRetry row){
+		auto bind=nodes[node(fn).a];
+		if(bind.op!=BoundOp.distributionBind||nodes[bind.b].op!=BoundOp.lambda) return false;
+		auto use=nodes[nodes[bind.b].a];
+		if(use.op!=BoundOp.conditional||nodes[use.a].op!=BoundOp.variable||nodes[use.a].data!=0) return false;
+		uint fuel=64;
+		BoundTerm selector(uint id){
+			if(!fuel) return BoundTerm.init;
+			--fuel;
+			auto q=nodes[id];
+			if(q.op==BoundOp.distributionDirac) return at(q.a);
+			if(q.op!=BoundOp.conditional) return BoundTerm.init;
+			auto yes=selector(q.b),no=selector(q.c);
+			if(yes==BoundTerm.init||no==BoundTerm.init) return BoundTerm.init;
+			return conditional(at(q.a),yes,no);
+		}
+		auto test=selector(bind.a);
+		if(test==BoundTerm.init||type(test)!=scalarType(Sort.boolean)) return false;
+		auto yes=substituteArgument(at(use.b),scalar(context(test),arena.boolean(true)));
+		auto no=substituteArgument(at(use.c),scalar(context(test),arena.boolean(false)));
+		return branchingCalls(lambda(conditional(test,yes,no)),row);
+	}
 	// Rank evidence is shared by kernel admission and scalar observations.
 	// Each successful recursive input strictly decreases the natural state.
 	private struct RankedSource { uint terminal=uint.max; bool branching; }
@@ -25962,7 +25988,15 @@ final class Bindings{
 			if(!closedFixedArgument(at(call.b))) return miss;
 			auto fn=at(nodes[node(kernel).a].a); ClassifiedRetry row;
 			BranchState[] graph;
-			if(!branchingCalls(fn,row)||!finiteCallGraph(fn,row,at(call.b),graph)) return miss;
+			auto guarded=!branchingCalls(fn,row);
+			if(guarded&&!guardedBranchingCalls(fn,row)) return miss;
+			if(!finiteCallGraph(fn,row,at(call.b),graph)) return miss;
+			// For bound guards the exits frequently call another kernel.
+			// Use the ordinary memo table to share identical suffixes, rather
+			// than starting a fresh speculative normalization at every exit.
+			uint reduce(BoundTerm t){
+				return guarded?visit(t,depth+1).output:tryForward(t);
+			}
 			auto ctx=context(application),open=context(fn),k=variable(open,0);
 			uint[] lift; foreach(i;0..this.depth(ctx)) lift~=i+1;
 			BoundTerm combine(BoundTerm a,BoundTerm b){
@@ -25980,7 +26014,7 @@ final class Bindings{
 			Query[] checks; FiniteReturn[] returns;
 			BoundTerm observed; Result simplified;
 			foreach(state;graph){
-				auto trial=lambda(apply(fn,rename(at(state.input),open,lift))),id=tryForward(trial);
+				auto trial=lambda(apply(fn,rename(at(state.input),open,lift))),id=reduce(trial);
 				if(id==uint.max||nodes[id].op!=BoundOp.lambda) return miss;
 				auto body=at(nodes[id].a); BoundTerm expected,value;
 				if(!depends(body,0)){
@@ -25989,7 +26023,7 @@ final class Bindings{
 				}else{
 					if(state.left==uint.max) return miss;
 					expected=lambda(combine(recur(state.left),recur(state.right)));
-					if(!matchesForward(expected,at(id))) return miss;
+					if(reduce(expected)!=id) return miss;
 					value=combine(at(returns[state.left].value),at(returns[state.right].value));
 				}
 				// Normalize children before their parents. The ordinary memo
@@ -51398,7 +51432,7 @@ final class Bindings{
 			if(p.rule==BindingRule.distributionKernelRows)
 				foreach(v;result.finiteReturns[p.extra]) stack~=[v.state.input,v.value];
 			if(p.rule==BindingRule.distributionKernelIterations){
-				auto fn=at(nodes[nodes[nodes[p.from].a].a].a); ClassifiedRetry row; enforce(branchingCalls(fn,row));
+				auto fn=at(nodes[nodes[nodes[p.from].a].a].a); ClassifiedRetry row; enforce(branchingCalls(fn,row)||guardedBranchingCalls(fn,row));
 				foreach(field;[row.rate,row.weight]) if(field!=uint.max) stack~=uniformCapture(fn,field).id;
 				foreach(v;result.finiteReturns[p.extra]) stack~=[v.state.input,v.value];
 			}
@@ -58259,7 +58293,7 @@ final class Bindings{
 						proof=conclude~call(rows.length-1)~".stable)";
 						break;
 					}
-					ClassifiedRetry row; enforce(branchingCalls(fn,row));
+					ClassifiedRetry row; enforce(branchingCalls(fn,row)||guardedBranchingCalls(fn,row));
 					string scaled(uint field,string v){return field==uint.max?v:"(Distribution.scaleValue "~value(uniformCapture(fn,field).id)~" "~v~")";}
 					auto a=scaled(row.rate,"a"),b=scaled(row.weight,"b"),returns=result.finiteReturns[p.extra];
 					string scaleTerm(uint field,string v){
