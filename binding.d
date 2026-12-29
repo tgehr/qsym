@@ -22839,7 +22839,11 @@ final class Bindings{
 			auto q=nodes[id]; proof=emit(BindingRule.refl,id,id); if(!depends(at(id),k)) return at(id);
 			if(q.op==BoundOp.variable){
 				auto x=at(id); BoundTerm[] own; foreach(i;0..stateFields(type(x)).length) own~=get(x,scalar(context(x),arena.natural_(i)));
-				auto written=tuple(context(x),own,type(x)); proof=emit(BindingRule.converse,id,written.id,projectionProof(written.id,id)); return written;
+				auto written=tuple(context(x),own,type(x));
+				// Expansion needs the same strict read as contraction. In
+				// particular an empty vector never reads a missing variable.
+				if(projectionSource(node(written))!=id) return x;
+				proof=emit(BindingRule.converse,id,written.id,projectionProof(written.id,id)); return written;
 			}
 			bool component(uint x){ for(;;){ auto n=nodes[x]; ulong i; if(n.op==BoundOp.variable) return n.data==k; if(n.op!=BoundOp.first&&n.op!=BoundOp.rest&&(n.op!=BoundOp.get||!naturalLiteral(n.b,i))) return false; x=n.a; } }
 			if(component(id)) return at(id);

@@ -12,6 +12,7 @@ private enum system = "μ(f:ℕ→ℕ×ℕ).λ(n:ℕ).if n=0 then (0,0) else (2*
 private struct Case { string name,source,expected,variables; }
 private Case[] cases(){ return [
  Case("System",system,""),
+ Case("EmptyRecursiveParameter","λ(t:(ℕ)^(0)).μ(f:ℕ→Distribution((ℕ)^(0))).λ(n:ℕ).if n=0 then δ(t) else scaleD((n:ℝ),f(n sub 1))",""),
  Case("SystemUndefined","defined(("~system~")(0 sub 1))","false"),
  Case("ConditionalTrue","if true then (1,2) else (3,4)","(1,2)"),
  Case("ConditionalFalse","if false then (1,2) else (3,4)","(3,4)"),
