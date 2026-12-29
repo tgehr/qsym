@@ -9,6 +9,8 @@ import std.conv:to;
 @safe:
 private struct Case{string name,input,expected,proof;}
 private Case[] cases(){return [
+ // Absolute summability excludes the alternating harmonic series, even after a finite cut.
+ Case("ReciprocalAlternatingTail","∑(i:ℕ). [3≤i]*(-1:ℝ)^i/(i+1)","undefined(ℝ)","GeometricReciprocal.series"),
  Case("NaturalReciprocal","∑(i:ℕ). i/2^i","2"),
  Case("RepeatedPower","∑(i:ℕ). (1/2)^i*(1-(1/2)^i)","2/3"),
  Case("MixedPower","∑(i:ℕ). (1/2)^i*(1-(1/3)^i)","4/5"),
@@ -79,7 +81,7 @@ int main(string[] args){
 		write(buildPath(args[1],c.name~".lean"),code);writeln(c.name,": ",out_);
 	}catch(Exception e){++failed;writeln("FAILED ",c.name,": ",e.msg);}
 	enforce(failed==0,to!string(failed)~" tail cases failed");
-	foreach(source;["∑(i:ℕ). [3≤i]/(i+1)","∑(i:ℕ). [3≤i]*(-1:ℝ)^i/(i+1)"]){
+	foreach(source;["∑(i:ℕ). [3≤i]/(i+1)","∑(i:ℕ). [3≤i]*(-1:ℝ)^i/(2*i+1)"]){
 		auto o=Session.open();FunctionSyntax s;s.declare("q:ℝ");auto r=s.run(o.arena,source);enforce(!r.exhausted&&s.format(o.arena,r).indexOf("∑(")>=0,"unchecked convergence");
 	}
 	uint checks;

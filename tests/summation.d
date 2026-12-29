@@ -9,6 +9,8 @@ import std.conv:to;
 @safe:
 private struct Case { string name,input,expected,proof; }
 private Case[] cases(){ return [
+ // Absolute summability excludes the alternating harmonic series, even after a finite cut.
+ Case("ReciprocalAlternatingExact","∑(i:ℕ). (-1:ℝ)^i/(i+1)","undefined(ℝ)","GeometricReciprocal.series"),
  Case("RealIndexZ","λ(x:ℝ). ∑(i:ℤ). [x=(i:ℝ)]·(1/(i+1))","λ(x:ℝ). [x=(floor(x):ℝ)]·(1/(floor(x)+1))","Summation.select_real_Z"),
  Case("RealIndexN","λ(x:ℝ). ∑(i:ℕ). [(i:ℝ)=x]·(i:ℝ)","λ(x:ℝ). [x=(floorN(x):ℝ)]·(floorN(x):ℝ)","Summation.select_real_N"),
  Case("RealIndexNatWeight","λ(x:ℝ). ∑(n:ℕ). [x=(n:ℝ)]·n","λ(x:ℝ). [x=(floorN(x):ℝ)]·floorN(x)","Summation.select_real_N"),
@@ -230,7 +232,7 @@ int main(string[] args){
   auto session=Session.open();FunctionSyntax s;auto r=s.run(session.arena,source);
   enforce(!r.exhausted&&s.format(session.arena,r).indexOf("μ(")>=0,"unsupported recurrence rewritten");
  }
- foreach(source;["∑(i:ℕ). 1/(i+1)","∑(i:ℕ). (-1:ℝ)^i/(i+1)"]){
+ foreach(source;["∑(i:ℕ). 1/(i+1)","∑(i:ℕ). (-1:ℝ)^i/(2*i+1)"]){
   auto session=Session.open();FunctionSyntax s;auto r=s.run(session.arena,source);
   enforce(!r.exhausted&&s.format(session.arena,r).indexOf("∑(")>=0,"unknown series given an unchecked value");
  }

@@ -349,6 +349,7 @@ import QSym.SummationLinearity
 import QSym.SummationFactor
 import QSym.GeometricMomentsNewton
 import QSym.GeometricMomentsExact
+import QSym.GeometricReciprocal
 import QSym.DistributionSquareRootSheet
 import QSym.DistributionQuadraticRestriction
 import QSym.DistributionQuadraticWindow

@@ -26,6 +26,19 @@ private Case[] cases(){return [
  Case("UndefinedSelector","defined(∑(i:ℤ). [i=1/0]*i)","false"),
  Case("ZeroBaseFinite","∑(i:ℕ). [i<n]*(i:ℝ)^0*(0:ℝ)^i","[n≠0]"),
  Case("DivergentCancellation","∑(i:ℕ). (2:ℝ)^i-(2:ℝ)^i","0"),
+ // A geometric rate can be symbolic, negative, divergent or missing.
+ // The denominator is checked as a polynomial after scalar promotion.
+ Case("ReciprocalSymbolic","∑(i:ℕ). q^i/((i:ℝ)+1)","guard(-1<q∧q<1,[q≠0]·(-q⁻¹·log(-q+1))+[q=0])","GeometricReciprocal.series"),
+ Case("ReciprocalNegative","∑(i:ℕ). ((-1/2):ℝ)^i/(1+(i:ℝ))","-2·log(2)+2·log(3)","GeometricReciprocal.series"),
+ Case("ReciprocalCancellation","∑(i:ℕ). (1+2*(i:ℝ)-(i:ℝ))⁻¹*(1/2)^i*b","[b≠0]·(2·b·log(2))","GeometricReciprocal.present"),
+ Case("ReciprocalZero","∑(i:ℕ). (0:ℝ)^i/((i:ℝ)+4)","1/4","GeometricReciprocal.series"),
+ Case("ReciprocalAlternating","defined(∑(i:ℕ). ((i:ℝ)+1)⁻¹*(-1:ℝ)^i)","false","GeometricReciprocal.series"),
+ Case("ReciprocalHarmonic","defined(∑(i:ℕ). ((i:ℝ)+1)⁻¹*(1:ℝ)^i)","false","GeometricReciprocal.series"),
+ Case("ReciprocalDivergent","∑(i:ℕ). ((i:ℝ)+1)⁻¹*b*(-2:ℝ)^i","guard(b=0,(0:ℝ))","GeometricReciprocal.present"),
+ Case("ReciprocalPartial","∑(i:ℕ). a*((i:ℝ)+1)⁻¹*((1/b)^i)","guard(b≠0,[a≠0]·(guard(b< -1∨1<b,-a·b·log(1-b⁻¹))))","GeometricReciprocal.present"),
+ Case("ReciprocalShift","∑(i:ℕ). (1/3)^i/(2*(i:ℝ)+6)","-27/2·log(2)+27/2·log(3)-21/4","GeometricReciprocal.At.step"),
+ Case("ReciprocalNegativeScale","∑(i:ℕ). (1/2)^i/(-2*(i:ℝ)-4)","-2·log(2)+1","GeometricReciprocal.At.step"),
+ Case("ReciprocalPole","defined(∑(i:ℕ). (1/2)^i/((i:ℝ)-1))","false"),
  // A symbolic displacement is independent of the geometric index.
  Case("ShiftedSquare","∑(i:ℕ). ((i:ℝ)+a)^2*q^i","guard(-1<q∧q<1,((a+q·(-q+1)⁻¹)^2+q·((-q+1)^2)⁻¹)·(-q+1)⁻¹)","ShiftedMoment.series"),
  Case("ShiftedSquareLifted","∑(i:ℕ). ((1/2:ℚ)^i:ℝ)*(a+(i:ℝ))^2","2·(a+1)^2+4","ShiftedMoment.series"),

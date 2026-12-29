@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice,
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
-	sumTailNonzero,
+	sumTailNonzero,sumReciprocalGeometric,
 	conditionalPoint,
 	symmetricMoment,
 	densityRows,
@@ -8684,6 +8684,80 @@ final class Bindings{
 		}
 		return BoundTerm.init;
 	}
+	private struct ReciprocalMoment {
+		Rational scale;
+		uint offset;
+		bool exact;
+		string proof;
+	}
+	// Read a denominator c*(i+k) in the exact or real scalars. Check
+	// polynomial coefficients, so cancellation, casts and reassociation
+	// do not matter. The scale may have either sign but cannot vanish.
+	private bool reciprocalMoment(uint id,out ReciprocalMoment d,bool exporting=false){
+		if(type(at(id))!=scalarType(Sort.real_)) return false;
+		bool builtinOp(uint x,Builtin f){ return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==f; }
+		d.exact=builtinOp(id,Builtin.castQR);
+		auto inverse=d.exact?nodes[id].a:id;
+		if(d.exact?!builtinOp(inverse,Builtin.invQ):!primitiveOp(inverse,Op.inv)) return false;
+		MomentPolynomial p;
+		if(!momentPolynomial(nodes[inverse].a,p,exporting)) return false;
+		auto c=p.coefficients;
+		if(c.length<2||c[1].zero) return false;
+		foreach(v;c[2..$]) if(!v.zero) return false;
+		// Emit one correction per removed term. Keep this expansion
+		// bounded like the polynomial moment reader.
+		auto k=c[0]/c[1];
+		if(k.denominator!=1||!k.small||k.integer<1||k.integer>32) return false;
+		d.offset=cast(uint)k.integer; d.scale=c[1]; d.proof=p.proof;
+		return true;
+	}
+	// The bound is strict at *both* endpoints for unordered summation.
+	// The removable singularity at zero needs a lazy branch. In particular,
+	// evaluating the quotient before the test would lose the first term.
+	private BoundTerm reciprocalGeometric(BoundTerm sum,out uint form){
+		if(type(sum)!=scalarType(Sort.real_)||!naturalIndex(node(sum).a)) return BoundTerm.init;
+		auto id=nodes[node(sum).a].a;
+		if(!primitiveOp(id,Op.mul)) return BoundTerm.init;
+		auto pair=nodes[id];
+		foreach(first;[true,false]){
+			bool lifted; ReciprocalMoment d;
+			auto ratio=geometricRatio(first?pair.b:pair.a,lifted);
+			if(ratio==BoundTerm.init||!reciprocalMoment(first?pair.a:pair.b,d)) continue;
+			auto ctx=context(sum),r=dropIndex(ratio),z=arena.real_(0),mul=arena.mul(z,z,true);
+			auto one=scalar(ctx,arena.real_(1)),minus=scalar(ctx,arena.real_(-1));
+			auto lo=primitive(arena.lt(z,z),[minus,r]),hi=primitive(arena.lt(z,z),[r,one]);
+			auto valid=primitive(arena.and_(arena.boolean(true),arena.boolean(true)),[lo,hi]);
+			auto rest=primitive(arena.add(z,z,true),[one,primitive(mul,[r,minus])]);
+			auto log=primitive(arena.call(Builtin.logR,[z]),[rest]);
+			auto inv=arena.inv(z),add=arena.add(z,z,true),ir=primitive(inv,[r]);
+			auto quotient=primitive(mul,[primitive(mul,[minus,log]),ir]),offset=one;
+			// Delete the first term to pass from k to k+1. At r=0,
+			// only the first term of the final row survives.
+			foreach(j;1..d.offset){
+				auto correction=primitive(mul,[minus,primitive(inv,[offset])]);
+				quotient=primitive(mul,[primitive(add,[quotient,correction]),ir]);
+				offset=primitive(add,[offset,one]);
+			}
+			auto value=conditional(primitive(arena.nonzero(z),[r]),quotient,primitive(inv,[offset]));
+			auto slope=scalar(ctx,arena.real_(d.scale));
+			form=(first?1:0)|(lifted?2:0);
+			return guard(valid,primitive(mul,[primitive(inv,[slope]),value]));
+		}
+		return BoundTerm.init;
+	}
+	private string reciprocalGeometricProof(bool series,uint test,BoundTerm rate,bool lifted,bool first){
+		ReciprocalMoment d; enforce(reciprocalMoment(test,d,true));
+		enum ns="GeometricReciprocal.";
+		auto h=ns~(series?"series":"present")~(d.exact?"QR ":" ")~geometricPowerProof(lifted,rate)~
+			" "~d.proof~" "~SourceCertificates.q(d.scale)~" "~to!string(d.offset-1)~
+			" (of_decide_eq_true rfl) rfl "~(first?"true":"false");
+		if(!series) return h;
+		auto literals=" (n"~to!string(arena.real_(1).id)~".eval ξ) (n"~to!string(arena.real_(-1).id)~
+			".eval ξ) AffineRecurrence.oneR Spectral.minusR";
+		auto witness="("~ns~"At.start ("~name(rate.id)~".eval ξ ρ)"~literals~")";
+		foreach(j;1..d.offset) witness="("~ns~"At.step "~witness~literals~")";
+		return h~literals~" "~literalProof(d.scale)~" "~witness;
+	}
 	private struct WeightedGeometric {
 		uint coefficient, sibling, remainder, test, ratio;
 		bool coefficientFirst, testFirst, lifted;
@@ -8717,7 +8791,9 @@ final class Bindings{
 					auto ratio=geometricRatio(testFirst?pair.b:pair.a,lifted);
 					MomentPolynomial polynomial;
 					uint shift=uint.max; bool first;
-					if(ratio==BoundTerm.init||!momentPolynomial(test,polynomial,false)&&!shiftedSquare(test,shift,first)) continue;
+					ReciprocalMoment reciprocal;
+					if(ratio==BoundTerm.init||!momentPolynomial(test,polynomial,false)
+						&&!reciprocalMoment(test,reciprocal)&&!shiftedSquare(test,shift,first)) continue;
 					d=WeightedGeometric(candidate,sibling,rest.id,test,ratio.id,left,testFirst,lifted,path.dup,shift,first);
 					return true;
 				}
@@ -43868,6 +43944,10 @@ final class Bindings{
 					if(next!=BoundTerm.init) rule=BindingRule.sumShiftedSquare;
 				}
 				if(next==BoundTerm.init){
+					next=reciprocalGeometric(at(result.output),extra);
+					if(next!=BoundTerm.init) rule=BindingRule.sumReciprocalGeometric;
+				}
+				if(next==BoundTerm.init){
 					RisingMoment moment;
 					next=risingMoment(at(result.output),moment);
 					if(next!=BoundTerm.init) rule=BindingRule.sumRisingMoment;
@@ -56377,6 +56457,13 @@ final class Bindings{
 					auto read=n.a==p.extra?"rfl":strictPolynomialProof(n.a,p.extra);
 					proof=".ofEq (fun ξ ρ => (congrArg (fun f => Summation.value norm f) "~read~").trans "~d.proof~".1)"; break;
 				}
+				case BindingRule.sumReciprocalGeometric:{
+					auto body=nodes[nodes[nodes[p.from].a].a],rate=nodes[nodes[nodes[p.to].a].a].b;
+					bool first=(p.extra&1)!=0;
+					auto h=reciprocalGeometricProof(true,first?body.a:body.b,at(rate),(p.extra&2)!=0,first);
+					proof=".ofEq (fun ξ ρ => "~h~")";
+					break;
+				}
 				case BindingRule.sumShiftedSquare:{
 					auto out_=nodes[p.to],rate=nodes[nodes[out_.a].a].a;
 					auto centre=nodes[nodes[nodes[out_.b].b].b].a;
@@ -56406,7 +56493,12 @@ final class Bindings{
 						proof=".ofEq (fun ξ ρ => SummationLinearity.factor_present "~outside(out_.a)~" "~coefficient~" "~h~" "~present~")";
 						break;
 					}
-					MomentPolynomial poly; enforce(momentPolynomial(d.test,poly,true));
+					MomentPolynomial poly;
+					if(!momentPolynomial(d.test,poly,true)){
+						auto present="("~reciprocalGeometricProof(false,d.test,at(rate),d.lifted,d.testFirst)~")";
+						proof=".ofEq (fun ξ ρ => SummationLinearity.factor_present "~outside(rate)~" "~coefficient~" "~h~" "~present~")";
+						break;
+					}
 					auto present="(GeometricMoments.NatTest."~(d.lifted?"geometric_cast_present ":"geometric_present ")~
 						poly.proof~(d.testFirst?" true ":" false ")~outside(d.lifted?nodes[rate].a:rate)~")";
 					if(normalized){
