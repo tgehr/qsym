@@ -284,35 +284,48 @@ private struct Path {
         auto testBind = r.node(outer.a);
         if (testBind.op != BoundOp.distributionBind) return false;
         auto map = r.node(testBind.a);
-        if (map.op != BoundOp.distributionBind) return false;
-        auto g = r.node(map.b), l = r.node(testBind.b), k = r.node(outer.b);
-        if (g.op != BoundOp.lambda || l.op != BoundOp.lambda || k.op != BoundOp.lambda) return false;
-        auto value = r.node(g.a), pred = r.node(l.a), branch = r.node(k.a);
-        if (value.op != BoundOp.distributionDirac || pred.op != BoundOp.distributionDirac ||
-            branch.op != BoundOp.conditional || !r.local(branch.a) ||
-            r.node(branch.c).op != BoundOp.distributionZero || !draw(map.a)) return false;
-        auto x = r.b.at(value.a), ctx = r.b.context(x), c = r.node(pred.a);
-        if (c.op != BoundOp.primitive || r.b.context(r.b.at(pred.a)) != ctx) return false;
+        auto l = r.node(testBind.b), k = r.node(outer.b);
+        if (l.op != BoundOp.lambda || k.op != BoundOp.lambda) return false;
+        auto pred = r.node(l.a), branch = r.node(k.a);
+        if (pred.op != BoundOp.distributionDirac || branch.op != BoundOp.conditional ||
+            !r.local(branch.a) || r.node(branch.c).op != BoundOp.distributionZero) return false;
+        auto composed = r.b.at(pred.a), ctx = r.b.context(composed), c = r.node(pred.a);
+        if (c.op != BoundOp.primitive) return false;
         auto op = r.a.view(r.a.at(c.data)).op;
         if (op != Op.lt && op != Op.le) return false;
+        // A change of variables may already have absorbed the real map into
+        // the Gaussian density. Only compose a map if it is still present.
+        bool mapped = map.op == BoundOp.distributionBind;
+        if (!draw(mapped ? map.a : testBind.a)) return false;
         uint i = cast(uint)draws.length-1;
         auto e = OpenEvaluation(r.a,r.b,new RealTerms,null);
         foreach (j; 0..i) e.variables ~= e.realVariable(text("z",j));
         e.variables ~= e.realVariable(text("z",i));
-        auto f = e.term(value.a);
+        string lemma = "branchPoint ", evidence;
+        if (mapped) {
+            auto g = r.node(map.b);
+            if (g.op != BoundOp.lambda) return false;
+            auto value = r.node(g.a);
+            if (value.op != BoundOp.distributionDirac) return false;
+            auto x = r.b.at(value.a);
+            if (r.b.context(x) != ctx) return false;
+            auto f = e.term(value.a);
+            if (f.kind != OpenValue.Kind.real_ || !f.plain) return false;
+            lemma = text("flattenPoint (fun z",i," => ",f.form.expression,") ");
+            evidence = text("(fun z",i," => Known.dirac ",f.proof,") ");
+            BoundTerm[] args = [x];
+            foreach (j; 1..i+1) args ~= r.b.variable(ctx,j);
+            composed = r.b.substitute(composed,ctx,args);
+        }
         e.variables[$-1] = e.realVariable("j");
         auto u = e.term(c.a), v = e.term(c.b);
-        foreach (y; [f,u,v]) if (y.kind != OpenValue.Kind.real_ || !y.plain) return false;
+        foreach (y; [u,v]) if (y.kind != OpenValue.Kind.real_ || !y.plain) return false;
         // The branch has a Boolean binder in place of this temporary draw.
         // RealTerms indexes every slot, including unused ones. Bind a dummy
         // real for its atom table outside the private Gaussian integral.
-        auto flat = text("(Distribution.Gaussian.Orthant.flattenPoint (fun z",i," => ",f.form.expression,
-            ") (fun j => decide (",u.form.expression,op == Op.lt ? " < " : " ≤ ",v.form.expression,
-            ")) (fun z",i," => Known.dirac ",f.proof,") (fun j => Distribution.Gaussian.Orthant.",
+        auto flat = text("(Distribution.Gaussian.Orthant.",lemma,"(fun j => decide (",u.form.expression,
+            op == Op.lt ? " < " : " ≤ ",v.form.expression,")) ",evidence,"(fun j => Distribution.Gaussian.Orthant.",
             op == Op.lt ? "lt " : "le ",u.proof," ",v.proof,") (let z",i," : ℝ := 0; @tail@) rfl (fun passed => ");
-        BoundTerm[] args = [x];
-        foreach (j; 1..i+1) args ~= r.b.variable(ctx,j);
-        auto composed = r.b.substitute(r.b.at(pred.a),ctx,args);
         if (scalar) flat = "(" ~ ns ~ "scalarTest " ~ flat;
         if (!test(composed.id,false,flat)) return false;
         gates[$-1].suffix ~= scalar ? ")))" : "))";

@@ -83,14 +83,14 @@ private theorem pair_bind {α β : Type} (d : Option (D α)) (k : α → Option 
 /-- A successful inline test may continue with other observations. The
 continuation supplies one point weighted by all their evidence. Bind it
 once so the proof size stays linear in the number of consecutive tests. -/
-theorem flattenPoint {α : Type} {d : Option (D ℝ)} {g : ℝ → Option (D ℝ)}
+theorem branchPoint {α : Type} {d : Option (D ℝ)}
     {l : ℝ → Option (D Bool)} {k : Bool → Option (D α)}
     {s : Set ℝ} {x : α} {u w m v : ℝ}
-    (r : ℝ → ℝ) (t : ℝ → Bool)
-    (hg : ∀ z, g z = some (.dirac (r z))) (hl : ∀ y, l y = some (.dirac (t y)))
+    (t : ℝ → Bool)
+    (hl : ∀ y, l y = some (.dirac (t y)))
     (hy : Comparison.Point (k true) x u) (hn : k false = some .zero)
-    (h : Comparison.Point (k true) x u → Comparison.Test s (bindValue d (some fun z => k (t (r z)))) x w m v) :
-    Comparison.Test s (bindValue (bindValue (GraphFibre.realBindValue d (some g)) (some l))
+    (h : Comparison.Point (k true) x u → Comparison.Test s (bindValue d (some fun z => k (t z))) x w m v) :
+    Comparison.Test s (bindValue (bindValue d (some l))
       (some k)) x w m v := by
   intro f
   rw [← h hy f, pair_bind]
@@ -104,6 +104,31 @@ theorem flattenPoint {α : Type} {d : Option (D ℝ)} {g : ℝ → Option (D ℝ
   rw [pair_bind]
   have el (y : ℝ) : pair (l y) a = some (a (t y)) := by rw [hl]; rfl
   simp_rw [el]
+  change pair d (fun y => a (t y)) = _
+  rw [pair_bind]
+  simp_rw [eq]
+  rfl
+
+/-- Compose an optional real-valued update with the Boolean projection. -/
+theorem flattenPoint {α : Type} {d : Option (D ℝ)} {g : ℝ → Option (D ℝ)}
+    {l : ℝ → Option (D Bool)} {k : Bool → Option (D α)}
+    {s : Set ℝ} {x : α} {u w m v : ℝ}
+    (r : ℝ → ℝ) (t : ℝ → Bool)
+    (hg : ∀ z, g z = some (.dirac (r z))) (hl : ∀ y, l y = some (.dirac (t y)))
+    (hy : Comparison.Point (k true) x u) (hn : k false = some .zero)
+    (h : Comparison.Point (k true) x u → Comparison.Test s (bindValue d (some fun z => k (t (r z)))) x w m v) :
+    Comparison.Test s (bindValue (bindValue (GraphFibre.realBindValue d (some g)) (some l))
+      (some k)) x w m v := by
+  apply branchPoint t hl hy hn
+  intro hpoint f
+  rw [← h hpoint f]
+  let a := fun b : Bool => if b then u * f x else 0
+  have eq (b : Bool) : pair (k b) f = some (a b) := by
+    cases b
+    · rw [hn]; rfl
+    · exact hy f
+  rw [pair_bind]
+  simp_rw [eq]
   change pair (GraphFibre.realBindValue d (some g)) (fun y => a (t y)) = _
   have t0 := GraphFibre.realBind_total d (some g) (fun y => a (t y))
   refine t0.trans ?_
@@ -130,6 +155,7 @@ theorem lt {p q : Option ℝ} {a b : ℝ} (hp : p = some a) (hq : q = some b) :
 theorem le {p q : Option ℝ} {a b : ℝ} (hp : p = some a) (hq : q = some b) :
     diracValue (Value.le p q) = some (.dirac (decide (a ≤ b))) := by subst p q; rfl
 
+#qsym_check_axioms branchPoint
 #qsym_check_axioms flattenPoint
 #qsym_check_axioms flatten
 #qsym_check_axioms lt
