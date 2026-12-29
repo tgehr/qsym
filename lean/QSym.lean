@@ -647,6 +647,8 @@ import QSym.GaussianQuotientMean
 import QSym.GaussianUnequal
 import QSym.GaussianStudentReport
 import QSym.GaussianLawMean
+import QSym.GaussianJointMoment
+import QSym.VarianceScaleLaw
 import QSym.VarianceBranches
 import QSym.GaussianHidden
 import QSym.DrawImage

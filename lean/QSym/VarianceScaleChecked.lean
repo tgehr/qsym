@@ -109,7 +109,7 @@ private theorem bound (A B : ℝ) {u C : ℝ} (hu : 0 < u) (f : ℝ → ℝ) (hf
       exact mul_le_mul_of_nonneg_left (hb _) p
     _ = C := by rw [integral_mul_const, integral 0 hu, one_mul]
 
-private theorem orient (m : ℝ) {w s : ℝ} (hw : 0 < w) (hs : s ≠ 0) (f : ℝ → Option ℝ) :
+theorem orient (m : ℝ) {w s : ℝ} (hw : 0 < w) (hs : s ≠ 0) (f : ℝ → Option ℝ) :
     Affine.expect m w (fun x => f (s*(x-m))) =
       Affine.expect 0 w (fun t => f (|s| * t)) := by
   rcases lt_or_gt_of_ne hs with h|h

@@ -560,13 +560,17 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             if (quotient.available) return quotient;
         }
     }
-    // A checked lower ray can be available even without a density.
-    // Keep its proof local to cumulative queries.
-    if (markers && cumulative && !mean && !errorOnly &&
-        (!report.available || !report.pointView(axis,true).length)) {
+    if (markers && !cumulative && !report.available) {
+        import qsym.gaussianjoint : gaussianJoint;
+        auto joint = gaussianJoint(a,result,axis,normalize);
+        if (joint.available) return joint;
+    }
+    // Signed variances split mass between the continuous law and a
+    // failure marker. Reuse the checked draw for all four observations.
+    if (markers && (!report.available || (cumulative && !report.pointView(axis,true).length))) {
         import qsym.variancescale : varianceScale;
-        auto ray = varianceScale(a,result,axis);
-        if (ray.available) return ray;
+        auto scale = varianceScale(a,result,axis,cumulative,normalize);
+        if (scale.available) return scale;
     }
     // Keep a cell decomposition when one is already available. Otherwise
     // an alternating sum over the distinct endpoints works across signs.

@@ -69,24 +69,30 @@ private struct Scale {
     // v = gain² |slope|. With z the translated threshold and
     // d = priorVariance * v² / 2, the argument is z⁴/(64d) and
     // the coefficient of z G is 1/(16 d^(1/4) π^(3/2)).
-    string display(string axis) {
+    string display(string axis, bool cumulative) {
         auto v = gain*gain*(slope < Q(0) ? -slope : slope);
         auto d = prior.variance*v*v/Q(2);
         auto z = center.zero ? axis : text("(",axis,center < Q(0) ? "+" : "-",
                                          center < Q(0) ? -center : center,")");
         auto root = Amount.radical(d);
-        auto coefficient = root.rational ? Amount.radical(root.value).times(Q(16)).display :
-            text("16·(",d,")^(1/4)");
+        auto constant = cumulative ? Q(16) : Q(4);
+        auto coefficient = root.rational ? Amount.radical(root.value).times(constant).display :
+            text(constant,"·(",d,")^(1/4)");
         auto divisor = Q(64)*d;
         auto arg = z ~ "^4";
         if (!divisor.one)
             arg ~= divisor.integral ? "/" ~ divisor.toString : "/(" ~ divisor.toString ~ ")";
+        auto scale = coefficient == "1" ? "" : coefficient ~ "·";
+        if (!cumulative)
+            return text("(if ",axis,"=",center," then Γ(1/4)/(",scale,"π) else ",
+                "meijerG([],[],[0,1/4,1/2],[],",arg,")/(",scale,"π^(3/2)))");
         return text("1/4+",z,"·meijerG([3/4],[],[0,1/4,1/2],[-1/4],",arg,")/(",
-                    coefficient == "1" ? "" : coefficient ~ "·","π^(3/2))");
+                    scale,"π^(3/2))");
     }
 }
 
-package Report varianceScale(Arena a, FunctionResult result, string axis) {
+package Report varianceScale(Arena a, FunctionResult result, string axis, bool cumulative,
+                             bool normalize) {
     auto b = result.bindings;
     if (b is null || !b.integrateContinuous() || result.exhausted || result.scalarOnly ||
         result.lowered) return Report.init;
@@ -102,15 +108,31 @@ package Report varianceScale(Arena a, FunctionResult result, string axis) {
     auto proof = p.evaluation(args);
     if (!proof.length) return Report.init;
     auto all = text(args," ",hw," ",hs," ",hk);
-    auto report = Report(Collected(null,"ℝ",null,"1",null,null,"1/2","1/2"),
-                         "CDF",null,null,true);
-    auto terms = report.terms = new ObservedTerms;
+    auto terms = new ObservedTerms;
     terms.value = text("(",vs,"model ",args,")");
     terms.evaluation = proof;
-    terms.lawClaim = "Distribution.FailureShare @d@ (Distribution.bindValue @d@ (some some)) (1/2) ∧ Distribution.massValue @d@ = some 1";
-    terms.law = text("(And.intro (",vs,"failure ",all,") (",vs,"mass ",all,"))");
-    report.lowerRay.display = p.display(axis);
-    report.lowerRay.lean = text("(fun t : ℝ => ",vs,"closed ",w," (",k,"^2 * |",s,"|) (t - ",c,"))");
-    report.lowerRay.proof = text("(",vs,"cumulative ",all," t)");
+    auto law = Collected(null,"ℝ",null,"1",null,null,"1/2","1/2");
+    if (cumulative) {
+        auto report = Report(law,"CDF",null,null,true);
+        report.terms = terms;
+        terms.lawClaim = "Distribution.FailureShare @d@ (Distribution.bindValue @d@ (some some)) (1/2) ∧ Distribution.massValue @d@ = some 1";
+        terms.law = text("(",vs,"reported ",all,")");
+        report.lowerRay.display = p.display(axis,true);
+        report.lowerRay.lean = text("(fun t : ℝ => ",vs,"closed ",w," (",k,"^2 * |",s,"|) (t - ",c,"))");
+        report.lowerRay.proof = text("(",vs,"cumulative ",all," t)");
+        return report;
+    }
+    law.density = p.display(axis,false);
+    law.display = text(law.density,"·λ[",axis,"]");
+    law.literal = text("Distribution.Convolution.law (",vs,"density ",w," (",k,"^2 * |",s,"|) ",c,")");
+    law.score = "fun x => (x : ℝ)";
+    law.mean = (normalize ? p.center : p.center/Q(2)).toString;
+    terms.law = text("(",vs,"law ",all,")");
+    terms.mean = text("(",vs,normalize ? "mean " : "raw ",all,")");
+    if (normalize)
+        terms.unit = text("(",terms.law,".mass.symm.trans (",vs,"mass ",all,"))");
+    auto report = Report(law,"MarkedBoundedEq",null,null,true);
+    report.terms = terms;
+    report.leanMean = normalize ? c : "(1/2 * " ~ c ~ ")";
     return report;
 }
