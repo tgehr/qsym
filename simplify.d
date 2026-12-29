@@ -58,10 +58,17 @@ Result simplify(Arena a,Term input,Options options=Options.init){
 private final class Answers{
 	struct Question{ uint input; Options options; uint[] facts; }
 	private enum size_t limit=1<<18;
-	private Result[Question] results;
+	// A large proof can exhaust the deduction budget in one search.
+	// Keep untraced trial answers separately, including their options and facts.
+	private Result[Question] results, trials;
 	private size_t size;
-	Result* opIndex(Question q){ return q in results; }
+	Result* opIndex(Question q){ return q.options.trace?q in results:q in trials; }
 	void keep(Question q,Result r){
+		if(!q.options.trace){
+			if(trials.length>=limit) trials=null;
+			trials[q]=r;
+			return;
+		}
 		size+=1+(r.derivation is null?0:r.derivation.deductions.length);
 		if(size>limit){ results=null; size=0; return; }
 		results[q]=r;

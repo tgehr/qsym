@@ -58,6 +58,11 @@ final class Arena{
 	private Buffer!uint normalForms;
 	/// The results of the simplifications in this arena, see simplify.d.
 	package Object answers;
+	// A domain entry stores its term id plus one, leaving zero for unknown.
+	package uint[] domainIds;
+	// A traversal touches only the reachable nodes, even after a large search.
+	private uint[] visited;
+	private uint generation;
 
 	private static size_t hash(Node n)pure nothrow @nogc{
 		ulong h=14695981039346656037UL;
@@ -367,13 +372,14 @@ final class Arena{
 	}
 	uint[] viewPostorder(Term root){
 		check(root);
-		bool[] seen=new bool[nodes.length];
+		if(visited.length<nodes.length) visited.length=nodes.length*2;
+		if(++generation==0){ visited[]=0; ++generation; }
 		uint[] result,stack=[root.id];
 		while(stack.length){
 			auto id=stack[$-1],n=view(at(id));
-			if(n.arity>=1&&!seen[n.a]){ stack~=n.a; continue; }
-			if(n.arity==2&&!seen[n.b]){ stack~=n.b; continue; }
-			seen[id]=true; result~=id; --stack.length;
+			if(n.arity>=1&&visited[n.a]!=generation){ stack~=n.a; continue; }
+			if(n.arity==2&&visited[n.b]!=generation){ stack~=n.b; continue; }
+			visited[id]=generation; result~=id; --stack.length;
 		}
 		return result;
 	}
@@ -408,6 +414,8 @@ struct Session{
 		handle.rawRegions=typeof(handle.rawRegions).init;
 		handle.normalForms=typeof(handle.normalForms).init;
 		handle.answers=null;
+		handle.domainIds=null;
+		handle.visited=null;
 		handle=null;
 	}
 	~this()nothrow{ close(); }
@@ -461,6 +469,11 @@ unittest{
 	auto p=a.add(x,a.real_(0));
 	auto q=a.mul(p,p);
 	auto order=a.postorder(q);
+	// Cached traversal marks are per walk, even on a shared subexpression.
+	auto view=a.viewPostorder(q);
+	assert(a.viewPostorder(x)==[x.id]);
+	a.generation=uint.max;
+	assert(a.viewPostorder(q)==view);
 	Table!(uint,uint) positions;
 	foreach(j,i;order){
 		auto t=a.at(i),n=a.node(t);

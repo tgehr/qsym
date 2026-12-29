@@ -43,11 +43,21 @@ package Term domainPredicate(Arena a,Term t){
 	}
 }
 
-package Term[] domainConditions(Arena a,Term root){
-	auto order=a.viewPostorder(root);
-	Term[] conditions=new Term[a.length];
+// These are the raw domains of immutable terms. Simplification with
+// assumptions or options remains a separate operation on those domains.
+private struct Conditions{
+	Arena a;
+	Term opIndex(uint i){ return a.at(a.domainIds[i]-1); }
+}
+
+private Conditions domains(Arena a,Term root){
+	a.check(root);
+	auto conditions=Conditions(a);
+	if(root.id<a.domainIds.length&&a.domainIds[root.id]) return conditions;
+	if(a.domainIds.length<a.length) a.domainIds.length=a.length*2;
 	Term both(Term x,Term y){ auto n=a.view(x); return n.op==Op.boolLit?(n.value?y:x):a.and_(x,y); }
-	foreach(i;order){
+	foreach(i;a.viewPostorder(root)){
+		if(a.domainIds[i]) continue;
 		auto n=a.view(a.at(i)); Term d;
 		final switch(n.op){
 			case Op.realLit,Op.complexLit,Op.boolLit,Op.variable,Op.lebesgue,Op.numberLit:
@@ -67,12 +77,20 @@ package Term[] domainConditions(Arena a,Term root){
 				if(n.op!=Op.or_) guard=a.not_(guard);
 				d=both(conditions[n.a],a.or_(guard,conditions[n.b])); break;
 		}
-		conditions[i]=d;
+		a.domainIds[i]=d.id+1;
 	}
 	return conditions;
 }
 
-Term definedness(Arena a,Term root){ return domainConditions(a,root)[root.id]; }
+// Only a full certificate needs a separate array of the source domains.
+package Term[] domainConditions(Arena a,Term root){
+	auto all=domains(a,root);
+	auto result=new Term[a.length];
+	foreach(i;a.viewPostorder(root)) result[i]=all[i];
+	return result;
+}
+
+Term definedness(Arena a,Term root){ return domains(a,root)[root.id]; }
 
 import qsym.simplify:Result,Options,simplify;
 Result simplifyDomain(Arena a,Term root,Term[] facts=[],Options options=Options.init){
@@ -150,6 +168,13 @@ unittest{
 	auto session=Session.open();
 	auto a=session.arena;
 	auto x=a.variable(Sort.real_,0);
+	// Reuse a partial subterm under a guard and then in a larger arena.
+	auto inv=a.inv(x),defined=definedness(a,inv);
+	assert(defined==a.nonzero(x));
+	auto guarded=a.mask(a.nonzero(x),inv);
+	assert(simplifyDomain(a,guarded).output==a.boolean(true));
+	foreach(i;0..128) a.real_(i);
+	assert(definedness(a,inv)==defined&&domainConditions(a,guarded)[inv.id]==defined);
 	assert(!domain(a,a.inv(x)).everywhere);
 	assert(domain(a,a.mask(a.nonzero(x),a.inv(x))).everywhere);
 	assert(domain(a,a.mask(a.boolean(false),a.inv(a.real_(0)))).everywhere);
