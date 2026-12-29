@@ -645,5 +645,7 @@ import QSym.BoxOrder
 import QSym.GaussianQuotientReport
 import QSym.GaussianQuotientMean
 import QSym.GaussianUnequal
+import QSym.GaussianStudentReport
+import QSym.GaussianLawMean
 
 #qsym_check_library
