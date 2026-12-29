@@ -59,38 +59,88 @@ private theorem prior_integral {a : ℝ} (ha : 0 < a) :
   rw [integral_const_mul, integral_exp_mul_Ioi (neg_neg_of_pos ha)]
   simp [ha.ne']
 
+/-- The scale density and its integrated columns are the only analytic
+inputs to the common change of order. A column need only be evaluated
+away from the Gaussian location. The density can have arbitrary mass. -/
+structure Mixing (m v : ℝ) (p d : ℝ → ℝ) : Prop where
+  positive : 0 < v
+  measurable : Measurable p
+  integrablePrior : IntegrableOn p (Ioi 0)
+  columns : ∀ {x : ℝ}, x ≠ m → (∫ t in Ioi (0 : ℝ), p t * pdf m (v*t) x) = d x
+
+theorem exponential (m : ℝ) {a v : ℝ} (ha : 0 < a) (hv : 0 < v) :
+    Mixing m v (prior a) (marginal a v m) :=
+  ⟨hv, by unfold prior; fun_prop, (prior_integral ha).1, mixing m ha hv⟩
+
+theorem Mixing.joint {m v : ℝ} {p d : ℝ → ℝ} (h : Mixing m v p d) :
+    Integrable (Function.uncurry fun t x => p t * pdf m (v*t) x)
+      ((volume.restrict (Ioi 0)).prod volume) := by
+  have hm : Measurable (Function.uncurry fun t x => p t * pdf m (v*t) x) := by
+    have hp := h.measurable
+    unfold Function.uncurry pdf
+    fun_prop
+  refine (integrable_prod_iff hm.aestronglyMeasurable).mpr ⟨?_, ?_⟩
+  · filter_upwards [ae_restrict_mem (μ := volume) measurableSet_Ioi] with t ht
+    exact (integrable m (mul_pos h.positive ht)).const_mul (p t)
+  · refine h.integrablePrior.norm.congr ?_
+    filter_upwards [ae_restrict_mem (μ := volume) measurableSet_Ioi] with t ht
+    have pos (x : ℝ) : 0 ≤ pdf m (v*t) x := by unfold pdf; positivity
+    simp only [Function.uncurry, norm_mul, norm_of_nonneg (pos _), integral_const_mul,
+      integral m (mul_pos h.positive ht), mul_one]
+
+theorem Mixing.swap {m v : ℝ} {p d : ℝ → ℝ} (h : Mixing m v p d)
+    {g : ℝ → ℝ} (prod : Integrable (Function.uncurry fun t x => p t * (pdf m (v*t) x * g x))
+      ((volume.restrict (Ioi 0)).prod volume)) :
+    IntegrableOn (fun t => p t * ∫ x, pdf m (v*t) x * g x) (Ioi 0) ∧
+    Integrable (fun x => d x * g x) ∧
+    (∫ t in Ioi (0:ℝ), p t * ∫ x, pdf m (v*t) x * g x) =
+      ∫ x, d x * g x := by
+  have e : (fun x => ∫ t in Ioi (0:ℝ), p t * (pdf m (v*t) x * g x)) =ᵐ[volume]
+      fun x => d x * g x := by
+    filter_upwards [show ∀ᵐ x : ℝ, x ≠ m by simp [ae_iff, measure_singleton]] with x hx
+    simp only [← mul_assoc, integral_mul_const, h.columns hx]
+  simp_rw [← integral_const_mul]
+  exact ⟨prod.integral_prod_left, prod.integral_prod_right.congr e,
+    (integral_integral_swap prod).trans (integral_congr_ae e)⟩
+
+theorem Mixing.pairing {m v : ℝ} {p d : ℝ → ℝ} (h : Mixing m v p d)
+    (g : ℝ → ℝ) (hg : Measurable g) (gb : ∃ C, ∀ x, ‖g x‖ ≤ C) :
+    IntegrableOn (fun t => p t * ∫ x, pdf m (v*t) x * g x) (Ioi 0) ∧
+    Integrable (fun x => d x * g x) ∧
+    (∫ t in Ioi (0:ℝ), p t * ∫ x, pdf m (v*t) x * g x) =
+      ∫ x, d x * g x := by
+  obtain ⟨C,hC⟩ := gb
+  apply h.swap
+  refine (h.joint.bdd_mul (hg.comp measurable_snd).aestronglyMeasurable ⟨C,fun z => hC z.2⟩).congr ?_
+  exact Eventually.of_forall fun z => by dsimp [Function.uncurry]; ring
+
+/-- Check absolute integrability from the integrated columns. This also
+works for unbounded scores when bounded-test equality alone cannot be used. -/
+theorem Mixing.scored {m v : ℝ} {p d : ℝ → ℝ} (h : Mixing m v p d)
+    (columnNorm : ∀ {x : ℝ}, x ≠ m → (∫ t in Ioi (0:ℝ), ‖p t * pdf m (v*t) x‖) = ‖d x‖)
+    {g : ℝ → ℝ} (hg : Measurable g) (hi : Integrable (fun x => d x * g x)) :
+    Integrable (Function.uncurry fun t x => p t * (pdf m (v*t) x * g x))
+      ((volume.restrict (Ioi 0)).prod volume) := by
+  have hm : Measurable (Function.uncurry fun t x => p t * (pdf m (v*t) x * g x)) := by
+    have hp := h.measurable
+    unfold Function.uncurry pdf
+    fun_prop
+  refine (integrable_prod_iff' hm.aestronglyMeasurable).mpr ⟨?_, ?_⟩
+  · filter_upwards [h.joint.prod_left_ae] with x hx
+    simpa only [Function.uncurry, mul_assoc] using hx.mul_const (g x)
+  refine hi.norm.congr ?_
+  filter_upwards [show ∀ᵐ x : ℝ, x ≠ m by simp [ae_iff, measure_singleton]] with x hx
+  simp only [Function.uncurry, ← mul_assoc, norm_mul, integral_mul_const]
+  rw [← columnNorm hx]
+  simp only [norm_mul]
+
 theorem pairing (m : ℝ) {a v : ℝ} (ha : 0 < a) (hv : 0 < v)
     (g : ℝ → ℝ) (hg : Measurable g) (gb : ∃ C, ∀ x, ‖g x‖ ≤ C) :
     IntegrableOn (fun t => prior a t * ∫ x, pdf m (v*t) x * g x) (Ioi 0) ∧
     Integrable (fun x => marginal a v m x * g x) ∧
     (∫ t in Ioi (0:ℝ), prior a t * ∫ x, pdf m (v*t) x * g x) =
-      ∫ x, marginal a v m x * g x := by
-  let μ := volume.restrict (Ioi (0:ℝ))
-  have hi : Integrable (Function.uncurry fun t x => prior a t * pdf m (v*t) x)
-      (μ.prod volume) := by
-    have hm : Measurable (Function.uncurry fun t x => prior a t * pdf m (v*t) x) := by
-      unfold Function.uncurry pdf prior
-      fun_prop
-    refine (integrable_prod_iff hm.aestronglyMeasurable).mpr ⟨?_, ?_⟩
-    · filter_upwards [ae_restrict_mem (μ := volume) measurableSet_Ioi] with t ht
-      exact (integrable m (mul_pos hv ht)).const_mul (prior a t)
-    · refine (prior_integral ha).1.norm.congr ?_
-      filter_upwards [ae_restrict_mem (μ := volume) measurableSet_Ioi] with t ht
-      have pos (x : ℝ) : 0 ≤ pdf m (v*t) x := by unfold pdf; positivity
-      simp only [Function.uncurry, norm_mul, norm_of_nonneg (pos _), integral_const_mul,
-        integral m (mul_pos hv ht), mul_one]
-  obtain ⟨C,hC⟩ := gb
-  have prod : Integrable (Function.uncurry fun t x => prior a t * (pdf m (v*t) x * g x))
-      (μ.prod volume) := by
-    refine (hi.bdd_mul (hg.comp measurable_snd).aestronglyMeasurable ⟨C,fun z => hC z.2⟩).congr ?_
-    exact Eventually.of_forall fun z => by dsimp [Function.uncurry]; ring
-  have e : (fun x => ∫ t in Ioi (0:ℝ), prior a t * (pdf m (v*t) x * g x)) =ᵐ[volume]
-      fun x => marginal a v m x * g x := by
-    filter_upwards [show ∀ᵐ x : ℝ, x ≠ m by simp [ae_iff, measure_singleton]] with x hx
-    simp only [← mul_assoc, integral_mul_const, mixing m ha hv hx]
-  simp_rw [← integral_const_mul]
-  exact ⟨prod.integral_prod_left, prod.integral_prod_right.congr e,
-    (integral_integral_swap prod).trans (integral_congr_ae e)⟩
+      ∫ x, marginal a v m x * g x :=
+  (exponential m ha hv).pairing g hg gb
 
 def accept (s : Set ℝ) (x : ℝ) : D (D ℝ) :=
   if x ∈ s then .dirac (.dirac x) else .zero
@@ -99,10 +149,70 @@ def row (v m : ℝ) (s : Set ℝ) (t : ℝ) : D (D ℝ) :=
   if 0 < t then .integral (fun x => .scale (pdf m (v*t) x) (accept s x))
   else if t = 0 then accept s m else .dirac .zero
 
+def modelFrom (p : ℝ → ℝ) (v m : ℝ) (s : Set ℝ) : Option (D (D ℝ)) :=
+  some (.integral fun t => .scale (if 0 ≤ t then p t else 0) (row v m s t))
+
 def model (a v m : ℝ) (s : Set ℝ) : Option (D (D ℝ)) :=
-  some (.integral fun t => .scale (if 0 ≤ t then prior a t else 0) (row v m s t))
+  modelFrom (prior a) v m s
 
 def probe (s : Set ℝ) (f : D ℝ → ℝ) : ℝ → ℝ := s.indicator fun x => f (.dirac x)
+
+/-- Evaluate the original marked rows before changing integration order.
+Each tested row must exist, including the zero-scale and failed draws. -/
+theorem observed (p : ℝ → ℝ) (v m : ℝ) (s : Set ℝ) (f : D ℝ → Option ℝ)
+    (g : ℝ → ℝ) (hf : ∀ x, f (.dirac x) = some (g x)) {bad : ℝ} (hb : f .zero = some bad)
+    (rows : ∀ t : ℝ, 0 < t → Integrable (fun x => pdf m (v*t) x * s.indicator g x))
+    (hi : IntegrableOn (fun t => p t * ∫ x, pdf m (v*t) x * s.indicator g x) (Ioi 0)) :
+    ((modelFrom p v m s).bind fun d => integrate d f) =
+      some (∫ t in Ioi (0:ℝ), p t * ∫ x, pdf m (v*t) x * s.indicator g x) := by
+  let u (t : ℝ) := p t * ∫ x, pdf m (v*t) x * s.indicator g x
+  let w (t : ℝ) := if t = 0 then p 0 * s.indicator g m else (Ioi 0).indicator u t
+  have ew : (Ioi 0).indicator u =ᵐ[volume] w := by
+    filter_upwards [show ∀ᵐ t : ℝ, t ≠ 0 by simp [ae_iff, measure_singleton]] with t ht
+    simp [w, ht]
+  have iw : Integrable w := (hi.integrable_indicator measurableSet_Ioi).congr ew
+  change partialIntegral volume (fun t =>
+    integrate (.scale (if 0 ≤ t then p t else 0) (row v m s t)) f) =
+    some (∫ t in Ioi 0, u t)
+  rw [← integral_indicator measurableSet_Ioi, integral_congr_ae ew,
+    ← Convolution.partial_of_integrable iw]
+  apply congrArg (partialIntegral volume)
+  funext t
+  rcases lt_trichotomy t 0 with h|h|h
+  · simp [row, not_lt.mpr h.le, h.ne, not_le.mpr h, integrate, hb, Value.mul, w]
+  · subst t
+    by_cases hm : m ∈ s <;> simp [row, integrate, Value.mul, w, accept, hf, hm]
+  have ii := rows t h
+  have q : integrate (.integral (fun x => .scale (pdf m (v*t) x) (accept s x)))
+      f = some (∫ x, pdf m (v*t) x * s.indicator g x) := by
+    rw [integrate, ← Convolution.partial_of_integrable ii]
+    apply congrArg (partialIntegral volume)
+    funext x
+    by_cases hx : x ∈ s <;> simp [accept, hf, hx, integrate, Value.mul]
+  simp [w, h, h.le, h.ne', row, integrate, q, u, Value.mul]
+
+theorem Mixing.test {m v : ℝ} {p d : ℝ → ℝ} (hM : Mixing m v p d)
+    {s : Set ℝ} (hs : MeasurableSet s) (f : D ℝ → ℝ)
+    (hf : Measurable fun x => f (.dirac x)) (fb : ∃ C, ∀ x, ‖f (.dirac x)‖ ≤ C) :
+    Integrable (fun x => d x * probe s f x) ∧
+    ((modelFrom p v m s).bind fun d => integrate d (fun y => some (f y))) =
+      some (∫ t in Ioi (0:ℝ), p t * ∫ x, pdf m (v*t) x * probe s f x) ∧
+    (∫ t in Ioi (0:ℝ), p t * ∫ x, pdf m (v*t) x * probe s f x) =
+      ∫ x, d x * probe s f x := by
+  obtain ⟨C,hC⟩ := fb
+  have gb : ∃ B, ∀ x, ‖probe s f x‖ ≤ B := by
+    refine ⟨C, fun x => ?_⟩
+    by_cases hx : x ∈ s
+    · simpa [probe, hx] using hC x
+    simpa [probe, hx] using (norm_nonneg _).trans (hC 0)
+  have hg : Measurable (probe s f) := hf.indicator hs
+  obtain ⟨hi,hj,e⟩ := hM.pairing _ hg gb
+  refine ⟨hj, ?_, e⟩
+  refine observed p v m s (fun y => some (f y)) (fun x => f (.dirac x)) (fun _ => rfl) rfl ?_ hi
+  intro t ht
+  change Integrable (fun x => pdf m (v*t) x * probe s f x)
+  simp_rw [mul_comm _ (probe s f _)]
+  exact (integrable m (mul_pos hM.positive ht)).bdd_mul hg.aestronglyMeasurable gb
 
 theorem test (m : ℝ) {a v : ℝ} (ha : 0 < a) (hv : 0 < v)
     {s : Set ℝ} (hs : MeasurableSet s) (f : D ℝ → ℝ)
@@ -111,45 +221,29 @@ theorem test (m : ℝ) {a v : ℝ} (ha : 0 < a) (hv : 0 < v)
     ((model a v m s).bind fun d => integrate d (fun y => some (f y))) =
       some (∫ t in Ioi (0:ℝ), prior a t * ∫ x, pdf m (v*t) x * probe s f x) ∧
     (∫ t in Ioi (0:ℝ), prior a t * ∫ x, pdf m (v*t) x * probe s f x) =
-      ∫ x, marginal a v m x * probe s f x := by
-  obtain ⟨C,hC⟩ := fb
-  have gb : ∃ B, ∀ x, ‖probe s f x‖ ≤ B := by
-    refine ⟨C, fun x => ?_⟩
-    by_cases hx : x ∈ s
-    · simpa [probe, hx] using hC x
-    simpa [probe, hx] using (norm_nonneg _).trans (hC 0)
-  have hg : Measurable (probe s f) := hf.indicator hs
-  obtain ⟨hi,hj,e⟩ := pairing m ha hv _ hg gb
-  refine ⟨hj, ?_, e⟩
-  let u (t : ℝ) := prior a t * ∫ x, pdf m (v*t) x * probe s f x
-  let w (t : ℝ) := if t = 0 then a * probe s f m else (Ioi 0).indicator u t
-  have ew : (Ioi 0).indicator u =ᵐ[volume] w := by
-    filter_upwards [show ∀ᵐ t : ℝ, t ≠ 0 by simp [ae_iff, measure_singleton]] with t ht
-    simp [w, ht]
-  have iw : Integrable w := (hi.integrable_indicator measurableSet_Ioi).congr ew
-  change partialIntegral volume (fun t =>
-    integrate (.scale (if 0 ≤ t then prior a t else 0) (row v m s t)) (fun y => some (f y))) =
-    some (∫ t in Ioi 0, u t)
-  rw [← integral_indicator measurableSet_Ioi, integral_congr_ae ew,
-    ← Convolution.partial_of_integrable iw]
-  apply congrArg (partialIntegral volume)
-  funext t
-  rcases lt_trichotomy t 0 with h|h|h
-  · simp [row, not_lt.mpr h.le, h.ne, not_le.mpr h, integrate, Value.mul, w]
-  · subst t
-    by_cases hm : m ∈ s <;> simp [row, integrate, Value.mul, w, prior, accept, probe, hm]
-  have ii : Integrable (fun x => pdf m (v*t) x * probe s f x) := by
-    simp_rw [mul_comm _ (probe s f _)]
-    exact (integrable m (mul_pos hv h)).bdd_mul hg.aestronglyMeasurable gb
-  have q : integrate (.integral (fun x => .scale (pdf m (v*t) x) (accept s x)))
-      (fun y => some (f y)) = some (∫ x, pdf m (v*t) x * probe s f x) := by
-    rw [integrate, ← Convolution.partial_of_integrable ii]
-    apply congrArg (partialIntegral volume)
-    funext x
-    by_cases hx : x ∈ s <;> simp [accept, probe, hx, integrate, Value.mul]
-  simp [w, h, h.le, h.ne', row, integrate, q, u, Value.mul]
+      ∫ x, marginal a v m x * probe s f x :=
+  (exponential m ha hv).test hs f hf fb
 
-private theorem total (m : ℝ) {a v : ℝ} (ha : 0 < a) (hv : 0 < v) :
+/-- With no normalization, an arbitrary measurable observation masks
+the integrated columns. Zero and rejected scales stay checked rows. -/
+theorem Mixing.law {m v : ℝ} {p d : ℝ → ℝ} (h : Mixing m v p d)
+    {s : Set ℝ} (hs : MeasurableSet s) :
+    MarkedBoundedEq (modelFrom p v m s) (withFailure (Convolution.law (s.indicator d)) 0) := by
+  intro f hf fb
+  obtain ⟨hi, htest, e⟩ := h.test hs f hf fb
+  have eq : (fun x => s.indicator d x * f (.dirac x)) = fun x => d x * probe s f x := by
+    funext x
+    by_cases hx : x ∈ s <;> simp [probe, hx]
+  rw [← eq] at hi
+  rw [e] at htest
+  change _ = Value.add (partialIntegral volume (fun x => some (s.indicator d x * f (.dirac x))))
+    (some (0 * f .zero))
+  rw [htest, Convolution.partial_of_integrable hi, eq]
+  simp [Value.add]
+
+#qsym_check_axioms Mixing.law
+
+theorem total (m : ℝ) {a v : ℝ} (ha : 0 < a) (hv : 0 < v) :
     Integrable (marginal a v m) ∧ (∫ x, marginal a v m x) = 1 := by
   obtain ⟨_,hi,e⟩ := pairing m ha hv (fun _ => 1) measurable_const
     ⟨‖(1:ℝ)‖, fun _ => le_rfl⟩
@@ -245,30 +339,39 @@ def left (m c : ℝ) : Cut m :=
 def posterior (a v : ℝ) {m : ℝ} (c : Cut m) (x : ℝ) : ℝ :=
   if x ∈ c.support then (c.evidence (rate a v))⁻¹ * marginal a v m x else 0
 
-theorem normalized {a v m : ℝ} (ha : 0 < a) (hv : 0 < v) (c : Cut m) :
-    MarkedBoundedNormalized (model a v m c.support)
-      (withFailure (Convolution.law (posterior a v c)) 0) := by
-  refine ⟨c.evidence (rate a v), c.pos (by unfold rate; positivity), ?_, ?_⟩
-  · have h := (test m ha hv c.measurable (fun _ => 1) measurable_const
-      ⟨‖(1:ℝ)‖, fun _ => le_rfl⟩).2
-    unfold massValue
-    rw [h.1, h.2]
-    simp only [probe, ← indicator_mul_right, mul_one, integral_indicator c.measurable, c.balance ha hv]
+/-- Normalize an observed mixture after establishing the original
+positive mass and the displayed form of the rescaled density. -/
+theorem Mixing.normalized {m v : ℝ} {p d : ℝ → ℝ} (hM : Mixing m v p d)
+    {s : Set ℝ} (hs : MeasurableSet s) {z : ℝ} (hz : 0 < z)
+    (hm : massValue (modelFrom p v m s) = some z)
+    {q : ℝ → ℝ} (hq : ∀ x, q x = if x ∈ s then z⁻¹ * d x else 0) :
+    MarkedBoundedNormalized (modelFrom p v m s) (withFailure (Convolution.law q) 0) := by
+  refine ⟨z, hz, hm, ?_⟩
   intro f hf fb
-  obtain ⟨hi,h,e⟩ := test m ha hv c.measurable f hf fb
-  have eq : (fun x => posterior a v c x * f (.dirac x)) =
-      fun x => (c.evidence (rate a v))⁻¹ * (marginal a v m x * probe c.support f x) := by
+  obtain ⟨hi,h,e⟩ := hM.test hs f hf fb
+  have eq : (fun x => q x * f (.dirac x)) =
+      fun x => z⁻¹ * (d x * probe s f x) := by
     funext x
-    by_cases hx : x ∈ c.support <;> simp [posterior, probe, hx, mul_assoc]
-  have ih := hi.const_mul (c.evidence (rate a v))⁻¹
+    by_cases hx : x ∈ s <;> simp [hq, probe, hx, mul_assoc]
+  have ih := hi.const_mul z⁻¹
   rw [← eq] at ih
   rw [e] at h
-  change Value.mul (some (c.evidence (rate a v))⁻¹)
-    ((model a v m c.support).bind fun d => integrate d (fun y => some (f y))) =
-    Value.add (partialIntegral volume (fun x => some (posterior a v c x * f (.dirac x))))
+  change Value.mul (some z⁻¹)
+    ((modelFrom p v m s).bind fun d => integrate d (fun y => some (f y))) =
+    Value.add (partialIntegral volume (fun x => some (q x * f (.dirac x))))
       (some (0 * f .zero))
   rw [h, Convolution.partial_of_integrable ih, eq, integral_const_mul]
   simp [Value.add, Value.mul]
+
+theorem normalized {a v m : ℝ} (ha : 0 < a) (hv : 0 < v) (c : Cut m) :
+    MarkedBoundedNormalized (model a v m c.support)
+      (withFailure (Convolution.law (posterior a v c)) 0) := by
+  refine (exponential m ha hv).normalized c.measurable (c.pos (by unfold rate; positivity)) ?_ (fun _ => rfl)
+  have h := ((exponential m ha hv).test c.measurable (fun _ => 1) measurable_const
+      ⟨‖(1:ℝ)‖, fun _ => le_rfl⟩).2
+  unfold massValue
+  rw [h.1, h.2]
+  simp only [probe, ← indicator_mul_right, mul_one, integral_indicator c.measurable, c.balance ha hv]
 
 #qsym_check_axioms normalized
 
@@ -319,12 +422,18 @@ theorem step (t m : ℝ) {v : ℝ} (hv : 0 < v) (s : Set ℝ)
   simp [draw, ht.le, ht.ne', row, h, bindValue, bind, Convolution.law, scaleValue,
     good, Binding.conditionalValue, hk]
 
+theorem readPrior (p : ℝ → ℝ) (v m : ℝ) (s : Set ℝ) {w : ℝ → Option ℝ} {k : ℝ → Option (D (D ℝ))}
+    (hw : ∀ t, w t = some (if 0 ≤ t then p t else 0))
+    (hk : ∀ t, k t = some (row v m s t)) :
+    bindValue (weightValue (some w) lebesgueValue) (some k) = modelFrom p v m s := by
+  rw [Convolution.weight_law (p := fun t => if 0 ≤ t then p t else 0) hw]
+  simp [bindValue, bind, Convolution.law, scaleValue, hk, modelFrom]
+
 theorem read (a v m : ℝ) (c : Cut m) {w : ℝ → Option ℝ} {k : ℝ → Option (D (D ℝ))}
     (hw : ∀ t, w t = some (if 0 ≤ t then prior a t else 0))
     (hk : ∀ t, k t = some (row v m c.support t)) :
-    bindValue (weightValue (some w) lebesgueValue) (some k) = model a v m c.support := by
-  rw [Convolution.weight_law (p := fun t => if 0 ≤ t then prior a t else 0) hw]
-  simp [bindValue, bind, Convolution.law, scaleValue, hk, model]
+    bindValue (weightValue (some w) lebesgueValue) (some k) = model a v m c.support :=
+  readPrior (prior a) v m c.support hw hk
 
 section
 open NullRows
