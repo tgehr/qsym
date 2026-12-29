@@ -647,5 +647,6 @@ import QSym.GaussianQuotientMean
 import QSym.GaussianUnequal
 import QSym.GaussianStudentReport
 import QSym.GaussianLawMean
+import QSym.DrawImage
 
 #qsym_check_library

@@ -24,6 +24,7 @@ package struct SampleTrace {
 
     Interval[] boxes;
     Gaussian[] normals;
+    bool[] normalDraw; // order when an image contains both kinds of draw
     string[] names;
     OpenEvaluation evaluation;
     uint terminal, result, guard = Walk.absent;
@@ -47,7 +48,7 @@ package struct SampleTrace {
     }
 
     bool read(Arena arena, FunctionResult program, bool checked, uint limit,
-              bool preserveMarkers = false) {
+              bool preserveMarkers = false, bool structured = false) {
         auto bindings = program.bindings;
         if (bindings is null || program.exhausted || program.lowered || program.scalarOnly ||
             !bindings.integrateContinuous()) return false;
@@ -55,6 +56,8 @@ package struct SampleTrace {
         auto reals = new RealTerms;
         marked = checked;
         prefix = "(" ~ ns ~ (preserveMarkers ? "same (fun f => " : checked ? "marked (fun f g ok => " : "total (fun g => ");
+        if (structured && checked)
+            prefix = "(Distribution.RowImage.capture (fun f g ok => ";
         suffix = "))";
         struct Frame {
             uint body;
@@ -74,7 +77,7 @@ package struct SampleTrace {
                 uint src, body;
                 bool wrapped = marker && checkedBind(id,src,body);
                 stack ~= Frame(wrapped ? body : node(n.b).a,env,wrapped,marker);
-                prefix ~= text("(",ns,marker ? "step " : "realStep ");
+                prefix ~= text("(",ns,marker || structured ? "step " : "realStep ");
                 suffix ~= ")";
                 id = n.a;
                 marker = wrapped;
@@ -97,7 +100,7 @@ package struct SampleTrace {
                 }
                 if (n.op != BoundOp.distributionDirac) return false;
                 result = marker ? inside(n.a,BoundOp.distributionDirac) : n.a;
-                if (result == absent || b.type(b.at(result)) != b.scalarType(Sort.real_)) return false;
+                if (result == absent || !structured && b.type(b.at(result)) != b.scalarType(Sort.real_)) return false;
                 evaluation = e;
                 return true;
             }
@@ -131,9 +134,11 @@ package struct SampleTrace {
                 if (interval(a,b,id,box)) {
                     hp = e.uniform(node(n.a).a,box.lo,box.hi,"t");
                     boxes ~= box;
+                    if (structured) normalDraw ~= false;
                 } else if (weight(a,b,n,normal)) {
                     hp = gaussianWeight(a,b,node(n.a).a,cast(uint)env.length,normal.mean,normal.variance);
                     normals ~= normal;
+                    if (structured) normalDraw ~= true;
                 } else return false;
                 if (!hp.length) return false;
                 prefix ~= text("(",ns,"draw ",hp,"\n      (fun ",name," => ");

@@ -696,6 +696,13 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             }
         }
     }
+    // A pushforward of unit-mass draws works for both raw and
+    // normalized queries, including the early raw-law exit below.
+    if (!cumulative && !report.available) {
+        import qsym.rowimage : rowImage;
+        auto image = rowImage(a,result,markers,mean,normalize);
+        if (image.available) return image;
+    }
     import qsym.statistics : statistics;
     import qsym.collected : outcomeType;
     import qsym.types : TypeKind;
