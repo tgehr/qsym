@@ -639,5 +639,7 @@ import QSym.Chains
 import QSym.RowScan
 import QSym.RowValue
 import QSym.RoundKernels
+import QSym.SampleTrace
+import QSym.LawMean
 
 #qsym_check_library
