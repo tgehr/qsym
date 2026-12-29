@@ -56,10 +56,6 @@ string factoredProduct(Arena a, FunctionResult result, bool markers, bool normal
     auto success = mass - failure;
     if (success.zero || success.words > 512) return null;
 
-    struct Marginal {
-        string[] values;
-        Rational[string] weights;
-    }
     struct Point {
         string[] values;
         Rational weight;
@@ -110,8 +106,20 @@ string factoredProduct(Arena a, FunctionResult result, bool markers, bool normal
         if (expected != point.weight) return null;
     }
 
+    return renderProduct(axes,names,normalize ? success / mass : success,pmf,cdf);
+}
+
+package struct Marginal {
+    string[] values;
+    Rational[string] weights;
+}
+
+/// Shared by the enumerated independence test and products whose
+/// independence follows directly from the binding structure.
+package string renderProduct(Marginal[] axes, string[] names, Rational scale,
+                              bool pmf = false, bool cdf = false) {
+    if (axes.length != names.length) return null;
     string factor(Rational w) { return w.one ? "" : w.toString ~ "·"; }
-    auto scale = normalize ? success / mass : success;
     string[] parts;
     foreach (i,ref axis; axes) {
         auto common = axis.weights[axis.values[0]];
