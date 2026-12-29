@@ -52181,7 +52181,6 @@ final class Bindings{
 			if(p.rule==BindingRule.fixedDrawAffine||p.rule==BindingRule.fixedDrawQuadratic) drawStep[nodes[nodes[nodes[p.from].a].b].a]=true;
 			if(p.rule==BindingRule.kernelCounted||p.rule==BindingRule.kernelUnused) returnAt[nodes[p.from].a]=true;
 			if(p.rule==BindingRule.kernelSlice) returnAt[nodes[p.from].a]=returnAt[nodes[p.to].a]=true;
-			if(p.rule==BindingRule.distributionKernelTwoRounds) returnAt[p.from]=true;
 			// A ranked kernel of point masses reads its program below its argument.
 			if(p.rule==BindingRule.kernelDiracRanked||p.rule==BindingRule.kernelRankedFunction&&programBody(at(nodes[p.to].a))) returnAt[p.from]=true;
 			if(p.rule==BindingRule.distributionRankedMass||p.rule==BindingRule.distributionRankedDensity||p.rule==BindingRule.distributionRankedScale){
@@ -52299,6 +52298,7 @@ final class Bindings{
 			}
 			// Seed and step proofs evaluate the body at different arguments.
 			string programProof(uint id,string argument="x"){
+				enforce(id!=uint.max,"missing recursion operand in program proof");
 				auto q=nodes[id];
 				if(!depends(at(id),1)){
 					if(treeSizes[id]<=32) return "rfl";
@@ -58181,10 +58181,13 @@ final class Bindings{
 					break;
 				}
 				case BindingRule.distributionKernelTwoRounds:{
-					auto id=to!string(p.from)~dimArg~" γ ξ ρ";
-					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_two_rounds (rec"~id~") _ (body"~id~")"~
-						" (fun x => "~name(nodes[p.to].a)~".eval ξ (ρ.cons (some x))) (fun k => congrFun (Option.some.inj "~
-						"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)) k))";
+					// The checked unfolding forgets its continuation, including
+					// when calls occur under a sampler rather than in a strict program.
+					auto fn=nodes[n.a].a,callback=leanType(types[n.type]),arg=leanType(pool.view(types[n.type]).fields[0]);
+					auto step="(fun k x => "~name(nodes[fn].a)~".eval ξ (Binding.Env.cons (a := "~arg~") (some x) (Binding.Env.cons (a := "~callback~") (some k) ρ)))";
+					proof=".ofEq (fun ξ ρ => Distribution.Atomic.functionValue_iterates "~step~" 2"~
+						" (fun x => "~name(nodes[p.to].a)~".eval ξ (ρ.cons (some x))) (fun k => Option.some.inj (congrFun (Option.some.inj "~
+						"(Binding.Reduction.sound "~proofName(p.left)~" ξ ρ)) k)))";
 					break;
 				}
 				case BindingRule.distributionClassifiedCalls,BindingRule.distributionClosedCalls,BindingRule.distributionTerminalTransitions,BindingRule.distributionSampledClass:{

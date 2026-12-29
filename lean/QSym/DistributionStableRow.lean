@@ -83,4 +83,13 @@ theorem functionValue_stable (step : (ι → Option (D α)) → ι → Option (D
       rw [iterZero]
       exact stable _
 
+/-- Finite stabilization of the whole kernel. The continuation may be used
+under a sampler or passed to another function. No strict program witness
+is needed if the displayed iterate forgets every initial continuation. -/
+theorem functionValue_iterates (step : (ι → Option (D α)) → ι → Option (D α))
+    (n : ℕ) (v : ι → Option (D α)) (h : ∀ k, step^[n] k = v) :
+    functionValue (some (fun k => some (step k))) = some v :=
+  congrArg some (funext fun x => functionValue_stable step (some x) (v x)
+    ⟨n, fun k => congrFun (h k) x⟩)
+
 end QSym.Distribution.Atomic
