@@ -652,5 +652,6 @@ import QSym.VarianceScaleLaw
 import QSym.VarianceBranches
 import QSym.GaussianHidden
 import QSym.DrawImage
+import QSym.DrawPolynomial
 
 #qsym_check_library

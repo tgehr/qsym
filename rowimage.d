@@ -11,7 +11,7 @@ import qsym.openvalue : OpenValue;
 import qsym.realdata : Data, parameter;
 import qsym.realterm : Closed, Polynomial, RealForm, RealTerms, grouped, rationalForm;
 import qsym.report : ObservedTerms, Report;
-import qsym.rowvalue : WrittenRows, carrierOf, hasRows;
+import qsym.rowvalue : WrittenRows, carrierOf, hasRows, isRow;
 import qsym.sampletrace : SampleTrace;
 import qsym.shownterm : Shown;
 import qsym.spec : Parameter;
@@ -57,11 +57,94 @@ private string display(OpenValue v, Reading* r, ref Shown formula) {
     }
 }
 
-/// The first moment is all we need to integrate an affine expression in
-/// this draw. Its coefficients may be polynomials in previous draws.
+/// The density and moment certificates refer to the very same parameters.
 private struct Draw {
     string mass, shifted;
     RealForm center;
+    bool normal;
+    Rational first, second; // mean and variance, or ordered endpoints
+    string valid;
+
+    /// One recurrence prefix serves all powers of a Gaussian in this
+    /// score. The nth step retains both consecutive moments, so neither
+    /// proofs nor arithmetic expressions branch at the next step.
+    private string normalTable(uint degree, out RealForm[] table) {
+        auto m = rationalForm(first), v = rationalForm(second);
+        table = [rationalForm(Rational(1)),m];
+        string lets = text("let μ1 := ",ns,"normalStart ",m.expression," ",valid,"; ");
+        RealTerms numbers;
+        foreach (n; 1..degree) {
+            auto k = rationalForm(Rational(n));
+            k.term = text("(.nat ",n,")"); // the Nat cast, also at one
+            auto value = RealTerms.added(RealTerms.multiplied(m,table[n]),
+                RealTerms.multiplied(RealTerms.multiplied(k,v),table[n-1]));
+            if (value.value.words > 128) return null;
+            auto next = rationalForm(value.value);
+            lets ~= text("let μ",n+1," := ",ns,"normalStep ",next.expression," μ",n,
+                " ",numbers.equal(value,next),"; ");
+            table ~= next;
+        }
+        return lets;
+    }
+
+    private string uniformPower(uint n, out RealForm answer) {
+        auto a = rationalForm(first), b = rationalForm(second);
+        auto k = rationalForm(Rational(n+1));
+        RealTerms numbers;
+        auto numerator = RealTerms.subtracted(RealTerms.raised(b,n+1),RealTerms.raised(a,n+1));
+        auto value = numbers.divided(numbers.divided(numerator,k),RealTerms.subtracted(b,a));
+        if (value.value.words > 128) return null;
+        answer = rationalForm(value.value);
+        return text("(",ns,"uniformPower ",valid," ",n," ",numbers.equal(value,answer),")");
+    }
+
+    /// Rewrite a univariate polynomial using its coefficients in the
+    /// previous variables. Reconstruct both the input expression and the
+    /// value of its integral to check the adjacent substitutions in Lean.
+    bool eliminate(ref RealTerms reals, size_t i, string name, Polynomial[] coeff,
+                   ref RealForm v, ref string proof) {
+        auto x = reals.atomForm(i);
+        if (coeff.length <= 2) {
+            auto a = reals.summed(coeff[1]), b = reals.summed(coeff[0]);
+            RealForm at(RealForm t) { return RealTerms.added(RealTerms.multiplied(a,t),b); }
+            proof = text("(",ns,"affine ",mass," ",shifted," ",grouped(a.expression)," ",grouped(b.expression),
+                "\n      (fun ",name," => ",ns,"convert ",reals.equal(v,at(x))," ",proof,"))");
+            v = at(center);
+            return true;
+        }
+        if (first.words > 128 || second.words > 128) return false;
+        RealForm[] table;
+        string lets;
+        if (normal) {
+            lets = normalTable(cast(uint)coeff.length-1,table);
+            if (!lets.length) return false;
+        }
+        auto input = rationalForm(Rational(0)), output = input;
+        auto integral = "(" ~ ns ~ "empty _)";
+        foreach (j,p; coeff) if (p.parts.length) {
+            uint n = cast(uint)j;
+            auto c = reals.summed(p);
+            RealForm moment;
+            string value;
+            if (!n) {
+                moment = rationalForm(Rational(1));
+                value = text("(",ns,"powerZero ",mass,")");
+            } else if (normal) {
+                moment = table[n];
+                value = text("(",ns,"normalPower μ",n,")");
+            } else {
+                value = uniformPower(n,moment);
+                if (!value.length) return false;
+            }
+            integral = text("(",ns,"addPower ",n," ",grouped(c.expression)," ",moment.expression," ",value," ",integral,")");
+            input = RealTerms.added(RealTerms.multiplied(c,RealTerms.raised(x,n)),input);
+            output = RealTerms.added(RealTerms.multiplied(c,moment),output);
+        }
+        proof = text("(",lets,ns,"polynomial ",integral,"\n      (fun ",name," => ",
+            ns,"convert ",reals.equal(v,input)," ",proof,"))");
+        v = output;
+        return true;
+    }
 }
 
 private struct ImageMeans {
@@ -75,7 +158,7 @@ private struct ImageMeans {
     /// Integrate in source order, from the innermost kernel out. Collect
     /// coefficients anew at each step and check both equalities, including
     /// the last reduction to the number shown in the output.
-    string leaf(RealForm v, string score) {
+    string leaf(RealForm v, string score, string proof = "rfl") {
         if (!v.poly.known || v.poly.parts.length > 64 || proofs.length >= 128) return null;
         RealTerms scope_;
         scope_.atoms = r.e.reals.atoms.dup;
@@ -88,29 +171,24 @@ private struct ImageMeans {
         }
         import std.algorithm.searching : canFind;
         foreach (i, ref a; scope_.atoms) if (!indices.canFind(i)) a.expression = "0";
-        string proof = "rfl";
         foreach_reverse (j,draw; draws) {
             auto i = indices[j];
-            Polynomial slope, intercept;
-            slope.known = intercept.known = true;
+            auto coeff = new Polynomial[2];
             foreach (part; v.poly.parts) {
-                bool reads;
+                if (part.factor.words > 128) return null;
+                uint degree;
                 Polynomial.Power[] other;
                 foreach (x; part.monomial) {
-                    if (x.variable & 1 || x.exponent != 1 || !indices.canFind(x.variable/2)) return null;
-                    if (x.variable/2 == i) reads = true;
+                    if (x.variable & 1 || x.exponent > 64 || !indices.canFind(x.variable/2)) return null;
+                    if (x.variable/2 == i) degree = x.exponent;
                     else other ~= x;
                 }
-                if (reads) slope.parts ~= Polynomial.Part(other,part.factor);
-                else intercept.parts ~= part;
+                if (degree >= coeff.length) coeff.length = degree+1;
+                coeff[degree].parts ~= Polynomial.Part(other,part.factor);
             }
-            auto a = scope_.summed(slope), b = scope_.summed(intercept);
-            RealForm at(RealForm x) { return RealTerms.added(RealTerms.multiplied(a,x),b); }
-            auto h = scope_.equal(v,at(scope_.atomForm(i)));
-            proof = text("(",ns,"affine ",draw.mass," ",draw.shifted," ",grouped(a.expression)," ",grouped(b.expression),
-                "\n      (fun ",r.draws[j]," => ",ns,"convert ",h," ",proof,"))");
-            if (proof.length > budget) return null;
-            v = at(draw.center);
+            foreach (ref p; coeff) p.known = true;
+            if (!draw.eliminate(scope_,i,r.draws[j],coeff,v,proof) || proof.length > budget)
+                return null;
             scope_.atoms[i].expression = "0";
         }
         Rational q;
@@ -131,24 +209,42 @@ private struct ImageMeans {
     /// A partial array lookup becomes a total scalar score by giving
     /// absent coordinates weight zero. The image proves all selected
     /// positions present; no law is assumed for an arbitrary input row.
-    string visit(OpenValue x, string score = "@here@") {
+    string visit(OpenValue x, TypeId type, string score = "@here@") {
         alias K = OpenValue.Kind;
         string[] parts;
+        auto b = r.b;
+        auto pool = b.typePool;
         string extend(string subscore) { return score.replace("@here@",subscore); }
         switch (x.kind) {
             case K.real_: return leaf(x.form,extend("id"));
+            case K.exact:
+                // The row reader supplies an equality from the embedded
+                // value of an exact sort to the RealForm we integrate.
+                if (!x.reading.length) return null;
+                auto castValue = text("(fun t : ",carrierOf(r.a,b,type)," => (t : ℝ))");
+                return leaf(x.form,extend(castValue),"(congrArg some " ~ x.reading ~ ")");
+            case K.truth:
+                if (!x.holds && !x.fails) return null;
+                return leaf(rationalForm(Rational(x.holds ? 1 : 0)),
+                    extend("(fun t : Bool => if t then (1 : ℝ) else 0)"));
             case K.list:
+                TypeId entry;
+                if (!isRow(b,type,entry)) return null;
                 foreach (i,v; x.parts)
-                    parts ~= visit(v,extend(text("(Distribution.Rows.place @here@ ",i,")")));
+                    parts ~= visit(v,entry,extend(text("(Distribution.Rows.place @here@ ",i,")")));
                 break;
             case K.row: case K.pair:
                 for (; x.kind == K.pair; x = x.parts[1]) {
-                    parts ~= visit(x.parts[0],extend("(fun y => @here@ y.1)"));
+                    auto tuple = pool.view(type);
+                    if (tuple.kind != TypeKind.tuple) return null;
+                    parts ~= visit(x.parts[0],tuple.fields[0],extend("(fun y => @here@ y.1)"));
+                    type = pool.tuple(tuple.fields[1..$]);
                     score = extend("(fun y => @here@ y.2)");
                 }
-                if (x.kind != K.row) return null;
+                auto vector = pool.view(type);
+                if (x.kind != K.row || vector.kind != TypeKind.vector) return null;
                 foreach (i,v; x.parts)
-                    parts ~= visit(v,extend(text("(fun y => @here@ (y ",i,"))")));
+                    parts ~= visit(v,vector.fields[0],extend(text("(fun y => @here@ (y ",i,"))")));
                 break;
             default: return null;
         }
@@ -157,8 +253,8 @@ private struct ImageMeans {
             "(" ~ parts.join(",") ~ (parts.length == 1 ? ",)" : ")");
     }
 
-    bool finish(ref Report report, OpenValue x) {
-        report.law.mean = visit(x);
+    bool finish(ref Report report, OpenValue x, TypeId type) {
+        report.law.mean = visit(x,type);
         if (!report.law.mean.length || !numbers.length) return false;
         report.leanMean = "![" ~ numbers.join(", ") ~ "]";
         auto terms = report.terms;
@@ -218,6 +314,10 @@ package Report rowImage(Arena a, FunctionResult result, bool checked, bool mean 
             law = density(g.mean,g.variance,name) ~ "·λ[" ~ name ~ "]";
             mass = text("(Distribution.Gaussian.mass_one (",g.mean,") ",hv,")");
             if (mean) {
+                d.normal = true;
+                d.first = g.mean;
+                d.second = g.variance;
+                d.valid = hv;
                 d.center = rationalForm(g.mean);
                 d.shifted = text("(Distribution.Gaussian.shift_mean (",g.mean,") ",hv,")");
             }
@@ -229,6 +329,9 @@ package Report rowImage(Arena a, FunctionResult result, bool checked, bool mean 
             law = u.display.replace("@axis@",name);
             mass = "(Distribution.Uniform.mass_one " ~ x.ordered ~ ")";
             if (mean) {
+                d.first = x.lo;
+                d.second = x.hi;
+                d.valid = x.ordered;
                 d.center = r.e.reals.divided(RealTerms.added(rationalForm(x.lo),rationalForm(x.hi)),rationalForm(Rational(2)));
                 d.shifted = "(Distribution.Uniform.shift_mean " ~ x.ordered ~ ")";
             }
@@ -254,7 +357,7 @@ package Report rowImage(Arena a, FunctionResult result, bool checked, bool mean 
         terms.evaluation = test;
         terms.law = checked ? "(" ~ ns ~ "marked (evaluated γ ξ ρ))" : "(evaluated γ ξ ρ)";
         auto moments = ImageMeans(r,draws,checked,normalize,unit);
-        if (!moments.finish(report,value)) return Report.init;
+        if (!moments.finish(report,value,type)) return Report.init;
     }
     // Raw coordinate proofs are already integrals. Supplying a unit-mass
     // conversion here would treat the whole conjunction as a scalar mean.
