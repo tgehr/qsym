@@ -642,5 +642,8 @@ import QSym.RoundKernels
 import QSym.SampleTrace
 import QSym.LawMean
 import QSym.BoxOrder
+import QSym.GaussianQuotientReport
+import QSym.GaussianQuotientMean
+import QSym.GaussianUnequal
 
 #qsym_check_library

@@ -15,7 +15,7 @@ def density (v : ℝ) : ℝ → ℝ := ImageDensity.erlang 0 (2*v)⁻¹ false
 theorem mass {v : ℝ} (hv : 0 < v) : massValue (law (density v)) = some 1 :=
   ImageDensity.erlang_mass 0 false (by positivity)
 
-private theorem polar {v : ℝ} (hv : 0 < v) (f : ℝ → ℝ) :
+theorem polar {v : ℝ} (hv : 0 < v) (f : ℝ → ℝ) :
     (∫ p : ℝ × ℝ, pdf 0 v p.1 * pdf 0 v p.2 * f (p.1^2+p.2^2)) =
       ∫ z, density v z * f z := by
   let c := (2 * Real.pi * v)⁻¹
