@@ -37,7 +37,7 @@ theorem Joint.center (j : Joint) : j.eval 0 0 = j.prob := by
   have e : -y ∈ Iio (0:ℝ) ↔ y ∈ Ioi 0 := by simp
   simp only [indicator_apply,e,pdf,sub_zero,neg_sq,zero_add,mul_neg]
 
-private theorem posterior {s v : ℝ} (hs : 0 < s) (hv : 0 < v) (m a x y : ℝ) :
+theorem posterior {s v : ℝ} (hs : 0 < s) (hv : 0 < v) (m a x y : ℝ) :
     pdf 0 s x * pdf (m+a*x) v y =
       pdf m (a^2*s+v) y * pdf (a*s/(a^2*s+v)*(y-m)) (s*v/(a^2*s+v)) x := by
   unfold pdf
@@ -163,7 +163,7 @@ structure Model where
   bounds : ∀ p, 0 < f p ∧ f p ≤ 1
   symmetry : ∀ p, f p + f (-p) = evenPart l m r p
 
-private theorem cdf_neg (m v : ℝ) : cdf (-m) v 0 = 1-cdf m v 0 := by
+theorem cdf_neg (m v : ℝ) : cdf (-m) v 0 = 1-cdf m v 0 := by
   unfold cdf primitive
   rw [zero_sub,neg_neg,zero_sub,neg_div,StepSource.erf_neg]
   ring

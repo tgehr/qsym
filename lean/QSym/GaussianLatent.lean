@@ -80,22 +80,25 @@ private theorem pair_bind {α β : Type} (d : Option (D α)) (k : α → Option 
   | none => rfl
   | some d => exact integrate_bind d k (fun y => some (f y))
 
-theorem flatten {α : Type} {d : Option (D ℝ)} {g : ℝ → Option (D ℝ)}
+/-- A successful inline test may continue with other observations. The
+continuation supplies one point weighted by all their evidence. Bind it
+once so the proof size stays linear in the number of consecutive tests. -/
+theorem flattenPoint {α : Type} {d : Option (D ℝ)} {g : ℝ → Option (D ℝ)}
     {l : ℝ → Option (D Bool)} {k : Bool → Option (D α)}
-    {s : Set ℝ} {x : α} {w m v : ℝ}
+    {s : Set ℝ} {x : α} {u w m v : ℝ}
     (r : ℝ → ℝ) (t : ℝ → Bool)
     (hg : ∀ z, g z = some (.dirac (r z))) (hl : ∀ y, l y = some (.dirac (t y)))
-    (hy : k true = some (.dirac x)) (hn : k false = some .zero)
-    (h : Comparison.Test s (bindValue d (some fun z => k (t (r z)))) x w m v) :
+    (hy : Comparison.Point (k true) x u) (hn : k false = some .zero)
+    (h : Comparison.Point (k true) x u → Comparison.Test s (bindValue d (some fun z => k (t (r z)))) x w m v) :
     Comparison.Test s (bindValue (bindValue (GraphFibre.realBindValue d (some g)) (some l))
       (some k)) x w m v := by
   intro f
-  rw [← h f, pair_bind]
-  let a := fun b : Bool => if b then f x else 0
+  rw [← h hy f, pair_bind]
+  let a := fun b : Bool => if b then u * f x else 0
   have eq (b : Bool) : pair (k b) f = some (a b) := by
     cases b
     · rw [hn]; rfl
-    · rw [hy]; rfl
+    · exact hy f
   simp_rw [eq]
   change pair (bindValue _ (some l)) a = _
   rw [pair_bind]
@@ -110,12 +113,24 @@ theorem flatten {α : Type} {d : Option (D ℝ)} {g : ℝ → Option (D ℝ)}
   have eg (z : ℝ) : pair (g z) (fun y => a (t y)) = some (a (t (r z))) := by rw [hg]; rfl
   simp_rw [eg]
 
+theorem flatten {α : Type} {d : Option (D ℝ)} {g : ℝ → Option (D ℝ)}
+    {l : ℝ → Option (D Bool)} {k : Bool → Option (D α)}
+    {s : Set ℝ} {x : α} {w m v : ℝ}
+    (r : ℝ → ℝ) (t : ℝ → Bool)
+    (hg : ∀ z, g z = some (.dirac (r z))) (hl : ∀ y, l y = some (.dirac (t y)))
+    (hy : k true = some (.dirac x)) (hn : k false = some .zero)
+    (h : Comparison.Test s (bindValue d (some fun z => k (t (r z)))) x w m v) :
+    Comparison.Test s (bindValue (bindValue (GraphFibre.realBindValue d (some g)) (some l))
+      (some k)) x w m v :=
+  flattenPoint r t hg hl (Comparison.leaf hy) hn (fun _ => h)
+
 theorem lt {p q : Option ℝ} {a b : ℝ} (hp : p = some a) (hq : q = some b) :
     diracValue (Value.lt p q) = some (.dirac (decide (a < b))) := by subst p q; rfl
 
 theorem le {p q : Option ℝ} {a b : ℝ} (hp : p = some a) (hq : q = some b) :
     diracValue (Value.le p q) = some (.dirac (decide (a ≤ b))) := by subst p q; rfl
 
+#qsym_check_axioms flattenPoint
 #qsym_check_axioms flatten
 #qsym_check_axioms lt
 #qsym_check_axioms le

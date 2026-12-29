@@ -79,6 +79,91 @@ private struct Path {
     string joint;
     Q conditionalCovariance;
 
+    /// Carry each projected coordinate through the same substitutions as
+    /// the comparison scores. Its innovation need not be independent of
+    /// either score, even when it occurs in neither guard syntactically.
+    private struct Readout {
+        Form row;
+        Q variance;
+        Q[] covariance;
+        string model, value, proof, score;
+    }
+    Readout[] readings;
+    Q[] scoreVariance, scoreCovariance;
+    private string moment() {
+        return gates.length == 2 ? "Distribution.Gaussian.Orthant.Moment." :
+            "Distribution.Gaussian.Orthant.Triple.";
+    }
+
+    /// Condition the two remaining comparisons on one score at its boundary.
+    /// Keep the signed angle explicit so opposite correlations cancel.
+    Term face(Arena a, size_t i, Term pi) {
+        auto j = (i+1)%3, k = (i+2)%3;
+        auto v = scoreVariance[i];
+        auto x = scoreCovariance[i], y = scoreCovariance[k];
+        auto u = scoreVariance[j]-x*x/v;
+        auto w = scoreVariance[k]-y*y/v;
+        auto c = scoreCovariance[j]-x*y/v;
+        auto quarter = a.real_(Q(4).inverse);
+        if (c.zero) return quarter;
+        auto sd = a.call(Builtin.sqrtR,[a.real_(u*w)]);
+        auto sign = c < Q(0) ? Q(-1) : Q(1);
+        auto angle = a.call(Builtin.asinR,[a.div(a.real_(sign*c),sd)]);
+        return a.add(quarter,a.div(angle,a.mul(a.real_(Q(2)*sign),pi)));
+    }
+
+    bool describe(Arena a, TypeId ty, Term mass, ref Report report) {
+        import qsym.productmean : describeMeans;
+        import qsym.simplify : simplify;
+        import qsym.text : Syntax;
+        auto pi = a.call(Builtin.pi,[]);
+        bool two = gates.length == 2;
+        auto scaled = two ? a.mul(a.real_(4),mass) : mass;
+        Term[] faces;
+        if (!two) foreach (i; 0..3) faces ~= face(a,i,pi);
+        // When all boundary densities share a rational scale, collect it in
+        // the normalizer so cancellations in the numerator stay visible.
+        bool common = !two && scoreVariance[0] == scoreVariance[1] &&
+            scoreVariance[1] == scoreVariance[2];
+        if (common) {
+            auto width = simplify(a,a.call(Builtin.sqrtR,[a.real_(Q(2)*scoreVariance[0])]));
+            common = !width.exhausted && a.isNumber(width.output);
+            if (common) scaled = a.mul(a.real_(a.number(width.output).re),mass);
+        }
+        auto syntax = Syntax.init;
+        string[] shown, values, proofs;
+        foreach (ref x; readings) {
+            auto h = a.real_(0);
+            foreach (j,c; x.covariance) if (!c.zero) {
+                auto sd = a.call(Builtin.sqrtR,[common ? pi : a.mul(a.real_(Q(2)*scoreVariance[j]),pi)]);
+                auto weight = two ? a.real_(Q(-2)*c) : a.mul(a.real_(-c),faces[j]);
+                h = a.add(h,a.div(weight,sd));
+            }
+            auto y = simplify(a,a.add(a.real_(x.row.offset),a.div(h,scaled)));
+            if (y.exhausted) return false;
+            shown ~= syntax.format(a,y.output);
+            auto args = x.model ~ " " ~ x.value;
+            values ~= text("(",moment,"value ",args,")");
+            proofs ~= text("(Distribution.Normalized.mean (reported γ ξ ρ) ",x.score," _ (",
+                moment,"finish ",args," ",x.proof,"))");
+        }
+        if (scalar) {
+            report.law.mean = shown[0];
+            report.law.score = readings[0].score;
+            report.leanMean = values[0];
+            report.terms.mean = proofs[0];
+        } else {
+            describeMeans(report.law,r.b.typePool,ty,(size_t i, out string display) {
+                display = shown[i];
+                return values[i];
+            });
+            report.terms.mean = "Known.forall_nil";
+            foreach_reverse (p; proofs)
+                report.terms.mean = "(Known.forall_cons " ~ p ~ " " ~ report.terms.mean ~ ")";
+        }
+        return true;
+    }
+
     bool draw(uint id) {
         auto d = r.node(id);
         if (d.op != BoundOp.distributionWeight || r.node(d.a).op != BoundOp.lambda ||
@@ -205,7 +290,6 @@ private struct Path {
         auto value = r.node(g.a), pred = r.node(l.a), branch = r.node(k.a);
         if (value.op != BoundOp.distributionDirac || pred.op != BoundOp.distributionDirac ||
             branch.op != BoundOp.conditional || !r.local(branch.a) ||
-            r.node(branch.b).op != BoundOp.distributionDirac ||
             r.node(branch.c).op != BoundOp.distributionZero || !draw(map.a)) return false;
         auto x = r.b.at(value.a), ctx = r.b.context(x), c = r.node(pred.a);
         if (c.op != BoundOp.primitive || r.b.context(r.b.at(pred.a)) != ctx) return false;
@@ -219,16 +303,19 @@ private struct Path {
         e.variables[$-1] = e.realVariable("j");
         auto u = e.term(c.a), v = e.term(c.b);
         foreach (y; [f,u,v]) if (y.kind != OpenValue.Kind.real_ || !y.plain) return false;
-        auto flat = text("(Distribution.Gaussian.Orthant.flatten (fun z",i," => ",f.form.expression,
+        // The branch has a Boolean binder in place of this temporary draw.
+        // RealTerms indexes every slot, including unused ones. Bind a dummy
+        // real for its atom table outside the private Gaussian integral.
+        auto flat = text("(Distribution.Gaussian.Orthant.flattenPoint (fun z",i," => ",f.form.expression,
             ") (fun j => decide (",u.form.expression,op == Op.lt ? " < " : " ≤ ",v.form.expression,
             ")) (fun z",i," => Known.dirac ",f.proof,") (fun j => Distribution.Gaussian.Orthant.",
-            op == Op.lt ? "lt " : "le ",u.proof," ",v.proof,") @terminal@ rfl ");
+            op == Op.lt ? "lt " : "le ",u.proof," ",v.proof,") (let z",i," : ℝ := 0; @tail@) rfl (fun passed => ");
         BoundTerm[] args = [x];
         foreach (j; 1..i+1) args ~= r.b.variable(ctx,j);
         auto composed = r.b.substitute(r.b.at(pred.a),ctx,args);
         if (scalar) flat = "(" ~ ns ~ "scalarTest " ~ flat;
         if (!test(composed.id,false,flat)) return false;
-        gates[$-1].suffix ~= scalar ? "))" : ")";
+        gates[$-1].suffix ~= scalar ? ")))" : "))";
         next = branch.b;
         return true;
     }
@@ -326,7 +413,10 @@ private struct Path {
         string w = "1";
         foreach_reverse (ref g; gates) {
             import std.string : replace;
-            proof = g.prefix.replace("@terminal@", "(Known.dirac " ~ point ~ ")") ~ proof ~ g.suffix;
+            import std.algorithm.searching : canFind;
+            if (g.prefix.canFind("@tail@"))
+                proof = g.prefix.replace("@tail@",proof) ~ "passed" ~ g.suffix;
+            else proof = g.prefix ~ proof ~ g.suffix;
             auto factor = g.variance.zero ?
                 text(ns,"atom (Set.",g.closed ? "Iic" : "Iio"," 0) ",affine(g.score,n)) :
                 text("Distribution.Gaussian.Partition.cdf ",affine(g.score,n)," ",lit(g.variance)," 0");
@@ -351,7 +441,7 @@ private struct Path {
     /// retained priors. Each independent innovation adds a rank-one matrix
     /// to the score covariance. The certificate conditions the second
     /// coordinate of each pair on the first, avoiding matrix inversion.
-    bool orthant(Arena a, string point, ref string proof, ref string literal, out Term mass) {
+    bool orthant(Arena a, string point, ref string proof, ref string literal, out Term mass, bool mean) {
         enum ns = "Distribution.Gaussian.Orthant.";
         const count = gates.length;
         if (count != 2 && count != 3) return false;
@@ -379,6 +469,22 @@ private struct Path {
             model = joint;
             p = text("(",ns,"jointLeaf ",joint," ",means.join(" ")," ",point,")");
         }
+        if (mean) {
+            readings.length = n;
+            foreach (i,k; order) {
+                auto x = &readings[k];
+                x.row.slope = new Q[n];
+                x.covariance.length = count;
+                x.row.slope[i] = Q(1);
+                x.value = entries[k];
+                string index = "0";
+                foreach (_; 0..k) index = "(Fin.succ " ~ index ~ ")";
+                x.score = scalar ? "(fun x : ℝ => x)" : "(fun x => scores x " ~ index ~ ")";
+                x.model = text("(",moment,two ? "start " ~ model : "initial " ~ args,")");
+                x.proof = text("(",moment,hidden ? "leaf " ~ model : (two ? "two " : "leaf ") ~ args,
+                    " ",means.join(" ")," ",point," ",x.score,")");
+            }
+        }
         foreach_reverse (i; 0..n) {
             auto d = draws[i], m = affine(d.mean,i), s = lit(d.variance), hs = Closed.positive(s);
             if (!hs.length) return false;
@@ -399,10 +505,30 @@ private struct Path {
             auto origin = two ? center.join(" ") : "(" ~ center.join(", ") ~ ")";
             p = text("(",ns,two ? "integrate " : "step ",m," ",s," ",hs," ",origin," ",direction," ",model,
                 " (fun z",i," =>\n        ",shift,p,")))");
+            foreach (ref x; readings) {
+                auto coefficient = x.row.slope[i];
+                foreach (j; 0..count) {
+                    // Substitution only changes coefficients strictly before i.
+                    x.covariance[j] = x.covariance[j]+coefficient*rows[j].slope[i]*d.variance;
+                    if (x.covariance[j].words > 80) return false;
+                }
+                if (!substitute(x.row,x.variance,i)) return false;
+                auto base = affine(x.row,i);
+                auto c = lit(coefficient);
+                auto h = Closed.equal(text(base," + ",c," * (z",i," - ",m,")"),x.value);
+                if (!h.length) return false;
+                x.proof = text("(",moment,"step ",m," ",s," ",hs," ",origin," ",base,
+                    " ",direction," ",c," ",x.model," (fun z",i," =>\n        (",moment,
+                    "reduce ",means.join(" ")," ",x.value," ",eq.join(" ")," ",h," ",x.proof,")))");
+                x.model = text("(",moment,two ? "add " : "extend ",x.model," ",direction," ",c," ",s," ",hs,")");
+                x.value = base;
+            }
             model = text("(",ns,two ? "Joint.add " : "add ",model," ",direction," ",s," ",hs,")");
             means = center;
         }
         foreach (ref row; rows) if (!row.offset.zero) return false;
+        scoreVariance = variance;
+        scoreCovariance = covariance;
         auto angle = a.real_(0);
         foreach (i,c; covariance) {
             if (two && i) break;
@@ -418,10 +544,11 @@ private struct Path {
         return true;
     }
 
-    bool condition(Arena a, ref string proof, ref string literal, out Term mass) {
+    bool condition(Arena a, ref string proof, ref string literal, out Term mass, bool mean) {
         enum pair = "Distribution.Gaussian.Pair.";
         auto point = scalar ? entries[0] : "![" ~ entries.join(", ") ~ "]";
-        if (gates.length != 1) return orthant(a,point,proof,literal,mass);
+        if (gates.length != 1) return orthant(a,point,proof,literal,mass,mean);
+        if (mean) return false;
         auto row = gates[0].score;
         row.slope = row.slope[0..n].dup;
         auto m = affine(row,n), v = gates[0].variance;
@@ -477,7 +604,7 @@ private struct Path {
 
 /// Eliminate comparison blocks before an observation. The
 /// priors still have their original conditional means and evaluation order.
-package Report gaussianComparisons(Arena a, FunctionResult result, string axis, bool normalize = false) {
+package Report gaussianComparisons(Arena a, FunctionResult result, string axis, bool normalize = false, bool mean = false) {
     import qsym.simplify : simplify;
     import qsym.spec : Parameter;
     import qsym.text : Syntax;
@@ -505,9 +632,10 @@ package Report gaussianComparisons(Arena a, FunctionResult result, string axis, 
     auto session = Session.open();
     auto arena = session.arena;
     auto density = path.density(arena);
+    if (mean && !normalize) return Report.init;
+    Term mass;
     if (normalize) {
-        Term mass;
-        if (!path.condition(arena,proof,law.literal,mass)) return Report.init;
+        if (!path.condition(arena,proof,law.literal,mass,mean)) return Report.init;
         density = arena.div(density,mass);
     }
     auto simplified = simplify(arena,density);
@@ -540,5 +668,6 @@ package Report gaussianComparisons(Arena a, FunctionResult result, string axis, 
     auto report = Report(law,normalize ? "Normalized" : "TotalEq",null);
     report.terms = new ObservedTerms(proof);
     report.terms.program = true;
+    if (mean && !path.describe(arena,ty,mass,report)) return Report.init;
     return report;
 }
