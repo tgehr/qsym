@@ -12,6 +12,8 @@ import std.conv : text;
 /// both a closed expression and a proof from the reduced projection.
 struct Cumulative {
     string display, value, proof;
+    /// A direct term composing with the projection, without CDF tactics.
+    string term;
 }
 
 private alias Q = Rational;
@@ -321,6 +323,10 @@ Cumulative simplifyCDF(Arena a, ref FunctionSyntax syntax, FunctionResult query,
     if (query.exhausted || b is null || query.reduction.output == BoundTerm.init ||
         axis>=syntax.scalar.variables.length) return Cumulative.init;
     auto n=b.node(query.reduction.output);
+    if (n.op==BoundOp.distributionMass) {
+        import qsym.studentratio : studentRatio;
+        return studentRatio(a,b,n,axis,syntax.scalar.variables[axis].name);
+    }
     if (n.op!=BoundOp.scalar) return Cumulative.init;
     auto cells=Cells(a,axis);
     if (!cells.read(a.at(n.data))) return Cumulative.init;
