@@ -33,7 +33,7 @@ struct BoundTerm{
 	@property uint id()const{ return index; }
 	bool opEquals(BoundTerm rhs)const{ return owner is rhs.owner&&index==rhs.index; }
 }
-enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry,distributionKernel,distributionRange,derivative,chooseN,popcount,distributionPathDown,distributionPathUp }
+enum BoundOp:ubyte{ scalar,variable,primitive,lambda,apply,sequence,global,set,member,domain,defined,holds,guard,subset,typeValue,typeEq,bottom,fixed,equal,unit,vectorNil,vectorCons,pair,first,rest,get,tensor,summation,finiteSum,limit,conditional,distributionDirac,distributionZero,distributionLebesgue,distributionAdd,distributionScale,distributionWeight,distributionIntegral,distributionMass,distributionDensityAt,distributionBind,distributionGraphFibre,distributionGraphMass,distributionPushforwardOn,distributionMaskedGraph,distributionRadiusImage,distributionInverseCover,distributionInversePart,distributionSum,distributionFixed,distributionRetry,distributionKernel,distributionRange,derivative,chooseN,popcount,distributionPathDown,distributionPathUp,polylog }
 private bool distributionOperation(BoundOp op) @safe {
 	return op>=BoundOp.distributionDirac&&op<=BoundOp.distributionRange||op==BoundOp.distributionPathDown||op==BoundOp.distributionPathUp;
 }
@@ -59,7 +59,7 @@ private enum BindingRule:ushort{
 	sumFactorKnown,kernelCheckedAt,distributionTransportInvariant,pairEta,vectorEta,sumNaturalPowerAdd,sumMulAssocRight,smoothDerivative,localDerivative,distributionGraphTranslate,kernelPath,pathChain,distributionAffineCut,distributionFractionFibre,kernelUnused,kernelSlice,
 	distributionMaskedQuotient,
 	distributionMassMaskProduct,
-	sumTailNonzero,sumReciprocalGeometric,
+	sumTailNonzero,sumReciprocalGeometric,sumPolylog,definedPolylog,
 	conditionalPoint,
 	symmetricMoment,
 	densityRows,
@@ -7994,6 +7994,12 @@ final class Bindings{
 		enforce(type(n)==scalarType(Sort.natural),"popcount requires a natural argument");
 		return intern(BoundNode(BoundOp.popcount,a.context,a.type,n.id));
 	}
+	BoundTerm polylog(BoundTerm order,BoundTerm rate){
+		auto a=node(order),b=node(rate);
+		enforce(a.context==b.context&&type(order)==scalarType(Sort.real_)&&type(order)==type(rate),
+			"polylog requires two real arguments in the same context");
+		return intern(BoundNode(BoundOp.polylog,a.context,a.type,order.id,rate.id));
+	}
 	BoundTerm chooseN(BoundTerm n,BoundTerm k){
 		auto a=node(n),b=node(k);
 		enforce(a.context==b.context&&type(n)==scalarType(Sort.natural)&&type(n)==type(k),
@@ -8784,12 +8790,101 @@ final class Bindings{
 		foreach(j;1..d.offset) witness="("~ns~"At.step "~witness~literals~")";
 		return h~literals~" "~literalProof(d.scale)~" "~witness;
 	}
+	// Recognize (n+1)^a or the equivalent positive-base exponential of
+	// a logarithm. Reification certifies the sampled argument independently
+	// of casts and polynomial reassociation. The exponent may be partial.
+	private bool polylogTest(uint id,out BoundTerm exponent,out string proof,bool exporting=false,uint depth=0){
+		if(depth>8) return false;
+		bool isOp(uint x,Builtin op){ return primitiveOp(x,Op.builtin)&&arena.view(arena.at(nodes[x].data)).value==op; }
+		auto p=nodes[id],z=arena.real_(0),mul=arena.mul(z,z,true);
+		string value(BoundTerm t){ return "("~name(t.id)~".eval ξ ρ)"; }
+		enum ns="Polylogarithm.";
+		bool successor(uint x){
+			MomentPolynomial d;
+			if(!momentPolynomial(x,d,exporting)||d.coefficients.length<2||
+				d.coefficients[0]!=Rational(1)||d.coefficients[1]!=Rational(1)) return false;
+			foreach(c;d.coefficients[2..$]) if(!c.zero) return false;
+			proof=d.proof;
+			return true;
+		}
+		if(primitiveOp(id,Op.inv)){
+			BoundTerm positive;
+			if(!polylogTest(p.a,positive,proof,exporting,depth+1)) return false;
+			auto minus=scalar(context(positive),arena.real_(-1));
+			exponent=primitive(mul,[minus,positive]);
+			if(exporting) proof="("~ns~"inverse "~proof~" "~value(minus)~" Spectral.minusR)";
+			return true;
+		}
+		bool direct=isOp(id,Builtin.powerR);
+		if(direct&&!depends(at(p.b),0)){
+			if(!successor(p.a)) return false;
+			exponent=dropIndex(at(p.b));
+			if(exporting) proof="("~ns~"power "~proof~" rfl "~value(exponent)~")";
+			return true;
+		}
+		Number base;
+		if(direct){
+			if(nodes[p.a].op!=BoundOp.scalar||!arena.isNumber(arena.at(nodes[p.a].data))) return false;
+			base=arena.number(arena.at(nodes[p.a].data));
+			if(base.re<=Rational(0)) return false;
+		}else if(!isOp(id,Builtin.expR)) return false;
+		auto x=direct?p.b:p.a; uint factor=uint.max; bool first;
+		if(primitiveOp(x,Op.mul)){
+			auto pair=nodes[x]; first=!depends(at(pair.a),0);
+			factor=first?pair.a:pair.b;
+			if(depends(at(factor),0)) return false;
+			x=first?pair.b:pair.a;
+		}
+		if(!isOp(x,Builtin.logR)||!successor(nodes[x].a)) return false;
+		auto ctx=Scope(this,contexts[context(at(x)).index].parent);
+		exponent=scalar(ctx,arena.real_(1));
+		if(exporting) proof="("~ns~"log "~proof~" rfl "~value(exponent)~" AffineRecurrence.oneR)";
+		if(factor!=uint.max){
+			auto c=dropIndex(at(factor));
+			exponent=primitive(mul,[c,exponent]);
+			if(exporting) proof="("~ns~"scale "~proof~" "~value(c)~(first?" true)":" false)");
+		}
+		if(direct){
+			auto b=dropIndex(at(p.a));
+			exponent=primitive(mul,[primitive(arena.call(Builtin.logR,[z]),[b]),exponent]);
+			if(exporting) proof="("~ns~"powerLog "~proof~" "~value(b)~" "~SourceCertificates.q(base.re)~" "~literalProof(base.re)~" rfl)";
+		}else if(exporting) proof="("~ns~"exp "~proof~")";
+		return true;
+	}
+	private BoundTerm polylogSeries(BoundTerm sum,out uint form){
+		if(type(sum)!=scalarType(Sort.real_)||!naturalIndex(node(sum).a)) return BoundTerm.init;
+		auto id=nodes[node(sum).a].a;
+		if(!primitiveOp(id,Op.mul)) return BoundTerm.init;
+		auto pair=nodes[id];
+		foreach(first;[true,false]){
+			bool lifted; BoundTerm exponent; string proof;
+			auto ratio=geometricRatio(first?pair.b:pair.a,lifted);
+			if(ratio==BoundTerm.init||!polylogTest(first?pair.a:pair.b,exponent,proof)) continue;
+			auto ctx=context(sum),r=dropIndex(ratio),z=arena.real_(0),mul=arena.mul(z,z,true);
+			auto order=primitive(mul,[scalar(ctx,arena.real_(-1)),exponent]);
+			auto value=primitive(mul,[polylog(order,r),primitive(arena.inv(z),[r])]);
+			form=(first?1:0)|(lifted?2:0);
+			// At zero the first term is one only for a present exponent.
+			return conditional(primitive(arena.nonzero(z),[r]),value,sequence(exponent,scalar(ctx,arena.real_(1))));
+		}
+		return BoundTerm.init;
+	}
+	private string polylogProof(bool series,uint test,BoundTerm rate,bool lifted,bool first){
+		BoundTerm exponent; string proof;
+		enforce(polylogTest(test,exponent,proof,true));
+		auto h="Polylogarithm."~(series?"series ":"present ")~geometricPowerProof(lifted,rate)~
+			" "~proof~(first?" true":" false");
+		if(!series) return h;
+		return h~" (n"~to!string(arena.real_(1).id)~".eval ξ) (n"~to!string(arena.real_(-1).id)~
+			".eval ξ) AffineRecurrence.oneR Spectral.minusR";
+	}
 	private struct WeightedGeometric {
 		uint coefficient, sibling, remainder, test, ratio;
 		bool coefficientFirst, testFirst, lifted;
 		RowFactor[] outer;
 		uint shift=uint.max;
 		bool indexFirst;
+		BoundTerm exponent;
 	}
 	// Removing a scalar from a strict product preserves its original
 	// parenthesization. The polynomial and power left behind certify exactly
@@ -8817,10 +8912,15 @@ final class Bindings{
 					auto ratio=geometricRatio(testFirst?pair.b:pair.a,lifted);
 					MomentPolynomial polynomial;
 					uint shift=uint.max; bool first;
-					ReciprocalMoment reciprocal;
-					if(ratio==BoundTerm.init||!momentPolynomial(test,polynomial,false)
-						&&!reciprocalMoment(test,reciprocal)&&!shiftedSquare(test,shift,first)) continue;
-					d=WeightedGeometric(candidate,sibling,rest.id,test,ratio.id,left,testFirst,lifted,path.dup,shift,first);
+					ReciprocalMoment reciprocal; BoundTerm exponent; string witness;
+					if(ratio==BoundTerm.init) continue;
+					if(!momentPolynomial(test,polynomial,false)&&!reciprocalMoment(test,reciprocal)){
+						// A failed reader may have assigned its out parameters.
+						uint offset;
+						if(shiftedSquare(test,offset,first)) shift=offset;
+						else if(!polylogTest(test,exponent,witness)) continue;
+					}
+					d=WeightedGeometric(candidate,sibling,rest.id,test,ratio.id,left,testFirst,lifted,path.dup,shift,first,exponent);
 					return true;
 				}
 			}
@@ -8932,6 +9032,7 @@ final class Bindings{
 		auto c=dropIndex(at(d.coefficient)),r=dropIndex(at(d.ratio)),z=arena.real_(0);
 		// Even a zero weight must retain all partial subexpressions.
 		if(d.shift!=uint.max) r=primitive(arena.add(z,z,true),[r,dropIndex(at(d.shift))]);
+		if(d.exponent!=BoundTerm.init) r=primitive(arena.add(z,z,true),[r,d.exponent]);
 		auto unweighted=summation(inheritHint(at(node(sum).a),lambda(at(d.remainder))));
 		auto product=primitive(arena.mul(z,z,true),[c,unweighted]);
 		auto nonzero=primitive(arena.nonzero(z),[c]);
@@ -9079,6 +9180,7 @@ final class Bindings{
 			case BoundOp.finiteSum:return finiteSum(args[0],args[1]);
 			case BoundOp.summation:return summation(args[0]);
 			case BoundOp.limit:return limit(args[0],n.data!=0);
+			case BoundOp.polylog:return polylog(args[0],args[1]);
 			case BoundOp.popcount:return popcount(args[0]);
 			case BoundOp.chooseN:return chooseN(args[0],args[1]);
 			case BoundOp.derivative:return derivative(args[0]);
@@ -43982,6 +44084,10 @@ final class Bindings{
 					if(next!=BoundTerm.init) rule=BindingRule.sumReciprocalGeometric;
 				}
 				if(next==BoundTerm.init){
+					next=polylogSeries(at(result.output),extra);
+					if(next!=BoundTerm.init) rule=BindingRule.sumPolylog;
+				}
+				if(next==BoundTerm.init){
 					RisingMoment moment;
 					next=risingMoment(at(result.output),moment);
 					if(next!=BoundTerm.init) rule=BindingRule.sumRisingMoment;
@@ -45374,6 +45480,11 @@ final class Bindings{
 							next=holds(conditional(at(child.a),defined(at(child.b)),defined(at(child.c)))); rule=BindingRule.conditionalDefined;
 						}else if(child.op==BoundOp.first||child.op==BoundOp.rest||child.op==BoundOp.popcount){
 							next=defined(at(child.a)); rule=BindingRule.projectionDefined;
+						}else if(child.op==BoundOp.polylog){
+							auto z=arena.real_(0),s=at(child.a),r=primitive(arena.abs(z),[at(child.b)]),one=scalar(ctx,arena.real_(1));
+							auto strict=primitive(arena.lt(z,z),[r,one]),boundary=both(primitive(arena.le(z,z),[r,one]),primitive(arena.lt(z,z),[one,s]));
+							auto valid=primitive(arena.or_(arena.boolean(true),arena.boolean(true)),[strict,boundary]);
+							next=holds(both(defined(s),valid)); rule=BindingRule.definedPolylog;
 						}else if(child.op==BoundOp.chooseN){
 							next=both(defined(at(child.a)),defined(at(child.b))); rule=BindingRule.definedChoose;
 						}else if(child.op==BoundOp.pair||child.op==BoundOp.vectorCons){
@@ -47565,6 +47676,7 @@ final class Bindings{
 				auto sort=elementSort(types[n.type]);
 				return "(Summation.value "~(sort==Sort.natural?"(fun n : ℕ => (n : ℝ))":"norm")~")";
 			case BoundOp.limit:return "(Limit.value Filter."~(n.data?"atBot":"atTop")~")";
+			case BoundOp.polylog:return "Binding.polylogValue";
 			case BoundOp.chooseN:return "Binding.chooseValue";
 			case BoundOp.popcount:return "Binding.popcountValue";
 			case BoundOp.derivative:return "Derivative.value";
@@ -51811,7 +51923,7 @@ final class Bindings{
 				case BoundOp.variable:
 					expr=".here"; foreach(j;0..n.data) expr="(.there "~expr~")";
 					expr=".var "~expr; break;
-				case BoundOp.distributionPathDown,BoundOp.distributionPathUp,BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.derivative,BoundOp.chooseN,BoundOp.popcount,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
+				case BoundOp.distributionPathDown,BoundOp.distributionPathUp,BoundOp.distributionKernel,BoundOp.distributionFixed,BoundOp.distributionRetry,BoundOp.distributionRange,BoundOp.distributionDirac,BoundOp.distributionAdd,BoundOp.distributionScale,BoundOp.distributionWeight,BoundOp.distributionIntegral,BoundOp.distributionSum,BoundOp.distributionMass,BoundOp.distributionDensityAt,BoundOp.distributionBind,BoundOp.distributionPushforwardOn,BoundOp.distributionInverseCover,BoundOp.distributionInversePart,BoundOp.distributionRadiusImage,BoundOp.distributionMaskedGraph,BoundOp.distributionGraphFibre,BoundOp.distributionGraphMass,BoundOp.finiteSum,BoundOp.summation,BoundOp.limit,BoundOp.derivative,BoundOp.chooseN,BoundOp.popcount,BoundOp.polylog,BoundOp.primitive,BoundOp.member,BoundOp.subset,BoundOp.domain,BoundOp.defined,BoundOp.holds,BoundOp.guard,BoundOp.typeEq,BoundOp.equal,BoundOp.vectorCons,BoundOp.pair,BoundOp.first,BoundOp.rest,BoundOp.get,BoundOp.tensor:
 					// Elaborate the indexed children first. The Lean function alone
 					// does not determine its binding type indices. Passing it first triggers
 					// coercion searches through Ty.denote for each reified node.
@@ -56491,6 +56603,12 @@ final class Bindings{
 					auto read=n.a==p.extra?"rfl":strictPolynomialProof(n.a,p.extra);
 					proof=".ofEq (fun ξ ρ => (congrArg (fun f => Summation.value norm f) "~read~").trans "~d.proof~".1)"; break;
 				}
+				case BindingRule.sumPolylog:{
+					auto body=nodes[nodes[nodes[p.from].a].a],rate=nodes[nodes[p.to].a].a;
+					bool first=(p.extra&1)!=0;
+					auto h=polylogProof(true,first?body.a:body.b,at(rate),(p.extra&2)!=0,first);
+					proof=".ofEq (fun ξ ρ => "~h~")"; break;
+				}
 				case BindingRule.sumReciprocalGeometric:{
 					auto body=nodes[nodes[nodes[p.from].a].a],rate=nodes[nodes[nodes[p.to].a].a].b;
 					bool first=(p.extra&1)!=0;
@@ -56528,6 +56646,11 @@ final class Bindings{
 						break;
 					}
 					MomentPolynomial poly;
+					if(d.exponent!=BoundTerm.init){
+						auto present="("~polylogProof(false,d.test,at(nodes[rate].a),d.lifted,d.testFirst)~")";
+						proof=".ofEq (fun ξ ρ => SummationLinearity.factor_present "~outside(rate)~" "~coefficient~" "~h~" "~present~")";
+						break;
+					}
 					if(!momentPolynomial(d.test,poly,true)){
 						auto present="("~reciprocalGeometricProof(false,d.test,at(rate),d.lifted,d.testFirst)~")";
 						proof=".ofEq (fun ξ ρ => SummationLinearity.factor_present "~outside(rate)~" "~coefficient~" "~h~" "~present~")";
@@ -61432,6 +61555,12 @@ final class Bindings{
 					proof=".ofEq (fun ξ ρ => Binding.popcount_checked "~nat(n.a)~" "~nat(p.to)~" "~to!string(p.extra)~" rfl)";
 					break;
 				}
+				case BindingRule.definedPolylog:{
+					auto q=nodes[n.a];
+					proof=".ofEq (fun ξ ρ => Polylogarithm.defined ("~name(q.a)~".eval ξ ρ) ("~name(q.b)~
+						".eval ξ ρ) (n"~to!string(arena.real_(1).id)~".eval ξ) AffineRecurrence.oneR)";
+					break;
+				}
 				case BindingRule.definedChoose:{
 					auto q=nodes[n.a];
 					proof=".ofEq (fun ξ ρ => Binding.defined_binary_data Nat.choose ("~name(q.a)~".eval ξ ρ) ("~name(q.b)~".eval ξ ρ))";
@@ -63169,7 +63298,7 @@ final class Bindings{
 				case BindingRule.congr:
 					if(n.op==BoundOp.conditional){ proof=".conditional "~proofName(p.left)~" "~proofName(p.right)~" "~proofName(p.extra); break; }
 					if(n.op==BoundOp.fixed){ auto ty=leanType(types[n.type]); proof=".unary (a := .arrow "~ty~" "~ty~") (b := "~ty~") Recursion.fixedValue (.lam "~proofName(p.left)~")"; break; }
-					auto generic=distributionOperation(n.op)||n.op==BoundOp.chooseN||n.op==BoundOp.popcount||n.op==BoundOp.derivative||n.op==BoundOp.finiteSum||n.op==BoundOp.summation||n.op==BoundOp.limit||n.op==BoundOp.equal||n.op==BoundOp.typeEq||n.op==BoundOp.primitive||n.op==BoundOp.member||n.op==BoundOp.subset||n.op==BoundOp.domain||n.op==BoundOp.defined||n.op==BoundOp.holds||n.op==BoundOp.guard||n.op==BoundOp.pair||n.op==BoundOp.vectorCons||n.op==BoundOp.get||n.op==BoundOp.first||n.op==BoundOp.rest||n.op==BoundOp.tensor;
+					auto generic=distributionOperation(n.op)||n.op==BoundOp.chooseN||n.op==BoundOp.popcount||n.op==BoundOp.polylog||n.op==BoundOp.derivative||n.op==BoundOp.finiteSum||n.op==BoundOp.summation||n.op==BoundOp.limit||n.op==BoundOp.equal||n.op==BoundOp.typeEq||n.op==BoundOp.primitive||n.op==BoundOp.member||n.op==BoundOp.subset||n.op==BoundOp.domain||n.op==BoundOp.defined||n.op==BoundOp.holds||n.op==BoundOp.guard||n.op==BoundOp.pair||n.op==BoundOp.vectorCons||n.op==BoundOp.get||n.op==BoundOp.first||n.op==BoundOp.rest||n.op==BoundOp.tensor;
 					auto op=generic?primitiveCongruence(n):
 						n.op==BoundOp.lambda?"lam":n.op==BoundOp.set?"set":n.op==BoundOp.apply?"app":"seq";
 					proof="."~op;

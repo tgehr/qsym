@@ -335,6 +335,7 @@ private struct Printer {
                 return wrap("useVar " ~ v);
             case BoundOp.apply: return call("app");
             case BoundOp.conditional: return call("choose");
+            case BoundOp.polylog: return call("QSym.Readable.polylog");
             case BoundOp.chooseN: return call("chooseN");
             case BoundOp.popcount: return call("popcount");
             case BoundOp.sequence: return call("Binding.Expr.seq");
