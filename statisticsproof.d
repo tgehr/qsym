@@ -77,6 +77,11 @@ struct StatisticsProofs {
             "(" ~ ns ~ "scored " ~ sound ~ " (fun _ => " ~ ns ~ cast_ ~ " _) (Known.of " ~ value ~ " rfl))";
     }
 
+    /// The integral of a scalar score, keeping the reduced expression itself.
+    string scalarMoment(string sound) {
+        return scored(sound,result.bindings.typePool.view(outcome).kind,"rfl");
+    }
+
     /// The mass where an outcome is true is the output of the moment.
     static string truths(Reading moment) { return scored(moment.sound,TypeKind.boolean,"rfl"); }
 

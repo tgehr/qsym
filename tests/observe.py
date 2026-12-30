@@ -596,6 +596,17 @@ with tempfile.TemporaryDirectory() as directory:
             assert observe("--lean", proof, *flags, law) == answer, observe(*flags, law)
             code = proof.read_text(encoding="utf-8")
             assert ".within reached" in code and not FORBIDDEN.search(code)
+    # The successful law and its scalar score share a symbolic failure test.
+    for ty in ("𝔹", "ℕ", "ℤ", "ℚ", "ℝ"):
+        value, mean = ("true", "[n=0]") if ty == "𝔹" else (f"3:{ty}", "[n=0]·3")
+        source = f"λ(n:ℕ). if n=0 then δ(δ({value})) else δ(zeroD({ty}))"
+        assert observe("--markers", "--expectation", "--lean", proof, source) == "λ(n:ℕ). " + mean
+    symbolic = "λ(n:ℕ).λ(m:ℕ). if n=0 then δ(δ(m+3)) else δ(zeroD(ℕ))"
+    assert observe("--markers", "--expectation", "--lean", proof, symbolic) == "λ(n:ℕ). λ(m:ℕ). ([n=0]·(m+3):ℝ)"
+    mixture = "λ(n:ℕ). if n=0 then addD(scaleD(1/3,δ(δ(3:ℝ))),scaleD(2/3,δ(δ(8:ℝ)))) else δ(zeroD(ℝ))"
+    assert observe("--markers", "--nonormalize", "--lean", proof, mixture) == "λ(n:ℕ). [n=0]·(1/3·δ(3)[x]+2/3·δ(8)[x])"
+    assert observe("--markers", "--expectation", "--lean", proof, mixture) == "λ(n:ℕ). [n=0]·(19/3)"
+
     # Everything fails where the parameter is not valid, and there is no mean without a success.
     flip = "λ(p:ℝ).if 0≤p∧p≤1 then addD(scaleD(p,δ(δ(1:ℕ))),scaleD(1-p,δ(zeroD(ℕ)))) else δ(zeroD(ℕ))"
     for flags, answer in (

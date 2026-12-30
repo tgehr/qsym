@@ -711,10 +711,13 @@ package bool checkedChoice(Arena a, Bindings b, BoundTerm law, ObservationProbe*
     }
     if (!failure(sum.b) && !failure(sum.a)) return false;
     auto branch = node(failure(sum.b) ? sum.a : sum.b);
-    auto predicate = node(branch.a);
-    if (predicate.op != BoundOp.scalar) return false;
+    auto test = b.at(branch.a);
+    if (b.depends(test,0)) return false;
     auto trace = new CheckedChoice;
-    trace.test = b.scalar(ctx,a.at(predicate.data));
+    // A test may project a component of a structured parameter. Discharge
+    // the unused probe binder, then replay the candidate on arbitrary probes.
+    auto zero = b.lambda(b.scalar(b.push(ctx,carrier),a.real_(0)));
+    trace.test = b.substitute(test,ctx,[zero]);
     trace.domain = b.normalize(b.defined(trace.test),4096,true);
     if (trace.domain.exhausted || trace.domain.output != b.scalar(ctx,a.boolean(true))) return false;
     BoundTerm[] values, factors;

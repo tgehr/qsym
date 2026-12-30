@@ -977,20 +977,27 @@ private Report checkedAlternatives(Arena a, ref FunctionSyntax syntax, FunctionR
     import qsym.types : TypeId;
     auto b = result.bindings;
     if (b is null || !b.integrateDiscrete() || result.exhausted ||
-        outcomeType(result,true) == TypeId.init || !syntax.scalar.variables.length ||
+        outcomeType(result,true) == TypeId.init || (!syntax.scalar.variables.length && !syntax.functions.length) ||
         hasNegativeScale(a,result)) return Report.init;
     auto probe = new ObservationProbe;
     BoundTerm[] points, weights;
     if (!checkedChoice(a,b,result.reduction.output,probe,points,weights)) return Report.init;
-    auto p = a.at(b.node(probe.choice.test).data);
-    probe.choice.condition = syntax.scalar.format(a,p);
-    auto complement = b.normalize(b.scalar(b.empty(),a.not_(p)),4096,true);
-    if (complement.exhausted || b.node(complement.output).op != BoundOp.scalar) return Report.init;
+    string display(BoundTerm x) {
+        if (b.node(x).op == BoundOp.scalar) return syntax.scalar.format(a,a.at(b.node(x).data));
+        auto view = result;
+        view.reduction.output = x;
+        view.outputAxis = null;
+        return syntax.format(a,view);
+    }
+    auto p = probe.choice.test;
+    probe.choice.condition = display(p);
+    auto complement = b.normalize(b.primitive(a.not_(a.boolean(false)),[p]),4096,true);
+    if (complement.exhausted) return Report.init;
     Report report;
     report.relation = "CheckedChoice";
     report.probe = probe;
     report.symbolicLaw = true;
-    report.law.error = "[" ~ syntax.scalar.format(a,a.at(b.node(complement.output).data)) ~ "]";
+    report.law.error = "[" ~ display(complement.output) ~ "]";
     if (mean) {
         import qsym.statistics : numericScore;
         import qsym.ir : Sort;
@@ -1007,7 +1014,8 @@ private Report checkedAlternatives(Arena a, ref FunctionSyntax syntax, FunctionR
         if (trace.integralDomain.exhausted || trace.integralDomain.output != b.scalar(b.empty(),a.boolean(true)))
             return Report.init;
         report.law.score = sort == Sort.boolean ? "fun x => if x then 1 else 0" : "fun x => (x : ℝ)";
-        report.law.mean = syntax.scalar.format(a,a.mask(p,a.at(b.node(m).data)));
+        auto value = b.primitive(a.mask(a.boolean(false),a.real_(0)),[p,m]);
+        report.law.mean = display(value);
     }
     foreach (i,x; points) {
         string factor;

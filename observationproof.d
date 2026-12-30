@@ -553,7 +553,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         if (rawPoint) proof = "(Distribution.Normalized.recover " ~ proof ~ " " ~ replay("Retained",*report.support.evidence) ~ ")";
         report.terms = new ObservedTerms(proof);
     }
-    string linear, densityMass, checkedMean, probeSound, coefficientSound, scoredLaw;
+    string linear, densityMass, checkedScores, checkedMean, probeSound, coefficientSound, scoredLaw;
     foreach (i,mass; report.factorMass) {
         auto proof = replay(text("FactorMass",i),mass);
         linear ~= text("  have m",i," : Distribution.massValue ((Factor",i,
@@ -603,21 +603,23 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         linear = "  have probeProof : _ = (Probe.answer γ).evalDirect ξ ρ := " ~ probeSound ~ "\n";
         if (checkedLaw !is null) {
             auto test = replay("DefinedTest",checkedLaw.domain);
-            auto mass = replay("BranchMass",checkedLaw.mass);
+            auto mass = replay("BranchMass",checkedLaw.mass,true);
             auto other = replay("Replay",checkedLaw.replay);
-            linear ~= "  have hd : Binding.definedValue ((Test.answer γ).evalDirect ξ ρ) = some true := " ~ test ~ "\n" ~
-                "  have hm : Distribution.massValue ((Kept.answer γ).evalDirect ξ ρ) = some 1 := by\n" ~
-                "    qsym_stat " ~ mass ~ "\n";
+            auto one = proofs.massAs(Reading(mass,checkedLaw.mass.output),"1");
+            enforce(one.length,"the unit mass of a conditional checked law");
+            auto branches = " ((answer γ).evalDirect ξ ρ) ((Test.answer γ).evalDirect ξ ρ) ((Kept.answer γ).evalDirect ξ ρ)";
+            auto valid = "\n      " ~ test ~ "\n      " ~ one;
+            // Both reductions end at the same probe over all score functions.
+            auto same = "\n      (" ~ probeSound ~ ".trans " ~ other ~ ".symm)";
+            checkedScores = "(Distribution.checked_scores" ~ branches ~ valid ~ same ~ ")." ~
+                (unnormalized ? "2" : "1");
             if (expectation) {
                 auto domain = replay("AverageDomain",checkedLaw.integralDomain);
-                auto moment = replay("CheckedMoment",checkedLaw.integral);
-                checkedMean = linear ~
-                    "  have hdom : Binding.definedValue ((Average.answer γ).evalDirect ξ ρ) = some true := " ~ domain ~ "\n" ~
-                    "  refine Distribution.checked_mean ((answer γ).evalDirect ξ ρ) _ _ (" ~ law.score ~ ") _ hd hm hdom " ~
-                    "?_ (probeProof.trans (" ~ other ~ ").symm)\n  qsym_stat " ~ moment ~ "\n";
+                auto moment = proofs.scalarMoment(replay("CheckedMoment",checkedLaw.integral,true));
+                checkedMean = "(Distribution.checked_mean" ~ branches ~
+                    "\n      (" ~ law.score ~ ") ((Average.answer γ).evalDirect ξ ρ)" ~ valid ~
+                    "\n      " ~ domain ~ "\n      " ~ moment ~ same ~ ")";
             }
-            linear ~= "  exact (Distribution.checked_scores ((answer γ).evalDirect ξ ρ) _ _ hd hm " ~
-                "(probeProof.trans (" ~ other ~ ").symm))." ~ (unnormalized ? "2" : "1") ~ "\n";
         } else if (scored) {
             auto proof = probe.continuous;
             auto weight = result;
@@ -783,12 +785,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
     }
     if (checkedLaw !is null) {
         auto relation = unnormalized ? "TotalEq" : "Normalized";
-        code ~= "\ntheorem reported" ~ args ~ " : Distribution." ~ relation ~ " " ~ input.run ~
-            " (Distribution.withFailure (displayed γ ξ ρ) (errorProbability γ ξ ρ)) := by\n" ~
-            "  rw [sourceSound γ ξ ρ]\n  unfold displayed errorProbability\n" ~ linear ~ "#qsym_check_axioms reported\n";
-        if (expectation) code ~= "\ntheorem expected" ~ args ~ " :\n    Distribution.CheckedMean " ~
-            input.run ~ " (" ~ law.score ~ ") (average γ ξ ρ) := by\n" ~
-            "  rw [sourceSound γ ξ ρ]\n  unfold average\n" ~ checkedMean ~ "#qsym_check_axioms expected\n";
+        code ~= proofs.theorem("reported",(d) => "Distribution." ~ relation ~ " " ~ d ~
+            " (Distribution.withFailure (displayed γ ξ ρ) (errorProbability γ ξ ρ))",checkedScores);
+        if (expectation) code ~= proofs.theorem("expected",(d) => "Distribution.CheckedMean " ~ d ~
+            " (" ~ law.score ~ ") (average γ ξ ρ)",checkedMean);
     }
     if (scored) {
         auto target = checked ? "(Distribution.tagSuccess (displayed γ ξ ρ))" : "(displayed γ ξ ρ)";
