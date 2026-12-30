@@ -130,9 +130,35 @@ private struct Contraction {
         return x;
     }
 
-    Form average(Form f) {
-        return chance(Rational(1)-clock.q).times(branch(f,Form.lit("0")))
+    // Contract only the part that reads this coin. An independent
+    // sum of many bits stays linear in size instead of enumerating
+    // every possible outcome. Split a product only when both factors
+    // read the bit, substituting the same value throughout.
+    Form average(Form f,out string proof) {
+        if(!depends(f)) {
+            proof=text("(WalkChoice.meanFixed ",clock.checked," ",f.asReal,")");
+            return f;
+        }
+        string x,y;
+        if(f.kind==K.add) {
+            auto a=average(f.l,x), b=average(f.r,y);
+            proof=text("(WalkChoice.meanAdd ",x," ",y,")");
+            return a.plus(b);
+        }
+        if(f.kind==K.mul && !depends(f.l)) {
+            auto b=average(f.r,y);
+            proof=text("(WalkChoice.meanLeft ",f.l.asReal," ",y,")");
+            return f.l.times(b);
+        }
+        if(f.kind==K.mul && !depends(f.r)) {
+            auto a=average(f.l,x);
+            proof=text("(WalkChoice.meanRight ",x," ",f.r.asReal,")");
+            return a.times(f.r);
+        }
+        auto value=chance(Rational(1)-clock.q).times(branch(f,Form.lit("0")))
             .plus(chance(clock.q).times(branch(f,Form.lit("1"))));
+        proof="(Eq.refl " ~ value.asReal ~ ")";
+        return value;
     }
 
     // Use one fraction witness for each maximal constant subtree. The
@@ -200,7 +226,9 @@ Moment observe(Plan plan,string simple,string test,Form f,string castEq) {
         if(clock.coin) {
             proof=text("(WalkChoice.reads ",clock.args," ",binder,plan.series(point,i+1),") ",
                 test," ",binder,f.asReal,") ",binder,proof,"))");
-            f=work.average(f);
+            string eq;
+            f=work.average(f,eq);
+            proof=text("(Reads.showAs ",proof," ",eq,")");
             continue;
         }
         auto read="readsPoly " ~ clock.checked;

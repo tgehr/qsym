@@ -676,6 +676,7 @@ import QSym.WalkArithmetic
 import QSym.WalkProjection
 import QSym.WalkSeries
 import QSym.WalkChoice
+import QSym.WalkAverage
 import QSym.TrialRead
 import QSym.TrialRamp
 
