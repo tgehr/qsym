@@ -1,6 +1,6 @@
 module qsym.formatquery;
 
-import qsym.binding : BoundOp, BoundTerm;
+import qsym.binding : Bindings, BoundOp, BoundTerm;
 import qsym.collected : outcomeType;
 import qsym.functional : FunctionResult, FunctionSyntax;
 import qsym.ir : Arena, Sort, Term;
@@ -155,4 +155,45 @@ unittest {
     assert(mean("δ(1/2)") == "1/2");
     assert(mean("δ((1/2,u))") == "(1/2,u)");
     assert(mean("δ((1,2))") == "(1,2)");
+}
+
+/// A higher-order argument is an input kernel. A checked result exposes
+/// two scalar coordinates of its law, including on callbacks that reject.
+/// Recognize only the constant-one observation and the exact empty-marker
+/// indicator. Leave any computed distribution or different score explicit.
+package string callbackMass(Arena a, Bindings b, BoundTerm source, out BoundTerm call) {
+    import qsym.ir : Op, Builtin, Number;
+    import qsym.types : TypeKind;
+    auto node = (uint i) => b.node(b.at(i));
+    bool primitive(uint i, Op op) {
+        auto x = node(i);
+        return x.op == BoundOp.primitive && a.view(a.at(x.data)).op == op;
+    }
+    bool indicator(uint i) {
+        if (node(i).op != BoundOp.lambda) return false;
+        i = node(i).a;
+        while (primitive(i,Op.builtin)) {
+            auto op = a.view(a.at(node(i).data)).value;
+            if (op != Builtin.castQR && op != Builtin.castZQ && op != Builtin.castNZ) return false;
+            i = node(i).a;
+        }
+        if (!primitive(i,Op.mask)) return false;
+        auto one = node(node(i).b);
+        Number value;
+        if (one.op != BoundOp.scalar || !b.literalNumber(a.at(one.data),value) ||
+            !value.re.one || !value.im.zero) return false;
+        i = node(i).a;
+        if (!primitive(i,Op.not_) || !primitive(node(i).a,Op.nonzero)) return false;
+        auto mass = node(node(node(i).a).a);
+        return mass.op == BoundOp.distributionMass && node(mass.a).op == BoundOp.variable && node(mass.a).data == 0;
+    }
+    auto n = b.node(source);
+    bool errors = n.op == BoundOp.distributionWeight;
+    if (errors && !indicator(n.a)) return null;
+    call = errors ? b.at(n.b) : source;
+    auto c = b.node(call);
+    if (c.op != BoundOp.apply || node(c.a).op != BoundOp.global) return null;
+    auto element = b.typePool.view(b.type(call)).fields[0];
+    if (b.typePool.view(element).kind != TypeKind.distribution) return null;
+    return errors ? ".errorMass" : ".totalMass";
 }

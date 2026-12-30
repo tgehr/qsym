@@ -830,8 +830,12 @@ struct FunctionSyntax{
 	string formatOutcomes(Arena a,FunctionResult result){
 		return formatImpl(a,result,true);
 	}
-	private string formatImpl(Arena a,FunctionResult result,bool outcomes,string[] names=null,string coordinate=null,string[] reserved=null,string binder=null){
-		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes,names,coordinate,reserved,binder));
+	/// PSI display only. Keep generic qsym syntax and the proof term unchanged.
+	string formatCheckedQuery(Arena a,FunctionResult result) {
+		return formatImpl(a,result,false,null,null,null,null,true);
+	}
+	private string formatImpl(Arena a,FunctionResult result,bool outcomes,string[] names=null,string coordinate=null,string[] reserved=null,string binder=null,bool checkedQuery=false){
+		if(result.deepSource&&!onSyntaxStack()) return withSyntaxStack(() => formatImpl(a,result,outcomes,names,coordinate,reserved,binder,checkedQuery));
 		if(result.scalarOnly||result.lowered) return scalar.format(a,result.scalar.output);
 		auto b=result.bindings;
 		Table!(string,bool) free, rowCoordinates;
@@ -1255,6 +1259,11 @@ struct FunctionSyntax{
 					return unaryCall("δ",render(point,locals,depth+1,inferred));
 				}
 				case BoundOp.distributionMass:{
+					if(checkedQuery){
+						import qsym.formatquery : callbackMass;
+						BoundTerm call;
+						if(auto field=callbackMass(a,b,b.at(n.a),call)) return child(call.id)~field;
+					}
 					auto axis=fresh(locals,axisHint(n.a)),ty=pool.view(b.type(b.at(n.a))).fields[0];
 					return (ty==scalarType(Sort.real_)?"∫d"~axis~" ":"∫("~axis~":"~typeName(ty,locals)~"). ")~form(b.at(n.a),axis,locals);
 				}

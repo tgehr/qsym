@@ -122,6 +122,7 @@ import QSym.DistributionInspectionCases
 import QSym.DistributionGuardedInspection
 import QSym.DistributionPositiveInspection
 import QSym.DistributionRankedInspection
+import QSym.RankedRows
 import QSym.DistributionNestedInspection
 import QSym.DistributionWellFoundedInspection
 import QSym.DistributionLexicographicInspection

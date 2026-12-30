@@ -169,3 +169,24 @@ unittest {
     assert(leastRow([x,y])==size_t.max);
     assert(leastRow([x,x,Row.init,y])==2);
 }
+
+/// An observation with two possible readings induces an orbit on whole
+/// rows. Keep the exceptional initial value, even if it has the same
+/// reading as another row. Close the cycle only on equality of rows.
+struct BinaryOrbit(T) {
+    T base, odd, positiveEven;
+    bool skipBase, flat;
+
+    static BinaryOrbit solve(T start, scope T delegate(T) @safe next) {
+        auto one = next(start), two = next(one);
+        if (next(two) != one) return BinaryOrbit.init;
+        return BinaryOrbit(start,one,two,start == two,one == two);
+    }
+
+    string render(string rank, scope string delegate(T) @safe emit) {
+        auto tail = emit(odd);
+        if (!flat)
+            tail = "(if 2·divN(" ~ rank ~ ",2)=" ~ rank ~ " then " ~ emit(positiveEven) ~ " else " ~ tail ~ ")";
+        return skipBase ? tail : "(if " ~ rank ~ "=0 then " ~ emit(base) ~ " else " ~ tail ~ ")";
+    }
+}
