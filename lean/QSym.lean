@@ -669,5 +669,6 @@ import QSym.ChoiceProduct
 import QSym.FilteredIdentity
 import QSym.ShiftedDraws
 import QSym.CylinderDiscard
+import QSym.Restart
 
 #qsym_check_library
