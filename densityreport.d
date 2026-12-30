@@ -203,6 +203,8 @@ private struct Density {
             foreach (ref v; values) v = Sums.scale(v,q);
             if (!q.one) d.apart = Data.of(".inv",a.data(Sums.scale(mass,q),0));
         }
+        import qsym.exponentialcontent : exponentialContent;
+        exponentialContent(a,values,d.apart);
         bool finite(Sum v, Sum at) { return a.put(v,0,at).known && a.value(a.put(v,0,at)).isFinite; }
         for (size_t i; i < cells.length;) {
             auto j = i;
