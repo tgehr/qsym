@@ -341,7 +341,10 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         code ~= endpointFor("Density",report.density) ~
             "\nnoncomputable def displayed" ~ args ~ " := " ~ scale ~ "((Density.answer γ).evalDirect ξ ρ)\n";
     }
-    if (report.relation == "UnitDensity" || report.relation == "Mixture")
+    auto image = report.probe is null ? null : report.probe.image;
+    if (image !is null)
+        code ~= endpointFor("Prior",image.prior) ~ endpointFor("ReturnMap",image.map);
+    if (report.relation == "UnitDensity" || report.relation == "Mixture" || image !is null)
         code ~= endpointFor("Density",report.density) ~
             "\nnoncomputable def displayed" ~ args ~ " := (Density.answer γ).evalDirect ξ ρ\n";
     auto weights = report.complement !is null;
@@ -647,7 +650,7 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                 "      ((Probe.answer γ).evalDirect ξ ρ).bind (fun g => g (fun x => some (f x))) =\n" ~
                 "      some (Distribution.Bernstein.value " ~ probe.polynomial ~ ") := by\n" ~
                 "    qsym_bernstein Probe.answer\n";
-        } else if (probe.arguments.length) coefficientSound = replay("Coefficients",probe.coefficients);
+        } else if (probe.arguments.length || image !is null) coefficientSound = replay("Coefficients",probe.coefficients);
     }
     string eventResult;
     if (event) {
@@ -1007,7 +1010,29 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
                   "\n#qsym_check_axioms expected\n";
         }
     }
-    if(r !is null) {
+    if (image !is null) {
+        auto draws = "((Prior.answer γ).evalDirect ξ ρ)";
+        auto map = "((ReturnMap.answer γ).evalDirect ξ ρ)";
+        auto values = draws ~ " (displayed γ ξ ρ) ";
+        auto coeff = image.slope ~ " " ~ image.shift;
+        auto mass = proofs.massAs(reading(evidence,r.total),"1");
+        enforce(mass.length,"the prior has unit mass");
+        code ~= "\nprivate theorem imageSound" ~ args ~ " :\n    Distribution.UnitImage " ~
+            "((answer γ).evalDirect ξ ρ) " ~ values ~ coeff ~ " :=\n" ~
+            "  Distribution.UnitImage.of ((answer γ).evalDirect ξ ρ) " ~ values ~ map ~ " " ~ coeff ~ "\n" ~
+            "    " ~ image.affine ~ "\n    " ~ mass ~ "\n    " ~ probeSound ~ "\n    " ~ image.tagged ~
+            "\n    " ~ coefficientSound ~ "\n    " ~ image.projected ~ "\n";
+        code ~= proofs.theorem("reported",(d) => "Distribution.Normalized " ~ d ~
+            " (Distribution.tagSuccess (displayed γ ξ ρ))","(imageSound γ ξ ρ).law");
+        code ~= proofs.theorem("reportedError",(d) => "Distribution.FailureShare " ~
+            d ~ " " ~ proofs.success(d) ~ " errorProbability","(imageSound γ ξ ρ).failure");
+        if (expectation) {
+            auto priorMean = proofs.massAs(reading(moment,r.integral),r.moment.toString);
+            enforce(priorMean.length,"the prior has a finite mean");
+            code ~= proofs.theorem("expected",(d) => "Distribution.ConditionalMean " ~
+                proofs.success(d) ~ " id average","((imageSound γ ξ ρ).mean " ~ priorMean ~ " " ~ image.average ~ ")");
+        }
+    } else if (r !is null) {
         import qsym.collected : outcomeType;
         import qsym.ir : Sort;
         // The binding language uses the real chart when joining measures

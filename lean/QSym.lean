@@ -505,6 +505,7 @@ import QSym.AffinePrefix
 import QSym.GaussianWalk
 import QSym.NormalLoops
 import QSym.ProjectedWalk
+import QSym.UnitImage
 import QSym.OrbitInput
 import QSym.BlockWalk
 import QSym.LazyWalk

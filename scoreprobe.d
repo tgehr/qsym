@@ -19,6 +19,14 @@ package struct ObservationProbe {
     ScoreDensity* continuous;
     CheckedChoice* choice;
     string polynomial;
+    AffineReturn* image;
+}
+
+/// The two reductions observe an unmarked image and the projected marked
+/// result. The point map and null summands are certified separately.
+package struct AffineReturn {
+    BoundTerm prior, map;
+    string slope, shift, affine, tagged, projected, average;
 }
 
 /// Polynomials over scalar parameters are defined at every assignment.

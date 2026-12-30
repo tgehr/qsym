@@ -773,6 +773,10 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
             if (plain.available) return plain;
         }
     }
+    if (markers && !report.available && normalize && !cumulative && syntax !is null) {
+        auto image = unitImage(a,*syntax,result,axis,mean);
+        if (image.available) return image;
+    }
     import qsym.statistics : tryStatistics;
     Statistics* attempted;
     auto r = tryStatistics(a,result,markers,mean || booleanLaw,normalize && !booleanLaw,mean && !errorOnly,attempted);
@@ -1714,6 +1718,76 @@ package string restoreNullSummands(Arena a, FunctionResult result, bool markers,
             (cut.side == "left" ? empty ~ " " ~ proof : proof ~ " " ~ empty) ~ ")";
     }
     return proof;
+}
+
+// Prove integrability before changing coordinates. The source need
+// not belong to a particular distribution family. Its mass and first
+// moment are ordinary scalar queries in the original coordinate.
+private Report unitImage(Arena a, ref FunctionSyntax syntax, FunctionResult result,
+                         string axis, bool mean) {
+    import qsym.ir : Rational, Sort;
+    import qsym.openvalue : OpenEvaluation, OpenValue;
+    import qsym.realterm : RealTerms, rationalForm;
+    import qsym.statistics : statistics;
+    import qsym.scoreprobe : AffineReturn;
+    auto b = result.bindings;
+    if (!axis.length || b is null || !b.integrateContinuous() || result.exhausted ||
+        outcomeType(result,true) != b.scalarType(Sort.real_)) return Report.init;
+    NullCut[] outer;
+    auto live = b.node(stripNullSummands(a,result,true,outer));
+    if (live.op != BoundOp.distributionBind) return Report.init;
+    auto source = b.at(live.a), kernel = b.node(b.at(live.b));
+    auto law = b.typePool.distribution(b.scalarType(Sort.real_));
+    if (b.type(source) != law || kernel.op != BoundOp.lambda) return Report.init;
+    auto tag = b.node(b.at(kernel.a));
+    if (tag.op != BoundOp.distributionDirac) return Report.init;
+    auto atom = b.node(b.at(tag.a));
+    if (atom.op != BoundOp.distributionDirac) return Report.init;
+    Rational c, d;
+    auto e = OpenEvaluation(a,b,new RealTerms,["x"]);
+    auto y = e.term(atom.a);
+    if (!y.plain || y.kind != OpenValue.Kind.real_ || !y.form.poly.affine(0,c,d) ||
+        c.zero || (c.one && d.zero)) return Report.init;
+    auto form = e.reals.added(e.reals.multiplied(rationalForm(c),e.variables[0].form),rationalForm(d));
+    if (form.poly.key != y.form.poly.key || hasNegativeScale(a,result)) return Report.init;
+    auto prior = result;
+    prior.reduction.output = source;
+    auto r = statistics(a,prior,false,mean);
+    if (r is null || !r.evidence.one || r.symbolic) return Report.init;
+    // Only total tests may ignore a null summand. Check the success
+    // projection and its null terms independently of the marked law.
+    auto ctx = b.empty(), success = b.push(ctx,law);
+    auto bare = b.normalize(b.distribution(ctx,BoundOp.distributionBind,
+        [source,b.lambda(b.at(tag.a))]),4096,true);
+    auto project = b.normalize(b.distribution(ctx,BoundOp.distributionBind,
+        [result.reduction.output,b.lambda(b.variable(success,0))]),4096,true);
+    if (bare.exhausted || project.exhausted) return Report.init;
+    auto view = result;
+    view.reduction = project;
+    view.outputAxis = axis;
+    NullCut[] inner;
+    auto density = stripNullSummands(a,view,false,inner);
+    if (density != bare.output || b.node(density).op != BoundOp.distributionWeight ||
+        b.node(b.at(b.node(density).b)).op != BoundOp.distributionLebesgue) return Report.init;
+    auto hd = restoreNullSummands(a,result,true,outer,"(fun _ => rfl)");
+    auto he = restoreNullSummands(a,view,false,inner,"(fun _ => rfl)");
+    view.reduction = bare;
+    auto shown = syntax.format(a,view);
+    if (!hd.length || !he.length || !shown.length) return Report.init;
+    auto avg = c*r.moment+d;
+    auto report = Report(Collected(shown,"ℝ",null,"1","id",mean ? avg.toString : null,"0","1"),
+                         "UnitImage",null,null,true);
+    report.readings = r;
+    report.probe = new ObservationProbe(bare,project);
+    report.density = density;
+    auto slope = "(" ~ c.toString ~ ")", shift = "(" ~ d.toString ~ ")";
+    // Elaborate the arithmetic first. In particular a rational literal
+    // needs its numeric proof before unifying the map with a lambda.
+    auto affine = "(fun x => Known.of (Known.shown " ~ e.reals.list ~ " " ~ y.form.term ~ " " ~ form.term ~
+        " " ~ y.proof ~ " rfl) rfl)";
+    auto average = mean ? Closed.equal(slope ~ "*(" ~ r.moment.toString ~ ")+" ~ shift,avg.toString) : null;
+    report.probe.image = new AffineReturn(source,b.lambda(b.at(atom.a)),slope,shift,affine,hd,he,average);
+    return report;
 }
 
 // A unit density may be returned directly or mapped into success
