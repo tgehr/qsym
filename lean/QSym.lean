@@ -670,5 +670,10 @@ import QSym.FilteredIdentity
 import QSym.ShiftedDraws
 import QSym.CylinderDiscard
 import QSym.Restart
+import QSym.GeometricPrimitive
+import QSym.WalkPolynomial
+import QSym.WalkArithmetic
+import QSym.WalkProjection
+import QSym.WalkSeries
 
 #qsym_check_library
