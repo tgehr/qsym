@@ -1671,6 +1671,93 @@ private bool shown(Polynomial p, Q lo, Q hi, Q[] ends, RealForm x, out RealForm 
     return true;
 }
 
+// The cylinder reader has already followed the continuations through
+// intermediate success tests. A single affine image of independent uniform
+// draws can now use the spline model without expanding its integration cells.
+private Report uniformImage(Node p, bool normalize) {
+    import qsym.drawdata : splineNames;
+    import qsym.splinereport : UniformTree, finishSpline;
+    import qsym.uniformreport : Interval;
+    if (p.leaves.length != 1) return Report.init;
+    auto l = p.leaves[0];
+    if (l.k < 2 || l.ws.length != l.k || !l.label.length || l.results.length != 1) return Report.init;
+
+    // Line.of requires affine subexpressions even when a nonlinear term
+    // would cancel in the final polynomial.
+    bool linear(Data x) {
+        switch (x.head) {
+            case ".atom": return x.index < l.k;
+            case ".zero", ".one", ".nat", ".int", ".rat": return true;
+            case ".neg": return linear(x.args[0]);
+            case ".add", ".sub": return linear(x.args[0]) && linear(x.args[1]);
+            case ".inv", ".pow": return x.args[0].closed && linear(x.args[0]);
+            case ".div": return x.args[1].closed && linear(x.args[0]) && linear(x.args[1]);
+            case ".mul": return (x.args[0].closed || x.args[1].closed) && linear(x.args[0]) && linear(x.args[1]);
+            default: return false;
+        }
+    }
+    auto t = l.results[0], poly = l.numbers[0];
+    if (!linear(t) || !poly.known) return Report.init;
+    auto slopes = new Q[l.k];
+    Q shift;
+    foreach (part; poly.parts) {
+        if (!part.monomial.length) { shift = part.factor; continue; }
+        auto m = part.monomial[0];
+        if (part.monomial.length != 1 || m.exponent != 1 || m.variable%2 || m.variable/2 >= l.k)
+            return Report.init;
+        slopes[m.variable/2] = part.factor;
+    }
+
+    UniformTree tree;
+    string[] steps;
+    // Inspect the actual program constructors too. One surviving leaf
+    // alone does not rule out a choice with a rejected branch.
+    auto spine = Data.read(p.term);
+    foreach (i, f; l.ws) {
+        if (spine.head != ".draw" || spine.args.length != 2) return Report.init;
+        spine = spine.args[1];
+        auto w = f.data;
+        if (w.head != ".mask" || w.args[0].head != ".and" || w.args[1].head != ".term") return Report.init;
+        auto a = w.args[0].args[0], b = w.args[0].args[1];
+        if (a.head != ".le" || a.args[1] != Data.atom(0) || b.head != ".le" || b.args[0] != Data.atom(0))
+            return Report.init;
+        auto lo = a.args[0], hi = b.args[1], height = w.args[1].args[0];
+        Q u, v, h;
+        if (!lo.closed || !hi.closed || !height.closed || !linear(lo) || !linear(hi) || !linear(height) ||
+            !constant(lo.polynomial,u) ||
+            !constant(hi.polynomial,v) || !constant(height.polynomial,h) || v <= u || h*(v-u) != one)
+            return Report.init;
+        steps ~= "(.bind (.draw (" ~ lo.toString ~ ", " ~ hi.toString ~ ")) ";
+        auto c = slopes[l.k-i-1];
+        if (c.zero) continue;
+        auto box = c > Q(0) ? Interval(c*u+shift,c*v+shift) : Interval(c*v+shift,c*u+shift);
+        tree.boxes ~= box;
+        tree.args ~= "(" ~ box.lo.toString ~ "," ~ box.hi.toString ~ ")";
+        shift = Q(0);
+    }
+    if (spine.head != ".point" || tree.boxes.length < 2) return Report.init;
+    import std.array : replicate;
+    auto data = steps.join("") ~ "(.point " ~ t.toString ~ ")" ~ ")".replicate(steps.length);
+    Definitions definitions;
+    auto program = definitions.add("program",ns ~ "Program",p.term);
+    auto draws = definitions.add("draws",splineNames ~ "Draws",data);
+    auto terms = new ObservedTerms;
+    terms.definitions = definitions.code;
+    terms.claim = ns ~ "Reads (" ~ ns ~ "flagged " ~ ns ~ "number) @answer@ " ~ program ~ " []";
+    terms.evaluation = "(fun t F hF ht =>\n    " ~ p.proof ~ ")";
+    auto spline = finishSpline(tree,draws,terms,true,false,"@axis@");
+    auto link = " " ~ draws ~ " (evaluated γ ξ ρ) rfl ";
+    terms.mean = normalize ? "(" ~ ns ~ "spline_mean" ~ link ~ terms.mean ~ ")" :
+        "(" ~ ns ~ "spline_moment" ~ link ~ terms.mean ~ " " ~ terms.law ~ " " ~ terms.unit ~ ")";
+    // The raw proof establishes unit mass after projecting successes.
+    // The generic mean conversion expects an unmarked law of mass one.
+    if (!normalize) terms.unit = null;
+    terms.law = "(" ~ ns ~ "spline_raw" ~ link ~ terms.law ~ ")";
+    auto report = Report(spline.law,"MarkedBoundedEq",null,null,true);
+    report.terms = terms;
+    return report;
+}
+
 /// The report on such a program whose results are numbers, or successes that
 /// are marked.
 package Report cylinderReport(Arena a, FunctionResult result, bool markers, bool normalize) {
@@ -1680,6 +1767,10 @@ package Report cylinderReport(Arena a, FunctionResult result, bool markers, bool
     auto p = r.program(result.reduction.output.id,markers);
     if (!p.known || !p.leaves.length) return Report.init;
 
+    if (markers) {
+        auto spline = uniformImage(p,normalize);
+        if (spline.available) return spline;
+    }
     // The kinds of the results: numbers with a density, points, and failures.
     Slot[] slots;
     size_t[] moving, failing;

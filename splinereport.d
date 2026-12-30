@@ -1339,8 +1339,6 @@ private string shownNumber(string x) {
 SplineReport splineReport(Arena a, FunctionResult result, bool checked = false, string axis = "@axis@") {
     import qsym.collected : outcomeType;
     import qsym.types : TypeId;
-    import qsym.uniformreport : uniformLaw;
-    import std.array : join;
     auto ty = outcomeType(result,checked);
     auto b = result.bindings;
     if (ty == TypeId.init || b.typePool.view(ty).kind != TypeKind.real_) return SplineReport.init;
@@ -1363,13 +1361,8 @@ SplineReport splineReport(Arena a, FunctionResult result, bool checked = false, 
     e.places = ["0"];
     auto p = e.program(id,marks);
     if (e.constants.length || !p.data.collects(ExitData.leaf(Rational(0),Rational(0),boxes))) return SplineReport.init;
-    enum ns = splineNames;
     Definitions definitions;
     auto draws = definitions.add(p.data);
-    auto model = "(" ~ ns ~ "Draws.sum " ~ draws ~ " " ~ ranges(boxes) ~ " rfl)";
-    string marked(string rule, string proof) {
-        return "(Distribution.Marks." ~ rule ~ " (" ~ ns ~ "Draws.marks " ~ draws ~ " [0] rfl)\n      " ~ proof ~ ")";
-    }
     auto terms = new ObservedTerms;
     terms.definitions = definitions.code;
     terms.value = draws ~ (marks ? ".markedRun [0]" : ".run [0]");
@@ -1379,6 +1372,21 @@ SplineReport splineReport(Arena a, FunctionResult result, bool checked = false, 
         string unmarked(string x) { return "Distribution.GraphFibre.realBindValue " ~ x ~ " (some some)"; }
         terms.value = unmarked("(" ~ terms.value ~ ")");
         terms.evaluation = "Known.same (congrArg (fun d => " ~ unmarked("d") ~ ") " ~ p.proof ~ ") rfl";
+    }
+    return finishSpline(tree,draws,terms,checked,joined,axis);
+}
+
+/// The same convolution model serves both a direct reading of the
+/// distribution and a program identified through its observations.
+package SplineReport finishSpline(UniformTree tree, string draws, ObservedTerms* terms,
+                                  bool checked, bool joined, string axis) {
+    import qsym.uniformreport : uniformLaw;
+    import std.array : join;
+    auto boxes = tree.boxes, marks = checked || joined;
+    enum ns = splineNames;
+    auto model = "(" ~ ns ~ "Draws.sum " ~ draws ~ " " ~ ranges(boxes) ~ " rfl)";
+    string marked(string rule, string proof) {
+        return "(Distribution.Marks." ~ rule ~ " (" ~ ns ~ "Draws.marks " ~ draws ~ " [0] rfl)\n      " ~ proof ~ ")";
     }
     // The one-draw case is an affine image, with no convolution.
     // Use the same interval and change-of-variables witness as for sums.

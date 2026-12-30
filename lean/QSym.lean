@@ -602,6 +602,7 @@ import QSym.NormalData
 import QSym.CylinderData
 import QSym.CylinderLaw
 import QSym.CylinderCopies
+import QSym.CylinderSpline
 import QSym.CylinderSupport
 import QSym.CylinderRow
 import QSym.CylinderCDF
