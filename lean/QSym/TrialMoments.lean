@@ -39,7 +39,7 @@ theorem bin_choose (p : ℝ) (i h : ℕ) :
   rw [show p+(1-p)=1 by ring, one_pow, mul_one] at e
   simpa only [bin, mul_assoc, mul_comm, mul_left_comm] using e
 
-private theorem bin_shift (p : ℝ) (i s h : ℕ) :
+theorem bin_shift (p : ℝ) (i s h : ℕ) :
     bin p i (fun j => (j:ℝ)^(s+1) * j.choose h) =
       h * bin p i (fun j => (j:ℝ)^s * j.choose h) +
       (h+1:ℝ) * bin p i (fun j => (j:ℝ)^s * j.choose (h+1)) := by

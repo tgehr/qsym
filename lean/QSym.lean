@@ -679,5 +679,7 @@ import QSym.WalkChoice
 import QSym.WalkAverage
 import QSym.TrialRead
 import QSym.TrialRamp
+import QSym.BatchPath
+import QSym.BatchRead
 
 #qsym_check_library
