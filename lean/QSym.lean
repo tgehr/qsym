@@ -668,5 +668,6 @@ import QSym.QuadraticScores
 import QSym.ChoiceProduct
 import QSym.FilteredIdentity
 import QSym.ShiftedDraws
+import QSym.CylinderDiscard
 
 #qsym_check_library

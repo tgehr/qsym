@@ -942,6 +942,34 @@ package struct Reading {
         if (x.absent) return missing("(Known.missing Distribution.diracValue " ~ x.proof ~ ")");
         return rule("pass " ~ x.proof,next.run(x));
     }
+    // The observation of any constant continuation, including an
+    // undefined one, is unchanged under a normalized density.
+    private string discard(uint id) {
+        import qsym.uniformreport : Interval, interval;
+        import qsym.cellproof : Certificate;
+        auto n = node(id);
+        if (n.op != BoundOp.distributionWeight || node(n.a).op != BoundOp.lambda ||
+            node(n.b).op != BoundOp.distributionLebesgue) return null;
+        auto body = node(n.a).a;
+        Interval box;
+        if (interval(a,b,id,box)) {
+            auto w = e.uniform(body,box.lo,box.hi), order = box.ordered;
+            if (w.length && order.length)
+                return "(" ~ observed ~ "discardUniform" ~ box.arguments ~ " " ~ order ~ " " ~ w;
+        }
+        auto context = list, k = draws.length;
+        auto result = scoped((string name, OpenValue v) => within(environment(v),() {
+            Leaf.Factor w;
+            string proof;
+            Data c;
+            if (!weight(body,w,proof,c) || missing(w)) return Node.init;
+            auto unit = Certificate.unitDraw(w.data,k);
+            if (!unit.length) return Node.init;
+            return Node("(" ~ observed ~ "discardDraw " ~ w.data.toString ~ " " ~ context ~
+                " " ~ unit ~ " rfl rfl rfl (fun " ~ name ~ " => " ~ proof ~ ")");
+        }));
+        return result.term;
+    }
     // A draw from a weight. It has to be defined for all numbers.
     private Node axis(uint id, Next next) {
         Leaf.Factor w;
@@ -1110,7 +1138,17 @@ package struct Reading {
                 }
                 if (k.op != BoundOp.lambda) return Node.init;
                 auto here = e.variables;
-                auto y = onAxis(id,"real ",next,rule("bind",run(n.a,after((OpenValue v) => within(here ~ OpenEvaluation.bound(v),() => run(k.a,next))))));
+                // Keep the binder in the source environment but omit its
+                // dimension from the observation.  The whole continuation,
+                // including any guards and later draws, must ignore it.
+                auto omitted = rules == observed && node(n.a).op == BoundOp.distributionWeight &&
+                    !b.depends(b.at(k.a),0) ? discard(n.a) : null;
+                Node y;
+                if (omitted.length) {
+                    y = within(here ~ OpenValue.init,() => run(k.a,next));
+                    if (y.known) y.proof = omitted ~ " (fun _ => " ~ y.proof ~ "))";
+                } else y = run(n.a,after((OpenValue v) => within(here ~ OpenEvaluation.bound(v),() => run(k.a,next))));
+                y = onAxis(id,"real ",next,rule("bind",y));
                 if (y.known && first.length) y.proof = "(Distribution.Rounds.first" ~ (b.typePool.view(b.type(b.at(id))).fields[0] == b.scalarType(Sort.real_) ? "_real " : " ") ~ first ~ " " ~ y.proof ~ ")";
                 return y;
             case BoundOp.apply:

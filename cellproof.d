@@ -770,6 +770,17 @@ package struct Certificate {
         ds ~= text("⟨",n,", ",d.notes,", ",d.tree,", ",d.shown,", ",d.names,"⟩");
         return true;
     }
+    /// An inline Drawn witness for omitting a coordinate from the
+    /// observation. Keep the original draw if a separate block of
+    /// definitions or facts about external parameters would be needed.
+    static string unitDraw(Data w, size_t k) {
+        import std.algorithm : startsWith;
+        if (!nonnegative(null,w) || w.mentions(f => f.startsWith("(.par "))) return null;
+        auto c = Certificate(new Sums);
+        Inner d;
+        string[] ds;
+        return c.draw(w,k,0,d,ds) && d.shown == one && !c.definitions.code.length ? ds[0] : null;
+    }
     /// `Program.mass`: by the masses of the draws, where both cases of a condition have the same one.
     bool drawn(Data e, size_t k, ref string[] ds, out Sum value, out Data raw) {
         Sum y;
