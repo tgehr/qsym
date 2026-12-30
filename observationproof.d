@@ -705,10 +705,11 @@ string observationCertificate(Arena arena, ref FunctionSyntax syntax, FunctionRe
         bool graph = constant.predicate != BoundTerm.init;
         string body;
         if (constant.rows.length) {
-            auto rule = checked ? "checkedCommon" : "common";
+            bool conditional = checked && !unnormalized && law.mass != "1";
+            auto rule = conditional ? "checkedConditional" : checked ? "checkedCommon" : "common";
             body = "(Distribution.TestsAt." ~ rule ~ " (a := " ~ inputExpr ~ ") (x := " ~ value ~ ") " ~
-                hm ~ (checked ? " " : " " ~ positive ~ " ") ~ hx ~ " (fun _ hpoint => " ~ constant.rows ~ "))" ~
-                (unnormalized ? ".2" : ".1");
+                hm ~ (checked && !conditional ? " " : " " ~ positive ~ " ") ~ hx ~ " (fun _ hpoint => " ~ constant.rows ~ "))" ~
+                (conditional ? "" : unnormalized ? ".2" : ".1");
         } else {
             auto lemma = graph ? "constantPushforward (p := (Domain.answer γ).evalDirect ξ ρ)" : "constantPoint";
             body = "(Distribution." ~ lemma ~ " (d := " ~ inputExpr ~ ") (x := " ~ original ~ ") (y := " ~ value ~ ") " ~

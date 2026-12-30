@@ -1371,6 +1371,23 @@ package string rowSupport(FunctionResult result, uint root, bool testsOnly,
                 }
                 auto row = witness(n.b,depth);
                 return row.length ? "(.scale _ " ~ row ~ ")" : null;
+            case BoundOp.distributionIntegral:
+            case BoundOp.distributionSum:
+            case BoundOp.distributionRange: {
+                // Only the terminal observer can use a support argument.
+                // The original kernel and its mass calculation stay intact.
+                bool bounded = n.op == BoundOp.distributionRange;
+                auto fn = b.at(bounded ? n.b : n.a), k = b.node(fn);
+                if (!testsOnly || k.op != BoundOp.lambda) return null;
+                auto inside = witness(k.a,depth+1);
+                if (!inside.length) return null;
+                import qsym.ir : Sort;
+                auto rule = bounded ? ".bounded _" :
+                    n.op == BoundOp.distributionIntegral ? ".reals" :
+                    b.typePool.view(b.type(fn)).fields[0] == b.scalarType(Sort.natural) ?
+                    ".naturals" : ".integers";
+                return "(" ~ rule ~ " _ (fun _ => " ~ inside ~ "))";
+            }
             case BoundOp.distributionBind:
                 auto f = b.node(b.at(n.b));
                 if (!testsOnly || f.op != BoundOp.lambda) return null;
@@ -1452,7 +1469,9 @@ private Report commonRows(Arena a, ref FunctionSyntax syntax, FunctionResult res
     if (outcomeType(result,markers) == TypeId.init || b.dependent || b.telescope) return Report.init;
     auto root = result.reduction.output, op = b.node(root).op;
     if (op != BoundOp.distributionBind && op != BoundOp.distributionAdd &&
-        op != BoundOp.distributionScale && op != BoundOp.conditional) return Report.init;
+        op != BoundOp.distributionScale && op != BoundOp.conditional &&
+        op != BoundOp.distributionRange && op != BoundOp.distributionSum &&
+        op != BoundOp.distributionIntegral) return Report.init;
     auto ctx = b.empty();
     BoundTerm point;
     auto rows = rowSupport(result,root.id,true,(id,depth) {
@@ -2421,7 +2440,7 @@ private Report pointWithMass(Arena a, ref FunctionSyntax syntax, FunctionResult 
     sourceView.reduction.output = source;
     rowView.reduction.output = row;
     auto mass = statistics(a,sourceView,false,false);
-    if (mass is null || mass.evidence.zero || markers && !mass.evidence.one) return Report.init;
+    if (mass is null || mass.evidence.zero || markers && !normalize && !mass.evidence.one) return Report.init;
     auto defined = statistics(a,rowView,false,false);
     if (defined is null || !defined.evidence.one) return Report.init;
     auto point = b.at(n.a), d = b.node(point);

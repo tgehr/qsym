@@ -362,6 +362,7 @@ import QSym.DistributionWeightObservation
 import QSym.DistributionTestScale
 import QSym.ConstantKernel
 import QSym.FilteredKernel
+import QSym.CommonSupport
 import QSym.RetainedRows
 import QSym.RetainedAffine
 import QSym.PointSupport
