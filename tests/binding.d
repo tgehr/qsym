@@ -122,6 +122,16 @@ private Artifact[] run(){
 	foreach(i;0..32) unused=b.sequence(arg,unused);
 	auto success=b.scalar(sn,a.natural_(1));
 	auto callback=b.lambda(b.conditional(b.equal(arg,success),success,unused));
+	// The same staging applies to a function produced by an ordinary
+	// application. Keep the argument check even for a constant body.
+	auto invoke=b.apply(b.apply(apply,callback),one);
+	auto staged=b.normalize(invoke,24,true);
+	enforce(!staged.exhausted&&staged.output==one,"evaluated the unused branch of a returned closure");
+	artifacts~=Artifact("ReturnedClosure",b.exportLean(staged));
+	auto absent=b.apply(b.apply(apply,b.lambda(success)),b.bottom(s,nat));
+	enforce(b.normalize(absent,24,true).output==b.bottom(s,nat),"lost the returned closure's argument domain");
+	auto sharedFn=b.apply(apply,identity);
+	check("SharedClosure",b.tuple(s,[b.apply(sharedFn,one),sharedFn]),Term.init,true);
 	auto atom=b.distribution(s,BoundOp.distributionDirac,[callback]);
 	auto useAtom=b.apply(b.variable(sf,0),b.scalar(sf,a.natural_(1)));
 	auto use=b.lambda(b.distribution(sf,BoundOp.distributionDirac,[useAtom]));

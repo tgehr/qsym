@@ -38315,6 +38315,29 @@ final class Bindings{
 		}
 		uint consumingFunctions;
 		bool stagingCallback;
+		Table!(uint,Result) stagedForms;
+		// Substitution shares one lifted argument per context. Iterating a
+		// transformer which places its continuation under distinct binders
+		// would generate a tree of context-specific copies. Normalize such a
+		// transformer pointwise first, while the continuation is a variable.
+		bool singleCallbackScope(uint fn){
+			auto body=nodes[fn].a;
+			if(pool.view(pool.view(type(at(fn))).fields[0]).kind!=TypeKind.function_) return true;
+			uint scopeId=uint.max;
+			Table!(uint,bool) seen;
+			bool walk(uint id,uint index){
+				if(id==uint.max||seen.contains(id)) return true;
+				seen.set(id,true);
+				auto n=nodes[id];
+				if(n.op==BoundOp.variable&&n.data==index){
+					if(scopeId==uint.max) scopeId=n.context;
+					return scopeId==n.context;
+				}
+				if(n.op==BoundOp.lambda||n.op==BoundOp.set||n.op==BoundOp.fixed) ++index;
+				return walk(n.a,index)&&walk(n.b,index)&&walk(n.c,index);
+			}
+			return walk(body,0);
+		}
 		// The scopes of the summands of series. A test there that an argument is
 		// in the domain of a function and does not read the index stays, as its
 		// guard is one of the series, whose rules read the value under it.
@@ -42481,6 +42504,24 @@ final class Bindings{
 				// dependence by introducing guards and partial arithmetic.
 				if(n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.lambda&&nodes[nodes[n.a].a].op==BoundOp.finiteSum&&nodes[n.b].op!=BoundOp.variable)
 					x=visit(at(n.a),depth+1);
+				// In (F k) s, if F and k are lambdas, reduce the application
+				// F k only up to the next lambda. Iterating a state transformer
+				// this way lets the caller supply the initial state before we
+				// explore any branches in the resulting function body.
+				if(n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.apply&&
+					nodes[nodes[n.a].a].op==BoundOp.lambda&&nodes[nodes[n.a].b].op==BoundOp.lambda&&singleCallbackScope(nodes[n.a].b)){
+					import std.algorithm.mutation : swap;
+					// A shared occurrence returned as data still needs its
+					// pointwise normal form. Keep the two caches separate.
+					auto outerStage=stagingCallback;
+					if(!outerStage) swap(memo,stagedForms);
+					stagingCallback=true;
+					scope(exit){
+						stagingCallback=outerStage;
+						if(!outerStage) swap(memo,stagedForms);
+					}
+					x=visit(at(n.a),depth+1);
+				}
 				if(x.output==uint.max) x=n.op==BoundOp.finiteSum||n.op==BoundOp.summation||n.op==BoundOp.limit||n.op==BoundOp.fixed||n.op==BoundOp.apply&&nodes[n.a].op==BoundOp.lambda?Result(n.a,emit(BindingRule.refl,n.a,n.a)):visit(at(n.a),depth+1);
 				BoundTerm[] args=[at(x.output)]; uint y=uint.max,z=uint.max;
 				if(n.b!=uint.max){
@@ -42492,7 +42533,11 @@ final class Bindings{
 					// retain the domain checks for arguments that may be missing.
 					// Ordinary higher-order applications may need their argument
 					// normalized first to expose a recurrence in its body.
-					if(n.op==BoundOp.distributionBind&&left.op==BoundOp.distributionDirac||
+					// A finite mixture may have appeared only after visiting the
+					// source. Distribute first, as for a written sum or scaling,
+					// so we never normalize an open continuation at every split.
+					if(n.op==BoundOp.distributionBind&&(left.op==BoundOp.distributionDirac||
+						!delays(n)&&(left.op==BoundOp.distributionScale||left.op==BoundOp.distributionAdd)&&literalChoiceTree(x.output))||
 						n.op==BoundOp.apply&&left.op==BoundOp.lambda&&nodes[n.b].op==BoundOp.lambda&&
 						chain.length&&proofs[chain[$-1].step].rule==BindingRule.distributionBindDirac) skip=true;
 					if(domains&&left.op==BoundOp.scalar){
