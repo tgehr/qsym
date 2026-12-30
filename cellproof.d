@@ -546,8 +546,11 @@ private struct Compact {
     }
 }
 
+/// Bounds already present in a weight, even if it contains functions.
+package bool hasEnd(Data weight, bool upper) { return Compact(new Sums).ended(weight,upper); }
+
 /// Whether all integrals of a program exist for this reason.
-package bool compact(string program) { return Compact(new Sums).of(Data.read(program)); }
+package bool compact(string program) { return Compact(new Sums).of(NumberProgram.spelled(Data.read(program))); }
 
 /// `Term.growth` and `Piece.growth`: the power of the variables like which this
 /// can grow, or -1 where none is known.

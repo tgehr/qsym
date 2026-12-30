@@ -522,6 +522,7 @@ package struct Reading {
     string[] draws; // the names of the variables, the outermost first
     size_t outside; // variables that are drawn outside of this program
     private bool functions;
+    private bool provingCompact;
     private uint budget = 2048;
     private enum limit = 64; // of results
     private static struct Case { Data condition; bool holds; string proof; }
@@ -1339,9 +1340,17 @@ package struct Reading {
                 }).proof;
             }
             auto xs = list;
+            // A suffix evaluated for totality alone can use the guards of
+            // later observations as bounds on an otherwise unbounded draw.
+            // Preserve the original weights in the actual integrals.
+            auto saved = provingCompact;
+            scope(exit) provingCompact = saved;
+            provingCompact = functions && totality is null && rules == observed && tame == "hF";
             return scoped((string name, OpenValue v) {
                 auto y = run(v);
                 if (!y.known) return y;
+                import qsym.cellproof : compact;
+                if (provingCompact && !compact(y.term)) return Node.init;
                 auto args = " (e := " ~ y.term ~ ") (xs := " ~ xs ~ ")";
                 auto h = totality is null || rules != observed || tame != "hF" ?
                     rules ~ "defined" ~ args ~ " " ~ tame ~ " rfl" :
@@ -1356,12 +1365,17 @@ package struct Reading {
         if (!x.known) return Node.init;
         auto weight = rule == "lebesgue" ? "" : " (fun " ~ name ~ " => " ~ proof ~ ")";
         auto read = "(" ~ rules ~ rule ~ weight ~ " (fun " ~ name ~ " => " ~ x.proof ~ "))";
-        if (!functions && !(w.w.ended(false) && w.w.ended(true))) {
+        import qsym.cellproof : hasEnd;
+        bool ended(bool upper) {
+            return functions ? !provingCompact || hasEnd(w.data,upper) : w.w.ended(upper);
+        }
+        auto lower = ended(false), upper = ended(true);
+        if (!lower || !upper) {
             import qsym.cylindersupport : confine;
             Data c;
             string zero;
             if (rules != observed || tame != "hF" ||
-                !confine(x.term,w.w.ended(false),w.w.ended(true),c,zero)) return Node.init;
+                !confine(x.term,lower,upper,c,zero)) return Node.init;
             auto masked = Data.of(".mask",c,w.data);
             if (!factor(masked,w)) return Node.init;
             data = w.data.toString;
