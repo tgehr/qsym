@@ -24,11 +24,11 @@ private theorem finite_none {s : Finset ℕ} {f : ℕ → Option ℝ} {i : ℕ} 
   intro all
   have := all i hi
   rw [h] at this; exact absurd this (by simp)
-private theorem finite_values {s : Finset ℕ} {f : ℕ → Option ℝ} {v : ℕ → ℝ} (h : ∀ i ∈ s, f i = some (v i)) :
+theorem finite_values {s : Finset ℕ} {f : ℕ → Option ℝ} {v : ℕ → ℝ} (h : ∀ i ∈ s, f i = some (v i)) :
     finite s f = some (∑ i ∈ s, v i) := by
   rw [finite, if_pos (fun i hi => by rw [h i hi]; rfl)]
   exact congrArg some (Finset.sum_congr rfl fun i hi => by rw [h i hi]; rfl)
-private theorem finite_same {s : Finset ℕ} {f g : ℕ → Option ℝ} (h : ∀ i ∈ s, f i = g i) : finite s f = finite s g := by
+theorem finite_same {s : Finset ℕ} {f g : ℕ → Option ℝ} (h : ∀ i ∈ s, f i = g i) : finite s f = finite s g := by
   unfold finite
   have e : (∀ i ∈ s, (f i).isSome) ↔ (∀ i ∈ s, (g i).isSome) :=
     ⟨fun k i hi => by rw [← h i hi]; exact k i hi, fun k i hi => by rw [h i hi]; exact k i hi⟩
@@ -40,7 +40,7 @@ private theorem finite_same {s : Finset ℕ} {f g : ℕ → Option ℝ} (h : ∀
 noncomputable def total (p q : ℝ) (v : ℕ → ℕ → Option ℝ) (n : ℕ) : Option ℝ :=
   finite (Finset.range (n+1)) (fun j => mul (some ((n.choose j : ℝ) * p ^ j * q ^ (n-j))) (v j (n-j)))
 
-private theorem total_zero (p q : ℝ) (v : ℕ → ℕ → Option ℝ) : total p q v 0 = v 0 0 := by
+theorem total_zero (p q : ℝ) (v : ℕ → ℕ → Option ℝ) : total p q v 0 = v 0 0 := by
   cases h : v 0 0 with
   | none => exact finite_none (i := 0) (by simp) (by show mul _ (v 0 0) = none; rw [h]; rfl)
   | some r =>
@@ -73,7 +73,7 @@ private theorem pascal (p q : ℝ) (r : ℕ → ℕ → ℝ) (n : ℕ) :
   rw [Finset.sum_congr rfl last]
   simp
 
-private theorem total_step (p q : ℝ) (v : ℕ → ℕ → Option ℝ) (n : ℕ) :
+theorem total_step (p q : ℝ) (v : ℕ → ℕ → Option ℝ) (n : ℕ) :
     total p q (fun j m => Value.add (mul (some p) (v (j+1) m)) (mul (some q) (v j (m+1)))) n = total p q v (n+1) := by
   classical
   by_cases h : ∀ j ∈ Finset.range (n+2), (v j (n+1-j)).isSome

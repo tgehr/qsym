@@ -40,7 +40,7 @@ private theorem choose_sum {q : ℝ} (small : ‖q‖ < 1) (k : ℕ) :
   rw [initial, sub_zero]
   simpa only [pow_add, one_mul, mul_assoc, div_eq_mul_inv, mul_comm, mul_left_comm] using tail
 
-private theorem shift (i k : ℕ) :
+theorem shift (i k : ℕ) :
     (i:ℝ) * i.choose k = k * (i.choose k:ℝ) + (k+1:ℝ)*i.choose (k+1) := by
   have h := Nat.succ_mul_choose_eq i k
   rw [Nat.choose_succ_succ] at h
@@ -84,7 +84,7 @@ private theorem shiftTri (i k : ℕ) :
   simp only [Nat.cast_choose_two, Nat.cast_add, Nat.cast_ofNat]
   linear_combination (((i:ℝ)+k-1)/2) * shift i k + (((k:ℝ)+1)/2) * h
 
-private theorem triangular (a b : ℕ) (hb : 0 < b) (n t k : ℕ) :
+theorem triangular (a b : ℕ) (hb : 0 < b) (n t k : ℕ) :
     let q : ℝ := rate a b
     HasSum (fun i : ℕ => (1-q)*q^i*((i:ℝ)^n * (i.choose 2:ℝ)^t * i.choose k))
       (ratio (tri a b n t k) (b^(n+2*t+k))) := by
@@ -174,6 +174,11 @@ theorem productEq {a b c d : ℝ} (h : a = b) (k : c = d) : a*c = b*d :=
   congrArg₂ (· * ·) h k
 theorem ratioLeft (x : ℝ) : ratio 1 1 * x = x := by simp [ratio]
 theorem ratioRight (x : ℝ) : x * ratio 1 1 = x := by simp [ratio]
+
+theorem addZeroLeft (x : ℝ) : ratio 0 1 + x = x := by simp [ratio]
+theorem addZeroRight (x : ℝ) : x + ratio 0 1 = x := by simp [ratio]
+theorem mulZeroLeft (x : ℝ) : ratio 0 1 * x = ratio 0 1 := by simp [ratio]
+theorem mulZeroRight (x : ℝ) : x * ratio 0 1 = ratio 0 1 := by simp [ratio]
 
 theorem Reads.showAs {α : Type} {d : C α} {t : α → Option ℝ} {x y : ℝ}
     (h : Reads d t x) (e : x = y) : Reads d t y := e ▸ h

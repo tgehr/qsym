@@ -675,5 +675,8 @@ import QSym.WalkPolynomial
 import QSym.WalkArithmetic
 import QSym.WalkProjection
 import QSym.WalkSeries
+import QSym.WalkChoice
+import QSym.TrialRead
+import QSym.TrialRamp
 
 #qsym_check_library

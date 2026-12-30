@@ -15,7 +15,7 @@ def binomialEval (n : ℕ) (x s : ℝ) : List ℚ → ℕ → ℝ
   | [], _ => 0
   | c :: cs, j => (c : ℝ) * ((n.choose j : ℝ) * (x^j * s^(n-j))) + binomialEval n x s cs (j+1)
 
-private theorem choose_weights (x y : ℝ) (n j : ℕ) :
+theorem choose_weights (x y : ℝ) (n j : ℕ) :
     ∑ k ∈ Finset.range (n+1), (k.choose j : ℝ) * ((n.choose k : ℝ) * (x^k * y^(n-k))) =
       (n.choose j : ℝ) * (x^j * (x+y)^(n-j)) := by
   by_cases h : j ≤ n
