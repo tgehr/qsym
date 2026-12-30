@@ -1001,6 +1001,36 @@ package struct Reading {
         --budget;
         return around is null ? step(id,next) : around(() => step(id,next));
     }
+    // A finite kernel can have many paths to the same exit. Only the
+    // observer is allowed to identify them. Both coefficients have to be
+    // defined and sum to one, and both subtrees have to reach one identical
+    // subprogram. In particular, a zero weight never hides a missing value.
+    private uint copies(uint id, ref uint left, out string proof, uint depth = 0) {
+        proof = observed ~ "Copy.same";
+        auto n = node(id);
+        if (n.op != BoundOp.distributionAdd || !left || depth == 64) return id;
+        --left;
+        auto x = node(n.a), y = node(n.b);
+        if (x.op != BoundOp.distributionScale || y.op != BoundOp.distributionScale) return id;
+        Data blocked;
+        auto p = term(x.a,blocked), q = term(y.a,blocked);
+        if (p.kind != OpenValue.Kind.real_ || q.kind != OpenValue.Kind.real_ || !p.plain || !q.plain)
+            return id;
+        auto sum = RealTerms.added(p.form,q.form);
+        Q value;
+        if (!sum.becomes(value) || value != one) return id;
+        auto equal = e.reals.equal(sum,rationalForm(one));
+        string l, r;
+        auto base = copies(x.b,left,l,depth+1);
+        // Keep a shared continuation shared. A sequence of n discarded
+        // binary choices should emit n observations, not one per path.
+        bool sharedChild = x.b == y.b;
+        if (!sharedChild && base != copies(y.b,left,r,depth+1)) return id;
+        auto combine = sharedChild ? "Copy.shared " : "Copy.mix ";
+        proof = "(" ~ observed ~ combine ~ p.proof ~ " " ~ q.proof ~ " " ~ equal ~ " " ~ l
+            ~ (sharedChild ? "" : " " ~ r) ~ ")";
+        return base;
+    }
     private Node step(uint id, Next next) {
         auto n = node(id);
         switch (n.op) {
@@ -1019,6 +1049,12 @@ package struct Reading {
             case BoundOp.distributionZero: return Node(".void",rules ~ "void");
             case BoundOp.distributionSum: return sum(id,next);
             case BoundOp.distributionAdd:
+                if (rules == observed) {
+                    string proof;
+                    auto left = budget;
+                    auto base = copies(id,left,proof);
+                    if (base != id) return rule("copied " ~ proof,run(base,next));
+                }
                 auto x = run(n.a,next), y = x.known ? run(n.b,next) : x;
                 if (!y.known || x.leaves.length+y.leaves.length > limit) return Node.init;
                 return Node("(.add " ~ x.term ~ " " ~ y.term ~ ")","(" ~ rules ~ "add " ~ x.proof ~ " " ~ y.proof ~ ")",x.leaves ~ y.leaves);
