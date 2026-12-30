@@ -581,6 +581,7 @@ import QSym.ReportedProbes
 import QSym.ReportedMixtures
 import QSym.NullRows
 import QSym.RadicalTerm
+import QSym.RadialProjection
 import QSym.ScoreValue
 import QSym.SignTerm
 import QSym.PieceTerm

@@ -2001,6 +2001,9 @@ private Report markedDensity(Arena a, FunctionResult result, bool normalize = tr
     import qsym.normalreport : normalReport;
     auto normal = normalReport(a,result,true,normalize,axis);
     if (normal.available) return normal;
+    import qsym.radialprojection : radialProjection;
+    auto projected = radialProjection(a,result,normalize);
+    if (projected.available) return projected;
     import qsym.splinereport : splineReport;
     auto checked = splineReport(a,result,true);
     if (checked.terms !is null) {
