@@ -23,8 +23,17 @@ theorem seq_point (x : α) (k : α → C β) : seqC (point x) k = k x := by
   simp [seqC, point, bindValue, Distribution.bind, bad, massValue, integrate,
     Value.nonzero, Value.not, Binding.conditionalValue]
 
+theorem seq_fault (k : α → C β) : seqC fault k = fault := by
+  simp [seqC, bindValue, Distribution.bind, fault, bad, massValue, integrate, Value.nonzero,
+    Value.not, Binding.conditionalValue]
+
 def failure (m : D α) := Value.mask (bad m) (some ((1 : ℤ) : ℝ))
 def errorMass (d : Law α) := massValue (weight failure d)
+
+theorem point_error {c : C α} {x : α} (h : c = point x) :
+    c.bind errorMass = some 0 := by
+  simp [h, point, errorMass, failure, weight, bad, massValue, integrate, Value.mask,
+    Value.mul, Value.nonzero, Value.not]
 
 def inferC (c : C α) : C (Law α) :=
   c.bind fun d => (massValue (some d)).bind fun z =>
@@ -395,9 +404,6 @@ private theorem Test.observe (t : Test α) (x : C α) :
       (if t.equal then Value.not nz else nz).bind fun b =>
         Binding.conditionalValue (some b) (row t.yes) (row t.no)) =
     t.choose (massValue x) (failures x) := by
-  have hf {β : Type} (k : β → C α) : seqC fault k = fault := by
-    simp [seqC, bindValue, Distribution.bind, fault, bad, massValue, integrate, Value.nonzero,
-      Value.not, Binding.conditionalValue]
   cases x with
   | none => rfl
   | some d =>
@@ -408,10 +414,7 @@ private theorem Test.observe (t : Test α) (x : C α) :
       · subst z
         have h : inferC (some d) = fault := by
           simp [inferC, eq, Value.nonzero, Binding.conditionalValue]
-        have hf' (k : Law α → C ℝ) : seqC fault k = fault := by
-          simp [seqC, bindValue, Distribution.bind, fault, bad, massValue, integrate, Value.nonzero,
-            Value.not, Binding.conditionalValue]
-        rw [inspect, h, hf', hf]
+        rw [inspect, h, seq_fault, seq_fault]
         simp [choose, Value.nonzero, Binding.conditionalValue, fault, zeroValue, diracValue]
       have hi : inferC (some d) = point (.scale z⁻¹ d) := by
         simp [inferC, eq, hz, Value.nonzero, Value.inv, Value.mul,
