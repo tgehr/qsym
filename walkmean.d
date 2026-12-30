@@ -3,7 +3,9 @@
 module qsym.walkmean;
 
 import qsym.walk;
-import qsym.number : Rational, BigInt;
+import qsym.number : Rational;
+import qsym.walkbatch : mixedMoment, Column;
+import std.array : join;
 import std.conv : text;
 
 struct Moment {
@@ -19,96 +21,107 @@ private struct Contraction {
     Form[string] moments;
 
     bool depends(Form f) {
-        return f.uses(clock.index) || clock.trackHits && f.uses(clock.trial.hits);
+        if(f.uses(clock.index)) return true;
+        foreach(t;clock.active) if(f.uses(t.hits)) return true;
+        return false;
     }
 
-    // E[X^n choose(X,2)^t choose(X,k)] has denominator b^(n+2t+k)
-    // before reduction. Build the binomial basis row in place. The
-    // same recurrence is checked on naturals by PowerTable.exact.
-    Rational positive(size_t n,size_t t,size_t s) {
-        auto a=clock.q.numerator;
-        auto b=clock.q.denominator-a;
-        auto degree=n+2*t+s;
-        auto row=new BigInt[degree+1];
-        row[0]=BigInt(1);
-        auto denominator=BigInt(1);
-        foreach(k;0..degree) {
-            row[k+1]=row[k]*a;
-            denominator*=b;
-        }
-        foreach_reverse(end;2*t+s..degree)
-            foreach(k;0..end+1)
-                row[k]=b*k*row[k]+(k+1)*row[k+1];
-        static size_t choose(size_t k) { return k?k*(k-1)/2:0; }
-        foreach_reverse(j;0..t)
-            foreach(k;0..2*j+s+1)
-                row[k]=b*b*choose(k)*row[k]+b*k*(k+1)*row[k+1]+choose(k+2)*row[k+2];
-        // Given X, the expected value of choose(hits,k) is
-        // choose(X,k)*p^k. Raise the hit degree in the same basis.
-        if(clock.trackHits) {
-            auto c=clock.trial.p.numerator;
-            auto m=clock.trial.p.denominator;
-            auto power=BigInt(1);
-            foreach(k;0..s+1) {
-                row[k]*=power;
-                power*=c;
-            }
-            foreach_reverse(end;0..s) {
-                denominator*=m;
-                foreach(k;0..end+1)
-                    row[k]=b*m*k*row[k]+(k+1)*row[k+1];
-            }
-        }
-        return Rational(row[0],denominator);
+    string coordinate(Trial t) {
+        return text("(",t.p.numerator,",",t.p.denominator-t.p.numerator,")");
     }
 
-    Form moment(size_t n,size_t t,size_t s,size_t u) {
-        auto powers=text(n," ",t);
-        if(clock.trackHits) powers~=text(" ",s," ",u);
+    string rates(size_t from=0) {
+        string[] ps;
+        foreach(t;clock.active[from..$]) ps~=coordinate(t);
+        return "[" ~ ps.join(",") ~ "]";
+    }
+
+    struct Degree {
+        size_t time, triangular;
+        Column[] cols;
+    }
+
+    Form moment(Degree d) {
+        auto powers=text(d.time," ",d.triangular);
+        string args,checked,table;
+        if(d.cols.length>1) {
+            string[] spec;
+            foreach(c;d.cols) spec~=text("⟨",c.p.numerator,",",c.p.denominator-c.p.numerator,
+                ",",c.hits,",",c.misses,"⟩");
+            powers="[" ~ spec.join(",") ~ "] " ~ powers;
+            table="BatchMoment";
+            args=clock.args;
+            checked=clock.checked;
+        } else if(d.cols.length) {
+            auto c=d.cols[0];
+            powers~=text(" ",c.hits," ",c.misses);
+            table="TrialMoments";
+            args=clock.args ~ " " ~ clock.counted.args;
+            checked=args ~ " (of_decide_eq_true rfl) (of_decide_eq_true rfl)";
+        } else {
+            table="PowerTable";
+            args=clock.args;
+            checked=clock.checked;
+        }
         if(auto v=powers in moments) return *v;
-        // Each factor (time - hits) is one finite difference. On the
-        // supported counts, every intermediate moment is nonnegative.
-        auto edge=new Rational[u+1];
-        foreach(k;0..u+1) edge[k]=positive(n+u-k,t,s+k);
-        foreach_reverse(end;0..u)
-            foreach(k;0..end+1) edge[k]=edge[k]-edge[k+1];
-        auto y=edge[0];
-        auto table=clock.trackHits?"TrialMoments":"PowerTable";
-        auto args=clock.trackHits?clock.args~" "~clock.trial.args:clock.args;
+        auto y=mixedMoment(clock.q,d.time,d.triangular,d.cols);
         auto term=text("(",table,".moment ",args," ",powers,")");
         auto x=Form.symbol(K.moment,term,y.toString);
         x.number=y;
-        evidence[term]=text("(",table,".exact ",clock.trackHits?clock.jointArgs:clock.checked," ",powers,")");
+        auto check=d.cols.length>1?
+            text(" ",y.numerator," ",y.denominator," (of_decide_eq_true rfl) rfl"):"";
+        evidence[term]=text("(",table,".exact ",checked," ",powers,check,")");
         moments[powers]=x;
         return x;
     }
 
     string factor(Form f) {
-        auto rule=clock.trackHits?"TrialRead.Factor":"Factor";
-        if(!depends(f)) return text("(",rule,".fixed ",f.asReal,")");
-        if(f is clock.index) return rule~".index";
-        if(clock.trackHits && f is clock.trial.hits) return rule~".hits";
-        if(clock.trackHits && f is clock.trial.misses) return rule~".misses";
-        if(f.kind==K.choose && f.l is clock.index) return rule~".choose";
+        bool many=clock.active.length>1;
+        auto rule=many?"BatchRead.Factor":clock.trackHits?"TrialRead.Factor":"Factor";
+        auto params=many?" " ~ rates:"";
+        if(!depends(f)) return text("(",rule,".fixed",params," ",f.asReal,")");
+        if(f is clock.index || f.kind==K.choose && f.l is clock.index) {
+            auto head=rule ~ (f is clock.index?".index":".choose");
+            return many?"(" ~ head ~ params ~ ")":head;
+        }
+        foreach(i,t;clock.active) if(f is t.hits || f is t.misses) {
+            auto side=f is t.hits?".hits":".misses";
+            if(!many) return rule~side;
+            auto h=text("(BatchRead.Shift",side," ",coordinate(t)," ",rates(i+1),")");
+            foreach_reverse(prev;clock.active[0..i])
+                h=text("(BatchRead.Shift.tail ",coordinate(prev)," ",h,")");
+            return "(BatchRead.Factor.applyShift " ~ h ~ ")";
+        }
         if(!f.r) throw new OutsideWalk;
         if(f.kind==K.mul && !depends(f.r))
             return text("(",rule,".right ",factor(f.l)," ",f.r.asReal,")");
         return text("(",rule,f.kind==K.add?".add ":".mul ",factor(f.l)," ",factor(f.r),")");
     }
 
-    // Each factor shifts its own degree or leaves a coefficient.
-    // Multiplication composes both actions in source order.
-    alias Table=Form delegate(size_t,size_t,size_t,size_t);
-    Form contract(Form f, size_t n, size_t t, size_t s, size_t u, Table rest) {
-        if(!depends(f)) return f.times(rest(n,t,s,u));
-        if(f is clock.index) return rest(n+1,t,s,u);
-        if(clock.trackHits && f is clock.trial.hits) return rest(n,t,s+1,u);
-        if(clock.trackHits && f is clock.trial.misses) return rest(n,t,s,u+1);
-        if(f.kind==K.choose && f.l is clock.index) return rest(n,t+1,s,u);
-        if(f.kind==K.add) return contract(f.l,n,t,s,u,rest).plus(contract(f.r,n,t,s,u,rest));
+    // Every occurrence of a count increments the same degree, even
+    // across register boundaries. Sums fork the table without sharing
+    // mutable degree vectors between summands.
+    alias Table=Form delegate(Degree);
+    Form contract(Form f,Degree d,Table rest) {
+        if(!depends(f)) return f.times(rest(d));
+        if(f is clock.index) { ++d.time; return rest(d); }
+        if(f.kind==K.choose && f.l is clock.index) { ++d.triangular; return rest(d); }
+        foreach(i,t;clock.active) if(f is t.hits || f is t.misses) {
+            d.cols=d.cols.dup;
+            if(f is t.hits) ++d.cols[i].hits;
+            else ++d.cols[i].misses;
+            return rest(d);
+        }
+        if(f.kind==K.add) return contract(f.l,d,rest).plus(contract(f.r,d,rest));
         if(f.kind!=K.mul) throw new OutsideWalk;
-        if(!depends(f.r)) return contract(f.l,n,t,s,u,rest).times(f.r);
-        return contract(f.l,n,t,s,u,(k,w,j,v) => contract(f.r,k,w,j,v,rest));
+        if(!depends(f.r)) return contract(f.l,d,rest).times(f.r);
+        return contract(f.l,d,k => contract(f.r,k,rest));
+    }
+
+    Form integrate(Form f) {
+        Degree d;
+        foreach(t;clock.active) d.cols~=Column(t.p);
+        return contract(f,d,&moment);
     }
 
     // Substitute a stored choice once through the entire polynomial.
@@ -232,13 +245,19 @@ Moment observe(Plan plan,string simple,string test,Form f,string castEq) {
             continue;
         }
         auto read="readsPoly " ~ clock.checked;
-        if(clock.trackHits) {
-            read="TrialRead.readsPoly " ~ clock.jointArgs;
-            binder=text("(fun ",clock.index.name," ",clock.trial.hits.name," : ℕ => ");
+        if(clock.active.length>1) {
+            auto ps=work.rates;
+            read=text("BatchRead.reads ",clock.checked," ",ps);
+            binder=text("(fun ",clock.index.name," (keys",clock.binder," : BatchRead.Keys ",
+                ps,") => ",clock.unpack(false,true));
+        } else if(clock.trackHits) {
+            read=text("TrialRead.readsPoly ",clock.args," ",clock.counted.args,
+                " (of_decide_eq_true rfl) (of_decide_eq_true rfl)");
+            binder=text("(fun ",clock.index.name," ",clock.counted.hits.name," : ℕ => ");
         }
         proof=text("(",read," ",
             binder,plan.series(point,i+1),") ",test," ",work.factor(f)," ",binder,proof,"))");
-        f=work.contract(f,0,0,0,0,&work.moment);
+        f=work.integrate(f);
     }
     auto s=work.evaluate(f);
     return Moment(s.display.asReal,text("(Reads.showAs ",proof," ",s.witness,")"),s.display.show);
