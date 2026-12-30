@@ -564,6 +564,11 @@ Report queryReport(Arena a, ref FunctionResult result, bool markers, string axis
     // If the requested moment is missing, try the scored draw before
     // falling back to a residual integral against that law.
     if (normalize && !cumulative && (!report.available || mean && !report.law.mean.length)) {
+        import qsym.indexeduniform : indexedUniform;
+        if (markers && syntax !is null) {
+            auto uniform = indexedUniform(a,result,axis,*syntax);
+            if (uniform.available) return uniform;
+        }
         import qsym.weightedrange : weightedRange;
         auto range = weightedRange(a,result,markers,axis);
         if (range.available) return range;

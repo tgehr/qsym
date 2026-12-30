@@ -509,6 +509,7 @@ import QSym.GaussianWalk
 import QSym.NormalLoops
 import QSym.ProjectedWalk
 import QSym.UnitImage
+import QSym.IndexedUniform
 import QSym.WeightedRange
 import QSym.OrbitInput
 import QSym.BlockWalk
