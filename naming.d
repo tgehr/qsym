@@ -178,7 +178,10 @@ package final class Naming {
     private Data[] base;
     private Rule[] rules;
     private int[] state;
-    private bool together;
+    private enum Mode { separate, basis, product }
+    private Mode mode;
+    private Sum singled;
+    private Data replacement;
     /// The length of the numbers in the comparison.
     real bits = 0;
 
@@ -193,9 +196,10 @@ package final class Naming {
     string names(Data s, Data t) {
         auto before = r.failure;
         string found;
-        foreach (x; [false,true]) if (!found.length) {
+        foreach (strategy; [Mode.separate,Mode.basis,Mode.product]) if (!found.length) {
+            if (strategy == Mode.product && !productRule(s,t)) break;
             r.failure = before;
-            together = x;
+            mode = strategy;
             all_ = null;
             base = null;
             rules = null;
@@ -203,6 +207,54 @@ package final class Naming {
             found = attempt(Data.of(".sub",s,t));
         }
         return found;
+    }
+    // When comparing two products, use their exponential factors directly.
+    // Their signed exponents may sum to zero even when expressing each
+    // in a common basis would require enormous integer powers. Solve for
+    // one factor. Its rule is checked by settle just like any other rule.
+    private bool productRule(Data s, Data t) {
+        Sum[] es;
+        Q[] cs;
+        void collect(Data x, Q q) {
+            switch (x.head) {
+                case ".neg": collect(x.args[0],q); break;
+                case ".inv": collect(x.args[0],-q); break;
+                case ".mul", ".div":
+                    collect(x.args[0],q);
+                    collect(x.args[1],x.head == ".mul" ? q : -q);
+                    break;
+                case ".pow": collect(x.args[0],q*Q(x.args[1].head)); break;
+                case ".fn":
+                    if (x.args[0].head != ".exp") break;
+                    auto e = a.read(x.args[1],depth);
+                    if (!e.known || e.zero) break;
+                    auto j = es.countUntil!(v => Sums.same(v,e));
+                    if (j >= 0) cs[j] = cs[j]+q;
+                    else { es ~= e; cs ~= q; }
+                    break;
+                default: break;
+            }
+        }
+        collect(s,Q(1));
+        collect(t,Q(-1));
+        auto j = cs.countUntil!(q => magnitude(q).one);
+        if (j < 0) return false;
+        Data above, below;
+        Sum total;
+        foreach (i, q; cs) if (i != j && !q.zero) {
+            auto m = magnitude(q);
+            if (m >= Q(Size.degreeLimit)) return false;
+            auto b = fn(".exp",data(es[i]));
+            if (!m.one) b = pow(b,cast(uint)m.integer);
+            if (q*cs[j] < Q(0)) above = above.known ? Data.of(".mul",above,b) : b;
+            else below = below.known ? Data.of(".mul",below,b) : b;
+            total = Sums.add(total,Sums.scale(es[i],-q*cs[j]));
+        }
+        if (!Sums.same(total,es[j])) return false;
+        singled = es[j];
+        if (!above.known) above = one;
+        replacement = below.known ? Data.of(".div",above,below) : above;
+        return true;
     }
     private string attempt(Data d) {
         Data[] fs;
@@ -229,7 +281,7 @@ package final class Naming {
                 if (!s.known) return fail("the function " ~ f.toString);
                 exponents(s);
             }
-            powers = together ? generators(a,es).map!(e => rooted(a,e)).array : different(es);
+            powers = mode == Mode.basis ? generators(a,es).map!(e => rooted(a,e)).array : different(es);
             right = null;
             others = null;
             auto n = all_.length;
@@ -256,7 +308,8 @@ package final class Naming {
     private Data shown(Data t) {
         if (t.head != ".fn") return Data(t.head,t.args.map!(x => shown(x)).copied);
         if (t.args[0].head != ".exp") return t;
-        if (!together) {
+        if (mode != Mode.basis) {
+            if (mode == Mode.product && Sums.same(singled,a.read(t.args[1],depth))) return replacement;
             foreach (e; powers) if (Sums.same(e,a.read(t.args[1],depth))) return fn(".exp",data(e));
             assert(0);
         }
@@ -265,7 +318,11 @@ package final class Naming {
         if (!combination(rows[0 .. $-1],rows[$-1],c)) assert(0);
         Data above, below;
         foreach (i, q; c) if (!q.zero) {
-            auto n = magnitude(q).toString.to!uint;
+            auto m = magnitude(q);
+            // Use the exponential itself as a variable when the basis
+            // expansion exceeds the degree budget. Check before narrowing.
+            if (!m.integral || m >= Q(Size.degreeLimit)) return t;
+            auto n = cast(uint)m.integer;
             auto b = fn(".exp",data(powers[i]));
             if (n != 1) b = pow(b,n);
             if (q > Q(0)) above = above.known ? Data.of(".mul",above,b) : b; else below = below.known ? Data.of(".mul",below,b) : b;
@@ -408,7 +465,9 @@ package final class Naming {
         x = f.args[1];
         if (f.args[0].head == ".sqrt") return 2;
         if (f.args[0].head != ".exp" || x.head != ".div" || x.args[1].head != ".nat" || x.args[0].head != ".fn" || x.args[0].args[0].head != ".log") return 0;
-        auto n = x.args[1].args[0].head.to!uint;
+        auto order = x.args[1].numeral;
+        if (order > Q(int.max)) return 0;
+        auto n = cast(uint)order.integer;
         x = x.args[0].args[1];
         return n;
     }
@@ -546,8 +605,9 @@ package struct Size {
     }
     /// Lean can compute with them.
     bool fits() const { return fits(bits,this); }
+    enum degreeLimit = 128;
     /// The same with fewer bits, as some variables have a common degree.
-    static bool fits(real bits, const Size x) { return bits < 2.0L^^23 && x.up.byValue.all!(n => n < 128); }
+    static bool fits(real bits, const Size x) { return bits < 2.0L^^23 && x.up.byValue.all!(n => n < degreeLimit); }
 
     private static real log(BigInt n) {
         import std.math : log2;
@@ -624,4 +684,18 @@ unittest {
     assert(rs[4] == row(a.mul(a.pow(x,5),a.pow(y,3))));
     assert(Sums.same(a.pow(x,97),a.mul(a.pow(x,96),x)));
     assert(Sums.same(a.pow(x,0),a.number(1)));
+}
+
+unittest {
+    // Expanding these in a common basis would require a power that
+    // cannot be represented as a machine integer. Keep products small
+    // even when a factor occurs repeatedly or in a denominator.
+    auto x = Data.read("(.nat 123456789012345678901234567890)");
+    auto large = fn(".exp",x), small = fn(".exp",one);
+    auto added = fn(".exp",Data.of(".add",x,nat(2)));
+    auto product = Data.of(".mul",large,pow(small,2));
+    auto r = new Reasons(new Sums,null,null);
+    assert(r.same(product,added).length);
+    assert(r.same(Data.of(".div",added,large),pow(small,2)).length);
+    assert(!r.same(product,large).length);
 }
