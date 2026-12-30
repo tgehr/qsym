@@ -1281,6 +1281,50 @@ package final class Engine{
 		bool naturals=allNaturals(form),strict=n.value==Builtin.ltZ; auto s=naturals?Sort.natural:Sort.integer;
 		return premised(naturals?strict?Law.balanced_natural_lt:Law.balanced_natural_le:strict?Law.balanced_integer_lt:Law.balanced_integer_le,[l,r,signedSide(form,-1,s),signedSide(form,1,s)],ctx,result,true);
 	}
+	// Compare a scaled and translated floor with either endpoint of its
+	// unit cell. The containing summand suggests a scale only. Check the
+	// entire difference, its sign and the domains with the ordinary rules.
+	private bool floorOrder(Term t,uint ctx,out Proof result){
+		auto n=a.view(t);
+		if((n.op!=Op.le&&n.op!=Op.lt)||!a.calls(Builtin.floorR)) return false;
+		bool strict=n.op==Op.lt;
+		foreach(left;[true,false]){
+			auto side=a.at(left?n.a:n.b);
+			foreach(s;a.multisetTerms(a.multiset(side,Op.add))){
+				budget.spend();
+				auto factors=a.multisetTerms(a.multiset(s.term,Op.mul));
+				foreach(i,f;factors){
+					auto v=a.view(f.term);
+					if(v.op!=Op.builtin||v.value!=Builtin.castQR||f.count!=1) continue;
+					v=a.view(a.at(v.a)); if(v.op!=Op.builtin||v.value!=Builtin.castZQ) continue;
+					v=a.view(a.at(v.a)); if(v.op!=Op.builtin||v.value!=Builtin.floorR) continue;
+					auto x=a.at(v.a),scale=a.region(Op.mul,Sort.real_,factors[0..i]~factors[i+1..$]);
+					if(s.count!=1) scale=a.mul(a.real_(s.count),scale);
+					Proof sign; bool positive=prove(a.lt(a.real_(0),scale),ctx,sign);
+					if(!positive){
+						scale=go(a.neg(scale),ctx,true).after;
+						if(!prove(a.lt(a.real_(0),scale),ctx,sign)) continue;
+					}
+					foreach(upper;[false,true]){
+						bool agrees=upper!=(left==positive);
+						if(!upper&&strict==agrees) continue;
+						auto edge=instantiate(a,upper?Law.real_floor_strict_upper:Law.real_floor_bound,[x]);
+						auto bound=a.view(edge.before);
+						auto law=agrees?strict?Law.real_lt_from_lt:upper?Law.real_le_from_lt:Law.real_le_from_le:
+							!strict?Law.real_not_le_from_lt:upper?Law.real_not_lt_from_lt:Law.real_not_lt_from_le;
+						auto step=instantiate(a,law,[a.at(bound.a),a.at(bound.b),a.at(n.a),a.at(n.b),scale]);
+						bool missing;
+						foreach(c;step.conditions) if(c.defined&&!d.domain(t,c.term,ctx).found) missing=true;
+						if(missing) continue;
+						auto equal=algebraic(step.conditions[1].term,ctx);
+						if(equal.after!=a.boolean(true)) continue;
+						result=d.rule(step,[d.rule(edge,null,ctx),equal,sign],ctx); return true;
+					}
+				}
+			}
+		}
+		return false;
+	}
 	// An order or an equation of k+floorN(m-k), the greater of k and m, and m, for
 	// sums of integers, by that of k and m.
 	private bool flooredRest(Term t,uint ctx,out Proof result){
@@ -2400,7 +2444,7 @@ package final class Engine{
 			if(unitPower(current,ctx,across)){
 				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}
-			if(!probe&&(flooredRest(current,ctx,across)||flooredSum(current,ctx,across)||balancedOrder(current,ctx,across)||floorDifference(current,ctx,across)||!keptFloors&&wholeValue(current,ctx,across))){
+			if(!probe&&(floorOrder(current,ctx,across)||flooredRest(current,ctx,across)||flooredSum(current,ctx,across)||balancedOrder(current,ctx,across)||floorDifference(current,ctx,across)||!keptFloors&&wholeValue(current,ctx,across))){
 				p=d.trans(p,across,ctx); p=d.trans(p,go(p.after,ctx,probe),ctx); memoize(k,p); return p;
 			}
 			if(!probe&&joinAcross(current,ctx,across)){

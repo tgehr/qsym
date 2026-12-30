@@ -17779,4 +17779,11 @@ theorem r_real_sqrt_inverse (v_x : Option (Ty.denote .real)) :
 
 #qsym_check_axioms r_real_sqrt_inverse
 
+theorem r_real_floor_strict_upper (v_x : Option (Ty.denote .real)) :
+    Value.Refines (Value.lt v_x (Value.add (Functions.castQR.apply (Functions.castZQ.apply (Functions.floorR.apply v_x))) (some (((1) : Int) : ℝ)))) (some true) := qsym_cached% by
+  cases v_x
+  all_goals qsym_rule
+
+#qsym_check_axioms r_real_floor_strict_upper
+
 end QSym.Generated
