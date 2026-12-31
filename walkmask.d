@@ -51,7 +51,10 @@ private struct Alignment {
 
     string value(Form f) {
         if(auto name=f in forced) return "(" ~ *name ~ ".toNat)";
-        return f.term;
+        if(!f.r) return f.term;
+        if(f.kind==K.select) return text("(TrialPath.select ",value(f.control)," ",
+            value(f.l)," ",value(f.r),")");
+        return f.applied(value(f.l),value(f.r));
     }
 
     string bind() {
@@ -71,7 +74,7 @@ private struct Alignment {
                 string active;
                 foreach(g;t.guards) {
                     string h;
-                    foreach(i,r;facts) if(r.test is g.test.expand && r.yes==g.yes) {
+                    foreach(i,r;facts) if(r.yes==g.yes && r.test.term==g.test.expand.term) {
                         h=text("arm",i);
                         break;
                     }
@@ -92,7 +95,7 @@ private struct Alignment {
             }
             return text("(MaskMap.branch ",prove(test,facts)," ",arm(true,f.l)," ",arm(false,f.r),")");
         }
-        return text("(congrArg₂ Nat.",f.kind==K.add?"add":"mul"," ",
+        return text("(congrArg₂ ",f.binaryOp," ",
             prove(f.l,facts)," ",prove(f.r,facts),")");
     }
 }

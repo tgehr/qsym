@@ -209,8 +209,7 @@ private struct Builder {
         string x,y;
         auto a=visit(f.l,collect,x), b=visit(f.r,collect,y);
         if(collect) return f;
-        auto op=f.kind==K.select?"(TrialPath.select " ~ f.control.term ~ ")":
-            f.kind==K.add?"Nat.add":"Nat.mul";
+        auto op=f.binaryOp;
         h=text("(congrArg₂ ",op," ",x," ",y,")");
         return f.kind==K.select?Form.select(f.control,a,b):Form.binary(f.kind,a,b);
     }
@@ -271,8 +270,7 @@ private struct Builder {
             if(!f.r || f.control && f.control.uses(cut)) throw new OutsideWalk;
             string x,y;
             auto a=rewrite(f.l,x), b=rewrite(f.r,y);
-            auto op=f.kind==K.select?"(TrialPath.select " ~ f.control.term ~ ")":
-                f.kind==K.add?"Nat.add":"Nat.mul";
+            auto op=f.binaryOp;
             h=text("(congrArg₂ ",op," ",x," ",y,")");
             return f.kind==K.select?Form.select(f.control,a,b):Form.binary(f.kind,a,b);
         }

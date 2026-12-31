@@ -35,7 +35,7 @@ package string projection(string name,size_t i,size_t n) {
 // (earlier state) references. Substitution for a captured state preserves
 // sharing through the same summation index at all its occurrences.
 final class Form {
-    enum Kind { literal, parameter, index, bit, opposite, misses, select, current, captured, hidden, add, mul, moment, choose }
+    enum Kind { literal, parameter, index, bit, opposite, misses, select, current, captured, hidden, add, mul, moment, choose, equal, ne, lt, le }
     Kind kind;
     string name, pretty;
     Rational number;
@@ -77,6 +77,8 @@ final class Form {
     static Form select(Form test,Form yes,Form no) {
         auto t=binary(Kind.select,yes,no);
         t.control=test;
+        t.cost+=test.cost;
+        if(t.cost>budget) throw new OutsideWalk;
         return t;
     }
 
@@ -119,7 +121,7 @@ final class Form {
         if(kind==Kind.opposite) return "((!" ~ l.name ~ ").toNat)";
         if(kind==Kind.bit) return "(" ~ name ~ ".toNat)";
         if(kind==Kind.choose) return "(Nat.choose " ~ l.term ~ " 2)";
-        if(l) return "(" ~ l.term ~ (kind==Kind.add?" + ":" * ") ~ r.term ~ ")";
+        if(l) return applied(l.term,r.term);
         return kind==Kind.literal ? text("(",number," : ℕ)") : name;
     }
 
@@ -143,29 +145,193 @@ final class Form {
         return prec<parent?"(" ~ s ~ ")":s;
     }
 
+    bool comparison() { return kind>=Kind.equal && kind<=Kind.le; }
+
+    private string relation() {
+        return kind==Kind.equal?" = ":kind==Kind.ne?" ≠ ":kind==Kind.lt?" < ":" ≤ ";
+    }
+
+    // The source and the congruence proof must use the same operator,
+    // including under a guarded sampler or a contracted subexpression.
+    string binaryOp() {
+        if(kind==Kind.select) return "(TrialPath.select " ~ control.term ~ ")";
+        if(comparison) return "(fun x y : ℕ => (decide (x" ~ relation ~ "y)).toNat)";
+        if(kind==Kind.add) return "Nat.add";
+        if(kind==Kind.mul) return "Nat.mul";
+        throw new OutsideWalk;
+    }
+
+    string applied(string a,string b) {
+        if(comparison) return text("((decide (",a,relation,b,")).toNat)");
+        return "(" ~ a ~ (kind==Kind.add?" + ":" * ") ~ b ~ ")";
+    }
+
+    // The head of a decision diagram is an existing draw. Replacing
+    // the same draw at every reference preserves repeated observations.
+    private Form firstBit() {
+        if(kind==Kind.bit) return this;
+        if(!r) return null;
+        if(control) if(auto b=control.firstBit) return b;
+        if(auto b=l.firstBit) return b;
+        return r.firstBit;
+    }
+
+    Form cofactor(Form bit,Form val) {
+        if(this is bit) return val;
+        if(kind==Kind.opposite && l is bit) return lit(val.number.zero?"1":"0");
+        if(!r || !uses(bit)) return this;
+        if(kind==Kind.select) {
+            auto test=control.cofactor(bit,val);
+            if(test.kind==Kind.literal)
+                return (test.number.zero?r:l).cofactor(bit,val);
+            return select(test,l.cofactor(bit,val),r.cofactor(bit,val));
+        }
+        return binary(kind,l.cofactor(bit,val),r.cofactor(bit,val));
+    }
+
+    private Form splitOn(Form bit,out string proof) {
+        auto yes=cofactor(bit,lit("1")), no=cofactor(bit,lit("0"));
+        proof=text("(WalkSelect.split (fun ",bit.name," : Bool => ",term,") ",bit.name,")");
+        return select(bit,yes,no);
+    }
+
+    // Look through products for an indicator that is read again on
+    // the other side. In one cofactor this entire product vanishes.
+    private Form sharedFactor(Form other) {
+        if(kind==Kind.bit && other.uses(this)) return this;
+        if(kind==Kind.opposite && other.uses(l)) return l;
+        if(kind==Kind.mul) {
+            if(auto bit=l.sharedFactor(other)) return bit;
+            return r.sharedFactor(other);
+        }
+        return null;
+    }
+
+    private Form expose(out string proof) {
+        if(!finiteTest) throw new OutsideWalk;
+        if(auto b=firstBit) return splitOn(b,proof);
+        string ignore;
+        auto a=l.reduce(ignore), b=r.reduce(ignore);
+        if(a.kind!=Kind.literal || b.kind!=Kind.literal) throw new OutsideWalk;
+        bool test=kind==Kind.equal?a.number==b.number:kind==Kind.ne?a.number!=b.number:
+            kind==Kind.lt?a.number<b.number:a.number<=b.number;
+        auto value=lit(test?"1":"0");
+        proof=text("(Eq.refl ",value.term,")");
+        return value;
+    }
+
+    // Only finite tests can be expanded into a polynomial of previously
+    // drawn bits. In particular an arbitrary natural need not be a bit.
+    bool finiteTest() {
+        if(kind==Kind.bit || kind==Kind.literal) return true;
+        return r && (!control || control.finiteTest) && l.finiteTest && r.finiteTest;
+    }
+
+    string bitProof() {
+        if(comparison) return text("(WalkSelect.Bit.coin (decide (",l.term,relation,r.term,")))");
+        if(kind==Kind.bit) return "(WalkSelect.Bit.coin " ~ name ~ ")";
+        if(kind==Kind.literal && number.zero) return "WalkSelect.Bit.zero";
+        if(kind==Kind.literal && number.one) return "WalkSelect.Bit.one";
+        if(kind==Kind.select) return text("(WalkSelect.Bit.branch ",control.term,
+            " ",l.bitProof," ",r.bitProof,")");
+        throw new OutsideWalk;
+    }
+
+    // Conditions in the path are facts about the *same* sample. This
+    // discharges the mask on a value used only in its selected arm.
+    private Form decide(out string proof,Guard[] facts,ref size_t remaining) {
+        auto t=control;
+        if(t.kind==Kind.literal) {
+            string h;
+            auto value=(t.number.zero?r:l).reduceUnder(h,facts,remaining);
+            proof=text("(Eq.trans (Eq.refl ",(t.number.zero?r:l).term,") ",h,")");
+            return value;
+        }
+        if(t.comparison) {
+            string p,h;
+            auto u=t.expose(p);
+            auto result=select(u,l,r).reduceUnder(h,facts,remaining);
+            proof=text("(Eq.trans (congrArg (fun test : ℕ => TrialPath.select test ",
+                l.term," ",r.term,") ",p,") ",h,")");
+            return result;
+        }
+        if(t.kind!=Kind.bit) {
+            Form split;
+            string lemma;
+            if(t.kind==Kind.select) {
+                split=select(t.control,select(t.l,l,r),select(t.r,l,r));
+                lemma="distrib " ~ t.control.term;
+            } else if(t.kind==Kind.mul) {
+                split=select(t.l,select(t.r,l,r),r);
+                lemma="product";
+            } else if(t.kind==Kind.add) {
+                split=select(t.l,l,select(t.r,l,r));
+                lemma="sum";
+            } else throw new OutsideWalk;
+            string h;
+            auto result=split.reduceUnder(h,facts,remaining);
+            proof=text("(Eq.trans (WalkSelect.",lemma," ",t.l.term," ",t.r.term," ",
+                l.term," ",r.term,") ",h,")");
+            return result;
+        }
+        foreach(i,g;facts) if(t is g.test) {
+            string h;
+            auto result=(g.yes?l:r).reduceUnder(h,facts,remaining);
+            proof=text("(Eq.trans (WalkSelect.",g.yes?"yes":"no"," (t := ",t.term,") fact",i," ",
+                l.term," ",r.term,") ",h,")");
+            return result;
+        }
+        string x,y;
+        auto a=l.reduceUnder(x,facts ~ Guard(t,true),remaining);
+        auto b=r.reduceUnder(y,facts ~ Guard(t,false),remaining);
+        auto no=symbol(Kind.opposite,null);
+        no.l=t;
+        string clean;
+        Form result;
+        if(a.term==b.term) {
+            result=a;
+            clean=text("(WalkSelect.equal ",t.name," ",a.term,")");
+        } else result=t.times(a).plus(no.times(b)).reduceUnder(clean,facts,remaining);
+        // Keep the ordinary proof small when neither arm needs its guard.
+        if(!l.uses(t) && !r.uses(t)) {
+            proof=text("(Eq.trans (TrialPath.gates ",t.name," ",x," ",y,") ",clean,")");
+        } else {
+            auto fact=text("fact",facts.length);
+            proof=text("(Eq.trans (MaskMap.branch (i := ",t.term,") (j := ",t.term,
+                ") (x := ",l.term,") (y := ",r.term,") (u := ",a.term,") (v := ",b.term,") rfl (fun ",fact,
+                " => ",x,") (fun ",fact," => ",y,")) (Eq.trans (TrialPath.gates ",
+                t.name," (Eq.refl ",a.term,") (Eq.refl ",b.term,")) ",clean,"))");
+        }
+        return result;
+    }
+
     // Reduce identities with a witness. Deciding whether a draw is live
-    // happens *after* this pass, so multiplying a read by zero can erase it.
+    // happens after this pass, so multiplying a read by zero can erase it.
     Form reduce(out string proof) {
+        // A small result may still require an exponentially large proof
+        // when cofactoring a finite test. Bound the whole decision tree.
+        size_t remaining=budget;
+        return reduceUnder(proof,null,remaining);
+    }
+
+    private Form reduceUnder(out string proof,Guard[] facts,ref size_t remaining) {
         if(!r) {
             proof="(Eq.refl " ~ term ~ ")";
             return this;
         }
-        string x,y;
-        auto a=l.reduce(x), b=r.reduce(y);
-        if(kind==Kind.select) {
-            // A known Boolean selects its arm by definitional equality.
-            if(control.kind==Kind.literal) {
-                proof=control.number.zero?y:x;
-                return control.number.zero?b:a;
-            }
-            if(control.kind!=Kind.bit) throw new OutsideWalk;
-            auto no=symbol(Kind.opposite,null);
-            no.l=control;
-            string clean;
-            auto result=control.times(a).plus(no.times(b)).reduce(clean);
-            proof=text("(Eq.trans (TrialPath.gates ",control.name," ",x," ",y,") ",clean,")");
+        if(kind==Kind.select || comparison) {
+            if(!remaining) throw new OutsideWalk;
+            --remaining;
+        }
+        if(kind==Kind.select) return decide(proof,facts,remaining);
+        if(comparison) {
+            string p,h;
+            auto result=expose(p).reduceUnder(h,facts,remaining);
+            proof=text("(Eq.trans ",p," ",h,")");
             return result;
         }
+        string x,y;
+        auto a=l.reduceUnder(x,facts,remaining), b=r.reduceUnder(y,facts,remaining);
         bool add=kind==Kind.add;
         proof=text("(congrArg₂ Nat.",add?"add":"mul"," ",x," ",y,")");
         Form finish(Form t,string h) {
@@ -185,7 +351,17 @@ final class Form {
             if(b.number.zero) return finish(add?a:b,add?"(Nat.add_zero _)":"(Nat.mul_zero _)");
             if(!add && b.number.one) return finish(a,"(Nat.mul_one _)");
         }
-        return binary(kind,a,b);
+        auto result=binary(kind,a,b);
+        if(!add) {
+            auto bit=a.sharedFactor(b);
+            if(!bit) bit=b.sharedFactor(a);
+            if(bit) {
+                string split,h;
+                auto value=result.splitOn(bit,split).reduceUnder(h,facts,remaining);
+                return finish(value,text("(Eq.trans ",split," ",h,")"));
+            }
+        }
+        return result;
     }
 
     Form replaceSlots(Form[] slots,Form[] values) {
@@ -260,8 +436,7 @@ final class Form {
         if(!x && !y) return this;
         if(!x) x=text("(Eq.refl ",l.term,")");
         if(!y) y=text("(Eq.refl ",r.term,")");
-        auto op=kind==Kind.select?"(TrialPath.select " ~ control.term ~ ")":
-            kind==Kind.add?"Nat.add":"Nat.mul";
+        auto op=binaryOp;
         eq=text("(congrArg₂ ",op," ",x," ",y,")");
         return kind==Kind.select?select(control,a,b):binary(kind,a,b);
     }
@@ -343,10 +518,12 @@ final class Trial {
         auto zero=Form.lit("0");
         if(!f.uses(bit))
             return Slope(f,zero,zero,"(TrialPath.Slope.fixed " ~ f.term ~ ")");
+        if(f.comparison) throw new OutsideWalk;
         if(f is bit) return Slope(zero,Form.lit("1"),zero,"TrialPath.Slope.bit");
         if(!f.r) throw new OutsideWalk;
         auto x=linear(f.l), y=linear(f.r);
         if(f.kind==K.select) {
+            if(f.control !is bit && f.control.uses(bit)) throw new OutsideWalk;
             if(f.control is bit)
                 return Slope(zero,x.base.plus(x.extra),y.base.plus(y.other),
                     text("(TrialPath.Slope.branch ",x.proof," ",y.proof,")"));
@@ -420,7 +597,8 @@ final class Clock {
         foreach(t;trials) if(f.uses(t.bit)) return true;
         return false;
     }
-    bool batch() { return trials.length>1 || encoded || masked; }
+    private bool refined;
+    bool batch() { return trials.length>1 || encoded || masked || refined; }
     Trial trial() { return trials.length?trials[0]:null; }
     Trial counted() { return active.length?active[0]:null; }
     string rates(size_t first=0,bool source=false) {
@@ -643,8 +821,13 @@ final class Clock {
     }
 
     void solve(Form[] step) {
+        solveRaw(step);
+        maskOutputs();
+    }
+
+    private void solveRaw(Form[] step) {
         if(primitive || coin) {
-            auto r=Form.symbol(K.captured,coin?"(" ~ binder ~ ".toNat)":binder);
+            auto r=Form.symbol(K.captured,coin && !guard?"(" ~ binder ~ ".toNat)":binder);
             r.value=index;
             returned=[r];
             return;
@@ -763,7 +946,7 @@ final class Clock {
     }
 
     string state() {
-        if(coin) return index.name;
+        if(coin && !guard) return index.name;
         string[] parts;
         foreach(v;returned) parts~=v.value.term;
         return pair(parts);
@@ -800,7 +983,66 @@ final class Clock {
         return text(Rational(1)-q,"·(",q,")^",v);
     }
 
+    // The source skips an inactive computation. Only its continuation
+    // sees a placeholder. In the count law we can draw unconditionally
+    // and mask the value, by the discard proof for this source.
+    Form guard;
+
+    string stateType() { return coin && guard?"ℕ":ty; }
+
+    private string fallback() {
+        if(coin) return "false";
+        if(primitive) return "(0 : ℕ)";
+        string[] xs;
+        foreach(_;input) xs~="(0 : ℕ)";
+        return pair(xs);
+    }
+
     string source() {
+        auto d=rawSource();
+        if(!guard) return d;
+        return text("(⟨if decide (",guard.term," ≠ 0) then ",d,
+            ".run else some (.dirac ",fallback,")⟩ : Program ",ty,")");
+    }
+
+    private void maskOutputs() {
+        if(guard) foreach(v;returned)
+            v.value=Form.select(guard.expand,v.value,Form.lit("0"));
+    }
+
+    private string dropProof() {
+        auto ok="(valid " ~ checked ~ ")";
+        if(primitive) return text("(WalkGate.dropPrimitive ",param," ",ok,")");
+        if(batch) {
+            // Match the source of the path theorem before unification.
+            // The map of a batch is higher order and can't reliably be
+            // inferred by unfolding a masked loop to its fixed point.
+            string[] updates, initial;
+            foreach(v;next) updates~=v.expand.term;
+            foreach(v;input) initial~=v.expand.term;
+            auto plan=tree || masked?guardPlan(sourceDraws) ~ " ":"";
+            return text(plan.length?"(WalkGate.dropMask ":"(WalkGate.dropBatch ",param," ",
+                rates(0,true)," ",ok," ",validRates(true)," ",plan,
+                stepBinder(binder,ty,pair(updates),true)," ",pair(initial),")");
+        }
+        if(trial) return text("(WalkGate.dropTrial ",param," ",trial.rate," ",ok,
+            " (admissible ",trial.args," (of_decide_eq_true rfl)) _ _)");
+        return text("(WalkGate.dropLoop ",param," ",ok," _ _)");
+    }
+
+    private string mask(string gate,out string eq) {
+        if(coin) return "(fun b : Bool => TrialPath.select " ~ gate ~ " b.toNat 0)";
+        string[] xs;
+        auto h="(WalkGate.nat " ~ gate ~ ")";
+        foreach(j;0..returned.length) {
+            xs~=text("(TrialPath.select ",gate," ",projection("s",j,returned.length)," 0)");
+            eq=eq?text("(WalkGate.pair ",h," ",eq,")"):h;
+        }
+        if(!eq) eq="(WalkGate.unit " ~ gate ~ ")";
+        return text("(fun s : ",ty," => ",pair(xs),")");
+    }
+
+    private string rawSource() {
         if(coin) return text("(PSI.flip ",param," (admissible ",checked,"))");
         if(primitive) return "(successes (PSI.geometric (some (1 - (" ~ param ~ " : ℝ)))))";
         string[] initial,step;
@@ -848,20 +1090,29 @@ struct Plan {
         }
         bool replay;
         foreach(i,c;clocks) if(!c.primitive && !c.coin) {
-            if(c.batch) foreach(j,live;required[i])
-                if(live && c.returned[j].value.kind==K.hidden) {
+            if(c.trial) foreach(j,live;required[i])
+                if(live && (c.guard?c.returned[j].value.l:c.returned[j].value).kind==K.hidden) {
                     Prepared prepared;
+                    auto draws=c.trials;
                     try {
                         c.encoding=recode(c,required[i],prepared);
                         c.trials=c.encoding.draws;
+                        c.solve(c.next);
                     } catch(OutsideWalk e) {
+                        // A successful recoding can still leave a nonlinear
+                        // read of an independent bit. Keep the original
+                        // source draws when replaying the prepared tree.
                         if(!prepared.draws.length) throw e;
+                        c.encoding=Encoding.init;
+                        c.trials=draws;
+                        c.refined=true;
                         c.tree=solveTree(c,prepared);
+                        c.maskOutputs();
                     }
                     replay=true;
                     break;
                 }
-            if(replay && !c.tree) c.solve(c.next);
+            if(replay && !c.tree && !c.encoded) c.solve(c.next);
         }
         if(!replay) throw new OutsideWalk;
     }
@@ -951,6 +1202,19 @@ struct Plan {
     }
 
     string stepProof(size_t i,string k,string result,string tail) {
+        auto c=clocks[i];
+        if(!c.guard) return stepBody(i,k,result,tail);
+        auto gate=c.guard.expand.term;
+        string eq;
+        auto mask=c.mask(gate,eq);
+        auto body=stepBody(i,text("(fun t : ",c.ty," => ",k," (",mask," t))"),result,tail);
+        auto law=live[i]?c.draw(result):result;
+        if(c.coin) return text("(WalkGate.liftBit ",gate," ",c.checked," ",k," ",law," ",body,")");
+        return text("(WalkGate.lift (decide (",gate," ≠ 0)) ",c.fallback," _ ",k," ",law,
+            " ",mask," ",eq," ",c.dropProof," ",body,")");
+    }
+
+    private string stepBody(size_t i,string k,string result,string tail) {
         auto c=clocks[i];
         auto h="(fun " ~ c.index.name ~ " => " ~ tail ~ ")";
         auto g=text("(fun ",c.index.name," : ",c.domain," => ",result,")");

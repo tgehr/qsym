@@ -140,19 +140,6 @@ private string unpackBits(Trial[] ts) {
     return binds;
 }
 
-// Substitute a source decision consistently in tests and both arms.
-// A selected arm agrees by computation and drops all dead dependencies.
-private Form specialize(Form f,Form bit,Form value) {
-    if(f is bit) return value;
-    if(!f.r || !f.uses(bit)) return f;
-    if(f.kind==K.select) {
-        auto test=specialize(f.control,bit,value);
-        if(test.kind==K.literal) return specialize(test.number.zero?f.r:f.l,bit,value);
-        return Form.select(test,specialize(f.l,bit,value),specialize(f.r,bit,value));
-    }
-    return Form.binary(f.kind,specialize(f.l,bit,value),specialize(f.r,bit,value));
-}
-
 private struct Partition {
     Clock c;
     Trial[] inputs, nodes;
@@ -236,7 +223,7 @@ private struct Partition {
             Visit branch(string val,Form n) {
                 auto bit=Form.lit(val);
                 auto child=ds.dup;
-                foreach(ref d;child) if(d) d=specialize(d,t.bit,bit);
+                foreach(ref d;child) if(d) d=d.cofactor(t.bit,bit);
                 return build(i+1,end,child,n);
             }
             v.yes=branch("1",u.hits);
