@@ -687,5 +687,7 @@ import QSym.Mask
 import QSym.MaskMap
 import QSym.VisitRead
 import QSym.VisitPath
+import QSym.WalkGate
+import QSym.WalkSelect
 
 #qsym_check_library
