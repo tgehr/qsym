@@ -2,6 +2,8 @@
 // License: http://www.boost.org/LICENSE_1_0.txt, Boost License 1.0
 module qsym.walk;
 
+import qsym.walkmask : Guard, sampleStep, guardPlan = schedule, alignStep;
+import qsym.walkfuse : Encoding, recode;
 import qsym.number : Rational, BigInt;
 import std.conv : text;
 import std.array : join;
@@ -93,6 +95,22 @@ final class Form {
         return this is index || control && control.uses(index) || l && (l.uses(index) || r && r.uses(index));
     }
 
+    // Liveness for a readout may ignore vanishing products. Keep
+    // uses() syntactic for back edges and projection proofs. The
+    // final reduction still has to prove every cancellation.
+    private bool vanishes() {
+        if(kind==Kind.literal) return number.zero;
+        if(kind==Kind.mul) return l.vanishes || r.vanishes;
+        if(kind==Kind.add || kind==Kind.select) return l.vanishes && r.vanishes;
+        return false;
+    }
+    private bool reads(Form key) {
+        if(this is key) return true;
+        if(!r) return false;
+        if(kind==Kind.mul && vanishes) return false;
+        return control && control.reads(key) || l.reads(key) || r.reads(key);
+    }
+
     string term() {
         if(kind==Kind.select)
             return text("(TrialPath.select ",control.term," ",l.term," ",r.term,")");
@@ -134,6 +152,11 @@ final class Form {
         string x,y;
         auto a=l.reduce(x), b=r.reduce(y);
         if(kind==Kind.select) {
+            // A known Boolean selects its arm by definitional equality.
+            if(control.kind==Kind.literal) {
+                proof=control.number.zero?y:x;
+                return control.number.zero?b:a;
+            }
             if(control.kind!=Kind.bit) throw new OutsideWalk;
             auto no=symbol(Kind.opposite,null);
             no.l=control;
@@ -293,6 +316,7 @@ alias K=Form.Kind;
 // product, since the same bit is idempotent in that product.
 final class Trial {
     Form bit, hits, misses;
+    Guard[] guards;
     Rational p;
     bool live;
 
@@ -375,10 +399,17 @@ final class Clock {
     // Keep the source draw order separate from the count coordinates
     // that remain live after reducing the continuation.
     Trial[] trials, active;
+    private Encoding encoding;
+    private bool encoded() { return encoding.original.length!=0; }
+    private Trial[] sourceDraws() { return encoded?encoding.original:trials; }
 
-    Form fresh(Rational p) {
+    private bool masked;
+
+    Form fresh(Rational p,Guard[] guards=null) {
         auto name=binder ~ (trials.length?text("_",trials.length):"");
         auto t=new Trial(name,p,index);
+        t.guards=guards;
+        if(guards.length) masked=true;
         trials~=t;
         return t.bit;
     }
@@ -387,35 +418,35 @@ final class Clock {
         foreach(t;trials) if(f.uses(t.bit)) return true;
         return false;
     }
-    bool batch() { return trials.length>1; }
+    bool batch() { return trials.length>1 || encoded || masked; }
     Trial trial() { return trials.length?trials[0]:null; }
     Trial counted() { return active.length?active[0]:null; }
-    string rates(size_t first=0) {
+    string rates(size_t first=0,bool source=false) {
         string[] terms;
-        foreach(t;trials[first..$]) terms~=t.rate;
+        foreach(t;(source?sourceDraws:trials)[first..$]) terms~=t.rate;
         return "[" ~ terms.join(",") ~ "]";
     }
-    string validRates() {
+    string validRates(bool source=false) {
         string h="True.intro";
-        foreach_reverse(t;trials) h=text("(And.intro (admissible ",t.args,
+        foreach_reverse(t;source?sourceDraws:trials) h=text("(And.intro (admissible ",t.args,
             " (of_decide_eq_true rfl)) ",h,")");
         return h;
     }
 
     // Unpack the product used by the kernel proof into the same
     // immutable variables used by the scalar expression algebra.
-    string unpack(bool bits,bool visible=false) {
+    string unpack(bool bits,bool visible=false,bool original=false) {
         auto source=(bits?"bits":"keys") ~ binder;
         string bindings;
-        foreach(t;visible?active:trials) {
+        foreach(t;original?sourceDraws:visible?active:trials) {
             bindings~=text("let ",bits?t.bit.name:t.hits.name," := ",source,".1; ");
             source~=".2";
         }
         return bindings;
     }
-    string stepBinder(string state,string type,string body) {
-        auto bit=batch?text("(bits",binder," : Batch.Bits ",rates,")"):trial.bit.name;
-        return text("(fun ",bit," (",state," : ",type,") => ",batch?unpack(true):"",body,")");
+    string stepBinder(string state,string type,string body,bool original=false) {
+        auto bit=batch?text("(bits",binder," : Batch.Bits ",rates(0,original),")"):trial.bit.name;
+        return text("(fun ",bit," (",state," : ",type,") => ",batch?unpack(true,false,original):"",body,")");
     }
 
     string jointArgs() {
@@ -558,7 +589,7 @@ final class Clock {
 
     // For interacting registers prove the joint step, rather than
     // multiplying marginal proofs. Unsolved components are projected out.
-    private string joint(Form[] difference, Ramp[] ramps, Witness[] mixed, size_t n) {
+    private string joint(Form[] action,Form[] difference, Ramp[] ramps, Witness[] mixed, size_t n) {
         Form[] coordinates=new Form[slots.length], values=new Form[slots.length];
         size_t k;
         foreach(j,v;returned) if(v.value) {
@@ -571,7 +602,7 @@ final class Clock {
             types~="ℕ";
             initial~=seed;
             solved~=v.value.term;
-            step~=next[j].expand.replaceSlots(slots,coordinates).term;
+            step~=action[j].expand.replaceSlots(slots,coordinates).term;
             auto d=difference[j];
             auto coeff=ramps[j];
             string advance, h;
@@ -586,7 +617,7 @@ final class Clock {
                 advance=text("(lineNext ",seed," ",d.term," ",index.name,")");
             }
             values[j]=slots[j];
-            next[j].replaceSlots(slots,values).increment(slots[j],h);
+            action[j].replaceSlots(slots,values).increment(slots[j],h);
             values[j]=v.value;
             succ~=text("(Eq.trans (",h," ",v.value.term,") ",advance,")");
         }
@@ -618,19 +649,25 @@ final class Clock {
         }
         if(step.length!=input.length) throw new OutsideWalk;
         next=step;
+        if(encoded) step=encoding.step;
+        // A replay must update the captured objects in place. Later
+        // loops and the final readout refer to these same objects.
+        if(!returned.length) foreach(v;slots)
+            returned~=Form.symbol(K.captured,v.name);
         auto mixed=trial?new Witness[input.length]:null;
         auto difference=new Form[input.length];
         auto ramps=new Ramp[input.length];
         bool dependent;
         string[] proofs, selected;
         foreach(j,x;input) {
-            auto v=Form.symbol(K.captured,slots[j].name);
-            returned~=v;
+            auto v=returned[j];
+            v.value=null;
+            if(!step[j]) continue;
             // Failure to solve one register must not prevent projecting
             // another. Keep its exact orbit until the readout is known.
             Form d;
             string h;
-            try d=next[j].increment(slots[j],h);
+            try d=step[j].increment(slots[j],h);
             catch(OutsideWalk) continue;
             difference[j]=d;
             if(d.local || sampled(d)) continue;
@@ -672,7 +709,7 @@ final class Clock {
             selected~=slots[j].name;
         }
         if(trial && !selected.length) path=batch?"(BatchPath.empty " ~ rates ~ ")":"TrialPath.empty";
-        else if(trial || dependent) path=joint(difference,ramps,mixed,selected.length);
+        else if(trial || dependent) path=joint(step,difference,ramps,mixed,selected.length);
         else {
             path=proofs.length?proofs[$-1]:"GeometricScope.Path.unit";
             if(proofs.length) foreach_reverse(h;proofs[0..$-1])
@@ -683,7 +720,7 @@ final class Clock {
         string[] raw, initial, put;
         foreach(v;next) raw~=v.expand.term;
         foreach(v;input) initial~=v.expand.term;
-        auto transition=trial?stepBinder(binder,ty,pair(raw)):
+        auto transition=trial?stepBinder(binder,ty,pair(raw),true):
             text("(fun ",binder," : ",ty," => ",pair(raw),")");
         // A discarded deterministic state has a unique orbit. For a
         // trial loop the exit proof instead quantifies over every
@@ -700,7 +737,18 @@ final class Clock {
         }
         path=text(transition," ",pair(initial)," (fun ",binder," => ",pair(selected),
             ") (fun kept ",binder," => ",pair(put),") ",path);
-        if(trial) path~=" (fun _ _ => rfl) (fun _ => rfl)";
+        if(encoded || masked) {
+            foreach(j,action;encoding.step)
+                if(action && returned[j].value.kind==K.hidden) throw new OutsideWalk;
+            auto map=encoding.map;
+            if(masked) {
+                Form[] kept;
+                foreach(j,v;returned) if(v.value.kind!=K.hidden) kept~=next[j].expand;
+                map=alignStep(sourceDraws,kept,map);
+            }
+            path~=text(" (fun bits",binder," ",binder," => ",unpack(true,false,true),
+                map,") (fun _ => rfl)");
+        } else if(trial) path~=" (fun _ _ => rfl) (fun _ => rfl)";
         else path="(GeometricScope.Path.extend " ~ path ~ " (fun _ => rfl) (fun _ => rfl))";
     }
 
@@ -757,8 +805,7 @@ final class Clock {
         foreach(v;input) initial~=v.term;
         foreach(v;next) step~=v.term;
         auto resume="again " ~ pair(step);
-        foreach_reverse(t;trials) resume=text("sample (PSI.flip ",t.rate," (admissible ",t.args,
-            " (of_decide_eq_true rfl))) (fun ",t.bit.name," => ",resume,")");
+        foreach_reverse(t;sourceDraws) resume=sampleStep(t,resume);
         return text("(whileLoop (fun _ : ",ty," => PSI.flip ",param," (admissible ",checked,
             ")) (fun ",binder," again => ",resume,") ",pair(initial),
             " (fun finalState => ret (some finalState)))");
@@ -768,6 +815,48 @@ final class Clock {
 struct Plan {
     Clock[] clocks;
     bool[] live;
+
+    // A product can be one bit for one continuation and carry more
+    // information for another. Discover the required state backwards
+    // from the raw readout, closing under all loop-carried dependencies,
+    // then replay forwards so prior captures have their refined values.
+    void refine(Form[] wanted) {
+        auto required=new bool[][clocks.length];
+        bool mentions(Form key) {
+            foreach(f;wanted) if(f.reads(key)) return true;
+            return false;
+        }
+        foreach_reverse(i,c;clocks) if(!c.primitive && !c.coin) {
+            auto live=new bool[c.slots.length];
+            size_t[] work;
+            foreach(j,v;c.returned) if(mentions(v)) {
+                live[j]=true;
+                work~=j;
+            }
+            for(size_t n=0;n<work.length;++n) {
+                auto j=work[n];
+                wanted~=c.input[j];
+                wanted~=c.next[j];
+                foreach(k,slot;c.slots) if(!live[k] && c.next[j].uses(slot)) {
+                    live[k]=true;
+                    work~=k;
+                }
+            }
+            required[i]=live;
+        }
+        bool replay;
+        foreach(i,c;clocks) if(!c.primitive && !c.coin) {
+            if(c.batch) foreach(j,live;required[i])
+                if(live && c.returned[j].value.kind==K.hidden) {
+                    c.encoding=recode(c,required[i]);
+                    c.trials=c.encoding.draws;
+                    replay=true;
+                    break;
+                }
+            if(replay) c.solve(c.next);
+        }
+        if(!replay) throw new OutsideWalk;
+    }
 
     void schedule(Form[] values,string[] occupied) {
         live=new bool[clocks.length];
@@ -868,8 +957,14 @@ struct Plan {
                 if(t.live) visible=t.series(n,visible);
             }
             auto head=text("(fun ",n," (keys",c.binder," : Batch.Counts ",c.rates,")");
-            auto main=text("(BatchPath.lift ",c.param," ",c.rates," (valid ",c.checked,") ",
-                c.validRates," ",c.path," ",k," ",head," => ",c.unpack(false),result,") ",
+            string prefix;
+            if(c.encoded || c.masked) {
+                auto code=c.encoded?c.encoding.code:"(Fuse.Codes.id " ~ c.rates ~ ")";
+                prefix=text(c.masked?"(Mask.lift ":"(Fuse.lift ",c.param," ",c.rates(0,true)," ",c.rates,
+                    " (valid ",c.checked,") ",c.validRates(true)," ",c.validRates," _ ",code);
+                if(c.masked) prefix~=" " ~ guardPlan(c.sourceDraws);
+            } else prefix=text("(BatchPath.lift ",c.param," ",c.rates," (valid ",c.checked,") ",c.validRates);
+            auto main=text(prefix," ",c.path," ",k," ",head," => ",c.unpack(false),result,") ",
                 "(fun ",n," => ",visible,") ",head," rest",c.binder," => ",c.unpack(false),tail,
                 ") (fun ",n," => ",shrink,"))");
             if(!live[i]) main=text("(Same.trans ",main," (draw_const ",c.param,
