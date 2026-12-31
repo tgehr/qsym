@@ -178,7 +178,12 @@ final class Form {
 
     Form cofactor(Form bit,Form val) {
         if(this is bit) return val;
-        if(kind==Kind.opposite && l is bit) return lit(val.number.zero?"1":"0");
+        if(kind==Kind.opposite && l is bit) {
+            if(val.kind==Kind.literal) return lit(val.number.zero?"1":"0");
+            auto rev=symbol(Kind.opposite,null);
+            rev.l=val;
+            return rev;
+        }
         if(!r || !uses(bit)) return this;
         if(kind==Kind.select) {
             auto test=control.cofactor(bit,val);
@@ -191,7 +196,10 @@ final class Form {
 
     private Form splitOn(Form bit,out string proof) {
         auto yes=cofactor(bit,lit("1")), no=cofactor(bit,lit("0"));
-        proof=text("(WalkSelect.split (fun ",bit.name," : Bool => ",term,") ",bit.name,")");
+        // Abstract only the references actually substituted. In particular
+        // a discarded orbit can still mention the original draw in its seed.
+        auto body=cofactor(bit,symbol(Kind.bit,"splitBit"));
+        proof=text("(WalkSelect.split (fun splitBit : Bool => ",body.term,") ",bit.name,")");
         return select(bit,yes,no);
     }
 
@@ -318,6 +326,17 @@ final class Form {
         if(!r) {
             proof="(Eq.refl " ~ term ~ ")";
             return this;
+        }
+        // An inactive cofactor can erase a whole unsolved orbit.
+        if(kind==Kind.mul) {
+            if(l.kind==Kind.literal && l.number.zero) {
+                proof=text("(Nat.zero_mul ",r.term,")");
+                return l;
+            }
+            if(r.kind==Kind.literal && r.number.zero) {
+                proof=text("(Nat.mul_zero ",l.term,")");
+                return r;
+            }
         }
         if(kind==Kind.select || comparison) {
             if(!remaining) throw new OutsideWalk;
