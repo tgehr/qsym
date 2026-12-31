@@ -3,6 +3,7 @@
 module qsym.walkmean;
 
 import qsym.walk;
+import qsym.walkchoose : natural, separate;
 import qsym.number : Rational;
 import qsym.walkbatch : mixedMoment, Column;
 import std.array : join;
@@ -19,6 +20,8 @@ private struct Contraction {
     Clock clock;
     string[string] evidence;
     Form[string] moments;
+    string[] entries, shifts;
+    size_t work;
 
     bool depends(Form f) {
         if(f.uses(clock.index)) return true;
@@ -88,7 +91,10 @@ private struct Contraction {
         if(!depends(f)) return text("(",rule,".fixed",params," ",f.asReal,")");
         if(f is clock.index || f.kind==K.choose && f.l is clock.index) {
             auto head=rule ~ (f is clock.index?".index":".choose");
-            return many?"(" ~ head ~ params ~ ")":head;
+            auto witness=many?"(" ~ head ~ params ~ ")":head;
+            if(f.kind==K.choose)
+                foreach(k;2..f.order) witness=text("(",rule,".next ",k," ",witness,")");
+            return witness;
         }
         foreach(i,t;clock.active) if(f is t.hits || f is t.misses) {
             auto side=f is t.hits?".hits":".misses";
@@ -105,30 +111,104 @@ private struct Contraction {
         return text("(",rule,f.kind==K.add?".add ":".mul ",factor(f.l)," ",factor(f.r),")");
     }
 
+    // A higher binomial factor combines two neighbouring rows of the
+    // continuation. Pull shared coefficients through that operation so
+    // the subtraction happens only at closed table entries, even when
+    // coefficients depend on parameters or on earlier random variables.
+    struct Entry {
+        Form value;
+        string eq;
+        string proof() { return eq?eq:text("(Eq.refl ",value.asReal,")"); }
+        Entry combine(K op,Entry other) {
+            auto v=Form.binary(op,value,other.value);
+            if(!eq && !other.eq) return Entry(v);
+            return Entry(v,text(op==K.add?"(sumEq ":"(productEq ",proof," ",other.proof,")"));
+        }
+    }
+
+    Entry shift(size_t k,Form a,Form b) {
+        if(a.kind!=b.kind) throw new OutsideWalk;
+        if(a.kind==K.add) {
+            auto x=shift(k,a.l,b.l), y=shift(k,a.r,b.r);
+            return Entry(x.value.plus(y.value),text("(WalkHigher.add ",k," ",x.proof," ",y.proof,")"));
+        }
+        if(a.kind==K.mul) {
+            if(a.l is b.l) {
+                auto x=shift(k,a.r,b.r);
+                return Entry(a.l.times(x.value),text("(WalkHigher.left ",a.l.asReal," ",x.proof,")"));
+            }
+            if(a.r is b.r) {
+                auto x=shift(k,a.l,b.l);
+                return Entry(x.value.times(a.r),text("(WalkHigher.right ",x.proof," ",a.r.asReal,")"));
+            }
+        }
+        if(a.kind!=K.moment) throw new OutsideWalk;
+        auto raw=text("(WalkHigher.next ",k," ",a.name," ",b.name,")");
+        if(auto prior=raw in moments) return Entry(*prior);
+        auto y=(a.number-Rational(k)*b.number)/Rational(k+1);
+        if(y<Rational(0)) throw new OutsideWalk;
+        auto name=text("entry",entries.length);
+        auto x=Form.symbol(K.moment,name,y.toString);
+        x.number=y;
+        // A table has overlapping neighbours. Name its cells and their
+        // fraction proofs once, rather than duplicating a binary tree.
+        entries~=text("let ",name," := ",raw,"; let ",name,"Ok : Fraction ",name," ",
+            y.numerator," ",y.denominator," := WalkHigher.exact ",k," ",evidence[a.name]," ",
+            evidence[b.name]," ",y.numerator," ",y.denominator," (of_decide_eq_true rfl) rfl; ");
+        evidence[name]=name ~ "Ok";
+        moments[raw]=x;
+        return Entry(x);
+    }
+
+    Entry advance(size_t k,Entry x,Entry y) {
+        if(++work>Form.budget) throw new OutsideWalk;
+        auto z=shift(k,x.value,y.value);
+        if(x.eq || y.eq)
+            z.eq=text("(Eq.trans (WalkHigher.congr ",k," ",x.proof," ",y.proof,") ",z.proof,")");
+        if(z.eq) {
+            auto name=text("shift",shifts.length);
+            shifts~=text("let ",name," := ",z.eq,"; ");
+            z.eq=name;
+        }
+        return z;
+    }
+
     // Every occurrence of a count increments the same degree, even
     // across register boundaries. Sums fork the table without sharing
     // mutable degree vectors between summands.
-    alias Table=Form delegate(Degree);
-    Form contract(Form f,Degree d,Table rest) {
-        if(!depends(f)) return f.times(rest(d));
+    alias Table=Entry delegate(Degree);
+    Entry contract(Form f,Degree d,Table rest) {
+        if(!depends(f)) return Entry(f).combine(K.mul,rest(d));
         if(f is clock.index) { ++d.time; return rest(d); }
-        if(f.kind==K.choose && f.l is clock.index) { ++d.triangular; return rest(d); }
+        if(f.kind==K.choose && f.l is clock.index) {
+            ++d.triangular;
+            if(f.order==2) return rest(d);
+            if(f.order<2 || f.order>Form.budget) throw new OutsideWalk;
+            auto row=new Entry[f.order-1];
+            foreach(ref x;row) { x=rest(d); ++d.time; }
+            foreach(k;2..f.order)
+                foreach(i;0..f.order-k) row[i]=advance(k,row[i+1],row[i]);
+            return row[0];
+        }
         foreach(i,t;clock.active) if(f is t.hits || f is t.misses) {
             d.cols=d.cols.dup;
             if(f is t.hits) ++d.cols[i].hits;
             else ++d.cols[i].misses;
             return rest(d);
         }
-        if(f.kind==K.add) return contract(f.l,d,rest).plus(contract(f.r,d,rest));
+        if(f.kind==K.add) return contract(f.l,d,rest).combine(K.add,contract(f.r,d,rest));
         if(f.kind!=K.mul) throw new OutsideWalk;
-        if(!depends(f.r)) return contract(f.l,d,rest).times(f.r);
+        if(!depends(f.r)) return contract(f.l,d,rest).combine(K.mul,Entry(f.r));
         return contract(f.l,d,k => contract(f.r,k,rest));
     }
 
-    Form integrate(Form f) {
+    Form integrate(Form f,ref string proof) {
         Degree d;
         foreach(t;clock.active) d.cols~=Column(t.p);
-        return contract(f,d,&moment);
+        shifts=null;
+        auto z=contract(f,d,k => Entry(moment(k)));
+        if(z.eq) proof=text("(Reads.showAs ",proof," (",shifts.join(""),z.eq,"))");
+        return z.value;
     }
 
     // Substitute a stored choice once through the entire polynomial.
@@ -204,7 +284,7 @@ private struct Contraction {
         if(!x.r) {
             if(x.kind==K.literal) return closed(text("(Fraction.nat ",x.number,")"),x.number);
             if(x.kind==K.moment) return closed(evidence[x.name],x.number);
-            if(x.kind!=K.parameter) throw new OutsideWalk;
+            if(!natural(x)) throw new OutsideWalk;
             return Scalar(null,Rational.init,x,text("(Eq.refl ",x.asReal,")"));
         }
         auto a=evaluate(x.l), b=evaluate(x.r);
@@ -233,6 +313,7 @@ private struct Contraction {
 
 Moment observe(Plan plan,string simple,string test,Form f,string castEq) {
     Contraction work;
+    f=separate(f,castEq);
     auto point="(some (.dirac " ~ simple ~ "))";
     auto proof=text("(atPoint ",simple," ",test," rfl ",castEq,")");
     foreach_reverse(i,clock;plan.clocks) if(plan.live[i]) {
@@ -267,8 +348,10 @@ Moment observe(Plan plan,string simple,string test,Form f,string castEq) {
         }
         proof=text("(",read," ",
             binder,plan.series(point,i+1),") ",test," ",work.factor(f)," ",binder,proof,"))");
-        f=work.integrate(f);
+        f=work.integrate(f,proof);
     }
     auto s=work.evaluate(f);
-    return Moment(s.display.asReal,text("(Reads.showAs ",proof," ",s.witness,")"),s.display.show);
+    proof=text("(Reads.showAs ",proof," ",s.witness,")");
+    if(work.entries.length) proof="(" ~ work.entries.join("") ~ proof ~ ")";
+    return Moment(s.display.asReal,proof,s.display.show);
 }

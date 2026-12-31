@@ -4,6 +4,7 @@ module qsym.walktree;
 
 import qsym.walk : Clock, Form, K, OutsideWalk, Trial, pair, projection;
 import qsym.walkfuse : Prepared;
+import qsym.walknewton : Newton;
 import qsym.walkmask : alignStep, guardPlan = schedule;
 import qsym.walkbatch : Column, applyRow, combineRows = combine, conditional, geometric;
 import qsym.number : BigInt, Rational;
@@ -291,7 +292,8 @@ private struct Action {
 private struct Paths {
     Clock c;
     Group[] blocks;
-    Form[] coordinates, differences;
+    Form[] coordinates;
+    Newton paths;
     Visit root;
 
     private bool uses(Form d,Trial[] ts) {
@@ -351,11 +353,11 @@ private struct Paths {
             return Action(c.index.times(d),text("(VisitPath.Path.event (VisitPath.Flow.fixed ",
                 root.term," ",d.term,"))"),d.term,"(Eq.refl " ~ d.term ~ ")");
         }
-        if(!owner && d.kind!=K.select) {
+        if(!owner) {
             if(!root) return Action.init;
-            auto a=c.ramp(d,differences);
-            return Action(c.index.times(a.base).plus(Form.chooseTwo(c.index).times(a.slope)),
-                text("(VisitPath.Path.ramp ",root.term," ",a.proof,")"),
+            auto a=paths.expand(d);
+            return Action(a.integral(c.index),
+                text("(WalkNewton.visit ",root.term," ",a.proof,")"),
                 d.replaceSlots(c.slots,coordinates).term,"(Eq.refl " ~ d.term ~ ")");
         }
         // Preserve the summands even when they initially belong to
@@ -389,7 +391,7 @@ private struct Paths {
 
     Visit prepare(ref Prepared base,size_t count) {
         foreach(ts;base.groups) blocks~=Group(ts);
-        differences=base.deltas.dup;
+        auto differences=base.deltas.dup;
         coordinates=new Form[differences.length];
         size_t k;
         foreach(j,d;base.deltas) if(d) {
@@ -397,6 +399,7 @@ private struct Paths {
             if(sampled(d)) differences[j]=null;
             visit(d);
         }
+        paths=new Newton(c,differences);
         auto plan=Partition(c);
         string lets;
         foreach(i,ref b;blocks) {

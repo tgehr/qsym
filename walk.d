@@ -5,6 +5,7 @@ module qsym.walk;
 import qsym.walkmask : Guard, sampleStep, guardPlan = schedule, alignStep;
 import qsym.walkfuse : Encoding, Prepared, recode;
 import qsym.walktree : Visit, solveTree;
+import qsym.walknewton : Newton;
 import qsym.number : Rational, BigInt;
 import std.conv : text;
 import std.array : join;
@@ -35,13 +36,14 @@ package string projection(string name,size_t i,size_t n) {
 // (earlier state) references. Substitution for a captured state preserves
 // sharing through the same summation index at all its occurrences.
 final class Form {
-    enum Kind { literal, parameter, index, bit, opposite, misses, select, current, captured, hidden, add, mul, moment, choose, equal, ne, lt, le }
+    enum Kind { literal, parameter, index, bit, opposite, misses, select, current, captured, hidden, add, mul, moment, choose, bound, equal, ne, lt, le }
     Kind kind;
     string name, pretty;
     Rational number;
     Form l, r, value, control;
     enum budget=4096;
     size_t cost=1;
+    size_t order=2;
 
     static Form lit(string n) {
         auto t=new Form;
@@ -67,9 +69,19 @@ final class Form {
         return t;
     }
 
-    static Form chooseTwo(Form i) {
+    package static BigInt binomial(BigInt n,size_t k) {
+        if(n<k) return BigInt(0);
+        auto v=BigInt(1);
+        foreach(i;0..k) v=v*(n-i)/(i+1);
+        return v;
+    }
+
+    static Form choose(Form i,size_t order) {
         auto t=new Form;
         t.kind=Kind.choose;
+        t.order=order;
+        t.cost=i.cost+1;
+        if(t.cost>budget) throw new OutsideWalk;
         t.l=i;
         return t;
     }
@@ -88,6 +100,7 @@ final class Form {
     Form expand() { return substitute(true,null,null); }
 
     bool visible() {
+        if(kind==Kind.choose || kind==Kind.bound) return l.visible;
         return kind!=Kind.hidden && (!r || (l.visible && r.visible));
     }
 
@@ -109,18 +122,20 @@ final class Form {
     }
     private bool reads(Form key) {
         if(this is key) return true;
+        if(kind==Kind.choose || kind==Kind.bound) return l.reads(key);
         if(!r) return false;
         if(kind==Kind.mul && vanishes) return false;
         return control && control.reads(key) || l.reads(key) || r.reads(key);
     }
 
     string term() {
+        if(kind==Kind.bound) return name;
         if(kind==Kind.select)
             return text("(TrialPath.select ",control.term," ",l.term," ",r.term,")");
         if(kind==Kind.misses) return "((" ~ control.term ~ " - " ~ l.term ~ ") : ℕ)";
         if(kind==Kind.opposite) return "((!" ~ l.name ~ ").toNat)";
         if(kind==Kind.bit) return "(" ~ name ~ ".toNat)";
-        if(kind==Kind.choose) return "(Nat.choose " ~ l.term ~ " 2)";
+        if(kind==Kind.choose) return text("(Nat.choose ",l.term," ",order,")");
         if(l) return applied(l.term,r.term);
         return kind==Kind.literal ? text("(",number," : ℕ)") : name;
     }
@@ -136,9 +151,10 @@ final class Form {
     }
 
     string show(int parent=0) {
+        if(kind==Kind.bound) return l.show(parent);
         if(kind==Kind.opposite) return "(1-" ~ l.show ~ ")";
         if(kind==Kind.misses) return "(" ~ control.show ~ "-" ~ l.show ~ ")";
-        if(kind==Kind.choose) return text("choose(",l.show,",2)");
+        if(kind==Kind.choose) return text("choose(",l.show,",",order,")");
         if(!l) return kind==Kind.literal ? number.toString : pretty;
         int prec=kind==Kind.add?1:2;
         auto s=l.show(prec) ~ (kind==Kind.add?"+":"·") ~ r.show(prec);
@@ -170,6 +186,7 @@ final class Form {
     // the same draw at every reference preserves repeated observations.
     private Form firstBit() {
         if(kind==Kind.bit) return this;
+        if(kind==Kind.choose) return l.firstBit;
         if(!r) return null;
         if(control) if(auto b=control.firstBit) return b;
         if(auto b=l.firstBit) return b;
@@ -184,6 +201,7 @@ final class Form {
             rev.l=val;
             return rev;
         }
+        if(kind==Kind.choose) return choose(l.cofactor(bit,val),order);
         if(!r || !uses(bit)) return this;
         if(kind==Kind.select) {
             auto test=control.cofactor(bit,val);
@@ -323,6 +341,23 @@ final class Form {
     }
 
     private Form reduceUnder(out string proof,Guard[] facts,ref size_t remaining) {
+        if(kind==Kind.bound) {
+            string h;
+            auto n=l.reduceUnder(h,facts,remaining);
+            proof=text("(Eq.trans h",name," ",h,")");
+            return n;
+        }
+        if(kind==Kind.choose) {
+            string h;
+            auto n=l.reduceUnder(h,facts,remaining);
+            proof=text("(WalkCount.congr ",order," ",h,")");
+            if(n.kind!=Kind.literal) return choose(n,order);
+            auto count=n.number.numerator;
+            auto v=binomial(count,order);
+            proof=text("(Eq.trans ",proof," (WalkCount.numeral ",count," ",order,
+                " ",v," rfl))");
+            return lit(text(v));
+        }
         if(!r) {
             proof="(Eq.refl " ~ term ~ ")";
             return this;
@@ -385,6 +420,18 @@ final class Form {
 
     Form replaceSlots(Form[] slots,Form[] values) {
         return substitute(false,slots,values);
+    }
+
+    // Instantiate a deterministic trajectory once at its captured
+    // length. Keep the trajectory itself universally quantified.
+    Form atTime(Form index,Form count) {
+        if(this is index) return count;
+        if(!uses(index)) return this;
+        if(kind==Kind.choose) return choose(l.atTime(index,count),order);
+        if(!r) throw new OutsideWalk;
+        auto a=l.atTime(index,count), b=r.atTime(index,count);
+        if(kind==Kind.select) return select(control.atTime(index,count),a,b);
+        return binary(kind,a,b);
     }
 
     private Form substitute(bool expandCaptures,Form[] slots,Form[] values) {
@@ -588,7 +635,7 @@ final class Trial {
 // and an iterated guard enter the same downstream algebra.
 final class Clock {
     Rational q;
-    Form index;
+    Form index,limit;
     string binder;
     Form[] input, slots, next, returned;
     enum Source { loop, geometric, coin }
@@ -657,8 +704,9 @@ final class Clock {
     string domain() { return coin?"Bool":"ℕ"; }
     string path;
 
-    this(size_t pos,Rational q,Form[] initial,Source kind=Source.loop) {
-        if(q<=Rational(0) || q>=Rational(1)) throw new OutsideWalk;
+    this(size_t pos,Rational q,Form[] initial,Source kind=Source.loop,Form limit=null) {
+        this.limit=limit;
+        if(!limit && (q<=Rational(0) || q>=Rational(1))) throw new OutsideWalk;
         this.q=q;
         sourceKind=kind;
         index=Form.symbol(coin?K.bit:K.index,text("time",pos));
@@ -667,73 +715,6 @@ final class Clock {
         if(primitive || coin) return;
         foreach(j;0..input.length)
             slots~=Form.symbol(K.current,projection(binder,j,input.length));
-    }
-
-    // Witness that an increment is affine in this loop's clock. The
-    // environment is the full state, so the declaration and assignment
-    // order of independent registers is immaterial.
-    package struct Ramp {
-        Form base, slope;
-        string proof;
-    }
-    package Ramp ramp(Form f,Form[] difference) {
-        if(!f.local) return Ramp(f,Form.lit("0"),"(Ramp.fixed " ~ f.term ~ ")");
-        if(f.kind==K.current) {
-            foreach(j,v;slots) if(v is f && difference[j] && !difference[j].local &&
-                    !sampled(difference[j])) {
-                auto a=input[j].expand, b=difference[j];
-                return Ramp(a,b,text("(Ramp.line ",a.term," ",b.term,")"));
-            }
-        }
-        if(f.kind==K.add) {
-            auto a=ramp(f.l,difference), b=ramp(f.r,difference);
-            return Ramp(a.base.plus(b.base),a.slope.plus(b.slope),
-                text("(Ramp.add ",a.proof," ",b.proof,")"));
-        }
-        if(f.kind==K.mul && f.l.local!=f.r.local) {
-            auto a=ramp(f.l.local?f.l:f.r,difference);
-            if(f.l.local) return Ramp(a.base.times(f.r),a.slope.times(f.r),
-                text("(Ramp.right ",a.proof," ",f.r.term,")"));
-            return Ramp(f.l.times(a.base),f.l.times(a.slope),
-                text("(Ramp.left ",f.l.term," ",a.proof,")"));
-        }
-        throw new OutsideWalk;
-    }
-
-    // A visit-dependent increment and a fresh choice can share a
-    // transition. A product between the time and the fresh bit would
-    // depend on the order of the draws, so leave it unsolved.
-    private struct Linear {
-        Form base, slope, yes, no;
-        string proof;
-    }
-
-    private Linear decompose(Trial inputBit,Form f,Form[] difference) {
-        auto zero=Form.lit("0");
-        if(!f.uses(inputBit.bit)) {
-            auto r=ramp(f,difference);
-            return Linear(r.base,r.slope,zero,zero,"(TrialPath.Linear.ramp " ~ r.proof ~ ")");
-        }
-        if(!f.local) {
-            auto a=inputBit.linear(f);
-            return Linear(a.base,zero,a.extra,a.other,"(TrialPath.Linear.coin " ~ a.proof ~ ")");
-        }
-        if(f.kind==K.add) {
-            auto a=decompose(inputBit,f.l,difference), b=decompose(inputBit,f.r,difference);
-            return Linear(a.base.plus(b.base),a.slope.plus(b.slope),a.yes.plus(b.yes),a.no.plus(b.no),
-                text("(TrialPath.Linear.add ",a.proof," ",b.proof,")"));
-        }
-        if(f.kind==K.mul) {
-            auto fixed=f.l.local?f.r:f.l;
-            if(fixed.local || fixed.uses(inputBit.bit)) throw new OutsideWalk;
-            auto a=decompose(inputBit,f.l.local?f.l:f.r,difference);
-            if(f.l.local)
-                return Linear(a.base.times(fixed),a.slope.times(fixed),a.yes.times(fixed),a.no.times(fixed),
-                    text("(TrialPath.Linear.right ",a.proof," ",fixed.term,")"));
-            return Linear(fixed.times(a.base),fixed.times(a.slope),fixed.times(a.yes),fixed.times(a.no),
-                text("(TrialPath.Linear.left ",fixed.term," ",a.proof,")"));
-        }
-        throw new OutsideWalk;
     }
 
     // Contributions to a single register can come from several
@@ -745,7 +726,7 @@ final class Clock {
         string proof;
     }
 
-    private Flow flow(Form f, Form[] difference) {
+    private Flow flow(Form f,Newton paths) {
         size_t first=trials.length;
         bool several;
         foreach(i,t;trials) if(f.uses(t.bit)) {
@@ -755,15 +736,14 @@ final class Clock {
         if(!several) {
             if(first==trials.length) first=0;
             auto t=trials[first];
-            auto a=decompose(t,f,difference);
-            auto total=index.times(a.base).plus(Form.chooseTwo(index).times(a.slope))
-                .plus(t.hits.times(a.yes)).plus(t.misses.times(a.no));
-            auto h=text("(BatchPath.Flow.head ",t.rate," ",rates(first+1)," ",a.proof,")");
+            auto a=paths.expand(f,t).mixed;
+            auto total=a.total(index,t);
+            auto h=text("(WalkNewton.Mixed.head ",t.rate," ",rates(first+1)," ",a.proof,")");
             foreach_reverse(v;trials[0..first]) h=text("(BatchPath.Flow.tail ",v.rate," ",h,")");
             return Flow(total,h);
         }
         if(f.kind==K.add || f.kind==K.select && !sampled(f.control)) {
-            auto a=flow(f.l,difference), b=flow(f.r,difference);
+            auto a=flow(f.l,paths), b=flow(f.r,paths);
             if(f.kind==K.add) return Flow(a.total.plus(b.total),
                 text("(BatchPath.Flow.add ",a.proof," ",b.proof,")"));
             return Flow(Form.select(f.control,a.total,b.total),
@@ -773,7 +753,7 @@ final class Clock {
             bool left=sampled(f.l);
             auto fixed=left?f.r:f.l;
             if(fixed.local || sampled(fixed)) throw new OutsideWalk;
-            auto a=flow(left?f.l:f.r,difference);
+            auto a=flow(left?f.l:f.r,paths);
             if(left) return Flow(a.total.times(fixed),
                 text("(BatchPath.Flow.right ",a.proof," ",fixed.term,")"));
             return Flow(fixed.times(a.total),
@@ -786,9 +766,54 @@ final class Clock {
         string start, advance;
     }
 
+    // The first step can disprove constancy but cannot establish it on
+    // its own. Start with every coordinate whose update preserves its
+    // seed, then remove each one that also reads a varying coordinate.
+    // The remaining set is a simultaneous inductive invariant.
+    private string[] constants(Form[] action,Form[] difference) {
+        auto keep=new string[action.length];
+        // Already solved lines can still be invariant dependencies of
+        // unsolved registers, for example a counter with zero slope.
+        bool needed;
+        foreach(j,f;action) if(f && !returned[j].value) {
+            needed=true;
+            break;
+        }
+        if(!needed) return keep;
+        Form[] seeds;
+        foreach(x;input) seeds~=x.expand;
+        foreach(j,f;action) if(f) {
+            try {
+                string before,after;
+                auto x=seeds[j].reduce(before);
+                auto y=f.expand.replaceSlots(slots,seeds).reduce(after);
+                if(x.term==y.term) keep[j]=text("(Eq.trans ",after," (Eq.symm ",before,"))");
+            } catch(OutsideWalk) {}
+        }
+        size_t[] varying;
+        foreach(j,h;keep) if(!h) varying~=j;
+        if(varying.length==action.length) return keep;
+        for(size_t i=0;i<varying.length;++i) {
+            auto slot=slots[varying[i]];
+            foreach(j,ref h;keep) if(h && action[j].uses(slot)) {
+                h=null;
+                varying~=j;
+            }
+        }
+        if(varying.length<action.length) {
+            auto values=slots.dup;
+            foreach(j,h;keep) if(h) values[j]=seeds[j];
+            foreach(j,ref d;difference) {
+                if(keep[j]) d=null;
+                else if(d && d.local) d=d.replaceSlots(slots,values);
+            }
+        }
+        return keep;
+    }
+
     // For interacting registers prove the joint step, rather than
     // multiplying marginal proofs. Unsolved components are projected out.
-    private string joint(Form[] action,Form[] difference, Ramp[] ramps, Witness[] mixed, size_t n) {
+    private string joint(Form[] action,Form[] difference,Witness[] paths, size_t n) {
         Form[] coordinates=new Form[slots.length], values=new Form[slots.length];
         size_t k;
         foreach(j,v;returned) if(v.value) {
@@ -803,14 +828,15 @@ final class Clock {
             solved~=v.value.term;
             step~=action[j].expand.replaceSlots(slots,coordinates).term;
             auto d=difference[j];
-            auto coeff=ramps[j];
+            if(!d) {
+                zero~=text("(Eq.refl ",seed,")");
+                succ~=paths[j].advance;
+                continue;
+            }
             string advance, h;
-            if(trial && mixed[j].start) {
-                zero~=mixed[j].start;
-                advance=mixed[j].advance;
-            } else if(d.local) {
-                zero~=text("(rampInit ",seed," ",coeff.base.term," ",coeff.slope.term,")");
-                advance=text("(rampNext ",seed," ",coeff.proof," ",index.name,")");
+            if(paths[j].start) {
+                zero~=paths[j].start;
+                advance=paths[j].advance;
             } else {
                 zero~=text("(lineInit ",seed," ",d.term,")");
                 advance=text("(lineNext ",seed," ",d.term," ",index.name,")");
@@ -839,8 +865,26 @@ final class Clock {
             " (fun ",index.name," => ",combine(succ),"))");
     }
 
+    // Use a fresh variable while projecting the orbit. Otherwise even
+    // conversion of a pair projection may evaluate choose(1000000,3).
+    // Preserve tests on bits for cofactoring and masking.
+    private Form count;
+
     void solve(Form[] step) {
+        if(limit && trial) throw new OutsideWalk;
+        if(limit) {
+            count=limit.expand;
+            if(count.kind==K.literal || count.r && !count.firstBit) {
+                auto bound=Form.symbol(K.bound,"bound" ~ binder);
+                bound.l=count;
+                bound.cost=count.cost;
+                count=bound;
+            }
+        }
         solveRaw(step);
+        if(limit) {
+            foreach(v;returned) v.value=v.value.atTime(index,count);
+        }
         maskOutputs();
     }
 
@@ -858,9 +902,8 @@ final class Clock {
         // loops and the final readout refer to these same objects.
         if(!returned.length) foreach(v;slots)
             returned~=Form.symbol(K.captured,v.name);
-        auto mixed=trial?new Witness[input.length]:null;
+        auto witnesses=new Witness[input.length];
         auto difference=new Form[input.length];
-        auto ramps=new Ramp[input.length];
         bool dependent;
         string[] proofs, selected;
         foreach(j,x;input) {
@@ -880,40 +923,47 @@ final class Clock {
 
             proofs~=text("(GeometricScope.Path.add ",h," ",seed.term,")");
         }
+        auto stable=constants(step,difference);
+        auto pureSteps=difference.dup;
+        foreach(ref d;pureSteps) if(d && sampled(d)) d=null;
+        auto paths=new Newton(this,pureSteps);
         foreach(j,d;difference) {
-            if(!d) continue;
-            if(sampled(d)) {
+            if(stable[j]) {
+                returned[j].value=input[j].expand;
+                witnesses[j].advance=stable[j];
+                dependent=true;
+            } else if(!d) continue;
+            else if(sampled(d)) {
                 try {
                     auto seed=input[j].expand;
                     if(batch) {
-                        auto a=flow(d,difference);
+                        auto a=flow(d,paths);
                         returned[j].value=seed.plus(a.total);
-                        mixed[j]=Witness(text("(BatchPath.start ",seed.term," ",a.proof,")"),
+                        witnesses[j]=Witness(text("(BatchPath.start ",seed.term," ",a.proof,")"),
                             text("(BatchPath.advance ",seed.term," ",a.proof," bits",binder,
                                 " ",index.name," keys",binder," reachable)"));
                     } else {
-                        auto a=decompose(trial,d,difference);
-                        returned[j].value=seed.plus(index.times(a.base))
-                            .plus(Form.chooseTwo(index).times(a.slope))
-                            .plus(trial.hits.times(a.yes)).plus(trial.misses.times(a.no));
-                        mixed[j]=Witness(text("(TrialPath.start ",seed.term," ",a.base.term," ",
-                            a.slope.term," ",a.yes.term," ",a.no.term,")"),
-                            text("(TrialPath.advance ",seed.term," ",a.proof," ",trial.bit.name,
+                        auto a=paths.expand(d,trial).mixed;
+                        returned[j].value=seed.plus(a.total(index,trial));
+                        witnesses[j]=Witness(text("(WalkNewton.Mixed.start ",seed.term," ",a.proof,")"),
+                            text("(WalkNewton.Mixed.advance ",seed.term," ",a.proof," ",trial.bit.name,
                                 " ",index.name," ",trial.hits.name," reachable)"));
                     }
                 } catch(OutsideWalk) { continue; }
-            } else if(d.local) {
-                try ramps[j]=ramp(d,difference);
-                catch(OutsideWalk) continue;
-                auto c=ramps[j];
-                returned[j].value=input[j].expand.plus(index.times(c.base))
-                    .plus(Form.chooseTwo(index).times(c.slope));
+            } else if(!returned[j].value) {
+                try {
+                    auto a=paths.drift(j);
+                    auto seed=input[j].expand;
+                    returned[j].value=seed.plus(a.integral(index));
+                    witnesses[j]=Witness(text("(WalkNewton.start ",seed.term," ",a.proof,")"),
+                        text("(WalkNewton.advance ",seed.term," ",a.proof," ",index.name,")"));
+                } catch(OutsideWalk) { continue; }
                 dependent=true;
             }
             selected~=slots[j].name;
         }
         if(trial && !selected.length) path=batch?"(BatchPath.empty " ~ rates ~ ")":"TrialPath.empty";
-        else if(trial || dependent) path=joint(step,difference,ramps,mixed,selected.length);
+        else if(trial || dependent) path=joint(step,difference,witnesses,selected.length);
         else {
             path=proofs.length?proofs[$-1]:"GeometricScope.Path.unit";
             if(proofs.length) foreach_reverse(h;proofs[0..$-1])
@@ -930,7 +980,7 @@ final class Clock {
         // trial loop the exit proof instead quantifies over every
         // possible hidden state. No solution for it is required.
         auto orbit=trial?"rest" ~ binder:
-            text("(GeometricScope.orbit ",transition," ",pair(initial)," ",index.name,")");
+            text("(GeometricScope.orbit ",transition," ",pair(initial)," ",limit?count.term:index.name,")");
         size_t k;
         foreach(j,v;returned) {
             if(v.value) put~=projection("kept",k++,selected.length);
@@ -1029,7 +1079,13 @@ final class Clock {
             v.value=Form.select(guard.expand,v.value,Form.lit("0"));
     }
 
+    private string countArgs() {
+        return text("(fun p : Program ",ty," => p.run) (fun s : ",ty,
+            " => ret (some s)) (fun _ => rfl) repeatLoop (fun _ _ _ _ => rfl) ",limit.expand.term," ",path);
+    }
+
     private string dropProof() {
+        if(limit) return "(WalkCount.drop " ~ countArgs ~ ")";
         auto ok="(valid " ~ checked ~ ")";
         if(primitive) return text("(WalkGate.dropPrimitive ",param," ",ok,")");
         if(batch) {
@@ -1069,6 +1125,8 @@ final class Clock {
         foreach(v;next) step~=v.term;
         auto resume="again " ~ pair(step);
         foreach_reverse(t;sourceDraws) resume=sampleStep(t,resume);
+        if(limit) return text("(repeatLoop ",limit.term," (fun ",binder," : ",ty,
+            " => fun again => ",resume,") ",pair(initial)," (fun finalState => ret (some finalState)))");
         return text("(whileLoop (fun _ : ",ty," => PSI.flip ",param," (admissible ",checked,
             ")) (fun ",binder," again => ",resume,") ",pair(initial),
             " (fun finalState => ret (some finalState)))");
@@ -1096,6 +1154,7 @@ struct Plan {
                 live[j]=true;
                 work~=j;
             }
+            if(work.length && c.limit) wanted~=c.limit;
             for(size_t n=0;n<work.length;++n) {
                 auto j=work[n];
                 wanted~=c.input[j];
@@ -1235,6 +1294,12 @@ struct Plan {
 
     private string stepBody(size_t i,string k,string result,string tail) {
         auto c=clocks[i];
+        if(c.limit) {
+            if(c.count.kind==K.bound)
+                return text("(WalkCount.specialize ",c.countArgs," ",k," ",result," (fun ",
+                    c.count.name," h",c.count.name," => ",tail,"))");
+            return text("(WalkCount.lift ",c.countArgs," ",k," ",result," ",tail,")");
+        }
         auto h="(fun " ~ c.index.name ~ " => " ~ tail ~ ")";
         auto g=text("(fun ",c.index.name," : ",c.domain," => ",result,")");
         if(c.tree) {
