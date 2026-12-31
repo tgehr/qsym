@@ -12,7 +12,7 @@ struct Column {
 // Build G[i] = E[X^(n+i) choose(X,2)^t] at every degree required
 // by the conditional counts. Row k tracks an extra choose(X,k), with
 // denominator b^(degree+k) before reduction, as in PowerTable.
-private BigInt[] geometric(Rational q,size_t n,size_t t,size_t extra,out BigInt denominator) {
+package BigInt[] geometric(Rational q,size_t n,size_t t,size_t extra,out BigInt denominator) {
     auto a=q.numerator;
     auto b=q.denominator-a;
     auto degree=n+2*t+extra;
@@ -71,9 +71,35 @@ private BigInt[] insert(BigInt[] g,Column col,ref BigInt denominator) {
     auto c=col.p.numerator, m=col.p.denominator;
     auto yes=coefficients(col.hits,c,m);
     auto no=coefficients(col.misses,m-c,m);
-    auto weights=new BigInt[d+1];
-    foreach(h,x;yes) foreach(j,y;no) weights[h+j]+=x*y;
+    return applyRow(g,combine(yes,no),m,denominator);
+}
 
+package BigInt[] combine(BigInt[] yes,BigInt[] no) {
+    auto weights=new BigInt[yes.length+no.length-1];
+    foreach(h,x;yes) foreach(j,y;no) weights[h+j]+=x*y;
+    return weights;
+}
+
+// A subtree already contributes a polynomial in the falling factorials
+// of the incoming count. Insert any direct reads of this count before
+// weighting distinct visits by the probability of reaching the child.
+package BigInt[] conditional(BigInt[] child,size_t d,BigInt m,BigInt b) {
+    if(child.length==1) return coefficients(d,m,b);
+    auto row=new BigInt[child.length+d];
+    row[0..child.length]=child[];
+    foreach(i;child.length..row.length) {
+        foreach_reverse(k;1..i+1) row[k]=k*row[k]+row[k-1];
+        row[0]=BigInt(0);
+    }
+    auto factor=BigInt(1);
+    foreach(ref x;row) { x*=factor; factor*=m; }
+    factor=BigInt(1);
+    foreach_reverse(ref x;row) { x*=factor; factor*=b; }
+    return row;
+}
+
+package BigInt[] applyRow(BigInt[] g,BigInt[] weights,BigInt m,ref BigInt denominator) {
+    auto d=weights.length-1;
     auto result=new BigInt[g.length-d];
     foreach(k,w;weights) {
         if(w!=0) foreach(i,ref v;result) v+=g[i]*w;

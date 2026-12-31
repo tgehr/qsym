@@ -289,16 +289,30 @@ private struct Builder {
 
     // Bring a block together by adjacent exchanges. Inputs belonging
     // to other blocks retain their original order.
-    void encode(ref Encoding res) {
+    void encode(ref Encoding res,bool gatherOnly=false) {
         res.draws=inputs.dup;
         void compose(size_t pos,string h) {
             foreach_reverse(t;res.draws[0..pos])
                 h=text("(Fuse.Codes.keep ",t.rate," ",h,")");
             res.code=res.code?text("(Fuse.Codes.trans ",res.code," ",h,")"):h;
         }
-        foreach(b;blocks) if(b && b.bit) {
+        if(gatherOnly) {
+            bool[Trial] keep;
+            foreach(b;blocks) foreach(t;b.inputs) keep[t]=true;
+            // Integrate discarded source draws without adding any
+            // state or tree depth to the projected count law.
+            foreach_reverse(i;0..res.draws.length) if(res.draws[i] !in keep) {
+                compose(i,text("(Fuse.Codes.drop ",res.draws[i].rate," ",rates(res.draws[i+1..$]),")"));
+                res.draws=res.draws[0..i] ~ res.draws[i+1..$];
+            }
+        }
+        size_t cursor;
+        foreach(b;blocks) if(b && (gatherOnly || b.bit)) {
             size_t first;
-            while(res.draws[first] !is b.inputs[0]) ++first;
+            if(gatherOnly) {
+                first=cursor;
+                cursor+=b.inputs.length;
+            } else while(res.draws[first] !is b.inputs[0]) ++first;
             string[] xs;
             foreach(j,t;b.inputs) {
                 auto k=first+j;
@@ -312,6 +326,7 @@ private struct Builder {
                 }
                 xs~=text("(",t.p.numerator,",",t.p.denominator-t.p.numerator,")");
             }
+            if(gatherOnly) continue;
             auto tail=res.draws[first+b.inputs.length..$];
             compose(first,text("(Fuse.Codes.pack [",xs.join(","),"] ",b.bit.args,
                 " ",rates(tail)," (fun bs => ",b.flag,") rfl)"));
@@ -321,7 +336,57 @@ private struct Builder {
     }
 }
 
-Encoding recode(Clock c,bool[] needed) {
+// Keep certified contractions of independent subexpressions even when
+// the remaining joint effect needs more than one bit.
+struct Prepared {
+    Trial[] draws;
+    Form[] deltas;
+    string[] drift;
+    string bindings, code;
+
+    // Regroup interleaved components without packing their effects.
+    // They will be counted independently at the same stopping time.
+    Trial[][] groups() {
+        auto b=Builder(draws);
+        b.partition(deltas);
+        // Put widely shared decisions first. For example with (ab,b),
+        // conditioning on b makes a irrelevant on the entire miss arm.
+        // Every reordering is certified by adjacent exchanges.
+        size_t[Trial] uses;
+        size_t frequency(Form d,Form bit) {
+            if(d.kind==K.add) return frequency(d.l,bit)+frequency(d.r,bit);
+            return d.uses(bit)?1:0;
+        }
+        foreach(t;draws) {
+            uses[t]=0;
+            foreach(d;deltas) if(d) uses[t]+=frequency(d,t.bit);
+        }
+        Block[] ordered;
+        Trial[][] result;
+        foreach(i,t;draws) {
+            auto group=b.blocks[b.find(i)];
+            if(group.inputs[0] !is t || !uses[t]) continue;
+            ordered~=group;
+            result~=group.inputs;
+        }
+        foreach(ts;result) foreach(i,t;ts) {
+            auto j=i;
+            while(j && uses[ts[j-1]]<uses[t]) {
+                ts[j]=ts[j-1];
+                --j;
+            }
+            ts[j]=t;
+        }
+        b.blocks=ordered;
+        Encoding res;
+        res.code=code;
+        b.encode(res,true);
+        code=res.code;
+        return result;
+    }
+}
+
+Encoding recode(Clock c,bool[] needed,out Prepared prepared) {
     Encoding res;
     res.original=c.trials;
     auto deltas=new Form[needed.length];
@@ -342,6 +407,9 @@ Encoding recode(Clock c,bool[] needed) {
         b=Builder(res.draws);
         ++ordinal;
     }
+    prepared=Prepared(b.inputs,deltas,drift.dup,bindings,res.code);
+    foreach(j,h;prior) if(h)
+        prepared.drift[j]=text("(BatchPath.replaceDrift ",drift[j]," ",h,")");
     foreach(d;deltas) if(d) {
         string dummy;
         b.visit(d,true,dummy);

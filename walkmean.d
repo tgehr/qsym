@@ -44,7 +44,12 @@ private struct Contraction {
     Form moment(Degree d) {
         auto powers=text(d.time," ",d.triangular);
         string args,checked,table;
-        if(d.cols.length>1) {
+        if(clock.tree) {
+            powers=clock.tree.spec(d.cols) ~ " " ~ powers;
+            table="VisitMoment";
+            args=clock.args;
+            checked=clock.checked;
+        } else if(d.cols.length>1) {
             string[] spec;
             foreach(c;d.cols) spec~=text("⟨",c.p.numerator,",",c.p.denominator-c.p.numerator,
                 ",",c.hits,",",c.misses,"⟩");
@@ -64,11 +69,12 @@ private struct Contraction {
             checked=clock.checked;
         }
         if(auto v=powers in moments) return *v;
-        auto y=mixedMoment(clock.q,d.time,d.triangular,d.cols);
+        auto y=clock.tree?clock.tree.moment(clock.q,d.time,d.triangular,d.cols):
+            mixedMoment(clock.q,d.time,d.triangular,d.cols);
         auto term=text("(",table,".moment ",args," ",powers,")");
         auto x=Form.symbol(K.moment,term,y.toString);
         x.number=y;
-        auto check=d.cols.length>1?
+        auto check=clock.tree || d.cols.length>1?
             text(" ",y.numerator," ",y.denominator," (of_decide_eq_true rfl) rfl"):"";
         evidence[term]=text("(",table,".exact ",checked," ",powers,check,")");
         moments[powers]=x;
@@ -76,9 +82,9 @@ private struct Contraction {
     }
 
     string factor(Form f) {
-        bool many=clock.active.length>1;
-        auto rule=many?"BatchRead.Factor":clock.trackHits?"TrialRead.Factor":"Factor";
-        auto params=many?" " ~ rates:"";
+        bool many=clock.tree || clock.active.length>1;
+        auto rule=clock.tree?"VisitRead.Factor":many?"BatchRead.Factor":clock.trackHits?"TrialRead.Factor":"Factor";
+        auto params=clock.tree?" " ~ clock.tree.term:many?" " ~ rates:"";
         if(!depends(f)) return text("(",rule,".fixed",params," ",f.asReal,")");
         if(f is clock.index || f.kind==K.choose && f.l is clock.index) {
             auto head=rule ~ (f is clock.index?".index":".choose");
@@ -86,6 +92,7 @@ private struct Contraction {
         }
         foreach(i,t;clock.active) if(f is t.hits || f is t.misses) {
             auto side=f is t.hits?".hits":".misses";
+            if(clock.tree) return "(VisitRead.Factor.applyShift " ~ clock.tree.shift(i,side) ~ ")";
             if(!many) return rule~side;
             auto h=text("(BatchRead.Shift",side," ",coordinate(t)," ",rates(i+1),")");
             foreach_reverse(prev;clock.active[0..i])
@@ -245,7 +252,10 @@ Moment observe(Plan plan,string simple,string test,Form f,string castEq) {
             continue;
         }
         auto read="readsPoly " ~ clock.checked;
-        if(clock.active.length>1) {
+        if(clock.tree) {
+            read=text("VisitRead.reads ",clock.checked," ",clock.tree.term);
+            binder=clock.tree.binder(clock) ~ " => " ~ clock.tree.unpack("keys" ~ clock.binder);
+        } else if(clock.active.length>1) {
             auto ps=work.rates;
             read=text("BatchRead.reads ",clock.checked," ",ps);
             binder=text("(fun ",clock.index.name," (keys",clock.binder," : BatchRead.Keys ",

@@ -3,7 +3,8 @@
 module qsym.walk;
 
 import qsym.walkmask : Guard, sampleStep, guardPlan = schedule, alignStep;
-import qsym.walkfuse : Encoding, recode;
+import qsym.walkfuse : Encoding, Prepared, recode;
+import qsym.walktree : Visit, solveTree;
 import qsym.number : Rational, BigInt;
 import std.conv : text;
 import std.array : join;
@@ -17,14 +18,14 @@ class OutsideWalk : Exception {
     }
 }
 
-private string pair(string[] parts, string op=",") {
+package string pair(string[] parts, string op=",") {
     if(!parts.length) return "()";
     string s=parts[$-1];
     foreach_reverse(p;parts[0..$-1]) s="(" ~ p ~ op ~ s ~ ")";
     return s;
 }
 
-private string projection(string name,size_t i,size_t n) {
+package string projection(string name,size_t i,size_t n) {
     foreach(_;0..i) name~=".2";
     if(i+1<n) name~=".1";
     return name;
@@ -399,11 +400,12 @@ final class Clock {
     // Keep the source draw order separate from the count coordinates
     // that remain live after reducing the continuation.
     Trial[] trials, active;
+    Visit tree;
     private Encoding encoding;
     private bool encoded() { return encoding.original.length!=0; }
     private Trial[] sourceDraws() { return encoded?encoding.original:trials; }
 
-    private bool masked;
+    package bool masked;
 
     Form fresh(Rational p,Guard[] guards=null) {
         auto name=binder ~ (trials.length?text("_",trials.length):"");
@@ -473,11 +475,11 @@ final class Clock {
     // Witness that an increment is affine in this loop's clock. The
     // environment is the full state, so the declaration and assignment
     // order of independent registers is immaterial.
-    private struct Ramp {
+    package struct Ramp {
         Form base, slope;
         string proof;
     }
-    private Ramp ramp(Form f,Form[] difference) {
+    package Ramp ramp(Form f,Form[] difference) {
         if(!f.local) return Ramp(f,Form.lit("0"),"(Ramp.fixed " ~ f.term ~ ")");
         if(f.kind==K.current) {
             foreach(j,v;slots) if(v is f && difference[j] && !difference[j].local &&
@@ -771,7 +773,7 @@ final class Clock {
     string param() { return "(rate " ~ args ~ ")"; }
     string checked() { return args ~ " (of_decide_eq_true rfl)"; }
     string draw(string g) {
-        foreach_reverse(t;active) g=t.series(index.name,g);
+        foreach_reverse(t;active) g=t.series(t.misses.control.term,g);
         auto mix=coin?"WalkChoice.mix " ~ args:"GeometricBind.draw " ~ param;
         return text("(",mix," (fun ",index.name," => ",g,"))");
     }
@@ -779,9 +781,9 @@ final class Clock {
     // only needs unit mass, independently of the source of the draw.
     string fixed(string body,string test,string z,string h) {
         foreach_reverse(t;active) {
-            h=text("(WalkTrials.fixed ",index.name," ",t.rate," (fun ",t.hits.name,
+            h=text("(WalkTrials.fixed ",t.misses.control.term," ",t.rate," (fun ",t.hits.name,
                 " => ",body,") ",test," ",z," (fun ",t.hits.name," => ",h,"))");
-            body=t.series(index.name,body);
+            body=t.series(t.misses.control.term,body);
         }
         return text(coin?"(WalkChoice.fixed ":"(GeometricScope.reads ",checked,
             " (fun ",index.name," => ",body,") ",test," ",coin?z:"(Line.fixed _ " ~ z ~ ")",
@@ -848,12 +850,18 @@ struct Plan {
         foreach(i,c;clocks) if(!c.primitive && !c.coin) {
             if(c.batch) foreach(j,live;required[i])
                 if(live && c.returned[j].value.kind==K.hidden) {
-                    c.encoding=recode(c,required[i]);
-                    c.trials=c.encoding.draws;
+                    Prepared prepared;
+                    try {
+                        c.encoding=recode(c,required[i],prepared);
+                        c.trials=c.encoding.draws;
+                    } catch(OutsideWalk e) {
+                        if(!prepared.draws.length) throw e;
+                        c.tree=solveTree(c,prepared);
+                    }
                     replay=true;
                     break;
                 }
-            if(replay) c.solve(c.next);
+            if(replay && !c.tree) c.solve(c.next);
         }
         if(!replay) throw new OutsideWalk;
     }
@@ -870,7 +878,7 @@ struct Plan {
             return name;
         }
         foreach(i,c;clocks) {
-            c.active=null;
+            c.active=c.tree?c.tree.nodes:null;
             foreach(t;c.trials) t.live=false;
             foreach(v;values) {
                 if(v.uses(c.index)) live[i]=true;
@@ -891,7 +899,7 @@ struct Plan {
             point=text("∑(",name,":ℕ). ",w,"·",point.startsWith("∑")?"(" ~ point ~ ")":point);
         }
         foreach_reverse(i,c;clocks) if(live[i]) {
-            foreach_reverse(t;c.active) wrap(t.hits.pretty,t.weight(c.index.pretty));
+            foreach_reverse(t;c.active) wrap(t.hits.pretty,t.weight(t.misses.control.show));
             wrap(c.index.pretty,c.weight);
         }
         return point;
@@ -910,8 +918,8 @@ struct Plan {
         foreach_reverse(i,c;clocks) if(live[i]) {
             auto inner=semantic;
             foreach_reverse(t;c.active) {
-                point=t.display(c.index.name,inner,point,proof);
-                inner=t.series(c.index.name,inner);
+                point=t.display(t.misses.control.term,inner,point,proof);
+                inner=t.series(t.misses.control.term,inner);
             }
             auto binder=text("(fun ",c.index.name," : ",c.domain," => ");
             auto half=c.q+c.q==Rational(1);
@@ -935,7 +943,7 @@ struct Plan {
     string mass() {
         string proof="rfl";
         foreach_reverse(j,c;clocks) if(live[j]) {
-            foreach_reverse(t;c.active) proof=text("(WalkTrials.unit ",c.index.name," ",t.rate,
+            foreach_reverse(t;c.active) proof=text("(WalkTrials.unit ",t.misses.control.term," ",t.rate,
                 " _ (fun ",t.hits.name," => ",proof,"))");
             proof=text(c.coin?"(WalkChoice.unit ":"(GeometricScope.unit ",c.checked," _ (fun ",c.index.name," => ",proof,"))");
         }
@@ -946,6 +954,12 @@ struct Plan {
         auto c=clocks[i];
         auto h="(fun " ~ c.index.name ~ " => " ~ tail ~ ")";
         auto g=text("(fun ",c.index.name," : ",c.domain," => ",result,")");
+        if(c.tree) {
+            auto head=c.tree.binder(c);
+            auto lets=c.tree.unpack("keys" ~ c.binder);
+            return text("(",c.tree.bindings,"VisitTree.lift ",c.path," ",k," ",head," => ",
+                lets,result,") ",head," rest",c.binder," => ",lets,tail,"))");
+        }
         if(c.batch) {
             auto n=c.index.name;
             string all=result, visible=result, shrink="(Same.refl " ~ result ~ ")";
