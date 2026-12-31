@@ -199,7 +199,7 @@ def eval : (ps : List ℚ) → (Bits ps → Option ℝ) → Option ℝ
   | [], t => t ()
   | p::ps, t => avg p (eval ps fun bs => t (false,bs)) (eval ps fun bs => t (true,bs))
 
-private theorem avg_diag (p : ℝ) (a : Option ℝ) : avg p a a = a := by
+theorem avg_diag (p : ℝ) (a : Option ℝ) : avg p a a = a := by
   cases a <;> simp [avg,Value.mul,Value.add]
   ring
 
@@ -236,7 +236,7 @@ private theorem eval_linear (ps : List ℚ) (r : ℝ) (a b : Bits ps → Option 
     cases u <;> cases v <;> cases w <;> cases z <;> simp [Value.add,Value.mul]
     ring
 
-private def layer (ps : List ℚ) (f : Bits ps → σ → σ) (t : σ → Option ℝ) : ℕ → σ → Option ℝ
+def layer (ps : List ℚ) (f : Bits ps → σ → σ) (t : σ → Option ℝ) : ℕ → σ → Option ℝ
   | 0 => t
   | n+1 => fun x => eval ps (fun bs => layer ps f t n (f bs x))
 
@@ -300,7 +300,7 @@ private theorem layers (q : ℝ) (ps : List ℚ) (plan : Mask.Plan ps) (hq : 0 �
       rw [missing]
       rfl
 
-private theorem probe_loop (q : ℚ) (ps : List ℚ) (hq : 0 ≤ q ∧ q < 1) (hp : Good ps)
+theorem probe_loop (q : ℚ) (ps : List ℚ) (hq : 0 ≤ q ∧ q < 1) (hp : Good ps)
     (f : Bits ps → σ → σ) (x : σ) (t : σ → Option ℝ) :
     probe (loop q ps f x) t =
       Summation.value norm (some fun n => Value.mul (some ((1-(q:ℝ))*q^n)) (layer ps f t n x)) := by
@@ -323,11 +323,11 @@ theorem swap (p q : ℝ) (a b c d : Option ℝ) :
   ring
 
 /-- One count, adding each new Bernoulli at the inside of the finite sum. -/
-private def block (p : ℝ) : ℕ → (ℕ → Option ℝ) → Option ℝ
+def block (p : ℝ) : ℕ → (ℕ → Option ℝ) → Option ℝ
   | 0, g => g 0
   | n+1, g => block p n (fun j => avg p (g j) (g (j+1)))
 
-private theorem block_total (p : ℝ) (n : ℕ) (g : ℕ → Option ℝ) :
+theorem block_total (p : ℝ) (n : ℕ) (g : ℕ → Option ℝ) :
     block p n g = Recursion.Walk.total p (1-p) (fun k _ => g k) n := by
   induction n generalizing g with
   | zero => rw [Recursion.Walk.total_zero]; rfl
@@ -338,7 +338,7 @@ private theorem block_total (p : ℝ) (n : ℕ) (g : ℕ → Option ℝ) :
     dsimp only
     cases g j <;> cases g (j+1) <;> simp [avg,Value.mul,Value.add,add_comm]
 
-private theorem block_avg (p q : ℝ) (n : ℕ) (a b : ℕ → Option ℝ) :
+theorem block_avg (p q : ℝ) (n : ℕ) (a b : ℕ → Option ℝ) :
     block p n (fun j => avg q (a j) (b j)) = avg q (block p n a) (block p n b) := by
   induction n generalizing a b with
   | zero => rfl
@@ -397,7 +397,7 @@ private theorem fit_inc (ps : List ℚ) (n : ℕ) (j : Counts ps) (b : Bits ps)
     refine ⟨Nat.add_le_add h.1 ?_, ih j.2 b.2 h.2⟩
     cases b.1 <;> decide
 
-private theorem layer_last (ps : List ℚ) (f : Bits ps → σ → σ) (t : σ → Option ℝ) (n : ℕ) (x : σ) :
+theorem layer_last (ps : List ℚ) (f : Bits ps → σ → σ) (t : σ → Option ℝ) (n : ℕ) (x : σ) :
     layer ps f t (n+1) x =
       layer ps f (fun y => eval ps (fun b => t (f b y))) n x := by
   induction n generalizing x with
