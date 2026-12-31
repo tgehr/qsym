@@ -685,5 +685,7 @@ import QSym.Fuse
 import QSym.FuseMap
 import QSym.Mask
 import QSym.MaskMap
+import QSym.VisitRead
+import QSym.VisitPath
 
 #qsym_check_library

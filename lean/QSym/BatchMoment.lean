@@ -83,6 +83,14 @@ theorem read_mulRatio (x : Weight) (m k : ℕ) :
   · simp only [read, Nat.cast_mul, ← sub_mul, div_mul_div_comm]
   · next hk => simp [read, Nat.eq_zero_of_not_pos hk]
 
+theorem exact (r : Weight) (c d : ℕ) (hd : 0 < d)
+    (h : r.pos*d = r.neg*d + c*r.den) : Fraction r.read c d := by
+  have h₁ : (0:ℝ) < r.den := by exact_mod_cast r.positive
+  have h₂ : (0:ℝ) < d := by exact_mod_cast hd
+  refine ⟨hd, (div_eq_div_iff h₁.ne' h₂.ne').mpr ?_⟩
+  rw [sub_mul, sub_eq_iff_eq_add, add_comm]
+  exact_mod_cast h
+
 end Weight
 
 open Weight
@@ -112,60 +120,94 @@ def moment (a b : ℕ) (vs : List Spec) (n t : ℕ) : ℝ := (raw a b vs n t).re
 
 theorem exact (a b : ℕ) (_hb : 0 < b) (vs : List Spec) (n t c d : ℕ)
     (hd : 0 < d) (h : (raw a b vs n t).pos*d = (raw a b vs n t).neg*d + c*(raw a b vs n t).den) :
-    Fraction (moment a b vs n t) c d := by
-  let r := raw a b vs n t
-  have h₁ : (0:ℝ) < r.den := by exact_mod_cast r.positive
-  have h₂ : (0:ℝ) < d := by exact_mod_cast hd
-  refine ⟨hd, (div_eq_div_iff h₁.ne' h₂.ne').mpr ?_⟩
-  rw [sub_mul, sub_eq_iff_eq_add, add_comm]
-  exact_mod_cast h
+    Fraction (moment a b vs n t) c d :=
+  Weight.exact (raw a b vs n t) c d hd h
 
-/-- A per-degree witness that can already include arbitrary other
-streams, observer factors and the probability of the stopping time. -/
-private def Valid (w : ℕ → ℝ) (G : ℕ → Weight) : Prop :=
-  ∀ n : ℕ, HasSum (fun i : ℕ => w i * (i:ℝ)^n) (G n).read
+/-- A linear context acts on functions of the visit count. In addition to
+pointwise weights it can include conditional laws of ancestor counts. -/
+abbrev Context := (ℕ → ℝ) →ₗ[ℝ] (ℕ → ℝ)
+
+def weigh (w : ℕ → ℝ) : Context where
+  toFun f i := w i * f i
+  map_add' f g := by funext i; exact mul_add _ _ _
+  map_smul' x f := by funext i; exact mul_left_comm (w i) x (f i)
+
+theorem weigh_apply (w f : ℕ → ℝ) (i : ℕ) : weigh w f i = w i * f i := rfl
+
+/-- Each entry witnesses convergence as well as the exact rational value.
+The context only needs to commute with finite linear combinations. -/
+def Valid (w : Context) (G : ℕ → Weight) : Prop :=
+  ∀ n : ℕ, HasSum (w (fun i => (i:ℝ)^n)) (G n).read
+
+section
+variable {w : Context} {f g : ℕ → ℝ} {x y : ℝ}
+
+private theorem sum_sub (a : HasSum (w f) x) (b : HasSum (w g) y) :
+    HasSum (w (f - g)) (x - y) := by
+  rw [map_sub]
+  exact a.sub b
+
+private theorem sum_add (a : HasSum (w f) x) (b : HasSum (w g) y) :
+    HasSum (w (f + g)) (x + y) := by
+  rw [map_add]
+  exact a.add b
+
+private theorem sum_scale (r : ℝ) (a : HasSum (w f) x) :
+    HasSum (w (r • f)) (r * x) := by
+  rw [map_smul]
+  exact a.mul_left r
+
+end
 
 private theorem withChoose {w G} (base : Valid w G) (h n : ℕ) :
-    HasSum (fun i : ℕ => w i * (i:ℝ)^n * i.choose h) (choose G h n).read := by
+    HasSum (w (fun i => (i:ℝ)^n * i.choose h)) (choose G h n).read := by
   induction h generalizing n with
   | zero => simpa only [Nat.choose_zero_right, Nat.cast_one, mul_one, choose] using base n
   | succ h ih =>
-    have step := ((ih (n+1)).sub ((ih n).mul_left (h:ℝ))).mul_right (h+1:ℝ)⁻¹
+    have step := sum_scale (h+1:ℝ)⁻¹ (sum_sub (ih (n+1)) (sum_scale h (ih n)))
     simp only [choose, read_mulRatio, read_sub, read_scale, Nat.cast_add, Nat.cast_one, one_div]
+    rw [mul_comm _ (h+1:ℝ)⁻¹]
     convert step using 1
+    apply congrArg w
     funext i
-    rw [pow_succ]
+    simp only [Pi.smul_apply, smul_eq_mul, Pi.sub_apply, pow_succ]
     have nonzero : (h+1:ℝ) ≠ 0 := by positivity
     field_simp
-    linear_combination -(w i * (i:ℝ)^n) * PowerTable.shift i h
+    linear_combination -((i:ℝ)^n) * PowerTable.shift i h
 
 private theorem withHits {w G} (base : Valid w G) (c d n s h : ℕ) :
-    HasSum (fun i : ℕ => w i * (i:ℝ)^n *
-      bin (rate c d) i (fun j => (j:ℝ)^s * j.choose h)) (hits G c d n s h).read := by
+    HasSum (w (fun i => (i:ℝ)^n *
+      bin (rate c d) i (fun j => (j:ℝ)^s * j.choose h))) (hits G c d n s h).read := by
   induction s generalizing h with
   | zero =>
-    simpa only [pow_zero, one_mul, bin_choose, hits, read_mulRatio, Nat.cast_pow,
-      rate, Rat.cast_div, Rat.cast_natCast, div_pow, mul_assoc]
-      using (withChoose base h n).mul_right ((rate c d:ℝ)^h)
+    simp only [pow_zero, one_mul, bin_choose, hits, read_mulRatio, Nat.cast_pow]
+    convert sum_scale ((rate c d:ℝ)^h) (withChoose base h n) using 1
+    · apply congrArg w
+      funext i
+      simp only [Pi.smul_apply, smul_eq_mul]
+      ring
+    · simp only [rate, Rat.cast_div, Rat.cast_natCast, div_pow, mul_comm]
   | succ s ih =>
     simp only [hits, read_add, read_scale, Nat.cast_add, Nat.cast_one]
-    convert ((ih h).mul_left (h:ℝ)).add ((ih (h+1)).mul_left (h+1:ℝ)) using 1
+    convert sum_add (sum_scale h (ih h)) (sum_scale (h+1:ℝ) (ih (h+1))) using 1
+    apply congrArg w
     funext i
-    rw [bin_shift]
+    simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, bin_shift]
     ring
 
-private theorem withSpec {w G} (base : Valid w G) (c d u s n : ℕ) :
-    HasSum (fun i : ℕ => w i * (i:ℝ)^n *
-      bin (rate c d) i (fun j => (j:ℝ)^s * (↑(i-j:ℕ):ℝ)^u)) (applySpec G c d u s n).read := by
+theorem withSpec {w G} (base : Valid w G) (c d u s n : ℕ) :
+    HasSum (w (fun i => (i:ℝ)^n *
+      bin (rate c d) i (fun j => (j:ℝ)^s * (↑(i-j:ℕ):ℝ)^u))) (applySpec G c d u s n).read := by
   induction u generalizing n s with
   | zero =>
     simpa only [pow_zero, Nat.choose_zero_right, Nat.cast_one, mul_one, applySpec]
       using withHits base c d n s 0
   | succ u ih =>
     rw [applySpec, read_sub]
-    convert (ih s (n+1)).sub (ih (s+1) n) using 1
+    convert sum_sub (ih s (n+1)) (ih (s+1) n) using 1
+    apply congrArg w
     funext i
-    simp only [bin, Finset.mul_sum, ← Finset.sum_sub_distrib]
+    simp only [Pi.sub_apply, bin, Finset.mul_sum, ← Finset.sum_sub_distrib]
     refine Finset.sum_congr rfl fun j hj => ?_
     have le : j ≤ i := Nat.le_of_lt_succ (Finset.mem_range.mp hj)
     rw [Nat.cast_sub le, pow_succ, pow_succ, pow_succ]
@@ -183,15 +225,15 @@ theorem moments (a b : ℕ) (hb : 0 < b) (vs : List Spec) (n t : ℕ) :
   | cons v vs ih =>
     let q : ℝ := rate a b
     let w (i : ℕ) := (1-q)*q^i * (i.choose 2:ℝ)^t * prod vs i
-    have base : Valid w (fun k => raw a b vs k t) := by
+    have base : Valid (weigh w) (fun k => raw a b vs k t) := by
       intro k
       convert ih k using 1
       funext i
-      unfold w q
+      simp only [weigh_apply, w, q]
       ring
     convert withSpec base v.c v.d v.u v.s n using 1
     funext i
-    simp only [w, q, prod, val]
+    simp only [weigh_apply, w, q, prod, val]
     ring
 
 #qsym_check_axioms moments
