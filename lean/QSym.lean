@@ -689,5 +689,11 @@ import QSym.VisitRead
 import QSym.VisitPath
 import QSym.WalkGate
 import QSym.WalkSelect
+import QSym.WalkNewton
+import QSym.WalkNewtonPath
+import QSym.WalkCount
+import QSym.WalkHigher
+import QSym.WalkVandermonde
+import QSym.WalkCompose
 
 #qsym_check_library
