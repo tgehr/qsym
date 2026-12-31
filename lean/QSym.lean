@@ -681,5 +681,9 @@ import QSym.TrialRead
 import QSym.TrialRamp
 import QSym.BatchPath
 import QSym.BatchRead
+import QSym.Fuse
+import QSym.FuseMap
+import QSym.Mask
+import QSym.MaskMap
 
 #qsym_check_library
