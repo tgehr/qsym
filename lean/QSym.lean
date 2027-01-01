@@ -701,6 +701,10 @@ import QSym.WalkThin
 import QSym.WalkUnit
 import QSym.WalkSemiring
 import QSym.WalkRange
+import QSym.WalkAligned
+import QSym.WalkStart
+import QSym.WalkReflect
+import QSym.WalkReverse
 import QSym.WalkFiniteMean
 import QSym.WalkBinomialPrimitive
 

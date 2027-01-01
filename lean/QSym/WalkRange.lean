@@ -6,12 +6,12 @@ the signed alignment and width of the PSI range model. The lemmas expose
 natural counters and lengths for trajectory proofs. -/
 namespace QSym.WalkRange
 
-private def start (lo hi step : Int) (leftOpen rightOpen : Bool) : Int :=
+def start (lo hi step : Int) (leftOpen rightOpen : Bool) : Int :=
   let anchor := if leftOpen == rightOpen then (lo + hi).fdiv 2 else if leftOpen then hi else lo
   let offset := (anchor - lo).fmod step
   lo + (if leftOpen && offset == 0 then step else offset)
 
-private def size (lo hi step : Int) (leftOpen rightOpen : Bool) : Nat :=
+def size (lo hi step : Int) (leftOpen rightOpen : Bool) : Nat :=
   let i := start lo hi step leftOpen rightOpen
   let width := (if 0 < step then hi - i else i - hi) + (if rightOpen then 0 else 1)
   (width.toNat + step.natAbs - 1) / step.natAbs
