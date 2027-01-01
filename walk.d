@@ -653,7 +653,7 @@ final class Clock {
     Form index,limit;
     string binder;
     Form[] input, slots, next, returned;
-    enum Source { loop, geometric, coin }
+    enum Source { loop, geometric, coin, binomial }
     Source sourceKind;
     // Keep the source draw order separate from the count coordinates
     // that remain live after reducing the continuation.
@@ -714,6 +714,7 @@ final class Clock {
         return args ~ " " ~ trial.args ~ " (of_decide_eq_true rfl) (of_decide_eq_true rfl)";
     }
     bool trackHits() { return active.length!=0; }
+    bool binomial() { return sourceKind==Source.binomial; }
     bool primitive() { return sourceKind==Source.geometric; }
     bool coin() { return sourceKind==Source.coin; }
     string domain() { return coin?"Bool":"ℕ"; }
@@ -727,6 +728,11 @@ final class Clock {
         index=Form.symbol(coin?K.bit:K.index,text("time",pos));
         binder=text("st",pos);
         input=initial;
+        if(binomial) {
+            trials=[new Trial(binder,q,limit)];
+            returned=[Form.symbol(K.captured,binder)];
+            return;
+        }
         if(primitive || coin) return;
         foreach(j;0..input.length)
             slots~=Form.symbol(K.current,projection(binder,j,input.length));
@@ -888,6 +894,15 @@ final class Clock {
     private string visitsEq;
 
     void solve(Form[] step) {
+        // A checked binomial sampler supplies the very same row as
+        // a count of fresh flips. Preserve the sampler in the source.
+        if(binomial) {
+            visits=limit.expand.reduce(visitsEq);
+            trial.misses.control=visits;
+            returned[0].value=trial.hits;
+            maskOutputs();
+            return;
+        }
         if(limit) foreach(t;trials) t.misses.control=index;
         if(limit) {
             count=limit.expand;
@@ -1034,7 +1049,7 @@ final class Clock {
     }
 
     string ty() {
-        if(primitive || coin) return domain;
+        if(primitive || coin || binomial) return domain;
         if(!input.length) return "Unit";
         string[] types;
         foreach(_;input) types~="ℕ";
@@ -1090,7 +1105,7 @@ final class Clock {
 
     private string fallback() {
         if(coin) return "false";
-        if(primitive) return "(0 : ℕ)";
+        if(primitive || binomial) return "(0 : ℕ)";
         string[] xs;
         foreach(_;input) xs~="(0 : ℕ)";
         return pair(xs);
@@ -1122,6 +1137,8 @@ final class Clock {
     }
 
     private string dropProof() {
+        if(binomial) return text("(WalkBinomialPrimitive.drop ",limit.expand.term,
+            " ",param," (valid ",checked,"))");
         if(limit && trial) {
             string[] raw, initial;
             foreach(v;next) raw~=v.expand.term;
@@ -1162,6 +1179,8 @@ final class Clock {
     }
 
     private string rawSource() {
+        if(binomial) return text("(successes (PSI.binomial (some ((",limit.term,
+            " : ℕ) : ℝ)) (some (",param," : ℝ))))");
         if(coin) return text("(PSI.flip ",param," (admissible ",checked,"))");
         if(primitive) return "(successes (PSI.geometric (some (1 - (" ~ param ~ " : ℝ)))))";
         string[] initial,step;
@@ -1192,6 +1211,10 @@ struct Plan {
             return false;
         }
         foreach_reverse(i,c;clocks) if(!c.primitive && !c.coin) {
+            if(c.binomial) {
+                if(mentions(c.returned[0])) wanted~=c.limit;
+                continue;
+            }
             auto live=new bool[c.slots.length];
             size_t[] work;
             foreach(j,v;c.returned) if(mentions(v)) {
@@ -1212,6 +1235,10 @@ struct Plan {
         }
         bool replay;
         foreach(i,c;clocks) if(!c.primitive && !c.coin) {
+            if(c.binomial) {
+                if(replay) c.solve(null);
+                continue;
+            }
             if(c.trial) foreach(j,live;required[i])
                 if(live && (c.guard?c.returned[j].value.l:c.returned[j].value).kind==K.hidden) {
                     Prepared prepared;
@@ -1355,6 +1382,14 @@ struct Plan {
 
     private string stepBody(size_t i,string k,string result,string tail) {
         auto c=clocks[i];
+        if(c.binomial) {
+            auto bind="(fun " ~ c.trial.hits.name ~ " : ℕ => ";
+            auto main=text("(WalkBinomialPrimitive.compose ",c.limit.expand.term," ",c.visits.term,
+                " ",c.visitsEq," ",c.param," (valid ",c.checked,") ",k," ",bind,result,") ",bind,tail,"))");
+            if(!live[i]) main=text("(Same.trans ",main," (WalkTrials.trials_const ",c.visits.term,
+                " ",c.param," ",result,"))");
+            return main;
+        }
         if(c.limit && !c.trial) {
             auto args=c.countArgs ~ " " ~ c.path;
             if(c.count.kind==K.bound)

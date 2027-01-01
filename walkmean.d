@@ -169,7 +169,7 @@ private struct Contraction {
             auto r=ratio(c);
             Entry next;
             if(c.zero) {
-                next=Entry(r,text("(mulZeroRight (",raw.term," : ℝ))"));
+                next=Entry(r,text("(mulZeroRight ((",raw.term," : ℕ) : ℝ))"));
             } else {
                 string eq;
                 auto clean=raw.reduce(eq);
