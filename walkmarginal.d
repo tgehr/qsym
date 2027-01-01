@@ -58,10 +58,11 @@ private struct Projection {
         if(f in removed) throw new OutsideWalk;
         if(f.kind==K.choose) return Form.choose(rewrite(f.l),f.order);
         if(!f.r) return f;
-        if(!f.clipped && f.kind!=K.add && f.kind!=K.mul) throw new OutsideWalk;
+        if(!f.discrete && f.kind!=K.add && f.kind!=K.mul) throw new OutsideWalk;
         auto x=rewrite(f.l), y=rewrite(f.r);
-        if(!f.clipped && x.kind==K.literal && y.kind==K.literal)
+        if(!f.discrete && x.kind==K.literal && y.kind==K.literal)
             return Form.lit(text(f.kind==K.add?x.number+y.number:x.number*y.number));
+        if(f.kind==K.residue) return Form.residue(x,y,rewrite(f.control));
         return Form.binary(f.kind,x,y);
     }
 

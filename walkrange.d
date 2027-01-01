@@ -7,11 +7,10 @@ import qsym.walkfactor : cancel, divide;
 import std.conv : text;
 
 // These applications retain both original endpoints in the source.
-// The size of a half-open range in the opposite direction is computed
-// using the magnitude of its stride.
+// In the reverse direction the stride is stored as a magnitude.
 package string application(Form f,string lo,string hi) {
-    if(f.descending) return text("(WalkRange.descending ",lo," ",hi," ",f.control.term,")");
-    return text("(WalkRange.",f.kind==K.span?"count":"first"," ",lo," ",hi," ",f.control.term,
+    auto op=f.descending?"backward":f.kind==K.span?"count":"first";
+    return text("(WalkRange.",op," ",lo," ",hi," ",f.control.term,
         " ",!!(f.order&1)," ",!!(f.order&2),")");
 }
 
@@ -64,24 +63,67 @@ private Form quotient(Form a,Form b,out string h) {
         return n;
     }
     try {
-        if(b.kind==K.literal) {
-            if(auto q=divide(a,b,h)) return q;
-        } else {
-            import qsym.walkfactor : exactDivision;
-            if(auto q=exactDivision(a,b,hs,h)) return q;
-        }
+        if(auto q=divide(a,b,false,h)) return q;
     } catch(OutsideWalk) {}
     auto result=Form.binary(K.divN,a,b);
     h="(Eq.refl " ~ result.term ~ ")";
     return result;
 }
 
+// A signed displacement must keep its sign until the remainder
+// is taken. Cancel common terms before testing for divisibility.
+private Form offset(Form a,Form b,Form s,out string h) {
+    if(!positive(s)) throw new OutsideWalk;
+    if(a.kind==K.literal && b.kind==K.literal && s.kind==K.literal) {
+        auto d=a.number.numerator-b.number.numerator;
+        auto m=s.number.numerator;
+        auto result=Form.lit(text((d%m+m)%m));
+        h="(Eq.refl " ~ result.term ~ ")";
+        return result;
+    }
+    try {
+        if(b.kind==K.literal && b.number.zero) {
+            if(auto r=divide(a,s,true,h)) return r;
+        } else {
+            string e;
+            if(auto f=cancel(a,b,e,s)) {
+                string tail;
+                auto v=offset(f.l,f.r,s,tail);
+                h=text("(Eq.trans ",e," ",tail,")");
+                return v;
+            }
+            // Subtracting b modulo s is the same as adding b*(s-1).
+            // Keep the signed form if no smaller residue follows.
+            string pred, lift;
+            auto step=difference(s,Form.lit("1"),pred);
+            auto n=a.plus(b.times(step));
+            if(auto r=divide(n,s,true,lift)) if(r.cost<a.cost+b.cost+s.cost+1) {
+                h=text("(Eq.trans (WalkRange.residueLift ",a.term," ",b.term," ",s.term,
+                    " ",positive(s),") (Eq.trans (congrArg (fun d : ℕ => WalkRange.residue (",
+                    a.term," + ",b.term," * d) 0 ",s.term,") ",pred,") ",lift,"))");
+                return r;
+            }
+        }
+    } catch(OutsideWalk) {}
+    auto result=Form.residue(a,b,s);
+    h="(Eq.refl " ~ result.term ~ ")";
+    return result;
+}
+
 package Form simplify(Form f,Form a,Form b,string ha,string hb,out string proof) {
-    auto op=f.clipped?f.binaryOp:"(fun x y : ℕ => " ~ application(f,"x","y") ~ ")";
-    proof=text("(congrArg₂ ",op," ",ha," ",hb,")");
     void then(string h) { proof=text("(Eq.trans ",proof," ",h,")"); }
     string eq;
-    if(f.clipped) {
+    if(f.kind==K.residue) {
+        string hc;
+        auto s=f.control.reduce(hc);
+        proof=text("(WalkRange.congrResidue ",ha," ",hb," ",hc,")");
+        auto v=offset(a,b,s,eq);
+        then(eq);
+        return v;
+    }
+    auto op=f.discrete?f.binaryOp:"(fun x y : ℕ => " ~ application(f,"x","y") ~ ")";
+    proof=text("(congrArg₂ ",op," ",ha," ",hb,")");
+    if(f.discrete) {
         auto v=f.kind==K.cut?difference(a,b,eq):quotient(a,b,eq);
         then(eq);
         return v;
@@ -91,25 +133,46 @@ package Form simplify(Form f,Form a,Form b,string ha,string hb,out string proof)
     auto s=f.control;
     auto hs=positive(s);
     if(!hs) throw new OutsideWalk;
-    auto rule=f.unitStride?"unit":down?"down":"stride";
-    auto args=f.unitStride?text(" ",left," ",right):text(" ",s.term," ",hs);
-    then(text("(WalkRange.",rule,f.kind==K.first?"First":""," ",a.term," ",b.term,args,")"));
-    if(left) a=a.plus(Form.lit("1"));
-    if(f.kind==K.first) {
-        if(!left) return a;
-        auto v=a.reduce(eq);
-        then(eq);
-        return v;
+    bool first=f.kind==K.first;
+    bool unit=s.kind==K.literal && s.number.one;
+    auto rule=unit?(first?"unitFirst":down?"backwardUnit":"unit"):
+        first?"firstAligned":down?"backwardAligned":"countAligned";
+    auto stepArgs=unit?"":text(" ",s.term," ",hs);
+    then(text("(WalkRange.",rule," ",a.term," ",b.term,stepArgs," ",left," ",right,")"));
+    auto one=Form.lit("1"), two=Form.lit("2");
+    auto period=left==right?two.times(s):s;
+    Form result;
+    if(first) {
+        result=left?a.plus(one):a;
+        if(!unit) {
+            // Alignment with the midpoint uses one period of twice
+            // the stride. Open endpoints exclude the old boundary.
+            if(left==right) {
+                auto delta=Form.residue(b,left?a.plus(two):a,period);
+                result=result.plus(Form.binary(K.divN,delta,two));
+            } else if(left) result=result.plus(Form.residue(b,result,s));
+            else result=result.plus(Form.lit("0"));
+        }
+    } else {
+        auto start=down?b:a, end=down?a:b;
+        auto width=Form.binary(K.cut,right?end:end.plus(one),left?start.plus(one):start);
+        if(unit) result=width;
+        else {
+            // With midpoint alignment, count the two sides independently.
+            // This removes all index arithmetic for a count-only body.
+            auto up=width.plus(Form.binary(K.cut,period,one));
+            result=Form.binary(K.divN,up,period);
+            if(left==right) result=result.plus(Form.binary(K.divN,width,period));
+        }
     }
-    if(!right) b=b.plus(Form.lit("1"));
-    if(f.unitStride) {
-        auto n=difference(b,a,eq);
-        then(eq);
-        return n;
-    }
-    auto width=Form.binary(K.cut,down?a:b,down?b:a);
-    auto numerator=width.plus(Form.binary(K.cut,s,Form.lit("1")));
-    auto result=Form.binary(K.divN,numerator,s).reduce(eq);
+    auto v=result.reduce(eq);
     then(eq);
-    return result;
+    try {
+        import qsym.walkfactor : collectSum;
+        if(auto t=collectSum(v,eq)) {
+            then(eq);
+            return t;
+        }
+    } catch(OutsideWalk) {}
+    return v;
 }

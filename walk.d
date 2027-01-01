@@ -4,6 +4,7 @@ module qsym.walk;
 
 import qsym.walkmask : Guard, sampleStep, guardPlan = schedule, alignStep;
 import qsym.walkfuse : Encoding, Prepared, recode;
+import qsym.walkreverse : Reversal;
 import qsym.walktree : Visit, solveTree;
 import qsym.walknewton : Newton;
 import qsym.number : Rational, BigInt;
@@ -36,7 +37,7 @@ package string projection(string name,size_t i,size_t n) {
 // (earlier state) references. Substitution for a captured state preserves
 // sharing through the same summation index at all its occurrences.
 final class Form {
-    enum Kind { literal, parameter, index, bit, opposite, misses, select, current, captured, hidden, add, mul, moment, choose, bound, span, first, cut, divN, equal, ne, lt, le, meanSum }
+    enum Kind { literal, parameter, index, bit, opposite, misses, select, current, captured, hidden, add, mul, moment, choose, bound, span, first, cut, divN, equal, ne, lt, le, meanSum, residue }
     Kind kind;
     string name, pretty;
     Rational number;
@@ -105,14 +106,23 @@ final class Form {
         return f;
     }
 
+    static Form residue(Form a,Form b,Form stride) {
+        auto f=binary(Kind.residue,a,b);
+        f.control=stride;
+        f.cost+=stride.cost;
+        if(f.cost>budget) throw new OutsideWalk;
+        return f;
+    }
+
     bool interval() { return kind==Kind.span || kind==Kind.first; }
-    bool clipped() { return kind==Kind.cut || kind==Kind.divN; }
+    bool discrete() { return kind==Kind.cut || kind==Kind.divN || kind==Kind.residue; }
 
     bool descending() { return interval && !!(order&4); }
     bool unitStride() { return interval && !descending && control.kind==Kind.literal && control.number.one; }
 
     private Form rebuild(Form a,Form b,Form c) {
         if(kind==Kind.select) return select(c,a,b);
+        if(kind==Kind.residue) return residue(a,b,c);
         if(interval) return range(kind,a,b,c,!!(order&1),!!(order&2),descending);
         return binary(kind,a,b);
     }
@@ -124,11 +134,11 @@ final class Form {
 
     bool visible() {
         if(kind==Kind.choose || kind==Kind.bound) return l.visible;
-        return kind!=Kind.hidden && (!r || (l.visible && r.visible));
+        return kind!=Kind.hidden && (kind!=Kind.residue || control.visible) && (!r || (l.visible && r.visible));
     }
 
     bool local() {
-        return kind==Kind.current || r && (l.local || r.local);
+        return kind==Kind.current || kind==Kind.residue && control.local || r && (l.local || r.local);
     }
     bool uses(Form index) {
         return this is index || control && control.uses(index) || l && (l.uses(index) || r && r.uses(index));
@@ -168,12 +178,12 @@ final class Form {
     }
 
     string asReal() {
-        if(r && !clipped) return "(" ~ l.asReal ~ (kind==Kind.add?" + ":" * ") ~ r.asReal ~ ")";
+        if(r && !discrete) return "(" ~ l.asReal ~ (kind==Kind.add?" + ":" * ") ~ r.asReal ~ ")";
         return kind==Kind.moment || kind==Kind.meanSum ? name : "(" ~ term ~ " : ℝ)";
     }
 
     string castProof() {
-        if(!r || clipped) return "(Eq.refl " ~ asReal ~ ")";
+        if(!r || discrete) return "(Eq.refl " ~ asReal ~ ")";
         return (kind==Kind.add?"(castSum ":"(castProduct ") ~ l.castProof ~ " " ~ r.castProof ~ ")";
     }
 
@@ -182,6 +192,10 @@ final class Form {
         if(kind==Kind.meanSum) return parent?"(" ~ pretty ~ ")":pretty;
         if(interval) throw new OutsideWalk;
         if(kind==Kind.cut) return text("max(",l.show,"-",r.show(2),",0)");
+        if(kind==Kind.residue) {
+            auto arg=r.kind==Kind.literal && r.number.zero?l.show:text(l.show,"-",r.show(2));
+            return text("modZ(",arg,",",control.show,")");
+        }
         if(kind==Kind.divN) return text("divN(",l.show,",",r.show,")");
         if(kind==Kind.opposite) return "(1-" ~ l.show ~ ")";
         if(kind==Kind.misses) return "(" ~ control.show ~ "-" ~ l.show ~ ")";
@@ -205,6 +219,7 @@ final class Form {
         if(comparison) return "(fun x y : ℕ => (decide (x" ~ relation ~ "y)).toNat)";
         if(kind==Kind.cut) return "Nat.sub";
         if(kind==Kind.divN) return "Nat.div";
+        if(kind==Kind.residue) return "(fun x y : ℕ => WalkRange.residue x y " ~ control.term ~ ")";
         if(kind==Kind.add) return "Nat.add";
         if(kind==Kind.mul) return "Nat.mul";
         throw new OutsideWalk;
@@ -212,7 +227,8 @@ final class Form {
 
     string applied(string a,string b) {
         if(comparison) return text("((decide (",a,relation,b,")).toNat)");
-        if(clipped) return text("(",binaryOp," ",a," ",b,")");
+        if(kind==Kind.residue) return text("(WalkRange.residue ",a," ",b," ",control.term,")");
+        if(discrete) return text("(",binaryOp," ",a," ",b,")");
         return "(" ~ a ~ (kind==Kind.add?" + ":" * ") ~ b ~ ")";
     }
 
@@ -427,7 +443,7 @@ final class Form {
         }
         string x,y;
         auto a=l.reduceUnder(x,facts,remaining), b=r.reduceUnder(y,facts,remaining);
-        if(interval || clipped) {
+        if(interval || discrete) {
             import qsym.walkrange : simplify;
             return simplify(this,a,b,x,y,proof);
         }
@@ -498,7 +514,7 @@ final class Form {
             if(!t.r) return t;
             if(auto prev=t in memo) return *prev;
             auto a=replace(t.l), b=replace(t.r);
-            auto c=t.control && expandCaptures?replace(t.control):t.control;
+            auto c=t.control && (expandCaptures || t.kind==Kind.residue)?replace(t.control):t.control;
             auto result=a is t.l && b is t.r && c is t.control?t:
                 t.rebuild(a,b,c);
             memo[t]=result;
@@ -935,7 +951,13 @@ final class Clock {
     private Form visits;
     private string visitsEq;
 
-    void solve(Form[] step) {
+    private Reversal reversal;
+
+    void solve(Form[] step,Form descendingIndex=null) {
+        if(descendingIndex && Reversal.needed(step,descendingIndex)) {
+            reversal=new Reversal;
+            step=reversal.prepare(this,step,descendingIndex);
+        }
         // A checked binomial sampler supplies the very same row as
         // a count of fresh flips. Preserve the sampler in the source.
         if(binomial) {
@@ -1229,6 +1251,7 @@ final class Clock {
         foreach(v;input) initial~=v.term;
         foreach(v;next) step~=v.term;
         auto resume="again " ~ pair(step);
+        if(reversal) resume=reversal.source(this);
         foreach_reverse(t;sourceDraws) resume=sampleStep(t,resume);
         if(limit) return text("(repeatLoop ",limit.term," (fun ",binder," : ",ty,
             " => fun again => ",resume,") ",pair(initial)," (fun finalState => ret (some finalState)))");
@@ -1410,6 +1433,19 @@ struct Plan {
     }
 
     string stepProof(size_t i,string k,string result,string tail) {
+        auto c=clocks[i];
+        auto proof=guardedStep(i,k,result,tail);
+        if(!c.reversal) return proof;
+        auto eq=c.reversal.equality(c);
+        if(c.guard) eq=text("(congrArg (fun p : Program ",c.ty," => (⟨if decide (",
+            c.guard.expand.term," ≠ 0) then p.run else some (.dirac ",c.fallback,
+            ")⟩ : Program ",c.ty,")) ",eq,")");
+        auto d=live[i]?c.draw(result):result;
+        return text("(WalkReverse.transfer (fun p : Program ",c.ty," => p.run) ",
+            k," ",d," ",eq," ",proof,")");
+    }
+
+    private string guardedStep(size_t i,string k,string result,string tail) {
         auto c=clocks[i];
         if(!c.guard) return stepBody(i,k,result,tail);
         auto gate=c.guard.expand.term;

@@ -122,7 +122,7 @@ private struct Contraction {
                 h=text("(BatchRead.Shift.tail ",coordinate(prev)," ",h,")");
             return "(BatchRead.Factor.applyShift " ~ h ~ ")";
         }
-        if(!f.r || f.clipped) throw new OutsideWalk;
+        if(!f.r || f.discrete) throw new OutsideWalk;
         if(f.kind==K.mul && !depends(f.r))
             return text("(",rule,".right ",factor(f.l)," ",f.r.asReal,")");
         return text("(",rule,f.kind==K.add?".add ":".mul ",factor(f.l)," ",factor(f.r),")");
@@ -348,7 +348,7 @@ private struct Contraction {
         if(f is clock.index) return bit;
         if(!f.uses(clock.index)) return f;
         if(f.kind==K.opposite) return Form.lit(bit.number.zero?"1":"0");
-        if(!f.r || f.clipped) throw new OutsideWalk;
+        if(!f.r || f.discrete) throw new OutsideWalk;
         return Form.binary(f.kind,branch(f.l,bit),branch(f.r,bit));
     }
 
@@ -414,7 +414,7 @@ private struct Contraction {
     }
 
     Scalar evaluate(Form x,bool localIndices=false) {
-        if(!x.r || x.clipped) {
+        if(!x.r || x.discrete) {
             if(x.kind==K.literal) return closed(text("(Fraction.nat ",x.number,")"),x.number);
             if(x.kind==K.moment) return closed(evidence[x.name],x.number);
             if(!localIndices && x.kind!=K.meanSum && !natural(x)) throw new OutsideWalk;

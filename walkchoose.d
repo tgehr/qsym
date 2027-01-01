@@ -13,7 +13,8 @@ import std.array : join;
 package bool natural(Form x) {
     if(x.kind==K.parameter || x.kind==K.literal) return true;
     if(x.kind==K.choose) return natural(x.l);
-    return (x.clipped || x.kind==K.add || x.kind==K.mul) && natural(x.l) && natural(x.r);
+    if(x.kind==K.residue && !natural(x.control)) return false;
+    return (x.discrete || x.kind==K.add || x.kind==K.mul) && natural(x.l) && natural(x.r);
 }
 
 private struct Piece {

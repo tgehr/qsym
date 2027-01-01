@@ -112,9 +112,50 @@ private struct Check {
     }
 }
 
+// All expressions other than addition and multiplication are atoms,
+// including the two different draw tuples in a schedule permutation.
+package string polynomialEquality(Form a,Form b) {
+    if(a.term==b.term) return "(Eq.refl " ~ a.term ~ ")";
+    Check terms;
+    return terms.equality(a,b);
+}
+
+// Subtract entire summands before distributing products. The equality
+// checks below still certify both decompositions independently.
+private Form keepProducts(Check terms,Form f,Polynomial p) {
+    Form kept;
+    void visit(Form t) {
+        if(t.kind==K.add) { visit(t.l); visit(t.r); return; }
+        if(t.kind!=K.mul) return;
+        string ignored;
+        auto part=terms.read(t,ignored);
+        foreach(k,v;part) if(p.get(k,BigInt(0))<v) return;
+        foreach(k,v;part) p[k]=p[k]-v;
+        kept=kept?kept.plus(t):t;
+    }
+    visit(f);
+    return terms.write(p,kept);
+}
+
+// Recombine coefficients only when doing so removes additions
+// without increasing the size of the expression.
+package Form collectSum(Form f,out string proof) {
+    if(f.kind!=K.add) return null;
+    size_t count(Form t) { return t.kind==K.add?count(t.l)+count(t.r):1; }
+    Check terms;
+    string ignored;
+    auto p=terms.read(f,ignored);
+    if(p.length>=count(f)) return null;
+    auto g=terms.write(p);
+    if(g.cost>f.cost) return null;
+    Check verify;
+    proof=verify.equality(f,g);
+    return proof?g:null;
+}
+
 // Cancel only common nonnegative coefficients. No comparison of
 // the symbolic endpoints or assumption of a nonempty range is needed.
-package Form cancel(Form a,Form b,out string proof) {
+package Form cancel(Form a,Form b,out string proof,Form modulus=null) {
     Check terms;
     string ignored;
     auto p=terms.read(a,ignored), q=terms.read(b,ignored);
@@ -127,92 +168,98 @@ package Form cancel(Form a,Form b,out string proof) {
     }
     if(!common.length) return null;
     auto c=terms.write(common), x=terms.write(p), y=terms.write(q);
-    if(x.cost+y.cost>a.cost+b.cost) return null;
+    if(x.cost+y.cost>a.cost+b.cost) {
+        x=keepProducts(terms,a,p);
+        y=keepProducts(terms,b,q);
+        // Eliminating the clip can expose an exact quotient, even
+        // when a polynomial predecessor takes more space on its own.
+        if(x.cost+y.cost>a.cost+b.cost &&
+            !(x.kind==K.literal && x.number.zero || y.kind==K.literal && y.number.zero))
+            return null;
+    }
     Check left,right;
     auto h=left.equality(a,c.plus(x)), g=right.equality(b,c.plus(y));
     if(!h || !g) return null;
+    if(modulus) {
+        proof=text("(WalkRange.residueCut ",a.term," ",b.term," ",modulus.term," ",
+            c.term," ",x.term," ",y.term," ",h," ",g,")");
+        return Form.residue(x,y,modulus);
+    }
     proof=text("(WalkRange.cut ",a.term," ",b.term," ",c.term," ",x.term," ",y.term," ",h," ",g,")");
     return Form.binary(K.cut,x,y);
 }
 
-// For division by a positive stride all symbolic coefficients must
-// be divisible by the stride. Only the constant can have a remainder.
-package Form divide(Form a,Form stride,out string proof) {
+// Divide in graded lexicographic order. Every nonconstant monomial
+// of the quotient contributes a term of degree above the divisor.
+// The constant terms then determine the remaining quotient. Verify
+// the decomposition by multiplication and by proving r < s.
+package Form divide(Form a,Form stride,bool remainder,out string proof) {
+    import qsym.walkrange : positive;
     Check terms;
     string ignored;
-    auto p=terms.read(a,ignored);
-    auto s=stride.number.numerator;
-    auto r=p.get(null,BigInt(0))%s;
-    foreach(k,ref v;p) {
-        if(k.length && v%s!=0) return null;
-        v=v/s;
+    auto p=terms.read(a,ignored), s=terms.read(stride,ignored);
+    auto base=s.get(null,BigInt(0));
+    if(base==0) return null;
+    static bool earlier(Powers x,Powers y) {
+        return x.length==y.length?x<y:x.length<y.length;
     }
-    auto q=terms.write(p);
-    if(q.cost>a.cost) return null;
+    auto lead=s.keys.sort!earlier.back;
+    Polynomial quotient;
+    bool subtract(Powers k,BigInt c) {
+        if(c==0) return true;
+        quotient[k]=c;
+        foreach(xs,v;s) {
+            terms.charge(1+k.length+xs.length);
+            auto powers=(k ~ xs).dup;
+            powers.sort;
+            auto u=powers.idup in p;
+            if(!u || *u<c*v) return false;
+            *u=*u-c*v;
+        }
+        return true;
+    }
+    auto keys=p.keys;
+    keys.sort!earlier;
+    foreach_reverse(k;keys) {
+        if(k.length<=lead.length) break;
+        if(p[k]==0) continue;
+        uint[] q;
+        size_t j;
+        foreach(id;k) {
+            if(j<lead.length && lead[j]==id) ++j;
+            else q~=id;
+        }
+        if(j!=lead.length || p[k]%s[lead]!=0 || !subtract(q.idup,p[k]/s[lead])) return null;
+    }
+    if(!subtract(null,p.get(null,BigInt(0))/base)) return null;
+    auto gap=s.dup;
+    foreach(k,v;p) if(v!=0) {
+        auto w=k in gap;
+        if(!w || *w<v) return null;
+        *w=*w-v;
+    }
+    auto q=terms.write(quotient), r=terms.write(p);
+    if((remainder?r:q).cost>a.cost) return null;
     Check verify;
-    auto h=verify.equality(a,stride.times(q).plus(Form.lit(text(r))));
+    auto h=verify.equality(a,stride.times(q).plus(r));
     if(!h) return null;
-    proof=text("(WalkRange.split ",a.term," ",stride.term," ",q.term," ",r," ",h," (of_decide_eq_true rfl))");
-    return q;
-}
-
-// Divide a polynomial by a provably positive polynomial. Its nonzero
-// constant term determines each quotient coefficient in increasing
-// degree. Check the candidate by multiplication and a remainder bound.
-package Form exactDivision(Form a,Form stride,string hs,out string proof) {
-    Check check;
-    string ignored;
-    auto numerator=check.read(a,ignored), s=check.read(stride,ignored);
-    auto unit=s.get(null,BigInt(0));
-    if(unit==0) return null;
-    foreach(roundUp;[false,true]) {
-        auto p=numerator.dup;
-        Form r=Form.lit("0");
-        string rewrite;
-        if(roundUp) {
-            r=Form.binary(K.cut,stride,Form.lit("1")).reduce(rewrite);
-            auto rem=check.read(r,ignored);
-            foreach(k,v;rem) p[k]=p.get(k,BigInt(0))-v;
-        }
-        Polynomial quotient;
-        auto keys=p.keys;
-        keys.sort!((x,y)=>x.length<y.length);
-        bool ok=true;
-        foreach(k;keys) {
-            auto u=p[k];
-            if(u==0) continue;
-            if(u<0 || u%unit!=0) { ok=false; break; }
-            auto c=u/unit;
-            quotient[k]=c;
-            foreach(xs,v;s) {
-                check.charge(1+k.length+xs.length);
-                auto product=(k ~ xs).dup;
-                product.sort;
-                auto term=product.idup;
-                auto w=term in p;
-                if(!w || *w<c*v) { ok=false; break; }
-                *w=*w-c*v;
-            }
-            if(!ok) break;
-        }
-        if(!ok) continue;
-        auto q=check.write(quotient);
-        auto multiple=stride.times(q);
-        Check verify;
-        auto h=verify.equality(a,multiple.plus(r));
-        if(!h) continue;
-        auto small=hs;
-        if(roundUp) {
-            h=text("(Eq.trans ",h," (congrArg (fun d : ℕ => ",multiple.term,
-                   " + d) (Eq.symm ",rewrite,")))");
-            r=Form.binary(K.cut,stride,Form.lit("1"));
-            small=text("(Nat.sub_lt ",hs," Nat.zero_lt_one)");
-        }
-        proof=text("(WalkRange.split ",a.term," ",stride.term," ",q.term," ",r.term,
-            " ",h," ",small,")");
-        return q;
+    string small;
+    if(r.kind==K.literal && r.number.zero) small=positive(stride);
+    else if(r.kind==K.literal && stride.kind==K.literal)
+        small="(of_decide_eq_true rfl)";
+    else {
+        auto d=terms.write(gap);
+        auto hd=positive(d);
+        if(!hd) return null;
+        Check bound;
+        auto e=bound.equality(stride,r.plus(d));
+        if(!e) return null;
+        small=text("(WalkRange.below ",r.term," ",stride.term," ",d.term," ",e," ",hd,")");
     }
-    return null;
+    if(!small) return null;
+    proof=text("(WalkRange.",remainder?"remainder ":"split ",a.term," ",stride.term," ",
+        q.term," ",r.term," ",h," ",small,")");
+    return remainder?r:q;
 }
 
 private Form put(Form f,Form x,Form y,Form sum) {
@@ -328,11 +375,18 @@ package struct Group {
                 text("(congrArg (fun u : ℕ => Nat.choose u ",f.order,") ",c.eq,")"));
             return Change(f);
         }
-        if(!f.clipped && f.kind!=K.add && f.kind!=K.mul) return Change(f);
+        if(!f.discrete && f.kind!=K.add && f.kind!=K.mul) return Change(f);
         if(f.kind==K.add && (f.l is left && f.r is right ||
             bothOrders && f.r is left && f.l is right)) return Change(f);
         auto a=visit(f.l), b=visit(f.r);
         auto result=Change(f);
+        if(f.kind==K.residue) {
+            auto s=visit(f.control);
+            if(a.eq || b.eq || s.eq)
+                return Change(Form.residue(a.value,b.value,s.value),
+                    text("(WalkRange.congrResidue ",a.proof," ",b.proof," ",s.proof,")"));
+            return result;
+        }
         if(a.eq || b.eq)
             result=Change(Form.binary(f.kind,a.value,b.value),
                 text("(congrArg₂ ",f.binaryOp," ",a.proof," ",b.proof,")"));
