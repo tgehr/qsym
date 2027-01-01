@@ -3,6 +3,8 @@
 module qsym.walkmean;
 
 import qsym.walk;
+import qsym.walkrow : Orders;
+import qsym.walkcollect : collect;
 import qsym.walkchoose : natural, separate;
 import qsym.number : Rational;
 import qsym.walkbatch : mixedMoment, Column;
@@ -18,12 +20,15 @@ struct Moment {
 // those clocks are eliminated in turn.
 private struct Contraction {
     Clock clock;
+    Trial row;
+    Entry[string] conditional;
     string[string] evidence;
     Form[string] moments;
     string[] entries, shifts;
     size_t work;
 
     bool depends(Form f) {
+        if(row) return f.uses(row.hits);
         if(f.uses(clock.index)) return true;
         foreach(t;clock.active) if(f.uses(t.hits)) return true;
         return false;
@@ -42,6 +47,7 @@ private struct Contraction {
     struct Degree {
         size_t time, triangular;
         Column[] cols;
+        Orders orders;
     }
 
     Form moment(Degree d) {
@@ -88,6 +94,17 @@ private struct Contraction {
         bool many=clock.tree || clock.active.length>1;
         auto rule=clock.tree?"VisitRead.Factor":many?"BatchRead.Factor":clock.trackHits?"TrialRead.Factor":"Factor";
         auto params=clock.tree?" " ~ clock.tree.term:many?" " ~ rates:"";
+        if(row) {
+            rule="WalkBinomialMean.Factor";
+            params=" " ~ row.misses.control.term;
+            auto base=f.kind==K.choose?f.l:f;
+            if(base is row.hits || base is row.misses) {
+                bool hits=base is row.hits;
+                if(f.kind==K.choose)
+                    return text("(",rule,hits?".chooseHits":".chooseMisses",params," ",f.order,")");
+                return text("(",rule,hits?".hits":".misses",params,")");
+            }
+        }
         if(!depends(f)) return text("(",rule,".fixed",params," ",f.asReal,")");
         if(f is clock.index || f.kind==K.choose && f.l is clock.index) {
             auto head=rule ~ (f is clock.index?".index":".choose");
@@ -124,6 +141,54 @@ private struct Contraction {
             if(!eq && !other.eq) return Entry(v);
             return Entry(v,text(op==K.add?"(sumEq ":"(productEq ",proof," ",other.proof,")"));
         }
+    }
+
+    private Form ratio(Rational c) {
+        auto term=text("(ratio ",c.numerator," ",c.denominator,")");
+        auto r=Form.symbol(K.moment,term,c.toString);
+        r.number=c;
+        evidence[term]=text("(Fraction.rat ",c.numerator," ",c.denominator,
+            " (of_decide_eq_true rfl))");
+        return r;
+    }
+
+    // Emit the row as a polynomial in its (possibly random) length.
+    // Rewrite this natural argument before its factors are contracted
+    // against earlier rows. Only the observation changes, never the law.
+    private Entry binomial(Orders orders) {
+        auto key=orders.key;
+        if(auto p=key in conditional) return *p;
+        string h;
+        auto cs=orders.expand(row,h,work);
+        auto n=row.misses.control;
+        Entry total;
+        if(!cs.length) total=Entry(ratio(Rational(1)));
+        bool empty=true;
+        foreach(i,c;cs) {
+            auto raw=i?Form.choose(n,i+1):n;
+            auto r=ratio(c);
+            Entry next;
+            if(c.zero) {
+                next=Entry(r,text("(mulZeroRight (",raw.term," : ℝ))"));
+            } else {
+                string eq;
+                auto clean=raw.reduce(eq);
+                auto castEq=text("(WalkVandermonde.replace (Eq.refl ((",raw.term," : ℕ) : ℝ)) ",
+                    eq," ",clean.castProof,")");
+                auto value=separate(clean,castEq);
+                next=Entry(value,castEq).combine(K.mul,Entry(r));
+            }
+            if(!i) total=next;
+            else {
+                auto sum=total.combine(K.add,next);
+                if(empty) sum=Entry(next.value,text("(Eq.trans ",sum.proof," (addZeroLeft _))"));
+                else if(c.zero) sum=Entry(total.value,text("(Eq.trans ",sum.proof," (addZeroRight _))"));
+                total=sum;
+            }
+            empty=empty && c.zero;
+        }
+        if(total.eq) h=text("(Eq.trans ",h," ",total.eq,")");
+        return conditional[key]=Entry(total.value,h);
     }
 
     Entry shift(size_t k,Form a,Form b) {
@@ -179,6 +244,12 @@ private struct Contraction {
     alias Table=Entry delegate(Degree);
     Entry contract(Form f,Degree d,Table rest) {
         if(!depends(f)) return Entry(f).combine(K.mul,rest(d));
+        if(row) {
+            auto base=f.kind==K.choose?f.l:f;
+            auto k=f.kind==K.choose?f.order:1;
+            if(base is row.hits) { d.orders.hits=[k] ~ d.orders.hits; return rest(d); }
+            if(base is row.misses) { d.orders.misses=[k] ~ d.orders.misses; return rest(d); }
+        }
         if(f is clock.index) { ++d.time; return rest(d); }
         if(f.kind==K.choose && f.l is clock.index) {
             ++d.triangular;
@@ -206,9 +277,39 @@ private struct Contraction {
         Degree d;
         foreach(t;clock.active) d.cols~=Column(t.p);
         shifts=null;
-        auto z=contract(f,d,k => Entry(moment(k)));
+        conditional=null;
+        auto z=contract(f,d,k => row?binomial(k.orders):Entry(moment(k)));
         if(z.eq) proof=text("(Reads.showAs ",proof," (",shifts.join(""),z.eq,"))");
         return z.value;
+    }
+
+    // The joint geometric tables already cover ordinary powers. A
+    // binomial in a child coordinate can instead be integrated directly
+    // in that row before evaluating the moments of the parent count.
+    bool needsRows(Form f) {
+        if(f.kind==K.choose) return f.l !is clock.index && depends(f);
+        return f.r && (needsRows(f.l) || needsRows(f.r));
+    }
+
+    string foldRows(ref Form f,ref string proof,string body,string test) {
+        // A tree is already expressed as a sequence of conditional
+        // rows. Integrate children first, leaving their parents free.
+        foreach_reverse(t;clock.active) {
+            row=t;
+            auto a=text("(fun ",t.hits.name," : ℕ => ");
+            auto n=t.misses.control.term;
+            if(depends(f)) {
+                proof=text("(WalkBinomialMean.reads ",n," ",t.args," (of_decide_eq_true rfl) ",
+                    a,body,") ",test," ",factor(f)," ",a,proof,"))");
+                f=integrate(f,proof);
+            } else {
+                proof=text("(WalkTrials.fixed ",n," ",t.rate," ",a,body,") ",test," ",
+                    f.asReal," ",a,proof,"))");
+            }
+            body=t.series(n,body);
+        }
+        row=null;
+        return body;
     }
 
     // Substitute a stored choice once through the entire polynomial.
@@ -277,7 +378,9 @@ private struct Contraction {
 
     Scalar closed(string proof,Rational n) {
         auto term=text("(ratio ",n.numerator," ",n.denominator,")");
-        return Scalar(proof,n,Form.symbol(K.moment,term,n.toString));
+        auto display=Form.symbol(K.moment,term,n.toString);
+        display.number=n;
+        return Scalar(proof,n,display);
     }
 
     Scalar evaluate(Form x) {
@@ -314,6 +417,7 @@ private struct Contraction {
 Moment observe(Plan plan,string simple,string test,Form f,string castEq) {
     Contraction work;
     f=separate(f,castEq);
+    bool rows;
     auto point="(some (.dirac " ~ simple ~ "))";
     auto proof=text("(atPoint ",simple," ",test," rfl ",castEq,")");
     foreach_reverse(i,clock;plan.clocks) if(plan.live[i]) {
@@ -322,6 +426,21 @@ Moment observe(Plan plan,string simple,string test,Form f,string castEq) {
         auto binder=text("(fun ",clock.index.name," : ",clock.domain," => ");
         if(!work.depends(f)) {
             proof=clock.fixed(plan.series(point,i+1),test,f.asReal,proof);
+            continue;
+        }
+        if(clock.limit || clock.trackHits && work.needsRows(f)) {
+            rows=true;
+            auto body=work.foldRows(f,proof,plan.series(point,i+1),test);
+            if(clock.limit) continue;
+            // Only the geometric stopping time remains. The conditional
+            // rows, including binomial factors of their hit counts, have
+            // been integrated without changing the enclosing law.
+            auto time=new Clock(i,clock.q,null,Clock.Source.geometric);
+            time.index=clock.index;
+            work.clock=time;
+            proof=text("(readsPoly ",clock.checked," ",binder,body,") ",test," ",
+                work.factor(f)," ",binder,proof,"))");
+            f=work.integrate(f,proof);
             continue;
         }
         if(clock.coin) {
@@ -351,7 +470,9 @@ Moment observe(Plan plan,string simple,string test,Form f,string castEq) {
         f=work.integrate(f,proof);
     }
     auto s=work.evaluate(f);
-    proof=text("(Reads.showAs ",proof," ",s.witness,")");
+    auto h=s.witness;
+    if(rows) s.display=collect(s.display,h);
+    proof=text("(Reads.showAs ",proof," ",h,")");
     if(work.entries.length) proof="(" ~ work.entries.join("") ~ proof ~ ")";
     return Moment(s.display.asReal,proof,s.display.show);
 }

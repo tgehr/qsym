@@ -463,7 +463,9 @@ Visit solveTree(Clock c,Prepared base) {
     if(c.masked) map=alignStep(c.trials,kept,map);
     auto code="route" ~ c.binder;
     root.bindings~=text("let ",code," := VisitTree.Codes.comp ",base.code," ",root.code,"; ");
-    c.path=text(c.param," ",c.rates," ",root.term," (valid ",c.checked,") ",c.validRates," _ ",
+    auto law=c.limit?text(root.term," _ "):
+        text(c.param," ",c.rates," ",root.term," (valid ",c.checked,") ",c.validRates," _ ");
+    c.path=text(law,
         code," ",guardPlan(c.trials)," ",c.stepBinder(c.binder,c.ty,pair(raw))," ",pair(initial),
         " (fun ",c.binder," => ",pair(projectionTerms),") (fun kept ",c.binder," => ",pair(put),") ",
         "(fun event kept => ",pair(step),") ",root.binder(c)," => ",root.unpack("keys" ~ c.binder),

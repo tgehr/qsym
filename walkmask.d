@@ -24,11 +24,11 @@ private string condition(Guard[] guards,string delegate(Form) render) {
 
 // Retain the conditional draw in the source. The unused arm takes a
 // placeholder value, which must be proved irrelevant to the transition.
-string sampleStep(Trial t,string resume) {
+string sampleStep(Trial t,string resume,bool expanded=false) {
     auto coin=text("(PSI.flip ",t.rate," (admissible ",t.args," (of_decide_eq_true rfl)))");
     auto k=text("(fun ",t.bit.name," : Bool => ",resume,")");
     if(!t.guards.length) return text("sample ",coin," (fun ",t.bit.name," => ",resume,")");
-    auto test=condition(t.guards,(Form f) => f.term);
+    auto test=condition(t.guards,(Form f) => expanded?f.expand.term:f.term);
     return text("(let cont := ",k,"; (⟨if ",test," then (sample ",coin,
         " cont).run else (cont false).run⟩ : Program _))");
 }

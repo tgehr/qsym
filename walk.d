@@ -341,6 +341,13 @@ final class Form {
     }
 
     private Form reduceUnder(out string proof,Guard[] facts,ref size_t remaining) {
+        if(kind==Kind.misses && value) {
+            // The displayed count may simplify the bound of the source row.
+            string h;
+            control.reduce(h);
+            proof=text("(congrArg (fun n : ℕ => n - ",l.term,") ",h,")");
+            return value;
+        }
         if(kind==Kind.bound) {
             string h;
             auto n=l.reduceUnder(h,facts,remaining);
@@ -427,6 +434,13 @@ final class Form {
     Form atTime(Form index,Form count) {
         if(this is index) return count;
         if(!uses(index)) return this;
+        if(kind==Kind.misses) {
+            auto t=symbol(Kind.misses,null);
+            t.control=control.atTime(index,count);
+            t.l=l;
+            t.value=this;
+            return t;
+        }
         if(kind==Kind.choose) return choose(l.atTime(index,count),order);
         if(!r) throw new OutsideWalk;
         auto a=l.atTime(index,count), b=r.atTime(index,count);
@@ -607,10 +621,11 @@ final class Trial {
             text("(TrialPath.Slope.mul ",x.proof," ",y.proof,")"));
     }
 
-    string weight(string n) {
+    string weight(Form count) {
+        auto n=count.show;
         auto j=hits.pretty;
         auto scale=text("[",j,"≤",n,"]·choose(",n,",",j,")·");
-        if(p+p==Rational(1)) return scale ~ "(1/2)^" ~ n;
+        if(p+p==Rational(1)) return scale ~ "(1/2)^" ~ count.show(3);
         return text(scale,"(",p,")^",j,"·(",Rational(1)-p,")^(",n,"-",j,")");
     }
 
@@ -664,7 +679,7 @@ final class Clock {
         return false;
     }
     private bool refined;
-    bool batch() { return trials.length>1 || encoded || masked || refined; }
+    bool batch() { return trials.length>1 || limit && trial || encoded || masked || refined; }
     Trial trial() { return trials.length?trials[0]:null; }
     Trial counted() { return active.length?active[0]:null; }
     string rates(size_t first=0,bool source=false) {
@@ -869,9 +884,11 @@ final class Clock {
     // conversion of a pair projection may evaluate choose(1000000,3).
     // Preserve tests on bits for cofactoring and masking.
     private Form count;
+    private Form visits;
+    private string visitsEq;
 
     void solve(Form[] step) {
-        if(limit && trial) throw new OutsideWalk;
+        if(limit) foreach(t;trials) t.misses.control=index;
         if(limit) {
             count=limit.expand;
             if(count.kind==K.literal || count.r && !count.firstBit) {
@@ -882,8 +899,18 @@ final class Clock {
             }
         }
         solveRaw(step);
+        finishPath();
+    }
+
+    // Instantiate the visit count only after building the joint path.
+    private void finishPath() {
         if(limit) {
             foreach(v;returned) v.value=v.value.atTime(index,count);
+            if(trial) {
+                visits=limit.expand.reduce(visitsEq);
+                foreach(t;tree?tree.nodes:trials)
+                    if(t.misses.control is index) t.misses.control=visits;
+            }
         }
         maskOutputs();
     }
@@ -1026,6 +1053,7 @@ final class Clock {
     string checked() { return args ~ " (of_decide_eq_true rfl)"; }
     string draw(string g) {
         foreach_reverse(t;active) g=t.series(t.misses.control.term,g);
+        if(limit) return g;
         auto mix=coin?"WalkChoice.mix " ~ args:"GeometricBind.draw " ~ param;
         return text("(",mix," (fun ",index.name," => ",g,"))");
     }
@@ -1037,6 +1065,7 @@ final class Clock {
                 " => ",body,") ",test," ",z," (fun ",t.hits.name," => ",h,"))");
             body=t.series(t.misses.control.term,body);
         }
+        if(limit) return h;
         return text(coin?"(WalkChoice.fixed ":"(GeometricScope.reads ",checked,
             " (fun ",index.name," => ",body,") ",test," ",coin?z:"(Line.fixed _ " ~ z ~ ")",
             " (fun ",index.name," => ",h,"))");
@@ -1081,11 +1110,26 @@ final class Clock {
 
     private string countArgs() {
         return text("(fun p : Program ",ty," => p.run) (fun s : ",ty,
-            " => ret (some s)) (fun _ => rfl) repeatLoop (fun _ _ _ _ => rfl) ",limit.expand.term," ",path);
+            " => ret (some s)) (fun _ => rfl) repeatLoop (fun _ _ _ _ => rfl) ",limit.expand.term);
+    }
+
+    private string sampledBody() {
+        string[] step;
+        foreach(v;next) step~=v.expand.term;
+        auto resume="again " ~ pair(step);
+        foreach_reverse(t;sourceDraws) resume=sampleStep(t,resume,true);
+        return text("(fun ",binder," : ",ty," => fun again => ",resume,") ",rates(0,true));
     }
 
     private string dropProof() {
-        if(limit) return "(WalkCount.drop " ~ countArgs ~ ")";
+        if(limit && trial) {
+            string[] raw, initial;
+            foreach(v;next) raw~=v.expand.term;
+            foreach(v;input) initial~=v.expand.term;
+            return text("(WalkBinomial.drop ",countArgs," ",sampledBody," ",guardPlan(sourceDraws),
+                " ",stepBinder(binder,ty,pair(raw),true)," ",pair(initial)," (fun _ _ => rfl))");
+        }
+        if(limit) return text("(WalkCount.drop ",countArgs," ",path,")");
         auto ok="(valid " ~ checked ~ ")";
         if(primitive) return text("(WalkGate.dropPrimitive ",param," ",ok,")");
         if(batch) {
@@ -1185,28 +1229,26 @@ struct Plan {
                         c.trials=draws;
                         c.refined=true;
                         c.tree=solveTree(c,prepared);
-                        c.maskOutputs();
+                        c.finishPath();
                     }
                     replay=true;
                     break;
                 }
             if(replay && !c.tree && !c.encoded) c.solve(c.next);
         }
-        if(!replay) throw new OutsideWalk;
+        if(!replay || hiddenCount) throw new OutsideWalk;
+    }
+
+    bool hiddenCount() {
+        foreach(c;clocks) if(c.visits && !c.visits.visible) return true;
+        return false;
     }
 
     void schedule(Form[] values,string[] occupied) {
         live=new bool[clocks.length];
-        size_t ordinal;
-        string fresh() {
-            string name;
-            do {
-                name=ordinal<3?["i","j","k"][ordinal]:text("i",ordinal);
-                ++ordinal;
-            } while(occupied.canFind(name));
-            return name;
-        }
-        foreach(i,c;clocks) {
+        // A live row may read an earlier clock only through its length.
+        // Compute that closure before assigning names in source order.
+        foreach_reverse(i,c;clocks) {
             c.active=c.tree?c.tree.nodes:null;
             foreach(t;c.trials) t.live=false;
             foreach(v;values) {
@@ -1217,8 +1259,23 @@ struct Plan {
             // mentions the number of iterations directly.
             foreach(t;c.trials) if(t.live) c.active~=t;
             if(c.trackHits) live[i]=true;
-            if(!live[i]) continue;
-            c.index.pretty=fresh();
+            if(live[i] && c.visits) values~=c.visits;
+        }
+        label(occupied);
+    }
+
+    void label(string[] occupied) {
+        size_t ordinal;
+        string fresh() {
+            string name;
+            do {
+                name=ordinal<3?["i","j","k"][ordinal]:text("i",ordinal);
+                ++ordinal;
+            } while(occupied.canFind(name));
+            return name;
+        }
+        foreach(i,c;clocks) if(live[i]) {
+            if(!c.limit) c.index.pretty=fresh();
             foreach(t;c.active) t.hits.pretty=fresh();
         }
     }
@@ -1228,8 +1285,8 @@ struct Plan {
             point=text("∑(",name,":ℕ). ",w,"·",point.startsWith("∑")?"(" ~ point ~ ")":point);
         }
         foreach_reverse(i,c;clocks) if(live[i]) {
-            foreach_reverse(t;c.active) wrap(t.hits.pretty,t.weight(t.misses.control.show));
-            wrap(c.index.pretty,c.weight);
+            foreach_reverse(t;c.active) wrap(t.hits.pretty,t.weight(t.misses.control));
+            if(!c.limit) wrap(c.index.pretty,c.weight);
         }
         return point;
     }
@@ -1249,6 +1306,10 @@ struct Plan {
             foreach_reverse(t;c.active) {
                 point=t.display(t.misses.control.term,inner,point,proof);
                 inner=t.series(t.misses.control.term,inner);
+            }
+            if(c.limit) {
+                semantic=inner;
+                continue;
             }
             auto binder=text("(fun ",c.index.name," : ",c.domain," => ");
             auto half=c.q+c.q==Rational(1);
@@ -1274,7 +1335,7 @@ struct Plan {
         foreach_reverse(j,c;clocks) if(live[j]) {
             foreach_reverse(t;c.active) proof=text("(WalkTrials.unit ",t.misses.control.term," ",t.rate,
                 " _ (fun ",t.hits.name," => ",proof,"))");
-            proof=text(c.coin?"(WalkChoice.unit ":"(GeometricScope.unit ",c.checked," _ (fun ",c.index.name," => ",proof,"))");
+            if(!c.limit) proof=text(c.coin?"(WalkChoice.unit ":"(GeometricScope.unit ",c.checked," _ (fun ",c.index.name," => ",proof,"))");
         }
         return proof;
     }
@@ -1294,22 +1355,32 @@ struct Plan {
 
     private string stepBody(size_t i,string k,string result,string tail) {
         auto c=clocks[i];
-        if(c.limit) {
+        if(c.limit && !c.trial) {
+            auto args=c.countArgs ~ " " ~ c.path;
             if(c.count.kind==K.bound)
-                return text("(WalkCount.specialize ",c.countArgs," ",k," ",result," (fun ",
+                return text("(WalkCount.specialize ",args," ",k," ",result," (fun ",
                     c.count.name," h",c.count.name," => ",tail,"))");
-            return text("(WalkCount.lift ",c.countArgs," ",k," ",result," ",tail,")");
+            return text("(WalkCount.lift ",args," ",k," ",result," ",tail,")");
         }
+        auto bound=c.limit && c.count.kind==K.bound;
+        auto finite=c.limit?text(c.countArgs," ",c.visits.term," ",c.visitsEq," ",c.sampledBody," "):"";
+        auto lift=bound?text(c.count.name," h",c.count.name," "):"";
         auto h="(fun " ~ c.index.name ~ " => " ~ tail ~ ")";
         auto g=text("(fun ",c.index.name," : ",c.domain," => ",result,")");
         if(c.tree) {
             auto head=c.tree.binder(c);
             auto lets=c.tree.unpack("keys" ~ c.binder);
+            if(c.limit) {
+                head=text("(fun (keys",c.binder," : VisitTree.Keys ",c.tree.term,") => ",lets);
+                return text("(",c.tree.bindings,bound?"WalkBinomial.treeSpecialize ":"WalkBinomial.tree ",
+                    finite,c.path," (fun _ _ => rfl) ",k," ",head,result,") (fun ",lift,"keys",c.binder,
+                    " rest",c.binder," => ",lets,tail,"))");
+            }
             return text("(",c.tree.bindings,"VisitTree.lift ",c.path," ",k," ",head," => ",
                 lets,result,") ",head," rest",c.binder," => ",lets,tail,"))");
         }
         if(c.batch) {
-            auto n=c.index.name;
+            auto n=c.limit?c.visits.term:c.index.name;
             string all=result, visible=result, shrink="(Same.refl " ~ result ~ ")";
             foreach_reverse(t;c.trials) {
                 auto bind="(fun " ~ t.hits.name ~ " : ℕ => ";
@@ -1317,6 +1388,14 @@ struct Plan {
                     " ",bind,all,") ",t.live?bind ~ visible ~ ")":visible," ",bind,shrink,"))");
                 all=t.series(n,all);
                 if(t.live) visible=t.series(n,visible);
+            }
+            if(c.limit) {
+                auto code=c.encoded?c.encoding.code:"(Fuse.Codes.id " ~ c.rates ~ ")";
+                return text(bound?"(WalkBinomial.specialize ":"(WalkBinomial.lift ",
+                    finite,c.rates," _ ",code," ",guardPlan(c.sourceDraws)," ",c.path,
+                    " (fun _ _ => rfl) ",k," (fun keys",c.binder," => ",c.unpack(false),
+                    result,") ",visible," (fun ",lift,"keys",c.binder," rest",c.binder," => ",
+                    c.unpack(false),tail,") ",shrink,")");
             }
             auto head=text("(fun ",n," (keys",c.binder," : Batch.Counts ",c.rates,")");
             string prefix;
