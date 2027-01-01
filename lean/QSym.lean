@@ -698,5 +698,8 @@ import QSym.WalkCompose
 import QSym.WalkBinomial
 import QSym.WalkBinomialMean
 import QSym.WalkThin
+import QSym.WalkUnit
+import QSym.WalkSemiring
+import QSym.WalkBinomialPrimitive
 
 #qsym_check_library

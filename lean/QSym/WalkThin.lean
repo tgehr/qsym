@@ -9,11 +9,11 @@ open Batch (avg block block_avg)
 
 variable {α : Type}
 
-private theorem probe_count (n : ℕ) (p : ℚ) (g : ℕ → C α) (t : α → Option ℝ) :
+theorem probe_count (n : ℕ) (p : ℚ) (g : ℕ → C α) (t : α → Option ℝ) :
     probe (trials n p g) t = block p n (fun j => probe (g j) t) :=
   (probe_trials n p g t).trans (Batch.block_total ..).symm
 
-private theorem congr (p : ℝ) (n : ℕ) (f g : ℕ → Option ℝ)
+theorem congr (p : ℝ) (n : ℕ) (f g : ℕ → Option ℝ)
     (h : ∀ i, i ≤ n → f i = g i) : block p n f = block p n g := by
   induction n generalizing f g with
   | zero => exact h 0 le_rfl
@@ -22,8 +22,12 @@ private theorem congr (p : ℝ) (n : ℕ) (f g : ℕ → Option ℝ)
     exact ih _ _ (fun i hi => congrArg₂ (avg p)
       (h i (Nat.le_succ_of_le hi)) (h (i+1) (Nat.succ_le_succ hi)))
 
-private theorem step (p : ℝ) (n : ℕ) (g : ℕ → Option ℝ) :
+theorem step (p : ℝ) (n : ℕ) (g : ℕ → Option ℝ) :
     block p (n+1) g = block p n (fun j => avg p (g j) (g (j+1))) := rfl
+
+#qsym_check_axioms probe_count
+#qsym_check_axioms congr
+#qsym_check_axioms step
 
 private theorem mirror (p : ℝ) (n : ℕ) (g : ℕ → Option ℝ) :
     block p n (fun i => g (n-i)) = block (1-p) n g := by
