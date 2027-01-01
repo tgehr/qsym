@@ -3,7 +3,7 @@
 module qsym.walkrange;
 
 import qsym.walk : Form, K, OutsideWalk;
-import qsym.walkfactor : cancel, divide;
+import qsym.walkfactor : cancel, divide, dominated, polynomialEquality;
 import std.conv : text;
 
 // These applications retain both original endpoints in the source.
@@ -23,6 +23,11 @@ private Form difference(Form a,Form b,out string h) {
     if(b.kind==K.literal && b.number.zero) { h="(Nat.sub_zero " ~ a.term ~ ")"; return a; }
     if(a.kind==K.literal && a.number.zero) { h="(Nat.zero_sub " ~ b.term ~ ")"; return a; }
     if(a.term==b.term) { h="(Nat.sub_self " ~ a.term ~ ")"; return Form.lit("0"); }
+    if(b.kind==K.divN) {
+        try {
+            if(auto e=dominated(a,b.l,b.r)) { h=e; return a; }
+        } catch(OutsideWalk) {}
+    }
     try {
         string eq;
         if(auto d=cancel(a,b,eq)) {
@@ -53,6 +58,39 @@ string positive(Form f) {
     return null;
 }
 
+// Move a whole number of strides through a clipped subtraction.
+// For floor division the lower endpoint must be aligned. For ceiling
+// division it is the upper endpoint. Check the rounding offset as
+// a polynomial since both the stride and its predecessor may be sums.
+private Form clipped(Form a,Form s,out string proof) {
+    bool up=a.kind==K.add;
+    auto diff=up?a.l:a;
+    if(diff.kind!=K.cut) return null;
+    auto x=diff.l, y=diff.r;
+    string exact;
+    auto q=divide(up?x:y,s,false,exact,true);
+    if(!q) return null;
+    string h;
+    Form t;
+    if(up) {
+        auto e=polynomialEquality(s,a.r.plus(Form.lit("1")));
+        if(!e) return null;
+        h=text("(WalkRange.ceilClip ",x.term," ",y.term," ",s.term," ",q.term,
+            " ",a.r.term," ",positive(s)," ",exact," ",e,")");
+        t=Form.binary(K.cut,q,Form.binary(K.divN,y,s));
+    } else {
+        h=text("(WalkRange.floorClip ",x.term," ",y.term," ",s.term," ",q.term,
+            " ",positive(s)," ",exact,")");
+        t=Form.binary(K.cut,Form.binary(K.divN,x,s),q);
+    }
+    // Only recurse after removing an operation.
+    if(t.cost>=a.cost+s.cost+1) return null;
+    string tail;
+    auto v=t.reduce(tail);
+    proof=text("(Eq.trans ",h," ",tail,")");
+    return v;
+}
+
 private Form quotient(Form a,Form b,out string h) {
     auto hs=positive(b);
     if(!hs) throw new OutsideWalk;
@@ -62,6 +100,9 @@ private Form quotient(Form a,Form b,out string h) {
         h="(Eq.refl " ~ n.term ~ ")";
         return n;
     }
+    try {
+        if(auto q=clipped(a,b,h)) return q;
+    } catch(OutsideWalk) {}
     try {
         if(auto q=divide(a,b,false,h)) return q;
     } catch(OutsideWalk) {}

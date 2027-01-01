@@ -66,4 +66,50 @@ theorem firstAligned (lo hi s : Nat) (hs : 0 < s) (l r : Bool) :
 #qsym_check_axioms below
 #qsym_check_axioms residueCut
 #qsym_check_axioms firstAligned
+
+private theorem extLe {x y : Nat} (h : ∀ i, i ≤ x ↔ i ≤ y) : x = y :=
+  Nat.le_antisymm ((h x).mp (Nat.le_refl x)) ((h y).mpr (Nat.le_refl y))
+/-- Move an aligned endpoint outside rounded division. Truncation
+    automatically handles an empty interval or an overshoot. -/
+theorem ceilClip (a b s q p : Nat) (hs : 0 < s) (ha : a = s*q) (hp : s = p+1) :
+    (a-b+p)/s = q - b/s := by
+  rw [show p = s-1 by omega]
+  subst a
+  apply extLe
+  intro i
+  cases i with
+  | zero => simp
+  | succ k =>
+    rw [Nat.le_div_iff_mul_le hs, Nat.succ_mul]
+    have h : b / s < q-k ↔ b < (q-k)*s := Nat.div_lt_iff_lt_mul hs
+    rw [Nat.sub_mul, Nat.mul_comm q s] at h
+    have hn := Nat.zero_le (b/s)
+    omega
+
+theorem floorClip (a b s q : Nat) (hs : 0 < s) (hb : b = s*q) :
+    (a-b)/s = a/s - q := by
+  subst b
+  apply extLe
+  intro i
+  cases i with
+  | zero => simp
+  | succ k =>
+    rw [Nat.le_div_iff_mul_le hs, Nat.succ_mul]
+    have h : k+1+q ≤ a / s ↔ (k+1+q)*s ≤ a := Nat.le_div_iff_mul_le hs
+    rw [Nat.add_mul, Nat.succ_mul, Nat.mul_comm q s] at h
+    omega
+
+/-- If b can reach s only when the minuend is zero, division
+    cannot affect the clipped difference. -/
+theorem dominated (q b s k d c : Nat) (e : s = b + d) (h : k*d = q + c) :
+    q - b/s = q := by
+  by_cases hd : d = 0
+  · rw [hd, Nat.mul_zero] at h
+    have hq : q = 0 := by omega
+    simp [hq]
+  · rw [Nat.div_eq_of_lt (show b < s by omega), Nat.sub_zero]
+
+#qsym_check_axioms ceilClip
+#qsym_check_axioms floorClip
+#qsym_check_axioms dominated
 end QSym.WalkRange

@@ -193,7 +193,7 @@ package Form cancel(Form a,Form b,out string proof,Form modulus=null) {
 // of the quotient contributes a term of degree above the divisor.
 // The constant terms then determine the remaining quotient. Verify
 // the decomposition by multiplication and by proving r < s.
-package Form divide(Form a,Form stride,bool remainder,out string proof) {
+package Form divide(Form a,Form stride,bool remainder,out string proof,bool exact=false) {
     import qsym.walkrange : positive;
     Check terms;
     string ignored;
@@ -241,6 +241,11 @@ package Form divide(Form a,Form stride,bool remainder,out string proof) {
     auto q=terms.write(quotient), r=terms.write(p);
     if((remainder?r:q).cost>a.cost) return null;
     Check verify;
+    if(exact) {
+        if(r.kind!=K.literal || !r.number.zero) return null;
+        proof=verify.equality(a,stride.times(q));
+        return proof?q:null;
+    }
     auto h=verify.equality(a,stride.times(q).plus(r));
     if(!h) return null;
     string small;
@@ -260,6 +265,36 @@ package Form divide(Form a,Form stride,bool remainder,out string proof) {
     proof=text("(WalkRange.",remainder?"remainder ":"split ",a.term," ",stride.term," ",
         q.term," ",r.term," ",h," ",small,")");
     return remainder?r:q;
+}
+
+// To discard floor(b/s) from a clipped difference q - floor(b/s),
+// prove s = b+d and q ≤ k*d coefficientwise. This covers zero
+// stride gaps without assuming any of the captured values positive.
+package string dominated(Form q,Form b,Form stride) {
+    Check terms;
+    string ignored;
+    auto gap=terms.read(stride,ignored), p=terms.read(q,ignored);
+    foreach(key,c;terms.read(b,ignored)) {
+        auto v=key in gap;
+        if(!v || *v<c) return null;
+        *v=*v-c;
+    }
+    auto k=BigInt(0);
+    foreach(key,c;p) {
+        auto v=key in gap;
+        if(!v || *v==0) return null;
+        auto n=(c+*v-1)/ *v;
+        if(n>k) k=n;
+    }
+    auto d=terms.write(gap);
+    foreach(key,ref v;gap) v=k*v-p.get(key,BigInt(0));
+    auto f=Form.lit(text(k)), rest=terms.write(gap);
+    Check first,second;
+    auto h=first.equality(stride,b.plus(d));
+    auto g=second.equality(f.times(d),q.plus(rest));
+    if(!h || !g) return null;
+    return text("(WalkRange.dominated ",q.term," ",b.term," ",stride.term," ",
+        f.term," ",d.term," ",rest.term," ",h," ",g,")");
 }
 
 private Form put(Form f,Form x,Form y,Form sum) {
