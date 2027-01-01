@@ -700,6 +700,8 @@ import QSym.WalkBinomialMean
 import QSym.WalkThin
 import QSym.WalkUnit
 import QSym.WalkSemiring
+import QSym.WalkRange
+import QSym.WalkFiniteMean
 import QSym.WalkBinomialPrimitive
 
 #qsym_check_library
