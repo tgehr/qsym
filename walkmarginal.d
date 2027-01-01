@@ -58,9 +58,9 @@ private struct Projection {
         if(f in removed) throw new OutsideWalk;
         if(f.kind==K.choose) return Form.choose(rewrite(f.l),f.order);
         if(!f.r) return f;
-        if(f.kind!=K.add && f.kind!=K.mul) throw new OutsideWalk;
+        if(!f.clipped && f.kind!=K.add && f.kind!=K.mul) throw new OutsideWalk;
         auto x=rewrite(f.l), y=rewrite(f.r);
-        if(x.kind==K.literal && y.kind==K.literal)
+        if(!f.clipped && x.kind==K.literal && y.kind==K.literal)
             return Form.lit(text(f.kind==K.add?x.number+y.number:x.number*y.number));
         return Form.binary(f.kind,x,y);
     }
@@ -347,6 +347,11 @@ private struct Marginal {
                 auto binder=" (fun " ~ a.hits.name ~ " => ";
                 h=text("(WalkUnit.resize ",a.misses.control.term," ",b.misses.control.term,
                     " ",a.rate,binder,x,")",binder,y,") ",eq,binder,h,"))");
+            } else if(plan.support && i+1==start) {
+                auto a=row(i);
+                auto binder=" (fun " ~ a.hits.name;
+                h=text("(WalkRange.onSupport ",a.misses.control.term," ",a.rate,
+                    binder," => ",x,")",binder," => ",y,")",binder," withinRow => ",h,"))");
             } else h=under(rows[i..i+1],x,y,h);
             x=rows[i].draw(x);
             y=changed[i].draw(y);

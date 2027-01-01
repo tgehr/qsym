@@ -122,7 +122,7 @@ private struct Contraction {
                 h=text("(BatchRead.Shift.tail ",coordinate(prev)," ",h,")");
             return "(BatchRead.Factor.applyShift " ~ h ~ ")";
         }
-        if(!f.r) throw new OutsideWalk;
+        if(!f.r || f.clipped) throw new OutsideWalk;
         if(f.kind==K.mul && !depends(f.r))
             return text("(",rule,".right ",factor(f.l)," ",f.r.asReal,")");
         return text("(",rule,f.kind==K.add?".add ":".mul ",factor(f.l)," ",factor(f.r),")");
@@ -299,9 +299,15 @@ private struct Contraction {
             auto a=text("(fun ",t.hits.name," : ℕ => ");
             auto n=t.misses.control.term;
             if(depends(f)) {
-                proof=text("(WalkBinomialMean.reads ",n," ",t.args," (of_decide_eq_true rfl) ",
-                    a,body,") ",test," ",factor(f)," ",a,proof,"))");
-                f=integrate(f,proof);
+                try {
+                    auto h=text("(WalkBinomialMean.reads ",n," ",t.args," (of_decide_eq_true rfl) ",
+                        a,body,") ",test," ",factor(f)," ",a,proof,"))");
+                    auto value=integrate(f,h);
+                    f=value;
+                    proof=h;
+                } catch(OutsideWalk) {
+                    f=finite(t,f,proof,body,test);
+                }
             } else {
                 proof=text("(WalkTrials.fixed ",n," ",t.rate," ",a,body,") ",test," ",
                     f.asReal," ",a,proof,"))");
@@ -312,13 +318,37 @@ private struct Contraction {
         return body;
     }
 
+    // A remaining clip or quotient need not be polynomial in the
+    // parent count. Keep exactly that finite average. The earlier
+    // rows still see every dependency of the summand and its bound.
+    private Form finite(Trial t,Form f,ref string proof,string body,string test) {
+        auto size=t.misses.control;
+        auto n=size.term;
+        auto a=text("(fun ",t.hits.name," : ℕ => ");
+        auto value=evaluate(f,true);
+        auto integrand=value.display;
+        auto arg=a ~ integrand.asReal ~ ")";
+        auto lemma=t.p+t.p==Rational(1)?"fair " ~ n:
+            text("weighted ",n," ",t.args," (of_decide_eq_true rfl)");
+        proof=text("(WalkFiniteMean.",lemma," ",a,body,") ",test," ",arg," ",a,
+            "(Reads.showAs ",proof," ",value.witness,")))");
+        auto term=text("(WalkFiniteMean.sum ",n," ",a,t.weightTerm(n),") ",arg,")");
+        auto display=text("∑(",t.hits.pretty,":ℕ). ",t.weight(size),"·",integrand.show(2));
+        auto result=Form.symbol(K.meanSum,term,display);
+        result.l=integrand;
+        result.control=size;
+        result.cost=integrand.cost+size.cost+1;
+        if(result.cost>Form.budget) throw new OutsideWalk;
+        return result;
+    }
+
     // Substitute a stored choice once through the entire polynomial.
     // In particular b*b and two independent choices cannot be conflated.
     Form branch(Form f,Form bit) {
         if(f is clock.index) return bit;
         if(!f.uses(clock.index)) return f;
         if(f.kind==K.opposite) return Form.lit(bit.number.zero?"1":"0");
-        if(!f.r) throw new OutsideWalk;
+        if(!f.r || f.clipped) throw new OutsideWalk;
         return Form.binary(f.kind,branch(f.l,bit),branch(f.r,bit));
     }
 
@@ -383,14 +413,14 @@ private struct Contraction {
         return Scalar(proof,n,display);
     }
 
-    Scalar evaluate(Form x) {
-        if(!x.r) {
+    Scalar evaluate(Form x,bool localIndices=false) {
+        if(!x.r || x.clipped) {
             if(x.kind==K.literal) return closed(text("(Fraction.nat ",x.number,")"),x.number);
             if(x.kind==K.moment) return closed(evidence[x.name],x.number);
-            if(!natural(x)) throw new OutsideWalk;
+            if(!localIndices && x.kind!=K.meanSum && !natural(x)) throw new OutsideWalk;
             return Scalar(null,Rational.init,x,text("(Eq.refl ",x.asReal,")"));
         }
-        auto a=evaluate(x.l), b=evaluate(x.r);
+        auto a=evaluate(x.l,localIndices), b=evaluate(x.r,localIndices);
         bool add=x.kind==K.add;
         if(a.fraction && b.fraction) {
             auto n=add?a.number+b.number:a.number*b.number;

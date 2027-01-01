@@ -36,7 +36,7 @@ package string projection(string name,size_t i,size_t n) {
 // (earlier state) references. Substitution for a captured state preserves
 // sharing through the same summation index at all its occurrences.
 final class Form {
-    enum Kind { literal, parameter, index, bit, opposite, misses, select, current, captured, hidden, add, mul, moment, choose, bound, equal, ne, lt, le }
+    enum Kind { literal, parameter, index, bit, opposite, misses, select, current, captured, hidden, add, mul, moment, choose, bound, span, first, cut, divN, equal, ne, lt, le, meanSum }
     Kind kind;
     string name, pretty;
     Rational number;
@@ -94,6 +94,29 @@ final class Form {
         return t;
     }
 
+    // Range endpoints are evaluated once. Keep the alignment and
+    // stride in the source until both endpoints have been expanded.
+    static Form range(Kind op,Form lo,Form hi,Form stride,bool leftOpen,bool rightOpen,bool down) {
+        auto f=binary(op,lo,hi);
+        f.control=stride;
+        f.cost+=stride.cost;
+        if(f.cost>budget) throw new OutsideWalk;
+        f.order=(leftOpen?1:0)+(rightOpen?2:0)+(down?4:0);
+        return f;
+    }
+
+    bool interval() { return kind==Kind.span || kind==Kind.first; }
+    bool clipped() { return kind==Kind.cut || kind==Kind.divN; }
+
+    bool descending() { return interval && !!(order&4); }
+    bool unitStride() { return interval && !descending && control.kind==Kind.literal && control.number.one; }
+
+    private Form rebuild(Form a,Form b,Form c) {
+        if(kind==Kind.select) return select(c,a,b);
+        if(interval) return range(kind,a,b,c,!!(order&1),!!(order&2),descending);
+        return binary(kind,a,b);
+    }
+
     Form plus(Form b) { return binary(Kind.add,this,b); }
     Form times(Form b) { return binary(Kind.mul,this,b); }
 
@@ -130,6 +153,10 @@ final class Form {
 
     string term() {
         if(kind==Kind.bound) return name;
+        if(interval) {
+            import qsym.walkrange : application;
+            return application(this,l.term,r.term);
+        }
         if(kind==Kind.select)
             return text("(TrialPath.select ",control.term," ",l.term," ",r.term,")");
         if(kind==Kind.misses) return "((" ~ control.term ~ " - " ~ l.term ~ ") : ℕ)";
@@ -141,17 +168,21 @@ final class Form {
     }
 
     string asReal() {
-        if(r) return "(" ~ l.asReal ~ (kind==Kind.add?" + ":" * ") ~ r.asReal ~ ")";
-        return kind==Kind.moment ? name : "(" ~ term ~ " : ℝ)";
+        if(r && !clipped) return "(" ~ l.asReal ~ (kind==Kind.add?" + ":" * ") ~ r.asReal ~ ")";
+        return kind==Kind.moment || kind==Kind.meanSum ? name : "(" ~ term ~ " : ℝ)";
     }
 
     string castProof() {
-        if(!r) return "(Eq.refl " ~ asReal ~ ")";
+        if(!r || clipped) return "(Eq.refl " ~ asReal ~ ")";
         return (kind==Kind.add?"(castSum ":"(castProduct ") ~ l.castProof ~ " " ~ r.castProof ~ ")";
     }
 
     string show(int parent=0) {
         if(kind==Kind.bound) return l.show(parent);
+        if(kind==Kind.meanSum) return parent?"(" ~ pretty ~ ")":pretty;
+        if(interval) throw new OutsideWalk;
+        if(kind==Kind.cut) return text("max(",l.show,"-",r.show(2),",0)");
+        if(kind==Kind.divN) return text("divN(",l.show,",",r.show,")");
         if(kind==Kind.opposite) return "(1-" ~ l.show ~ ")";
         if(kind==Kind.misses) return "(" ~ control.show ~ "-" ~ l.show ~ ")";
         if(kind==Kind.choose) return text("choose(",l.show,",",order,")");
@@ -172,6 +203,8 @@ final class Form {
     string binaryOp() {
         if(kind==Kind.select) return "(TrialPath.select " ~ control.term ~ ")";
         if(comparison) return "(fun x y : ℕ => (decide (x" ~ relation ~ "y)).toNat)";
+        if(kind==Kind.cut) return "Nat.sub";
+        if(kind==Kind.divN) return "Nat.div";
         if(kind==Kind.add) return "Nat.add";
         if(kind==Kind.mul) return "Nat.mul";
         throw new OutsideWalk;
@@ -179,6 +212,7 @@ final class Form {
 
     string applied(string a,string b) {
         if(comparison) return text("((decide (",a,relation,b,")).toNat)");
+        if(clipped) return text("(",binaryOp," ",a," ",b,")");
         return "(" ~ a ~ (kind==Kind.add?" + ":" * ") ~ b ~ ")";
     }
 
@@ -209,7 +243,7 @@ final class Form {
                 return (test.number.zero?r:l).cofactor(bit,val);
             return select(test,l.cofactor(bit,val),r.cofactor(bit,val));
         }
-        return binary(kind,l.cofactor(bit,val),r.cofactor(bit,val));
+        return rebuild(l.cofactor(bit,val),r.cofactor(bit,val),control?control.cofactor(bit,val):null);
     }
 
     private Form splitOn(Form bit,out string proof) {
@@ -393,6 +427,10 @@ final class Form {
         }
         string x,y;
         auto a=l.reduceUnder(x,facts,remaining), b=r.reduceUnder(y,facts,remaining);
+        if(interval || clipped) {
+            import qsym.walkrange : simplify;
+            return simplify(this,a,b,x,y,proof);
+        }
         bool add=kind==Kind.add;
         proof=text("(congrArg₂ Nat.",add?"add":"mul"," ",x," ",y,")");
         Form finish(Form t,string h) {
@@ -444,8 +482,7 @@ final class Form {
         if(kind==Kind.choose) return choose(l.atTime(index,count),order);
         if(!r) throw new OutsideWalk;
         auto a=l.atTime(index,count), b=r.atTime(index,count);
-        if(kind==Kind.select) return select(control.atTime(index,count),a,b);
-        return binary(kind,a,b);
+        return rebuild(a,b,control?control.atTime(index,count):null);
     }
 
     private Form substitute(bool expandCaptures,Form[] slots,Form[] values) {
@@ -463,7 +500,7 @@ final class Form {
             auto a=replace(t.l), b=replace(t.r);
             auto c=t.control && expandCaptures?replace(t.control):t.control;
             auto result=a is t.l && b is t.r && c is t.control?t:
-                t.kind==Kind.select?select(c,a,b):binary(t.kind,a,b);
+                t.rebuild(a,b,c);
             memo[t]=result;
             return result;
         }
@@ -633,12 +670,17 @@ final class Trial {
         return text("(WalkTrials.trials ",n," ",rate," (fun ",hits.name," => ",g,"))");
     }
 
+    string weightTerm(string n) {
+        bool fair=p+p==Rational(1);
+        return text("(Nat.choose ",n," ",hits.name," : ℝ) * ",
+            fair?"(1/2 : ℝ)^" ~ n:text("(ratio ",p.numerator," ",p.denominator,")^",hits.name,
+                " * (ratio ",p.denominator-p.numerator," ",p.denominator,")^(",n,"-",hits.name,")"));
+    }
+
     string display(string n,string semantic,string point,ref string proof) {
         auto binder="(fun " ~ hits.name ~ " : ℕ => ";
         bool fair=p+p==Rational(1);
-        auto w=text("(Nat.choose ",n," ",hits.name," : ℝ) * ",
-            fair?"(1/2 : ℝ)^" ~ n:text("(ratio ",p.numerator," ",p.denominator,")^",hits.name,
-                " * (ratio ",p.denominator-p.numerator," ",p.denominator,")^(",n,"-",hits.name,")"));
+        auto w=weightTerm(n);
         auto lemma=fair?"WalkTrials.fair " ~ n:
             text("WalkTrials.weights ",n," ",args," (of_decide_eq_true rfl)");
         proof=text("(",lemma," ",binder,semantic,") ",binder,point,") ",binder,proof,"))");

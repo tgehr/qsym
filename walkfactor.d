@@ -76,9 +76,14 @@ private struct Check {
             if(!u || *u<v) return null;
             *u=*u-v;
         }
+        return write(p,part,unused,f.cost);
+    }
+
+    // Deterministic ordering makes the same polynomial usable as a
+    // subsequent bound, even when its original terms were permuted.
+    Form write(Polynomial p,Form result=null,Form unused=null,size_t budget=Form.budget) {
         auto keys=p.keys;
         keys.sort;
-        auto result=part;
         foreach(k;keys) {
             auto c=p[k];
             if(c==0) continue;
@@ -89,10 +94,10 @@ private struct Check {
                 if(atom is unused) return null;
                 term=term?term.times(atom):atom;
             }
-            result=result.plus(term);
-            if(result.cost>f.cost) return null;
+            result=result?result.plus(term):term;
+            if(result.cost>budget) return null;
         }
-        return result;
+        return result?result:Form.lit("0");
     }
 
     string equality(Form f,Form g) {
@@ -105,6 +110,109 @@ private struct Check {
         }
         return text("(WalkSemiring.same [",env.join(","),"] ",x," ",y," rfl)");
     }
+}
+
+// Cancel only common nonnegative coefficients. No comparison of
+// the symbolic endpoints or assumption of a nonempty range is needed.
+package Form cancel(Form a,Form b,out string proof) {
+    Check terms;
+    string ignored;
+    auto p=terms.read(a,ignored), q=terms.read(b,ignored);
+    Polynomial common;
+    foreach(k,ref u;p) if(auto v=k in q) {
+        auto c=u<*v?u:*v;
+        common[k]=c;
+        u=u-c;
+        *v=*v-c;
+    }
+    if(!common.length) return null;
+    auto c=terms.write(common), x=terms.write(p), y=terms.write(q);
+    if(x.cost+y.cost>a.cost+b.cost) return null;
+    Check left,right;
+    auto h=left.equality(a,c.plus(x)), g=right.equality(b,c.plus(y));
+    if(!h || !g) return null;
+    proof=text("(WalkRange.cut ",a.term," ",b.term," ",c.term," ",x.term," ",y.term," ",h," ",g,")");
+    return Form.binary(K.cut,x,y);
+}
+
+// For division by a positive stride all symbolic coefficients must
+// be divisible by the stride. Only the constant can have a remainder.
+package Form divide(Form a,Form stride,out string proof) {
+    Check terms;
+    string ignored;
+    auto p=terms.read(a,ignored);
+    auto s=stride.number.numerator;
+    auto r=p.get(null,BigInt(0))%s;
+    foreach(k,ref v;p) {
+        if(k.length && v%s!=0) return null;
+        v=v/s;
+    }
+    auto q=terms.write(p);
+    if(q.cost>a.cost) return null;
+    Check verify;
+    auto h=verify.equality(a,stride.times(q).plus(Form.lit(text(r))));
+    if(!h) return null;
+    proof=text("(WalkRange.split ",a.term," ",stride.term," ",q.term," ",r," ",h," (of_decide_eq_true rfl))");
+    return q;
+}
+
+// Divide a polynomial by a provably positive polynomial. Its nonzero
+// constant term determines each quotient coefficient in increasing
+// degree. Check the candidate by multiplication and a remainder bound.
+package Form exactDivision(Form a,Form stride,string hs,out string proof) {
+    Check check;
+    string ignored;
+    auto numerator=check.read(a,ignored), s=check.read(stride,ignored);
+    auto unit=s.get(null,BigInt(0));
+    if(unit==0) return null;
+    foreach(roundUp;[false,true]) {
+        auto p=numerator.dup;
+        Form r=Form.lit("0");
+        string rewrite;
+        if(roundUp) {
+            r=Form.binary(K.cut,stride,Form.lit("1")).reduce(rewrite);
+            auto rem=check.read(r,ignored);
+            foreach(k,v;rem) p[k]=p.get(k,BigInt(0))-v;
+        }
+        Polynomial quotient;
+        auto keys=p.keys;
+        keys.sort!((x,y)=>x.length<y.length);
+        bool ok=true;
+        foreach(k;keys) {
+            auto u=p[k];
+            if(u==0) continue;
+            if(u<0 || u%unit!=0) { ok=false; break; }
+            auto c=u/unit;
+            quotient[k]=c;
+            foreach(xs,v;s) {
+                check.charge(1+k.length+xs.length);
+                auto product=(k ~ xs).dup;
+                product.sort;
+                auto term=product.idup;
+                auto w=term in p;
+                if(!w || *w<c*v) { ok=false; break; }
+                *w=*w-c*v;
+            }
+            if(!ok) break;
+        }
+        if(!ok) continue;
+        auto q=check.write(quotient);
+        auto multiple=stride.times(q);
+        Check verify;
+        auto h=verify.equality(a,multiple.plus(r));
+        if(!h) continue;
+        auto small=hs;
+        if(roundUp) {
+            h=text("(Eq.trans ",h," (congrArg (fun d : ℕ => ",multiple.term,
+                   " + d) (Eq.symm ",rewrite,")))");
+            r=Form.binary(K.cut,stride,Form.lit("1"));
+            small=text("(Nat.sub_lt ",hs," Nat.zero_lt_one)");
+        }
+        proof=text("(WalkRange.split ",a.term," ",stride.term," ",q.term," ",r.term,
+            " ",h," ",small,")");
+        return q;
+    }
+    return null;
 }
 
 private Form put(Form f,Form x,Form y,Form sum) {
@@ -138,7 +246,7 @@ package struct Group {
     Form left,right,sum;
     Change[Form] aliases;
     bool changed;
-    bool bothOrders, simplify;
+    bool bothOrders, simplify, support;
 
     this(Form x,Form y,bool symmetric) {
         left=x;
@@ -171,6 +279,45 @@ package struct Group {
         return c;
     }
 
+    // On this row's support n = hits + misses. If one side of a
+    // clipped difference contains k*hits, add k*(hits+misses) to
+    // the other side and k*n here. The ordinary cancellation routine
+    // then exposes the complementary count. The same argument works
+    // for misses and for either order of the endpoints.
+    private bool onRow(ref Change result) {
+        auto z=result.value, n=right.control;
+        if(!z.uses(left)) return false;
+        foreach(reverse;[false,true]) {
+            Check terms;
+            string unused;
+            auto p=terms.read(reverse?z.l:z.r,unused);
+            Polynomial factors;
+            foreach(xs,v;p) foreach(j,id;xs) {
+                auto a=terms.atoms[id];
+                if(a !is left && a !is right) continue;
+                auto key=xs[0..j] ~ xs[j+1..$];
+                factors[key]=factors.get(key,BigInt(0))+v;
+                break;
+            }
+            if(!factors.length) continue;
+            auto k=terms.write(factors);
+            auto x=z.l.plus(k.times(reverse?n:sum));
+            auto y=z.r.plus(k.times(reverse?sum:n));
+            string eq;
+            auto d=cancel(x,y,eq);
+            if(!d) continue;
+            string clean;
+            auto reduced=d.reduce(clean);
+            if(reduced.kind==K.cut && reduced.cost>=z.cost) continue;
+            auto h=text("(WalkRange.",reverse?"shiftRev ":"shift ",n.term," ",left.term,
+                " ",z.l.term," ",z.r.term," ",k.term," withinRow)");
+            result.update(reduced,text("(Eq.trans ",h," (Eq.trans ",eq," ",clean,"))"));
+            changed=support=true;
+            return true;
+        }
+        return false;
+    }
+
     // Outside a polynomial (a binomial coefficient, for instance),
     // transport the proven equality only through its argument.
     private Change visit(Form f) {
@@ -181,14 +328,15 @@ package struct Group {
                 text("(congrArg (fun u : ℕ => Nat.choose u ",f.order,") ",c.eq,")"));
             return Change(f);
         }
-        if(f.kind!=K.add && f.kind!=K.mul) return Change(f);
+        if(!f.clipped && f.kind!=K.add && f.kind!=K.mul) return Change(f);
         if(f.kind==K.add && (f.l is left && f.r is right ||
             bothOrders && f.r is left && f.l is right)) return Change(f);
         auto a=visit(f.l), b=visit(f.r);
         auto result=Change(f);
         if(a.eq || b.eq)
             result=Change(Form.binary(f.kind,a.value,b.value),
-                text("(congrArg₂ Nat.",f.kind==K.add?"add ":"mul ",a.proof," ",b.proof,")"));
+                text("(congrArg₂ ",f.binaryOp," ",a.proof," ",b.proof,")"));
+        if(bothOrders && f.kind==K.cut && onRow(result)) return result;
         auto z=result.value;
         if(left && f.kind==K.add && z.uses(left) && z.uses(right)) {
             auto x=put(z,left,right,sum), y=put(z,right,left,sum);
