@@ -695,5 +695,8 @@ import QSym.WalkCount
 import QSym.WalkHigher
 import QSym.WalkVandermonde
 import QSym.WalkCompose
+import QSym.WalkBinomial
+import QSym.WalkBinomialMean
+import QSym.WalkThin
 
 #qsym_check_library

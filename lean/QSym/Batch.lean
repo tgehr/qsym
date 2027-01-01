@@ -205,7 +205,7 @@ theorem avg_diag (p : ℝ) (a : Option ℝ) : avg p a a = a := by
 
 /-- Sample only the selected sites. A full batch yields the same partial
 probe when skipped coordinates are overwritten before observing a path. -/
-private theorem probe_sample (ps : List ℚ) (plan : Mask.Plan ps) (k : Bits ps → C α)
+theorem probe_sample (ps : List ℚ) (plan : Mask.Plan ps) (k : Bits ps → C α)
     (t : α → Option ℝ) :
     probe (Mask.sample ps plan k) t = eval ps (fun bs => probe (k (Mask.force ps plan bs)) t) := by
   induction ps with
@@ -346,7 +346,7 @@ theorem block_avg (p q : ℝ) (n : ℕ) (a b : ℕ → Option ℝ) :
     simp only [block,← ih]
     exact congrArg (block p n) (funext fun _ => swap ..)
 
-private def counts : (ps : List ℚ) → ℕ → (Counts ps → Option ℝ) → Option ℝ
+def counts : (ps : List ℚ) → ℕ → (Counts ps → Option ℝ) → Option ℝ
   | [], _, w => w ()
   | p::ps, n, w => block p n (fun j => counts ps n (fun js => w (j,js)))
 
@@ -357,7 +357,7 @@ private theorem counts_avg (ps : List ℚ) (n : ℕ) (q : ℝ) (a b : Counts ps 
   | cons p ps ih =>
     simp only [counts,ih,block_avg]
 
-private theorem counts_zero (ps : List ℚ) (w : Counts ps → Option ℝ) :
+theorem counts_zero (ps : List ℚ) (w : Counts ps → Option ℝ) :
     counts ps 0 w = w (zero ps) := by
   induction ps with
   | nil => rfl
@@ -365,7 +365,7 @@ private theorem counts_zero (ps : List ℚ) (w : Counts ps → Option ℝ) :
 
 /-- Reorder finite choices by column. Each column retains its own rate,
 but every column has exactly the same number of visits. -/
-private theorem counts_succ (ps : List ℚ) (n : ℕ) (w : Counts ps → Option ℝ) :
+theorem counts_succ (ps : List ℚ) (n : ℕ) (w : Counts ps → Option ℝ) :
     counts ps (n+1) w = counts ps n (fun j => eval ps (fun b => w (inc ps j b))) := by
   induction ps with
   | nil => rfl
@@ -377,19 +377,19 @@ private theorem counts_succ (ps : List ℚ) (n : ℕ) (w : Counts ps → Option 
     rw [ih,ih,← counts_avg]
     rfl
 
-private theorem probe_row (ps : List ℚ) (n : ℕ) (g : Counts ps → C α) (t : α → Option ℝ) :
+theorem probe_row (ps : List ℚ) (n : ℕ) (g : Counts ps → C α) (t : α → Option ℝ) :
     probe (row ps n g) t = counts ps n (fun j => probe (g j) t) := by
   induction ps with
   | nil => rfl
   | cons p ps ih =>
     simp only [row,WalkTrials.probe_trials,counts,block_total,ih]
 
-private theorem fit_zero (ps : List ℚ) : Fits ps 0 (zero ps) := by
+theorem fit_zero (ps : List ℚ) : Fits ps 0 (zero ps) := by
   induction ps with
   | nil => trivial
   | cons p ps ih => exact ⟨le_rfl,ih⟩
 
-private theorem fit_inc (ps : List ℚ) (n : ℕ) (j : Counts ps) (b : Bits ps)
+theorem fit_inc (ps : List ℚ) (n : ℕ) (j : Counts ps) (b : Bits ps)
     (h : Fits ps n j) : Fits ps (n+1) (inc ps j b) := by
   induction ps with
   | nil => trivial
