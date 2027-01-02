@@ -20,12 +20,13 @@ package final class Reversal {
 
     bool forward(size_t j) { return ordered && suffix.forward(j); }
 
-    // The whole transition remains in the orbit. Request closed forms
-    // only for the projected coordinates and the suffix coefficients.
-    Form[] project(Form[] step) {
+    // A forward row using the original descending label is not a
+    // polynomial in the increasing clock. Keep it in the orbit while
+    // allowing independent forward rows to use the normal path solver.
+    Form[] project(Form[] step,Form tick) {
         if(!ordered || !suffix.mixed) return step;
         auto visible=step.dup;
-        foreach(j,ref x;visible) if(forward(j)) x=null;
+        foreach(j,ref x;visible) if(forward(j) && x.uses(tick)) x=null;
         return visible;
     }
 

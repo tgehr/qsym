@@ -208,4 +208,17 @@ theorem next (h : Poly f c) (n : ℕ) : integral c n + f n = integral c (n+1) :=
 #qsym_check_axioms Poly.cond
 #qsym_check_axioms start
 #qsym_check_axioms advance
+
+/-- Record the last value written by a row. Only an empty range
+returns the seed. The witness may use other trajectories at any time. -/
+theorem lastStart (seed : ℕ) (f : ℕ → ℕ) :
+    (decide ((0 : ℕ) = 0)).toNat * seed + (decide ((0 : ℕ) < 0)).toNat * f (0 - 1) = seed := by
+  simp
+
+theorem lastAdvance (seed : ℕ) (f : ℕ → ℕ) (i : ℕ) :
+    f i = (decide (i + 1 = 0)).toNat * seed + (decide (0 < i + 1)).toNat * f (i + 1 - 1) := by
+  simp
+
+#qsym_check_axioms lastStart
+#qsym_check_axioms lastAdvance
 end QSym.WalkNewton

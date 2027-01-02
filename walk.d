@@ -114,7 +114,7 @@ final class Form {
     }
 
     bool interval() { return kind==Kind.span || kind==Kind.first; }
-    bool discrete() { return kind==Kind.cut || kind==Kind.divN || kind==Kind.residue; }
+    bool discrete() { return comparison || kind==Kind.cut || kind==Kind.divN || kind==Kind.residue; }
 
     bool descending() { return interval && !!(order&4); }
     bool unitStride() { return interval && !descending && control.kind==Kind.literal && control.number.one; }
@@ -193,6 +193,10 @@ final class Form {
         if(kind==Kind.bound) return l.show(parent);
         if(kind==Kind.meanSum) return parent?"(" ~ pretty ~ ")":pretty;
         if(interval) throw new OutsideWalk;
+        if(comparison) {
+            import std.string : strip;
+            return text("[",l.show,relation.strip,r.show,"]");
+        }
         if(kind==Kind.cut) return text("max(",l.show,"-",r.show(2),",0)");
         if(kind==Kind.residue) {
             auto arg=r.kind==Kind.literal && r.number.zero?l.show:text(l.show,"-",r.show(2));
@@ -437,7 +441,7 @@ final class Form {
             --remaining;
         }
         if(kind==Kind.select) return decide(proof,facts,remaining);
-        if(comparison) {
+        if(comparison && finiteTest) {
             string p,h;
             auto result=expose(p).reduceUnder(h,facts,remaining);
             proof=text("(Eq.trans ",p," ",h,")");
@@ -445,6 +449,17 @@ final class Form {
         }
         string x,y;
         auto a=l.reduceUnder(x,facts,remaining), b=r.reduceUnder(y,facts,remaining);
+        // A symbolic visit count can remain as an indicator. Preserve
+        // the natural-number comparison across the cast to a real mean.
+        if(comparison) {
+            proof=text("(congrArg₂ ",binaryOp," ",x," ",y,")");
+            auto cmp=binary(kind,a,b);
+            if(!cmp.finiteTest) return cmp;
+            string h;
+            auto v=cmp.reduceUnder(h,facts,remaining);
+            proof=text("(Eq.trans ",proof," ",h,")");
+            return v;
+        }
         if(interval || discrete) {
             import qsym.walkrange : simplify;
             return simplify(this,a,b,x,y,proof);
@@ -895,6 +910,42 @@ final class Clock {
         return keep;
     }
 
+    // A register overwritten each visit stores the last write, or its
+    // initial value on the empty range. Close acyclic chains of such rows
+    // over already solved trajectories. A count of successes cannot tell
+    // us the final draw, or the count just before the last visit.
+    private bool lastWrites(Form[] action,Form[] difference,Witness[] paths) {
+        auto seen=new bool[slots.length];
+        auto values=new Form[slots.length];
+        bool changed;
+        Form solve(size_t j) {
+            if(seen[j]) return values[j];
+            seen[j]=true;
+            if(auto v=returned[j].value) return values[j]=v;
+            auto a=action[j];
+            if(!a || difference[j] || sampled(a)) return null;
+            foreach(k,x;slots) if(a.uses(x) && !solve(k)) return null;
+            try {
+                auto u=a.expand.replaceSlots(slots,values);
+                foreach(x;slots) if(u.uses(x)) return null;
+                foreach(t;trials) if(u.uses(t.hits)) return null;
+                auto seed=input[j].expand;
+                auto zero=Form.lit("0");
+                auto empty=Form.binary(K.equal,index,zero);
+                auto prior=Form.binary(K.cut,index,Form.lit("1"));
+                auto last=Form.binary(K.lt,zero,index).times(u.atTime(index,prior));
+                auto row=empty.times(seed).plus(last);
+                auto args=text(seed.term," (fun ",index.name," : ℕ => ",u.term,")");
+                paths[j]=Witness(text("(WalkNewton.lastStart ",args,")"),
+                    text("(WalkNewton.lastAdvance ",args," ",index.name,")"));
+                changed=true;
+                return values[j]=returned[j].value=row;
+            } catch(OutsideWalk) { return null; }
+        }
+        foreach(j;0..slots.length) solve(j);
+        return changed;
+    }
+
     // For interacting registers prove the joint step, rather than
     // multiplying marginal proofs. Unsolved components are projected out.
     private string joint(Form[] action,Form[] difference,Witness[] paths, size_t n) {
@@ -913,7 +964,7 @@ final class Clock {
             step~=action[j].expand.replaceSlots(slots,coordinates).term;
             auto d=difference[j];
             if(!d) {
-                zero~=text("(Eq.refl ",seed,")");
+                zero~=paths[j].start?paths[j].start:text("(Eq.refl ",seed,")");
                 succ~=paths[j].advance;
                 continue;
             }
@@ -1009,7 +1060,7 @@ final class Clock {
         if(step.length!=input.length) throw new OutsideWalk;
         next=step;
         if(encoded) step=encoding.step;
-        else if(reversal) step=reversal.project(step);
+        else if(reversal) step=reversal.project(step,slots[$-1]);
         // A replay must update the captured objects in place. Later
         // loops and the final readout refer to these same objects.
         if(!returned.length) foreach(v;slots)
@@ -1072,8 +1123,9 @@ final class Clock {
                 } catch(OutsideWalk) { continue; }
                 dependent=true;
             }
-            selected~=slots[j].name;
         }
+        if(limit && lastWrites(step,difference,witnesses)) dependent=true;
+        foreach(j,v;returned) if(v.value) selected~=slots[j].name;
         if(trial && !selected.length) path=batch?"(BatchPath.empty " ~ rates ~ ")":"TrialPath.empty";
         else if(trial || dependent) path=joint(step,difference,witnesses,selected.length);
         else {
