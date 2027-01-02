@@ -49,7 +49,16 @@ private struct Alignment {
     Trial[] ts;
     string[Form] forced;
 
+    // A mask changes only references to guarded draws in this batch.
+    // A captured counter, alignment expression or earlier batch needs
+    // no traversal or assumption about the head operation.
+    bool affected(Form f) {
+        foreach(bit;forced.byKey) if(f.uses(bit)) return true;
+        return false;
+    }
+
     string value(Form f) {
+        if(!affected(f)) return f.term;
         if(auto name=f in forced) return "(" ~ *name ~ ".toNat)";
         if(!f.r) return f.term;
         if(f.kind==K.select) return text("(TrialPath.select ",value(f.control)," ",
@@ -69,6 +78,7 @@ private struct Alignment {
     }
 
     string prove(Form f,Guard[] facts=null) {
+        if(!affected(f)) return text("(Eq.refl ",f.term,")");
         if(f in forced) {
             foreach(t;ts) if(t.bit is f) {
                 string active;
@@ -111,4 +121,21 @@ string alignStep(Trial[] ts,Form[] selected,string map) {
     if(!eq) return "rfl";
     if(map) eq=text("(Eq.trans ",eq," (",map,"))");
     return lets ~ eq;
+}
+
+// Moving deterministic work across an entire tuple of random draws
+// preserves probes even for a draw guarded by an earlier bit.
+package string probeBatch(Trial[] ts,string args) {
+    auto h="traceEq " ~ args;
+    auto l="leftRun " ~ args, r="rightRun " ~ args;
+    foreach_reverse(t;ts) {
+        auto test=condition(t.guards,(Form f) => f.expand.term);
+        auto coin=text("(PSI.flip ",t.rate," (admissible ",t.args," (of_decide_eq_true rfl)))");
+        auto bind=text("(fun ",t.bit.name," : Bool => ");
+        h=text("WalkReverse.branch probeTest ",test," ",coin,".run ",
+            bind,"(",l,").run) ",bind,"(",r,").run) ",bind,h,")");
+        l=sampleStep(t,l,true);
+        r=sampleStep(t,r,true);
+    }
+    return text("(fun probeTest leftRun rightRun traceEq => ",h,")");
 }

@@ -3,8 +3,8 @@
 module qsym.walkreverse;
 
 import qsym.walk : Clock, Form, K, OutsideWalk, Trial, pair, projection;
-import qsym.walkfactor : polynomialEquality;
-import qsym.walkmask : sampleStep;
+import qsym.walkordered : Ordered, equalities, instantiate;
+import qsym.walkmask : sampleStep, probeBatch;
 import qsym.walkrange : positive;
 import std.conv : text;
 
@@ -15,6 +15,12 @@ package final class Reversal {
     private Form position, start;
     private Form[] original;
     private Trial[] draws;
+    private Ordered suffix;
+    bool ordered() { return suffix !is null; }
+
+    void restrict(Form[] returned) {
+        if(ordered) foreach(j,drop;suffix.omitted) if(drop) returned[j].unavailable=true;
+    }
 
     static bool needed(Form[] step,Form index) {
         foreach(f;step) if(f.uses(index)) return true;
@@ -35,48 +41,28 @@ package final class Reversal {
         auto f=c.limit;
         start=Form.range(K.first,f.r,f.l,f.control,!!(f.order&2),!!(f.order&1),false);
         // Require a witness for ordinary evaluation as well as export.
-        commute(c,false);
-        return apply(c,start.plus(tick.times(f.control)),null,c.slots);
+        auto ascending=start.plus(tick.times(f.control));
+        try commute(c,false);
+        catch(OutsideWalk) {
+            // Keep the original registers in the same positions. Auxiliary
+            // coefficients are private to the proof and the transformed path.
+            suffix=new Ordered(c,step,position,draws);
+            original=step ~ c.slots[step.length..$-1] ~ tick.plus(Form.lit("1"));
+            suffix.witness(c,null,false);
+            return instantiate(suffix.next,null,null,position,ascending);
+        }
+        return apply(c,ascending,null,c.slots);
     }
 
     private Form[] apply(Clock c,Form label,string bits,Form[] state) {
-        Form[Form] env;
-        env[position]=label;
-        foreach(j,x;c.slots) env[x]=state[j];
-        if(bits) foreach(j,t;draws)
-            env[t.bit]=Form.symbol(K.bit,projection(bits,j,draws.length));
-        Form visit(Form f) {
-            if(auto p=f in env) return *p;
-            if(!f.r) {
-                if(f.kind==K.opposite) {
-                    auto v=Form.symbol(K.opposite,null);
-                    v.l=visit(f.l);
-                    return v;
-                }
-                return f;
-            }
-            auto a=visit(f.l), b=visit(f.r);
-            auto v=f.kind==K.select?Form.select(visit(f.control),a,b):Form.binary(f.kind,a,b);
-            env[f]=v;
-            return v;
-        }
-        Form[] result;
-        foreach(f;original) result~=visit(f);
-        return result;
+        return instantiate(original,c.slots,state,position,label,draws,bits);
     }
 
     private string commute(Clock c,bool expanded) {
         auto i=Form.symbol(K.current,"visitI"), j=Form.symbol(K.current,"visitJ");
         auto x=apply(c,i,"late",apply(c,j,"early",c.slots));
         auto y=apply(c,j,"late",apply(c,i,"early",c.slots));
-        string proof;
-        foreach_reverse(k;0..x.length) {
-            auto a=expanded?x[k].expand:x[k], b=expanded?y[k].expand:y[k];
-            auto h=polynomialEquality(a,b);
-            if(!h) throw new OutsideWalk;
-            proof=proof?text("(GeometricScope.parallel ",h," ",proof,")"):h;
-        }
-        return proof;
+        return equalities(x,y,expanded);
     }
 
     string source(Clock c) {
@@ -110,10 +96,20 @@ package final class Reversal {
         foreach(v;c.input) initial~=v.expand.term;
         auto step=text("(fun ",position.name," (batchValue : ",tuple,") (",c.binder," : ",c.ty,") => ",
             pair(updates),")");
-        return text("(WalkReverse.reverse (σ := ",c.ty,") (P := Program ",c.ty,") (E := ",tuple,
+        auto head=text("(WalkReverse.",ordered?"ordered":"reverse",
+            " (σ := ",c.ty,") (P := Program ",c.ty,") (E := ",tuple,
             ") repeatLoop (fun _ _ _ _ => rfl) ",f.term," ",a," ",b," ",reflect,
-            " (fun ",c.binder," : ",c.ty," => ",c.slots[$-1].term,") (fun resume => ",draw,") ",step,
-            " (fun _ _ _ => rfl) (fun visitI visitJ late early ",c.binder," => ",commute(c,true),") ",
-            pair(initial)," rfl (fun st => ret (some st)))");
+            " (fun ",c.binder," : ",c.ty," => ",c.slots[$-1].term,") (fun resume => ",draw,") ",step);
+        if(ordered) {
+            string[] right;
+            foreach(v;instantiate(suffix.next,null,null,position,position,draws,"batchValue"))
+                right~=v.expand.term;
+            return text(head," (fun ",position.name," (batchValue : ",tuple,") (",c.binder,
+                " : ",c.ty,") => ",pair(right),") (fun _ _ _ => rfl) (fun _ _ _ => rfl) ",
+                pair(initial)," rfl (fun st => ret (some st)) (fun p => p.run) (fun _ => rfl) ",
+                probeBatch(draws,pair(vars)),suffix.witness(c,tuple,true),")");
+        }
+        return text(head," (fun _ _ _ => rfl) (fun visitI visitJ late early ",c.binder," => ",
+            commute(c,true),") ",pair(initial)," rfl (fun st => ret (some st)))");
     }
 }

@@ -45,6 +45,9 @@ final class Form {
     enum budget=4096;
     size_t cost=1;
     size_t order=2;
+    // The original transition computes this field, but the projection
+    // theorem relates only the other fields. No subsequent read is valid.
+    package bool unavailable;
 
     static Form lit(string n) {
         auto t=new Form;
@@ -120,7 +123,7 @@ final class Form {
     bool descending() { return interval && !!(order&4); }
     bool unitStride() { return interval && !descending && control.kind==Kind.literal && control.number.one; }
 
-    private Form rebuild(Form a,Form b,Form c) {
+    package Form rebuild(Form a,Form b,Form c) {
         if(kind==Kind.select) return select(c,a,b);
         if(kind==Kind.residue) return residue(a,b,c);
         if(interval) return range(kind,a,b,c,!!(order&1),!!(order&2),descending);
@@ -162,6 +165,7 @@ final class Form {
     }
 
     string term() {
+        if(unavailable) throw new OutsideWalk;
         if(kind==Kind.bound) return name;
         if(interval) {
             import qsym.walkrange : application;
@@ -506,6 +510,7 @@ final class Form {
         // The same old value can have been updated several times.
         Form[Form] memo;
         Form replace(Form t) {
+            if(t.unavailable) throw new OutsideWalk;
             if(expandCaptures && t.kind==Kind.captured) return t.value;
             if(!expandCaptures && t.kind==Kind.current) {
                 foreach(j,s;slots) if(s is t && values[j]) return values[j];
@@ -584,7 +589,9 @@ final class Form {
 
     // Separate the old value from the increment. Other registers can
     // still occur in that increment. Prove each reassociation locally.
-    Form drift(Form slot,out string proof) {
+    // A structural transformation happens before the preceding clocks
+    // have been refined. Preserve their captures until the actual replay.
+    Form drift(Form slot,out string proof,bool preserveCaptures=false) {
         if(this is slot) {
             proof="Drift.here";
             return lit("0");
@@ -592,26 +599,27 @@ final class Form {
         if(kind==Kind.select) {
             string x,y;
             auto prev=prefix(slot);
-            auto a=l.drift(prev,x), b=r.drift(prev,y);
-            auto test=control.expand;
+            auto a=l.drift(prev,x,preserveCaptures), b=r.drift(prev,y,preserveCaptures);
+            auto test=preserveCaptures?control:control.expand;
             proof=text("(TrialPath.driftIf ",test.term," ",x," ",y,")");
             auto delta=select(test,a,b);
             if(prev is slot) return delta;
             if(!prev.uses(slot) || delta.uses(slot)) throw new OutsideWalk;
             string h;
-            auto before=prev.drift(slot,h);
+            auto before=prev.drift(slot,h,preserveCaptures);
             proof=text("(BatchPath.composeDrift ",h," ",proof,")");
             return before.plus(delta);
         }
         if(kind!=Kind.add || l.uses(slot)==r.uses(slot)) throw new OutsideWalk;
         auto left=l.uses(slot);
-        auto prev=left?l:r, increment=(left?r:l).expand;
+        auto prev=left?l:r, increment=left?r:l;
+        if(!preserveCaptures) increment=increment.expand;
         if(prev is slot) {
             proof=text(left?"(plusRight ":"(plusLeft ",increment.term,")");
             return increment;
         }
         string h;
-        auto d=prev.drift(slot,h);
+        auto d=prev.drift(slot,h,preserveCaptures);
         proof=text(left?"(Drift.after ":"(Drift.before ",h," ",increment.term,")");
         return d.plus(increment);
     }
@@ -978,6 +986,7 @@ final class Clock {
             }
         }
         solveRaw(step);
+        if(reversal) reversal.restrict(returned);
         finishPath();
     }
 
@@ -1437,10 +1446,17 @@ struct Plan {
         auto proof=guardedStep(i,k,result,tail);
         if(!c.reversal) return proof;
         auto eq=c.reversal.equality(c);
+        auto d=live[i]?c.draw(result):result;
+        if(c.reversal.ordered) {
+            if(c.guard) eq=text("(WalkReverse.guarded (fun p : Program ",c.ty,
+                " => p.run) (fun d => ⟨d⟩) (fun _ => rfl) (decide (",c.guard.expand.term,
+                " ≠ 0)) (some (.dirac ",c.fallback,")) ",eq,")");
+            return text("(WalkReverse.orderedTransfer (fun p : Program ",c.ty," => p.run) ",
+                k," ",d," ",eq," (fun _ => rfl) ",proof,")");
+        }
         if(c.guard) eq=text("(congrArg (fun p : Program ",c.ty," => (⟨if decide (",
             c.guard.expand.term," ≠ 0) then p.run else some (.dirac ",c.fallback,
             ")⟩ : Program ",c.ty,")) ",eq,")");
-        auto d=live[i]?c.draw(result):result;
         return text("(WalkReverse.transfer (fun p : Program ",c.ty," => p.run) ",
             k," ",d," ",eq," ",proof,")");
     }
