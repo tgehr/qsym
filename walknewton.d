@@ -80,6 +80,32 @@ package struct Series {
         return Series(c,"(WalkNewton.Mixed.poly " ~ proof ~ ")",zero,zero);
     }
 
+    // The product table reuses a coefficient along many diagonals.
+    // Reduce it before those copies diverge, with an equality for the
+    // complete vector so later steps still read the same trajectory.
+    private Series normalized() {
+        auto cs=c.dup;
+        auto proofs=new string[c.length];
+        bool changed;
+        foreach(j,x;c) if(x.cost>1) {
+            try {
+                string h;
+                auto y=x.reduce(h);
+                if(y.cost>=x.cost) continue;
+                cs[j]=y;
+                proofs[j]=h;
+                changed=true;
+            } catch(OutsideWalk) {}
+        }
+        if(!changed) return this;
+        string eq="(Eq.refl ([] : List ℕ))";
+        foreach_reverse(j,x;c) {
+            auto h=proofs[j]?proofs[j]:"(Eq.refl " ~ x.term ~ ")";
+            eq=text("(congrArg₂ List.cons ",h," ",eq,")");
+        }
+        return Series(cs,text("(WalkNewton.Poly.normalize ",proof," ",eq,")"));
+    }
+
     private Series scale(Form x,bool left) {
         Form times(Form t) { return left?compose(K.mul,x,t):compose(K.mul,t,x); }
         auto cs=new Form[c.length];
@@ -153,7 +179,7 @@ package final class Newton {
             if(!f.l.local && (!t || !f.l.uses(t.bit))) return expand(f.r,t).scale(f.l,true);
             if(!f.r.local && (!t || !f.r.uses(t.bit))) return expand(f.l,t).scale(f.r,false);
             if(t) throw new OutsideWalk;
-            auto a=expand(f.l), b=expand(f.r);
+            auto a=expand(f.l).normalized, b=expand(f.r).normalized;
             return Series(product(a.c,b.c),text("(WalkNewton.Poly.mul ",a.proof," ",b.proof,")"));
         }
         throw new OutsideWalk;

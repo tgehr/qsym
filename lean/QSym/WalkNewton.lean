@@ -151,6 +151,12 @@ theorem Poly.fixed (x : ℕ) : Poly (fun _ => x) [x] := fun _ => rfl
 
 theorem Poly.eval (c : List ℕ) : Poly (WalkNewton.eval c) c := fun _ => rfl
 
+/-- Replace a coefficient vector before taking another product. The
+trajectory itself (including its original seeds) is unchanged. -/
+theorem Poly.normalize (h : Poly f c) (e : c = d) : Poly f d := e ▸ h
+
+#qsym_check_axioms Poly.normalize
+
 theorem Poly.add (h : Poly f c) (p : Poly g d) :
     Poly (fun n => f n + g n) (WalkNewton.add c d) :=
   fun n => (congrArg₂ Nat.add (h n) (p n)).trans (eval_add c d n).symm
