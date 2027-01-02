@@ -18,8 +18,15 @@ package final class Reversal {
     private Ordered suffix;
     bool ordered() { return suffix !is null; }
 
-    void restrict(Form[] returned) {
-        if(ordered) foreach(j,drop;suffix.omitted) if(drop) returned[j].unavailable=true;
+    bool forward(size_t j) { return ordered && suffix.forward(j); }
+
+    // The whole transition remains in the orbit. Request closed forms
+    // only for the projected coordinates and the suffix coefficients.
+    Form[] project(Form[] step) {
+        if(!ordered || !suffix.mixed) return step;
+        auto visible=step.dup;
+        foreach(j,ref x;visible) if(forward(j)) x=null;
+        return visible;
     }
 
     static bool needed(Form[] step,Form index) {
@@ -66,9 +73,7 @@ package final class Reversal {
     }
 
     string source(Clock c) {
-        auto f=c.limit;
-        auto point=text("(WalkRange.downAt ",f.l.term," ",f.r.term," ",f.control.term,
-            " ",!!(f.order&1)," ",!!(f.order&2)," ",c.slots[$-1].term,")");
+        auto point=Form.binary(K.downAt,c.limit,c.slots[$-1]).term;
         string[] update;
         foreach(v;original) update~=v.term;
         return text("let ",position.name," := ",point,"; again ",pair(update));
@@ -96,7 +101,7 @@ package final class Reversal {
         foreach(v;c.input) initial~=v.expand.term;
         auto step=text("(fun ",position.name," (batchValue : ",tuple,") (",c.binder," : ",c.ty,") => ",
             pair(updates),")");
-        auto head=text("(WalkReverse.",ordered?"ordered":"reverse",
+        auto head=text("(WalkReverse.",ordered?(suffix.mixed?"orderedWith":"ordered"):"reverse",
             " (σ := ",c.ty,") (P := Program ",c.ty,") (E := ",tuple,
             ") repeatLoop (fun _ _ _ _ => rfl) ",f.term," ",a," ",b," ",reflect,
             " (fun ",c.binder," : ",c.ty," => ",c.slots[$-1].term,") (fun resume => ",draw,") ",step);

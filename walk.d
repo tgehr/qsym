@@ -37,7 +37,7 @@ package string projection(string name,size_t i,size_t n) {
 // (earlier state) references. Substitution for a captured state preserves
 // sharing through the same summation index at all its occurrences.
 final class Form {
-    enum Kind { literal, parameter, index, bit, opposite, misses, select, current, captured, hidden, add, mul, moment, choose, bound, span, first, cut, divN, equal, ne, lt, le, meanSum, residue }
+    enum Kind { literal, parameter, index, bit, opposite, misses, select, current, captured, hidden, add, mul, moment, choose, bound, span, first, cut, divN, equal, ne, lt, le, meanSum, residue, downAt }
     Kind kind;
     string name, pretty;
     Rational number;
@@ -45,10 +45,6 @@ final class Form {
     enum budget=4096;
     size_t cost=1;
     size_t order=2;
-    // The original transition computes this field, but the projection
-    // theorem relates only the other fields. No subsequent read is valid.
-    package bool unavailable;
-
     static Form lit(string n) {
         auto t=new Form;
         t.number=Rational(n);
@@ -165,7 +161,9 @@ final class Form {
     }
 
     string term() {
-        if(unavailable) throw new OutsideWalk;
+        if(kind==Kind.downAt)
+            return text("(WalkRange.downAt ",l.l.term," ",l.r.term," ",l.control.term,
+                " ",!!(l.order&1)," ",!!(l.order&2)," ",r.term,")");
         if(kind==Kind.bound) return name;
         if(interval) {
             import qsym.walkrange : application;
@@ -510,7 +508,6 @@ final class Form {
         // The same old value can have been updated several times.
         Form[Form] memo;
         Form replace(Form t) {
-            if(t.unavailable) throw new OutsideWalk;
             if(expandCaptures && t.kind==Kind.captured) return t.value;
             if(!expandCaptures && t.kind==Kind.current) {
                 foreach(j,s;slots) if(s is t && values[j]) return values[j];
@@ -986,7 +983,6 @@ final class Clock {
             }
         }
         solveRaw(step);
-        if(reversal) reversal.restrict(returned);
         finishPath();
     }
 
@@ -1013,6 +1009,7 @@ final class Clock {
         if(step.length!=input.length) throw new OutsideWalk;
         next=step;
         if(encoded) step=encoding.step;
+        else if(reversal) step=reversal.project(step);
         // A replay must update the captured objects in place. Later
         // loops and the final readout refer to these same objects.
         if(!returned.length) foreach(v;slots)
@@ -1315,6 +1312,7 @@ struct Plan {
             }
             if(c.trial) foreach(j,live;required[i])
                 if(live && (c.guard?c.returned[j].value.l:c.returned[j].value).kind==K.hidden) {
+                    if(c.reversal && c.reversal.forward(j)) throw new OutsideWalk;
                     Prepared prepared;
                     auto draws=c.trials;
                     try {

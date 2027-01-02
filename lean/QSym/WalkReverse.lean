@@ -209,6 +209,22 @@ private theorem exchange {V : Type} (f : Nat → E → V → V)
   | trans p _ ih₁ ih₂ =>
     exact (ih₁ is hlen d).trans (ih₂ is (hlen.trans p.length_eq) d)
 
+private theorem orderedFold {V : Type} (step next : Nat → E → σ → σ) (x : σ)
+    (read : σ → V) (zero : V) (seed : V → V)
+    (f : Nat → E → V → V) (decode : σ → V → V)
+    (init : read x = seed zero)
+    (hs : ∀ i e s d, read s = seed d → read (step i e s) = seed (f i e d))
+    (hd : ∀ d, decode x d = seed d)
+    (hp : ∀ s, decode s zero = read s)
+    (comp : ∀ i e s d, decode (next i e s) d = decode s (f i e d))
+    (comm : ∀ i j e g d, f i e (f j g d) = f i g (f j e d))
+    (is : List Nat) (es : List E) (hlen : is.reverse.length = es.length) :
+    read (along step is.reverse es x) = read (along next is es x) := by
+  rw [forwards step read seed f hs _ _ x zero init, ← hp,
+      backwards next f decode comp, hd, List.foldr_eq_foldl_reverse,
+      List.reverse_zipWith (by simpa using hlen)]
+  exact congrArg seed (exchange f comm (List.reverse_perm es).symm _ hlen zero)
+
 /-- A descending walk can be computed by composing its updates while
 traversing the ascending labels. The labels themselves need not commute. -/
 theorem ordered {σ E P V : Type}
@@ -238,10 +254,71 @@ theorem ordered {σ E P V : Type}
       hx, ← List.range_eq_range', reflectLabels n a b hab]
   apply sameTrace draw step next exit run hex hdraw read embed _ _ (by simp)
   intro es hlen
-  rw [forwards step read seed f hs _ _ x zero init, ← hp,
-      backwards next f decode comp, hd, List.foldr_eq_foldl_reverse,
-      List.reverse_zipWith (by simpa using hlen)]
-  exact congrArg seed (exchange f comm (List.reverse_perm es).symm _ hlen zero)
+  exact orderedFold step next x read zero seed f decode init hs hd hp comp comm _ es hlen
 
 #qsym_check_axioms ordered
+
+/-- A second part of the state may follow the source in its original order.
+It receives the same draw as the composed part on each visit. -/
+private theorem simulate (a b : Nat → Nat) (idx : σ → Nat)
+    (step next : Nat → E → σ → σ) (adv' : ∀ i e x, idx (next i e x) = idx x + 1)
+    (shadow : σ → σ)
+    (sim : ∀ s e, shadow (next (b (idx s)) e s) = step (a (idx s)) e (shadow s))
+    (n : Nat) (es : List E) (x : σ) :
+    along step ((List.range' (idx x) n).map a) es (shadow x) =
+      shadow (along next ((List.range' (idx x) n).map b) es x) := by
+  induction n generalizing es x with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.range'_succ, List.map_cons, List.map_cons]
+    cases es with
+    | nil => rfl
+    | cons e es =>
+      have h := ih es (next (b (idx x)) e x)
+      rw [adv', sim] at h
+      exact h
+
+/-- Combine ordered composition on a projection with ordinary forward
+updates on the remaining registers. The continuation can use both parts,
+even if the forward registers have no closed form. -/
+theorem orderedWith {σ E P V W : Type}
+    (loop : ℕ → (σ → (σ → P) → P) → σ → (σ → P) → P)
+    (hl : WalkCount.Implements loop) (n : Nat) (a b : Nat → Nat)
+    (hab : ∀ t, t < n → a t = b (n-1-t)) (idx : σ → Nat)
+    (draw : (E → P) → P) (step next : Nat → E → σ → σ)
+    (adv : ∀ i e x, idx (step i e x) = idx x + 1)
+    (adv' : ∀ i e x, idx (next i e x) = idx x + 1)
+    (x : σ) (hx : idx x = 0) (exit : σ → P)
+    (run : P → C σ) (hex : ∀ s, run (exit s) = some (.dirac s))
+    (hdraw : ∀ (t : σ → Option ℝ) (g h : E → P),
+      (∀ e, probe (run (g e)) t = probe (run (h e)) t) →
+      probe (run (draw g)) t = probe (run (draw h)) t)
+    (read : σ → V) (zero : V) (seed : V → V)
+    (f : Nat → E → V → V) (decode : σ → V → V)
+    (init : read x = seed zero)
+    (hs : ∀ i e s d, read s = seed d → read (step i e s) = seed (f i e d))
+    (hd : ∀ d, decode x d = seed d)
+    (hp : ∀ s, decode s zero = read s)
+    (comp : ∀ i e s d, decode (next i e s) d = decode s (f i e d))
+    (comm : ∀ i j e g d, f i e (f j g d) = f i g (f j e d))
+    (shadow : σ → σ) (out : σ → W) (put : W → σ)
+    (start : shadow x = x)
+    (sim : ∀ s e, shadow (next (b (idx s)) e s) = step (a (idx s)) e (shadow s))
+    (finish : ∀ s, read (shadow s) = read s → out (shadow s) = out s) :
+    Related run out put
+      (loop n (fun s k => draw (fun e => k (step (a (idx s)) e s))) x exit)
+      (loop n (fun s k => draw (fun e => k (next (b (idx s)) e s))) x exit) := by
+  rw [extract loop hl n a idx draw step adv, extract loop hl n b idx draw next adv',
+      hx, ← List.range_eq_range']
+  apply sameTrace draw step next exit run hex hdraw out put _ _ (by simp)
+  intro es hlen
+  have h := simulate a b idx step next adv' shadow sim n es x
+  rw [hx, ← List.range_eq_range', start] at h
+  rw [h]
+  apply finish
+  rw [← h, reflectLabels n a b hab]
+  exact orderedFold step next x read zero seed f decode init hs hd hp comp comm _ es
+    (by simpa using hlen)
+
+#qsym_check_axioms orderedWith
 end QSym.WalkReverse

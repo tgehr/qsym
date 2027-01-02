@@ -140,7 +140,16 @@ package final class Ordered {
     private Form[] seed,raw,visible;
     private size_t[] kept;
     private bool[] normalize;
-    bool[] omitted;
+    private bool[] omitted;
+    private size_t copies;
+    private Form[] actual;
+
+    bool mixed() { return n < omitted.length; }
+
+    bool forward(size_t j) {
+        return j<omitted.length?omitted[j]:mixed && j>=copies && j<copies+n;
+    }
+
     private Form label;
     private Trial[] trials;
     Form[] next;
@@ -154,8 +163,8 @@ package final class Ordered {
     }
 
     // Keep the largest closed triangular projection. A row with an
-    // unsolved back edge must not poison unrelated rows. Never expose a
-    // discarded register to a continuation, even in ordinary evaluation.
+    // unsolved back edge must not poison unrelated rows. Other registers
+    // are carried forward without requiring a solution for them.
     private Form[] project(Clock c,Form[] step) {
         auto work=step.dup;
         auto slots=c.slots[0..step.length];
@@ -257,6 +266,23 @@ package final class Ordered {
             }
             rows~=row;
         }
+        if(mixed) {
+            // The omitted rows may read any register. Give those reads a
+            // forward copy of each projected register on the same draws.
+            // This is private proof state, never an extra random sample.
+            copies=c.slots.length;
+            actual=c.slots[0..step.length].dup;
+            foreach(k,j;kept) {
+                auto slot=Form.symbol(K.current,null);
+                actual[j]=slot;
+                c.slots~=slot;
+                c.input~=seed[k];
+            }
+            auto point=Form.binary(K.downAt,c.limit,tick);
+            auto forwardStep=instantiate(step,visible,c.slots[copies..$],label,point);
+            foreach(j,drop;omitted) if(drop) next[j]=forwardStep[j];
+            foreach(j;kept) next~=forwardStep[j];
+        }
         c.slots~=tick;
         c.input~=Form.lit("0");
         next~=tick.plus(Form.lit("1"));
@@ -279,6 +305,32 @@ package final class Ordered {
         string[] ts;
         foreach(x;xs) ts~=x.expand.term;
         return pair(ts);
+    }
+
+    // The new trajectory reconstructs the original state at every
+    // depth. At the exit the ordered rows agree with their forward
+    // copies, so we can expose all the original fields to the next loop.
+    private string simulation(Clock c,string valueType) {
+        auto count=omitted.length;
+        auto shadow=c.input.dup;
+        shadow[0..count]=actual[];
+        shadow[$-1]=c.slots[$-1];
+
+        auto outState=c.slots[0..count];
+        auto replace=outState.dup;
+        auto v=tuple("vis");
+        foreach(k,j;kept) replace[j]=v[k];
+        auto put=new Form[c.slots.length];
+        put[]=Form.lit("0");
+        string[] types;
+        foreach(j;0..count) {
+            types~="ℕ";
+            put[j]=Form.symbol(K.parameter,projection("outState",j,count));
+        }
+        auto bind=text(" (fun ",c.binder," : ",c.ty," => ");
+        return text(bind,render(shadow),")",bind,render(outState),")",
+            " (fun outState : ",pair(types," × ")," => ",render(put),") rfl (fun _ _ => rfl)",
+            " (fun ",c.binder," h => congrArg (fun vis : ",valueType," => ",render(replace),") h)");
     }
 
     // Check the commuting square at each update, including a separate
@@ -322,7 +374,7 @@ package final class Ordered {
         auto state=text(" (",c.binder," : ",c.ty,") ");
         auto arg=text(" (displ : ",valueType,") ");
         return text(" (fun",state,"=> ",render(visible),")",
-            " (fun vis : ",valueType," => ",render(embed),") ",render(zeros),
+            mixed?"":text(" (fun vis : ",valueType," => ",render(embed),")")," ",render(zeros),
             " (fun",arg,"=> ",render(seeded),")",
             " (fun",bind,arg,"=> ",render(image),")",
             " (fun",state,arg,"=> ",render(decode),") rfl",
@@ -330,7 +382,8 @@ package final class Ordered {
                 " => ",render(body),") sourceEq) ",hs,")",
             " (fun displ => ",hd,") (fun ",c.binder," => ",hp,")",
             " (fun",bind,state,arg,"=> ",comp,")",
-            " (fun visitI visitJ early late displ => ",comm,")");
+            " (fun visitI visitJ early late displ => ",comm,")",
+            mixed?simulation(c,valueType):"");
     }
 }
 
